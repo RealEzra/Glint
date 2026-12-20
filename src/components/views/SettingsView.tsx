@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import {
+  AudioWaveform,
   Check,
   Copy,
   Database,
@@ -26,7 +27,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { EqualizerBars } from "@/components/shared/EqualizerBars";
+import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import { clearPersistedCache, getPersistedCacheCount } from "@/lib/cache/queryCachePersistence";
 import { isTauriRuntime } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
@@ -88,6 +92,13 @@ export function SettingsView() {
   const soloistStatus = usePlayerStore((s) => s.soloistStatus);
   const soloistError = usePlayerStore((s) => s.soloistError);
   const connectSoloist = usePlayerStore((s) => s.connectSoloist);
+
+  const visualizerActive = useAudioVisualizerStore((s) => s.active);
+  const visualizerError = useAudioVisualizerStore((s) => s.error);
+  const visualizerSensitivity = useAudioVisualizerStore((s) => s.sensitivity);
+  const startVisualizer = useAudioVisualizerStore((s) => s.start);
+  const stopVisualizer = useAudioVisualizerStore((s) => s.stop);
+  const setVisualizerSensitivity = useAudioVisualizerStore((s) => s.setSensitivity);
 
   const queryClient = useQueryClient();
   const [cachedCount, setCachedCount] = useState(0);
@@ -268,6 +279,64 @@ export function SettingsView() {
               </Button>
             </div>
             <pre className="overflow-x-auto text-[11px] font-mono text-foreground/90">{soloistLaunchCmd}</pre>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Generic Desktop System Audio Visualizer (Opt-In) */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <AudioWaveform className="h-4 w-4 text-primary" />
+              System Audio Visualizer (Desktop Loopback)
+            </CardTitle>
+            <Badge variant={visualizerActive ? "default" : "secondary"}>
+              {visualizerActive ? "Live" : "Off"}
+            </Badge>
+          </div>
+          <CardDescription>
+            Optional generic desktop audio spectrum analyzer (works with any audio playing on your PC). Drives live FFT EQ bars and bass-reactive ambient pulses locally in memory — never records or stores audio.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium">Desktop Audio Loopback</p>
+              <p className="text-xs text-muted-foreground">
+                Pick a screen/tab and check &ldquo;Share system audio&rdquo; to enable live beat reactivity.
+              </p>
+            </div>
+            <Button
+              variant={visualizerActive ? "destructive" : "default"}
+              size="sm"
+              className="rounded-full px-4"
+              onClick={() => (visualizerActive ? stopVisualizer() : void startVisualizer())}
+            >
+              {visualizerActive ? "Stop" : "Enable"}
+            </Button>
+          </div>
+
+          {visualizerError && <p className="text-xs text-amber-500">{visualizerError}</p>}
+
+          {visualizerActive && (
+            <div className="flex items-center justify-center rounded-xl border border-border/60 bg-muted/30 py-3">
+              <EqualizerBars bars={16} className="h-8 gap-1" />
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">Visualizer Sensitivity</span>
+              <span className="font-mono">{visualizerSensitivity.toFixed(2)}×</span>
+            </div>
+            <Slider
+              value={[Math.round(visualizerSensitivity * 100)]}
+              min={50}
+              max={220}
+              step={5}
+              onValueChange={([v]) => setVisualizerSensitivity(v / 100)}
+            />
           </div>
         </CardContent>
       </Card>

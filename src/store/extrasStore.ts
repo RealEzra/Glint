@@ -20,8 +20,53 @@ export interface ListeningRecord {
   playedAt: number;
 }
 
+export type PinnedKind = "playlist" | "album" | "artist" | "track";
+
+export interface PinnedCollection {
+  uri: string;
+  kind: PinnedKind;
+  title: string;
+  coverUrl: string | null;
+  spotifyUrl: string;
+  addedAt: number;
+}
+
+export function parseSpotifyShareInput(
+  input: string
+): { uri: string; kind: PinnedKind; spotifyUrl: string } | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+
+  const uriMatch = trimmed.match(/^spotify:(playlist|album|artist|track):([A-Za-z0-9]{10,})$/);
+  if (uriMatch) {
+    const kind = uriMatch[1] as PinnedKind;
+    const id = uriMatch[2];
+    return {
+      uri: `spotify:${kind}:${id}`,
+      kind,
+      spotifyUrl: `https://open.spotify.com/${kind}/${id}`,
+    };
+  }
+
+  const urlMatch = trimmed.match(
+    /open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album|artist|track)\/([A-Za-z0-9]{10,})/
+  );
+  if (urlMatch) {
+    const kind = urlMatch[1] as PinnedKind;
+    const id = urlMatch[2];
+    return {
+      uri: `spotify:${kind}:${id}`,
+      kind,
+      spotifyUrl: `https://open.spotify.com/${kind}/${id}`,
+    };
+  }
+
+  return null;
+}
+
 const STORAGE_KEY_NOTES = "glint_companion_notes_v1";
 const STORAGE_KEY_STATS = "glint_companion_stats_v1";
+const STORAGE_KEY_PINNED = "glint_pinned_collections_v1";
 
 function loadNotes(): Record<string, TrackNoteEntry> {
   try {
@@ -52,6 +97,23 @@ function loadStats(): ListeningRecord[] {
 function saveStats(records: ListeningRecord[]) {
   try {
     localStorage.setItem(STORAGE_KEY_STATS, JSON.stringify(records.slice(-2000)));
+  } catch {
+    // ignore
+  }
+}
+
+function loadPinned(): PinnedCollection[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_PINNED);
+    return raw ? (JSON.parse(raw) as PinnedCollection[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePinned(items: PinnedCollection[]) {
+  try {
+    localStorage.setItem(STORAGE_KEY_PINNED, JSON.stringify(items));
   } catch {
     // ignore
   }
@@ -90,6 +152,10 @@ interface ExtrasStore {
   listeningHistory: ListeningRecord[];
   recordPlay: (entry: ListeningRecord) => void;
   clearStats: () => void;
+
+  pinnedCollections: PinnedCollection[];
+  pinSpotifyLink: (input: string) => Promise<{ ok: boolean; error?: string }>;
+  unpinCollection: (uri: string) => void;
 }
 
 export const useExtrasStore = create<ExtrasStore>((set, get) => ({
@@ -195,5 +261,58 @@ export const useExtrasStore = create<ExtrasStore>((set, get) => ({
   clearStats: () => {
     saveStats([]);
     set({ listeningHistory: [] });
+  },
+
+  pinnedCollections: loadPinned(),
+  pinSpotifyLink: async (input) => {
+    const parsed = parseSpotifyShareInput(input);
+    if (!parsed) {
+      return {
+        ok: false,
+        error: "Paste a valid Spotify playlist, album, artist, or track URL/URI.",
+      };
+    }
+
+    let title = `${parsed.kind[0].toUpperCase()}${parsed.kind.slice(1)}`;
+    let coverUrl: string | null = null;
+    try {
+      const res = await fetch(
+        `https://open.spotify.com/oembed?url=${encodeURIComponent(parsed.spotifyUrl)}`
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { title?: string; thumbnail_url?: string };
+        if (typeof data.title === "string" && data.title.trim()) {
+          title = data.title.trim();
+        }
+        if (typeof data.thumbnail_url === "string") {
+          coverUrl = data.thumbnail_url
+            .replace("i.scdn.co/image/ab67616d00004851", "i.scdn.co/image/ab67616d0000b273")
+            .replace("i.scdn.co/image/ab67616d00001e02", "i.scdn.co/image/ab67616d0000b273");
+        }
+      }
+    } catch {
+      // keep fallback title if offline
+    }
+
+    const existing = get().pinnedCollections.filter((c) => c.uri !== parsed.uri);
+    const next: PinnedCollection[] = [
+      {
+        uri: parsed.uri,
+        kind: parsed.kind,
+        title,
+        coverUrl,
+        spotifyUrl: parsed.spotifyUrl,
+        addedAt: Date.now(),
+      },
+      ...existing,
+    ];
+    savePinned(next);
+    set({ pinnedCollections: next });
+    return { ok: true };
+  },
+  unpinCollection: (uri) => {
+    const next = get().pinnedCollections.filter((c) => c.uri !== uri);
+    savePinned(next);
+    set({ pinnedCollections: next });
   },
 }));

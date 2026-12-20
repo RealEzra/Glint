@@ -22,12 +22,23 @@ export interface NativeMediaState {
 
 export interface CompanionTrack {
   id: string;
+  uri?: string;
+  queueSource?: string;
   title: string;
   artist: string;
   album: string;
   coverUrl: string | null;
   durationMs: number;
   spotifySearchUrl: string;
+}
+
+export function normalizeSpotifyTrackUri(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  if (/^spotify:track:[A-Za-z0-9]{10,}$/.test(trimmed)) return trimmed;
+  const urlMatch = trimmed.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{10,})/);
+  if (urlMatch) return `spotify:track:${urlMatch[1]}`;
+  return null;
 }
 
 export type RepeatMode = "off" | "context" | "track";
@@ -53,6 +64,8 @@ function toCompanionTrack(t: SoloistParsedTrack): CompanionTrack {
     : `https://open.spotify.com/search/${encodeURIComponent(`${t.title} ${t.artist}`)}`;
   return {
     id: t.id,
+    uri: t.uri || undefined,
+    queueSource: t.queueSource,
     title: t.title,
     artist: t.artist,
     album: t.album,
@@ -89,6 +102,7 @@ let volumePendingTimer = 0;
 interface PlayerStore {
   track: CompanionTrack | null;
   queue: CompanionTrack[];
+  previousTracks: CompanionTrack[];
   isPlaying: boolean;
   shuffle: boolean;
   repeat: RepeatMode;
@@ -131,6 +145,9 @@ interface PlayerStore {
   setVolume: (volumePercent: number) => void;
   toggleShuffle: () => void;
   cycleRepeat: () => void;
+  refreshQueue: () => void;
+  addToQueue: (uriOrUrl: string) => { ok: boolean; error?: string };
+  playTrackUri: (uri: string) => void;
 }
 
 const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = {
@@ -193,6 +210,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   return {
     track: null,
     queue: [],
+    previousTracks: [],
     isPlaying: false,
     shuffle: false,
     repeat: "off",
@@ -267,6 +285,9 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
           if (snap.queue !== undefined) {
             patch.queue = snap.queue.map(toCompanionTrack);
           }
+          if (snap.previousTracks !== undefined) {
+            patch.previousTracks = snap.previousTracks.map(toCompanionTrack);
+          }
           if (snap.isPlaying !== undefined) patch.isPlaying = snap.isPlaying;
           if (snap.positionMs !== undefined) {
             const now = Date.now();
@@ -298,6 +319,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         soloistStatus: "disconnected",
         soloistError: null,
         queue: [],
+        previousTracks: [],
       });
     },
 
@@ -483,6 +505,32 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       if (activeSoloist?.isConnected()) {
         activeSoloist.sendCommand("set_repeat", { mode: next });
       }
+    },
+
+    refreshQueue: () => {
+      if (activeSoloist?.isConnected()) {
+        activeSoloist.sendCommand("get_queue", { limit: 25 });
+      }
+    },
+
+    addToQueue: (uriOrUrl) => {
+      if (!activeSoloist?.isConnected()) {
+        return { ok: false, error: "Connect Spotify Soloist first." };
+      }
+      const uri = normalizeSpotifyTrackUri(uriOrUrl);
+      if (!uri) {
+        return { ok: false, error: "Paste a valid Spotify track URL or spotify:track: URI." };
+      }
+      activeSoloist.sendCommand("add_to_queue", { uri });
+      window.setTimeout(() => {
+        activeSoloist?.sendCommand("get_queue", { limit: 25 });
+      }, 350);
+      return { ok: true };
+    },
+
+    playTrackUri: (uri) => {
+      if (!uri || !activeSoloist?.isConnected()) return;
+      activeSoloist.sendCommand("play", { uri });
     },
   };
 });

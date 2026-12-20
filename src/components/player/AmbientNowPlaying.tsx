@@ -5,6 +5,9 @@ import {
   Mic2,
   Minimize2,
   Palette,
+  Play,
+  Plus,
+  RefreshCw,
   Repeat,
   Repeat1,
   Share2,
@@ -17,6 +20,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Slider } from "@/components/ui/slider";
 import { AmbientBackdrop } from "@/components/shared/AmbientBackdrop";
@@ -50,6 +54,7 @@ export function AmbientNowPlaying() {
   const shuffle = usePlayerStore((s) => s.shuffle);
   const repeat = usePlayerStore((s) => s.repeat);
   const queue = usePlayerStore((s) => s.queue);
+  const previousTracks = usePlayerStore((s) => s.previousTracks);
   const soloistStatus = usePlayerStore((s) => s.soloistStatus);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
   const nextTrack = usePlayerStore((s) => s.nextTrack);
@@ -61,12 +66,17 @@ export function AmbientNowPlaying() {
   const toggleMute = usePlayerStore((s) => s.toggleMute);
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
   const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
+  const refreshQueue = usePlayerStore((s) => s.refreshQueue);
+  const addToQueue = usePlayerStore((s) => s.addToQueue);
+  const playTrackUri = usePlayerStore((s) => s.playTrackUri);
 
   const [rightPanel, setRightPanel] = useState<"lyrics" | "queue" | "none">("lyrics");
   const [toolsOpen, setToolsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
+  const [queueInput, setQueueInput] = useState("");
+  const [queueFeedback, setQueueFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -364,29 +374,77 @@ export function AmbientNowPlaying() {
               ) : (
                 <ScrollArea className="h-full p-6">
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-semibold uppercase tracking-wider text-foreground/75">
-                        Up Next
-                      </h3>
-                      <span className="text-xs text-muted-foreground">
-                        {soloistStatus === "connected" ? "Live via Spotify Soloist" : "Connect Soloist in Settings"}
-                      </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-semibold uppercase tracking-wider text-foreground/75">
+                          Up Next
+                        </h3>
+                        <span className="text-xs text-muted-foreground">
+                          {soloistStatus === "connected" ? "Live via Spotify Soloist" : "Connect Soloist in Settings"}
+                        </span>
+                      </div>
+                      {soloistStatus === "connected" && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 rounded-full px-2.5 text-xs"
+                          onClick={refreshQueue}
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          Refresh
+                        </Button>
+                      )}
                     </div>
+
+                    {/* Add to Queue form */}
+                    {soloistStatus === "connected" && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const res = addToQueue(queueInput);
+                          if (res.ok) {
+                            setQueueInput("");
+                            setQueueFeedback("Added to queue!");
+                            window.setTimeout(() => setQueueFeedback(null), 2000);
+                          } else {
+                            setQueueFeedback(res.error ?? "Could not add track.");
+                          }
+                        }}
+                        className="space-y-1.5"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Input
+                            value={queueInput}
+                            onChange={(e) => setQueueInput(e.target.value)}
+                            placeholder="Paste Spotify track link or spotify:track: URI..."
+                            className="h-8 bg-white/5 text-xs border-white/15"
+                          />
+                          <Button type="submit" size="sm" className="h-8 rounded-full px-3 text-xs shrink-0">
+                            <Plus className="h-3.5 w-3.5" />
+                            Queue
+                          </Button>
+                        </div>
+                        {queueFeedback && (
+                          <p className="text-[11px] text-primary">{queueFeedback}</p>
+                        )}
+                      </form>
+                    )}
+
                     {queue.length === 0 ? (
-                      <div className="flex flex-col items-center justify-center gap-2 py-20 text-center text-sm text-muted-foreground">
+                      <div className="flex flex-col items-center justify-center gap-2 py-14 text-center text-sm text-muted-foreground">
                         <ListMusic className="h-8 w-8 opacity-40" />
                         <p>
                           {soloistStatus === "connected"
                             ? "No upcoming tracks in the Soloist queue."
-                            : "Start Spotify Soloist locally to see your live Up Next queue."}
+                            : "Start Spotify Soloist locally to manage your live Up Next queue."}
                         </p>
                       </div>
                     ) : (
-                      <div className="space-y-2">
+                      <div className="space-y-1.5">
                         {queue.map((item, idx) => (
                           <div
                             key={`${item.id}-${idx}`}
-                            className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-2.5"
+                            className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-2 hover:bg-white/10 transition-colors"
                           >
                             <span className="w-5 text-center text-xs tabular-nums text-muted-foreground">
                               {idx + 1}
@@ -399,7 +457,14 @@ export function AmbientNowPlaying() {
                               )}
                             </div>
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-medium">{item.title}</p>
+                              <div className="flex items-center gap-1.5">
+                                <p className="truncate text-sm font-medium">{item.title}</p>
+                                {item.queueSource === "queue" && (
+                                  <span className="shrink-0 rounded-full bg-primary/20 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                                    Queued
+                                  </span>
+                                )}
+                              </div>
                               <p className="truncate text-xs text-foreground/70">{item.artist}</p>
                             </div>
                             {item.durationMs > 0 && (
@@ -407,8 +472,69 @@ export function AmbientNowPlaying() {
                                 {formatDuration(item.durationMs)}
                               </span>
                             )}
+                            {item.uri && (
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="h-7 w-7 rounded-full opacity-75 group-hover:opacity-100"
+                                title="Play now"
+                                onClick={() => playTrackUri(item.uri!)}
+                              >
+                                <Play className="h-3.5 w-3.5 fill-current" />
+                              </Button>
+                            )}
                           </div>
                         ))}
+                      </div>
+                    )}
+
+                    {previousTracks.length > 0 && (
+                      <div className="space-y-2 pt-3 border-t border-white/10">
+                        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          Previously Played
+                        </h4>
+                        <div className="space-y-1.5">
+                          {previousTracks.slice(0, 6).map((item, idx) => (
+                            <div
+                              key={`prev-${item.id}-${idx}`}
+                              className="group flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2 hover:bg-white/10 transition-colors"
+                            >
+                              <div className="h-8 w-8 shrink-0 overflow-hidden rounded-md bg-muted/40">
+                                {item.coverUrl ? (
+                                  <img src={item.coverUrl} alt="" className="h-full w-full object-cover" />
+                                ) : (
+                                  <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">♪</div>
+                                )}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-medium">{item.title}</p>
+                                <p className="truncate text-[11px] text-foreground/60">{item.artist}</p>
+                              </div>
+                              {item.uri && (
+                                <div className="flex items-center gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    className="h-7 w-7 rounded-full"
+                                    title="Add to queue"
+                                    onClick={() => addToQueue(item.uri!)}
+                                  >
+                                    <Plus className="h-3.5 w-3.5" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    className="h-7 w-7 rounded-full"
+                                    title="Play again"
+                                    onClick={() => playTrackUri(item.uri!)}
+                                  >
+                                    <Play className="h-3 w-3 fill-current" />
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>

@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import {
+  subscribeAudioFrame,
+  useAudioVisualizerStore,
+} from "@/lib/audio/systemAudioVisualizer";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -73,9 +77,24 @@ export function AmbientBackdrop({ coverUrl, isPlaying = true, className }: Ambie
   const ambientMotion = useAppStore((s) => s.ambientMotion);
   const dynamicColors = useAppStore((s) => s.dynamicColors);
   const volumePercent = usePlayerStore((s) => s.volumePercent);
+  const visualizerActive = useAudioVisualizerStore((s) => s.active);
   const volNorm = Math.max(0, Math.min(1, volumePercent / 100));
   const volNormRef = useRef(volNorm);
   volNormRef.current = volNorm;
+
+  // Live desktop audio loopback bass-reactive orb pulse (when opt-in visualizer is active)
+  useEffect(() => {
+    if (!visualizerActive || !ambientMotion) return;
+    return subscribeAudioFrame((frame) => {
+      const el = pulseOrbRef.current;
+      if (!el) return;
+      const scale = 1 + frame.bass * 0.28;
+      const opacity = 0.2 + frame.energy * 0.56;
+      el.style.transition = "transform 75ms ease-out, opacity 90ms ease-out";
+      el.style.transform = `translate3d(0,0,0) scale(${scale.toFixed(3)})`;
+      el.style.opacity = opacity.toFixed(3);
+    });
+  }, [visualizerActive, ambientMotion]);
 
   useEffect(() => {
     if (!coverUrl || !dynamicColors) {

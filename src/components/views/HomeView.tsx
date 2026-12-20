@@ -1,19 +1,26 @@
 import { useState } from "react";
 import {
   BarChart3,
+  ExternalLink,
   Headphones,
+  Loader2,
   Maximize2,
   Mic2,
   PictureInPicture2,
+  Pin,
   Play,
+  Plus,
   Radio,
   Sparkles,
   Tablet,
+  Trash2,
   Tv,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AmbientBackdrop } from "@/components/shared/AmbientBackdrop";
+import { getCoverShapeClass } from "@/lib/coverShape";
+import { openExternalUrl } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
@@ -32,17 +39,41 @@ export function HomeView() {
   const setMiniMode = useAppStore((s) => s.setMiniMode);
   const dynamicColors = useAppStore((s) => s.dynamicColors);
   const uiStyle = useAppStore((s) => s.uiStyle);
+  const coverShape = useAppStore((s) => s.coverShape);
 
   const track = usePlayerStore((s) => s.track);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const isNativeBridge = usePlayerStore((s) => s.isNativeBridge);
+  const soloistStatus = usePlayerStore((s) => s.soloistStatus);
   const loadPreviewTrack = usePlayerStore((s) => s.loadPreviewTrack);
+  const playTrackUri = usePlayerStore((s) => s.playTrackUri);
+  const addToQueue = usePlayerStore((s) => s.addToQueue);
 
   const history = useExtrasStore((s) => s.listeningHistory);
+  const pinnedCollections = useExtrasStore((s) => s.pinnedCollections);
+  const pinSpotifyLink = useExtrasStore((s) => s.pinSpotifyLink);
+  const unpinCollection = useExtrasStore((s) => s.unpinCollection);
   const recentLocal = [...history].reverse().slice(0, 10);
 
   const [demoTitle, setDemoTitle] = useState("Blinding Lights");
   const [demoArtist, setDemoArtist] = useState("The Weeknd");
+  const [pinInput, setPinInput] = useState("");
+  const [pinning, setPinning] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
+
+  const handlePinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pinInput.trim() || pinning) return;
+    setPinning(true);
+    setPinError(null);
+    const res = await pinSpotifyLink(pinInput);
+    setPinning(false);
+    if (res.ok) {
+      setPinInput("");
+    } else {
+      setPinError(res.error ?? "Could not pin link.");
+    }
+  };
 
   const isGlass = uiStyle === "glass";
 
@@ -120,6 +151,111 @@ export function HomeView() {
             )}
           </section>
         )}
+
+        {/* Pinned Playlists & Albums (Zero-Quota 1-Click Soloist Launch) */}
+        <section className={cn("rounded-3xl p-4 sm:p-5 space-y-4", isGlass ? "glass-panel" : "border bg-card shadow-sm")}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-bold tracking-tight">
+                <Pin className="h-4 w-4 text-primary" />
+                Pinned Playlists &amp; Albums
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Paste any Spotify playlist, album, artist, or track link to launch in 1 click on Soloist (zero API quota).
+              </p>
+            </div>
+            <form onSubmit={handlePinSubmit} className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[320px]">
+              <Input
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value)}
+                placeholder="Paste Spotify playlist or album URL..."
+                className="h-8 text-xs flex-1"
+              />
+              <Button type="submit" size="sm" className="h-8 rounded-full px-3.5 text-xs shrink-0" disabled={pinning}>
+                {pinning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                Pin
+              </Button>
+            </form>
+          </div>
+
+          {pinError && <p className="text-xs text-destructive">{pinError}</p>}
+
+          {pinnedCollections.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-border/70 px-4 py-6 text-center text-xs text-muted-foreground">
+              No pinned playlists or albums yet. Copy a share link from Spotify and paste it above!
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {pinnedCollections.map((item) => (
+                <div
+                  key={item.uri}
+                  className="group relative flex flex-col gap-2.5 rounded-2xl border border-border/60 bg-background/40 p-3 hover:border-primary/40 transition-colors"
+                >
+                  <div className="relative aspect-square w-full overflow-hidden bg-muted/50">
+                    <div className={cn("h-full w-full overflow-hidden", getCoverShapeClass(coverShape, false))}>
+                      {item.coverUrl ? (
+                        <img src={item.coverUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-3xl text-muted-foreground">♪</div>
+                      )}
+                    </div>
+                    <Button
+                      size="icon"
+                      className="m3-play-fab absolute right-2 bottom-2 h-10 w-10 rounded-full shadow-lg opacity-95 group-hover:scale-105 transition-transform"
+                      title={soloistStatus === "connected" ? "Play on Soloist" : "Open in Spotify"}
+                      onClick={() => {
+                        if (soloistStatus === "connected") playTrackUri(item.uri);
+                        else openExternalUrl(item.spotifyUrl);
+                      }}
+                    >
+                      <Play className="h-4 w-4 fill-current ml-0.5" />
+                    </Button>
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold leading-tight">{item.title}</p>
+                    <div className="mt-1 flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        {item.kind}
+                      </span>
+                      <div className="flex items-center gap-0.5">
+                        {item.kind === "track" && soloistStatus === "connected" && (
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="h-6 w-6 rounded-full"
+                            title="Add to queue"
+                            onClick={() => addToQueue(item.uri)}
+                          >
+                            <Plus className="h-3 w-3" />
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="h-6 w-6 rounded-full"
+                          title="Open in Spotify"
+                          onClick={() => openExternalUrl(item.spotifyUrl)}
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="h-6 w-6 rounded-full text-muted-foreground hover:text-destructive"
+                          title="Unpin"
+                          onClick={() => unpinCollection(item.uri)}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* Feature Launch Strip */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

@@ -8,6 +8,7 @@ export interface SoloistParsedTrack {
   album: string;
   coverUrl: string | null;
   durationMs: number;
+  queueSource?: string;
 }
 
 export interface SoloistPlaybackSnapshot {
@@ -19,6 +20,7 @@ export interface SoloistPlaybackSnapshot {
   repeat?: "off" | "context" | "track";
   track?: SoloistParsedTrack | null;
   queue?: SoloistParsedTrack[];
+  previousTracks?: SoloistParsedTrack[];
   deviceName?: string;
 }
 
@@ -242,6 +244,17 @@ export function parseSoloistItem(raw: any): SoloistParsedTrack | null {
   return { id, uri, title, artist, album, coverUrl, durationMs };
 }
 
+export function parseSoloistQueueEntry(entry: any): SoloistParsedTrack | null {
+  if (!entry || typeof entry !== "object") return null;
+  const rawItem = entry.item && typeof entry.item === "object" ? entry.item : entry;
+  const parsed = parseSoloistItem(rawItem);
+  if (!parsed) return null;
+  if (typeof entry.source === "string") {
+    parsed.queueSource = entry.source;
+  }
+  return parsed;
+}
+
 export class SoloistClient {
   private ws: WebSocket | null = null;
   private url: string;
@@ -266,7 +279,7 @@ export class SoloistClient {
       ws.onopen = () => {
         this.callbacks.onStatus("connected");
         // Request the initial Up Next queue from Soloist
-        this.sendCommand("get_queue", { limit: 20 });
+        this.sendCommand("get_queue", { limit: 25 });
       };
 
       ws.onmessage = (event) => {
@@ -358,24 +371,38 @@ export class SoloistClient {
     if (msg.item !== undefined) {
       snap.track = parseSoloistItem(msg.item);
       if (type === "track_changed") {
-        this.sendCommand("get_queue", { limit: 20 });
+        this.sendCommand("get_queue", { limit: 25 });
       }
     } else if (msg.track !== undefined) {
       snap.track = parseSoloistItem(msg.track);
     }
 
-    const rawQueue =
+    const rawUpcoming =
+      msg.upcoming ??
       msg.upcoming_tracks ??
+      msg.result?.upcoming ??
       msg.result?.upcoming_tracks ??
+      msg.data?.upcoming ??
       msg.data?.upcoming_tracks ??
       msg.queue ??
       msg.next_tracks;
-    if (type === "queue_changed" || Array.isArray(rawQueue)) {
-      if (Array.isArray(rawQueue)) {
-        snap.queue = rawQueue
-          .map((q: any) => parseSoloistItem(q))
+    if (type === "queue_changed" || Array.isArray(rawUpcoming)) {
+      if (Array.isArray(rawUpcoming)) {
+        snap.queue = rawUpcoming
+          .map((q: any) => parseSoloistQueueEntry(q))
           .filter((t: SoloistParsedTrack | null): t is SoloistParsedTrack => Boolean(t));
       }
+    }
+
+    const rawPrevious =
+      msg.previous ??
+      msg.previous_tracks ??
+      msg.result?.previous ??
+      msg.data?.previous;
+    if (Array.isArray(rawPrevious)) {
+      snap.previousTracks = rawPrevious
+        .map((q: any) => parseSoloistQueueEntry(q))
+        .filter((t: SoloistParsedTrack | null): t is SoloistParsedTrack => Boolean(t));
     }
 
     if (Object.keys(snap).length > 0) {
