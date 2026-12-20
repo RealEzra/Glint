@@ -1,0 +1,116 @@
+export interface LyricLine {
+  timeMs: number;
+  text: string;
+}
+
+export interface LyricsResult {
+  id: number;
+  trackName: string;
+  artistName: string;
+  instrumental: boolean;
+  syncedLines: LyricLine[];
+  plainLyrics: string | null;
+}
+
+interface LrcLibResponse {
+  id: number;
+  trackName: string;
+  artistName: string;
+  duration?: number;
+  instrumental: boolean;
+  plainLyrics: string | null;
+  syncedLyrics: string | null;
+}
+
+const LRC_LINE_REGEX = /^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$/;
+
+export function parseSyncedLrc(lrc: string): LyricLine[] {
+  const lines: LyricLine[] = [];
+  for (const rawLine of lrc.split(/\r?\n/)) {
+    const match = rawLine.trim().match(LRC_LINE_REGEX);
+    if (!match) continue;
+    const minutes = Number(match[1]);
+    const seconds = Number(match[2]);
+    const fracStr = match[3] ?? "0";
+    const ms =
+      fracStr.length === 1
+        ? Number(fracStr) * 100
+        : fracStr.length === 2
+        ? Number(fracStr) * 10
+        : Number(fracStr.slice(0, 3));
+    const timeMs = minutes * 60_000 + seconds * 1000 + ms;
+    const text = match[4].trim();
+    lines.push({ timeMs, text: text || "♪" });
+  }
+  return lines.sort((a, b) => a.timeMs - b.timeMs);
+}
+
+function toLyricsResult(data: LrcLibResponse): LyricsResult {
+  return {
+    id: data.id,
+    trackName: data.trackName,
+    artistName: data.artistName,
+    instrumental: Boolean(data.instrumental),
+    syncedLines: data.syncedLyrics ? parseSyncedLrc(data.syncedLyrics) : [],
+    plainLyrics: data.plainLyrics?.trim() || null,
+  };
+}
+
+export async function fetchLyrics(params: {
+  trackName: string;
+  artistName: string;
+  albumName?: string;
+  durationMs?: number;
+}): Promise<LyricsResult | null> {
+  const query = new URLSearchParams({
+    track_name: params.trackName,
+    artist_name: params.artistName,
+  });
+  if (params.albumName) query.set("album_name", params.albumName);
+  if (params.durationMs) query.set("duration", String(Math.round(params.durationMs / 1000)));
+
+  const res = await fetch(`https://lrclib.net/api/get?${query.toString()}`, {
+    headers: { "Lrclib-Client": "Glint Companion" },
+  });
+
+  if (res.ok) {
+    return toLyricsResult((await res.json()) as LrcLibResponse);
+  }
+
+  const searchParams = new URLSearchParams({
+    track_name: params.trackName,
+    artist_name: params.artistName,
+  });
+  const searchRes = await fetch(`https://lrclib.net/api/search?${searchParams.toString()}`, {
+    headers: { "Lrclib-Client": "Glint Companion" },
+  });
+
+  if (!searchRes.ok) return null;
+  const candidates = (await searchRes.json()) as LrcLibResponse[];
+  if (!Array.isArray(candidates) || candidates.length === 0) return null;
+
+  const normArtist = params.artistName.toLowerCase().trim();
+  const normTrack = params.trackName.toLowerCase().trim();
+  const targetDurationSec = params.durationMs ? params.durationMs / 1000 : null;
+
+  // Filter to candidates that actually match the artist (avoid wrong-song / wrong-language matches)
+  const matching = candidates.filter((c) => {
+    const cArtist = (c.artistName ?? "").toLowerCase();
+    const artistMatch =
+      !normArtist || cArtist.includes(normArtist) || normArtist.includes(cArtist);
+    if (!artistMatch) return false;
+    if (targetDurationSec && typeof c.duration === "number" && c.duration > 0) {
+      if (Math.abs(c.duration - targetDurationSec) > 12) return false;
+    }
+    return true;
+  });
+
+  if (matching.length === 0) return null;
+
+  const exactTitle = matching.filter(
+    (c) => (c.trackName ?? "").toLowerCase().trim() === normTrack
+  );
+  const pool = exactTitle.length > 0 ? exactTitle : matching;
+  const best = pool.find((c) => Boolean(c.syncedLyrics)) ?? pool[0];
+  return toLyricsResult(best);
+}

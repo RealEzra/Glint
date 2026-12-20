@@ -1,0 +1,31 @@
+{
+  "name": "glint-deskthing",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build:client": "vite build",
+    "build:server": "bun build server/index.ts --target=node --format=cjs --outfile=dist/server/index.js",
+    "build": "bun run build:client && bun run build:server && bun run package",
+    "package": "bun run scripts/package.ts"
+  },
+  "dependencies": {
+    "@deskthing/client": "latest",
+    "@deskthing/server": "latest",
+    "@deskthing/types": "latest",
+    "lucide-react": "^0.525.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "@types/ws": "^8.5.14",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "~5.8.3",
+    "vite": "^7.0.4"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Glint Companion",
+  "version": "0.1.0",
+  "identifier": "com.ezra.glint",
+  "build": {
+    "beforeDevCommand": "bun run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "bun run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Glint Companion",
+        "width": 1220,
+        "height": 800,
+        "minWidth": 360,
+        "minHeight": 140
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/icon.png"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "REPLACE_WITH_YOUR_TAURI_SIGNER_PUBLIC_KEY",
+      "endpoints": [
+        "https://github.com/YOUR_USERNAME/glint/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}

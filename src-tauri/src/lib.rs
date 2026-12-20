@@ -1,0 +1,239 @@
+mod media;
+mod server;
+
+use media::NativeMediaState;
+use server::{OverlayState, COMPANION_SERVER_PORT};
+use std::sync::{Arc, RwLock};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+#[cfg(desktop)]
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    LogicalSize, Size, WebviewWindow,
+};
+
+struct SharedOverlay(Arc<RwLock<OverlayState>>);
+
+#[tauri::command]
+fn get_companion_port() -> u16 {
+    COMPANION_SERVER_PORT
+}
+
+#[tauri::command]
+fn get_media_session() -> NativeMediaState {
+    let mut key = String::new();
+    let mut cover = None;
+    media::read_media_state(&mut key, &mut cover)
+}
+
+#[tauri::command]
+fn sync_overlay_media(state: State<'_, SharedOverlay>, media: NativeMediaState) {
+    if let Ok(mut guard) = state.0.write() {
+        guard.media = media;
+    }
+}
+
+#[tauri::command]
+fn sync_overlay_meta(
+    state: State<'_, SharedOverlay>,
+    current_lyric: String,
+    next_lyric: String,
+    accent_hex: String,
+    ui_style: String,
+) {
+    if let Ok(mut guard) = state.0.write() {
+        guard.current_lyric = current_lyric;
+        guard.next_lyric = next_lyric;
+        guard.accent_hex = accent_hex;
+        guard.ui_style = ui_style;
+    }
+}
+
+#[tauri::command]
+fn media_toggle_play() -> Result<(), String> {
+    media::toggle_play()
+}
+
+#[tauri::command]
+fn media_next() -> Result<(), String> {
+    media::next_track()
+}
+
+#[tauri::command]
+fn media_previous() -> Result<(), String> {
+    media::previous_track()
+}
+
+#[tauri::command]
+fn media_seek(position_ms: u64) -> Result<(), String> {
+    media::seek_ms(position_ms)
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+fn set_mini_mode(window: WebviewWindow, enabled: bool) -> Result<(), String> {
+    window.set_always_on_top(enabled).map_err(|e| e.to_string())?;
+    if enabled {
+        window
+            .set_size(Size::Logical(LogicalSize { width: 400.0, height: 168.0 }))
+            .map_err(|e| e.to_string())?;
+    } else {
+        window
+            .set_size(Size::Logical(LogicalSize { width: 1220.0, height: 800.0 }))
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[cfg(not(desktop))]
+#[tauri::command]
+fn set_mini_mode(_enabled: bool) -> Result<(), String> {
+    Ok(())
+}
+
+#[cfg(desktop)]
+fn start_media_watcher(app: AppHandle, shared: Arc<RwLock<OverlayState>>) {
+    std::thread::spawn(move || {
+        let mut last_key = String::new();
+        let mut last_cover: Option<String> = None;
+        let mut last_state: Option<NativeMediaState> = None;
+
+        loop {
+            let state = media::read_media_state(&mut last_key, &mut last_cover);
+            if let Ok(mut guard) = shared.write() {
+                guard.media = state.clone();
+            }
+            if last_state.as_ref() != Some(&state) {
+                let _ = app.emit("media-session-update", state.clone());
+                last_state = Some(state);
+            }
+            std::thread::sleep(Duration::from_millis(550));
+        }
+    });
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let shared_overlay = Arc::new(RwLock::new(OverlayState {
+        accent_hex: "#1db954".to_string(),
+        ui_style: "glass".to_string(),
+        ..Default::default()
+    }));
+
+    let builder = tauri::Builder::default()
+        .manage(SharedOverlay(Arc::clone(&shared_overlay)))
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            get_companion_port,
+            get_media_session,
+            sync_overlay_media,
+            sync_overlay_meta,
+            media_toggle_play,
+            media_next,
+            media_previous,
+            media_seek,
+            set_mini_mode
+        ]);
+
+    #[cfg(desktop)]
+    let builder = {
+        let server_state = Arc::clone(&shared_overlay);
+        let watcher_state = Arc::clone(&shared_overlay);
+        builder
+            .plugin(tauri_plugin_process::init())
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .plugin(
+                tauri_plugin_global_shortcut::Builder::new()
+                    .with_handler(|app, shortcut, event| {
+                        use tauri_plugin_global_shortcut::{Code, Modifiers, ShortcutState};
+                        if event.state() != ShortcutState::Pressed {
+                            return;
+                        }
+                        if shortcut.mods.contains(Modifiers::CONTROL | Modifiers::SHIFT) {
+                            match shortcut.key {
+                                Code::Space => {
+                                    let _ = media::toggle_play();
+                                    let _ = app.emit("glint-global-hotkey", "toggle_play");
+                                }
+                                Code::ArrowRight => {
+                                    let _ = media::next_track();
+                                    let _ = app.emit("glint-global-hotkey", "next");
+                                }
+                                Code::ArrowLeft => {
+                                    let _ = media::previous_track();
+                                    let _ = app.emit("glint-global-hotkey", "previous");
+                                }
+                                _ => {}
+                            }
+                        }
+                    })
+                    .build(),
+            )
+            .setup(move |app| {
+                server::start_companion_server(server_state);
+                start_media_watcher(app.handle().clone(), watcher_state);
+
+                {
+                    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+                    let _ = app.global_shortcut().register("Ctrl+Shift+Space");
+                    let _ = app.global_shortcut().register("Ctrl+Shift+Right");
+                    let _ = app.global_shortcut().register("Ctrl+Shift+Left");
+                }
+
+                let show_item = MenuItem::with_id(app, "show", "Show / Hide Glint", true, None::<&str>)?;
+                let play_item = MenuItem::with_id(app, "toggle_play", "Play / Pause", true, None::<&str>)?;
+                let next_item = MenuItem::with_id(app, "next", "Next Track", true, None::<&str>)?;
+                let quit_item = MenuItem::with_id(app, "quit", "Quit Glint", true, None::<&str>)?;
+                let menu = Menu::with_items(app, &[&show_item, &play_item, &next_item, &quit_item])?;
+
+                let mut tray_builder = TrayIconBuilder::new()
+                    .menu(&menu)
+                    .tooltip("Glint Companion")
+                    .on_menu_event(|app, event| match event.id.as_ref() {
+                        "show" => {
+                            if let Some(w) = app.get_webview_window("main") {
+                                if w.is_visible().unwrap_or(true) {
+                                    let _ = w.hide();
+                                } else {
+                                    let _ = w.show();
+                                    let _ = w.set_focus();
+                                }
+                            }
+                        }
+                        "toggle_play" => {
+                            let _ = media::toggle_play();
+                        }
+                        "next" => {
+                            let _ = media::next_track();
+                        }
+                        "quit" => app.exit(0),
+                        _ => {}
+                    })
+                    .on_tray_icon_event(|tray, event| {
+                        if let TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            button_state: MouseButtonState::Up,
+                            ..
+                        } = event
+                        {
+                            if let Some(w) = tray.app_handle().get_webview_window("main") {
+                                let _ = w.show();
+                                let _ = w.set_focus();
+                            }
+                        }
+                    });
+
+                if let Some(icon) = app.default_window_icon().cloned() {
+                    tray_builder = tray_builder.icon(icon);
+                }
+                let _ = tray_builder.build(app)?;
+                Ok(())
+            })
+    };
+
+    builder
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

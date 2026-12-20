@@ -1,0 +1,661 @@
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { check } from "@tauri-apps/plugin-updater";
+import { relaunch } from "@tauri-apps/plugin-process";
+import {
+  Check,
+  Copy,
+  Database,
+  Download,
+  Keyboard,
+  Loader2,
+  Moon,
+  Palette,
+  Radio,
+  RefreshCw,
+  RotateCcw,
+  Sparkles,
+  Sun,
+  Terminal,
+  Trash2,
+  Type,
+  Zap,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
+import { clearPersistedCache, getPersistedCacheCount } from "@/lib/cache/queryCachePersistence";
+import { isTauriRuntime } from "@/lib/runtime";
+import { cn } from "@/lib/utils";
+import {
+  ACCENT_PRESETS,
+  type AnimationPreset,
+  type CoverShape,
+  type GlassIntensity,
+  type IdleIndicator,
+  type LyricsSize,
+  type UiStyle,
+  type WidgetLayout,
+  useAppStore,
+} from "@/store/appStore";
+import { usePlayerStore } from "@/store/playerStore";
+
+export function SettingsView() {
+  const theme = useAppStore((s) => s.theme);
+  const setTheme = useAppStore((s) => s.setTheme);
+  const uiStyle = useAppStore((s) => s.uiStyle);
+  const setUiStyle = useAppStore((s) => s.setUiStyle);
+  const accent = useAppStore((s) => s.accent);
+  const setAccent = useAppStore((s) => s.setAccent);
+  const dynamicColors = useAppStore((s) => s.dynamicColors);
+  const setDynamicColors = useAppStore((s) => s.setDynamicColors);
+  const adaptiveControls = useAppStore((s) => s.adaptiveControls);
+  const setAdaptiveControls = useAppStore((s) => s.setAdaptiveControls);
+  const ambientMotion = useAppStore((s) => s.ambientMotion);
+  const setAmbientMotion = useAppStore((s) => s.setAmbientMotion);
+  const glassIntensity = useAppStore((s) => s.glassIntensity);
+  const setGlassIntensity = useAppStore((s) => s.setGlassIntensity);
+  const coverShape = useAppStore((s) => s.coverShape);
+  const setCoverShape = useAppStore((s) => s.setCoverShape);
+  const widgetLayout = useAppStore((s) => s.widgetLayout);
+  const setWidgetLayout = useAppStore((s) => s.setWidgetLayout);
+  const pillSingleLyric = useAppStore((s) => s.pillSingleLyric);
+  const setPillSingleLyric = useAppStore((s) => s.setPillSingleLyric);
+  const animateWidgetLyrics = useAppStore((s) => s.animateWidgetLyrics);
+  const setAnimateWidgetLyrics = useAppStore((s) => s.setAnimateWidgetLyrics);
+  const idleIndicator = useAppStore((s) => s.idleIndicator);
+  const setIdleIndicator = useAppStore((s) => s.setIdleIndicator);
+  const showDeskThingControls = useAppStore((s) => s.showDeskThingControls);
+  const setShowDeskThingControls = useAppStore((s) => s.setShowDeskThingControls);
+  const animationPreset = useAppStore((s) => s.animationPreset);
+  const setAnimationPreset = useAppStore((s) => s.setAnimationPreset);
+  const lyricsSize = useAppStore((s) => s.lyricsSize);
+  const setLyricsSize = useAppStore((s) => s.setLyricsSize);
+  const showKaraokeInterludes = useAppStore((s) => s.showKaraokeInterludes);
+  const setShowKaraokeInterludes = useAppStore((s) => s.setShowKaraokeInterludes);
+  const soloistEnabled = useAppStore((s) => s.soloistEnabled);
+  const setSoloistEnabled = useAppStore((s) => s.setSoloistEnabled);
+  const soloistWsUrl = useAppStore((s) => s.soloistWsUrl);
+  const setSoloistWsUrl = useAppStore((s) => s.setSoloistWsUrl);
+  const resetCustomizations = useAppStore((s) => s.resetCustomizations);
+
+  const sourceLabel = usePlayerStore((s) => s.sourceLabel);
+  const isNativeBridge = usePlayerStore((s) => s.isNativeBridge);
+  const serverPort = usePlayerStore((s) => s.serverPort);
+  const soloistStatus = usePlayerStore((s) => s.soloistStatus);
+  const soloistError = usePlayerStore((s) => s.soloistError);
+  const connectSoloist = usePlayerStore((s) => s.connectSoloist);
+
+  const queryClient = useQueryClient();
+  const [cachedCount, setCachedCount] = useState(0);
+  const [updateStatus, setUpdateStatus] = useState<string | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [wsInput, setWsInput] = useState(soloistWsUrl);
+  const [copiedCmd, setCopiedCmd] = useState(false);
+
+  const soloistLaunchCmd =
+    'soloist --device-name "Glint" --api-key "$SOLOIST_API_KEY" --ws 127.0.0.1:9090';
+
+  useEffect(() => {
+    setWsInput(soloistWsUrl);
+  }, [soloistWsUrl]);
+
+  const handleSaveSoloistUrl = () => {
+    const trimmed = wsInput.trim() || "ws://127.0.0.1:9090";
+    setSoloistWsUrl(trimmed);
+    if (soloistEnabled) {
+      connectSoloist(trimmed);
+    }
+  };
+
+  const handleCopySoloistCmd = async () => {
+    try {
+      await navigator.clipboard.writeText(soloistLaunchCmd);
+      setCopiedCmd(true);
+      window.setTimeout(() => setCopiedCmd(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  useEffect(() => {
+    getPersistedCacheCount().then(setCachedCount);
+  }, []);
+
+  const handleClearCache = async () => {
+    await clearPersistedCache();
+    queryClient.clear();
+    setCachedCount(0);
+  };
+
+  const handleCheckForUpdates = async () => {
+    if (!isTauriRuntime()) {
+      setUpdateStatus("Automatic updates run inside the native Tauri desktop app.");
+      return;
+    }
+    setCheckingUpdate(true);
+    setUpdateStatus("Checking for updates...");
+    try {
+      const update = await check();
+      if (!update) {
+        setUpdateStatus("You are running the latest version (v0.1.0).");
+      } else {
+        setUpdateStatus(`Downloading v${update.version}...`);
+        await update.downloadAndInstall();
+        setUpdateStatus(`Installed v${update.version}. Restarting...`);
+        await relaunch();
+      }
+    } catch (err) {
+      setUpdateStatus(err instanceof Error ? `Update check failed: ${err.message}` : "Update check failed.");
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const accentDisabled =
+    (uiStyle === "material" && dynamicColors) || (uiStyle === "glass" && adaptiveControls);
+  const reasonLabel =
+    uiStyle === "material" ? "Dynamic Album Colors are enabled" : "Adaptive Player Controls are enabled";
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6 p-4 sm:p-6">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Settings &amp; Customizations</h1>
+          <p className="text-sm text-muted-foreground">
+            Customize Studio Glass, Material You, karaoke lyrics, local server, and updates.
+          </p>
+        </div>
+        <Button variant="ghost" size="sm" onClick={resetCustomizations}>
+          <RotateCcw className="h-3.5 w-3.5" />
+          Reset
+        </Button>
+      </div>
+
+      {/* Companion Bridge & Local Server */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Radio className="h-4 w-4 text-primary" />
+              Companion Media Bridge &amp; Server
+            </CardTitle>
+            <Badge variant={isNativeBridge ? "default" : "secondary"}>
+              {isNativeBridge ? `Port ${serverPort} Active` : "Browser Preview"}
+            </Badge>
+          </div>
+          <CardDescription>
+            Reads Windows SMTC / Linux MPRIS and serves OBS (`/obs`) &amp; DeskThing (`/deskthing`) locally.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="text-xs text-muted-foreground">
+          Active media source: <strong className="text-foreground">{sourceLabel}</strong>
+        </CardContent>
+      </Card>
+
+      {/* Spotify Soloist (Official Local WebSocket) */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Zap className="h-4 w-4 text-primary" />
+              Spotify Soloist (Local WebSocket)
+            </CardTitle>
+            <Badge
+              variant={
+                soloistStatus === "connected"
+                  ? "default"
+                  : soloistStatus === "error"
+                    ? "destructive"
+                    : "secondary"
+              }
+              className="capitalize"
+            >
+              {soloistStatus}
+            </Badge>
+          </div>
+          <CardDescription>
+            Connects to Spotify&apos;s official headless Soloist client over local loopback with zero Web API rate limits, enabling live queue, volume, shuffle, repeat, and instant seek.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium">Auto-Connect to Soloist</p>
+              <p className="text-xs text-muted-foreground">
+                Falls back automatically to Windows SMTC / Linux MPRIS when Soloist is offline.
+              </p>
+            </div>
+            <Switch checked={soloistEnabled} onCheckedChange={setSoloistEnabled} />
+          </div>
+
+          <Separator />
+
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">WebSocket Endpoint</p>
+            <div className="flex items-center gap-2">
+              <Input
+                value={wsInput}
+                onChange={(e) => setWsInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleSaveSoloistUrl();
+                }}
+                placeholder="ws://127.0.0.1:9090"
+                className="font-mono text-xs"
+              />
+              <Button variant="outline" size="sm" onClick={handleSaveSoloistUrl} disabled={!soloistEnabled}>
+                <RefreshCw className="h-3.5 w-3.5" />
+                Reconnect
+              </Button>
+            </div>
+            {soloistError && (
+              <p className="text-xs text-amber-500">{soloistError}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5 rounded-xl border border-border/70 bg-muted/40 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                <Terminal className="h-3.5 w-3.5" />
+                Start Soloist locally
+              </span>
+              <Button variant="ghost" size="sm" className="h-6 px-2 text-[11px]" onClick={handleCopySoloistCmd}>
+                {copiedCmd ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+                {copiedCmd ? "Copied" : "Copy"}
+              </Button>
+            </div>
+            <pre className="overflow-x-auto text-[11px] font-mono text-foreground/90">{soloistLaunchCmd}</pre>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Theme & Accent */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Palette className="h-4 w-4 text-primary" />
+            Theme &amp; Accent Color
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {(
+              [
+                { id: "glass" as UiStyle, title: "Studio Glass", desc: "Deep frosted glassmorphism & live ambient glow" },
+                { id: "material" as UiStyle, title: "Material You (M3)", desc: "Album-tinted tonal containers & morphing FAB" },
+              ] as const
+            ).map((s) => {
+              const selected = uiStyle === s.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setUiStyle(s.id)}
+                  className={cn(
+                    "flex items-start justify-between gap-3 rounded-2xl border p-3.5 text-left cursor-pointer",
+                    selected ? "border-primary bg-primary/10 ring-1 ring-primary/40" : "border-border/70 hover:bg-accent/60"
+                  )}
+                >
+                  <div>
+                    <p className="text-sm font-semibold">{s.title}</p>
+                    <p className="text-xs text-muted-foreground">{s.desc}</p>
+                  </div>
+                  <span className={cn("mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border", selected ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40")}>
+                    {selected && <Check className="h-3 w-3" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <Separator />
+
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-muted-foreground">Accent Palette</p>
+              {accentDisabled && <Badge variant="secondary" className="text-[10px]">Auto (Album Art)</Badge>}
+            </div>
+            {accentDisabled && (
+              <p className="rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                Disabled because <strong>{reasonLabel}</strong>. Turn it off below to pick a fixed accent color.
+              </p>
+            )}
+            <div className={cn("grid grid-cols-3 sm:grid-cols-6 gap-2 transition-opacity", accentDisabled && "opacity-45")}>
+              {ACCENT_PRESETS.map((preset) => {
+                const selected = accent === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    disabled={accentDisabled}
+                    onClick={() => setAccent(preset.id)}
+                    className={cn(
+                      "flex flex-col items-center gap-1.5 rounded-xl border p-2.5",
+                      accentDisabled ? "cursor-not-allowed border-border/50" : selected ? "cursor-pointer border-primary bg-primary/10" : "cursor-pointer border-border/70 hover:bg-accent/60"
+                    )}
+                  >
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full shadow-sm" style={{ backgroundColor: preset.swatch }}>
+                      {selected && !accentDisabled && <Check className="h-3.5 w-3.5 text-white" />}
+                    </span>
+                    <span className="text-[11px] font-medium">{preset.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <Separator />
+
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              {theme === "dark" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+              <div>
+                <p className="text-sm font-medium">Dark Mode</p>
+                <p className="text-xs text-muted-foreground">Switch between dark and light themes.</p>
+              </div>
+            </div>
+            <Switch checked={theme === "dark"} onCheckedChange={(c) => setTheme(c ? "dark" : "light")} />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Visuals & Atmosphere */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Sparkles className="h-4 w-4 text-primary" />
+            Visuals &amp; Atmosphere
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium">Dynamic Album Colors</p>
+              <p className="text-xs text-muted-foreground">
+                {uiStyle === "material"
+                  ? "Tint Material surfaces, player controls, and backdrops from cover art."
+                  : "Tint the Home & Ambient backdrop from cover art."}
+              </p>
+            </div>
+            <Switch checked={dynamicColors} onCheckedChange={setDynamicColors} />
+          </div>
+
+          {uiStyle === "glass" && (
+            <>
+              <Separator />
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium">Adaptive Player Controls</p>
+                  <p className="text-xs text-muted-foreground">Match buttons and sliders to the album color.</p>
+                </div>
+                <Switch checked={adaptiveControls} onCheckedChange={setAdaptiveControls} />
+              </div>
+            </>
+          )}
+
+          <Separator />
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium">Ambient Background Motion</p>
+              <p className="text-xs text-muted-foreground">Animate swirling gradients and lyric pulses.</p>
+            </div>
+            <Switch checked={ambientMotion} onCheckedChange={setAmbientMotion} />
+          </div>
+
+          {uiStyle === "glass" && (
+            <>
+              <Separator />
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium">Glass Panel Intensity</p>
+                  <p className="text-xs text-muted-foreground">Blur depth on frosted glass panels.</p>
+                </div>
+                <div className="inline-flex rounded-lg bg-muted p-1">
+                  {(["subtle", "rich"] as GlassIntensity[]).map((v) => (
+                    <button key={v} type="button" onClick={() => setGlassIntensity(v)} className={cn("rounded-md px-3 py-1 text-xs font-medium capitalize cursor-pointer", glassIntensity === v ? "bg-background text-foreground shadow-xs" : "text-muted-foreground")}>
+                      {v === "rich" ? "Rich Frosted" : "Subtle"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          <Separator />
+
+          <div className="space-y-2.5">
+            <div>
+              <p className="text-sm font-medium">Album Cover Shape</p>
+              <p className="text-xs text-muted-foreground">Applied across Player Bar, Ambient, DeskThing, and Widgets.</p>
+            </div>
+            <div className="grid grid-cols-5 gap-2">
+              {(
+                [
+                  { id: "rounded", label: "Rounded" },
+                  { id: "square", label: "Square" },
+                  { id: "squircle", label: "Squircle" },
+                  { id: "circle", label: "Circle" },
+                  { id: "vinyl", label: "Vinyl" },
+                ] as { id: CoverShape; label: string }[]
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setCoverShape(item.id)}
+                  className={cn(
+                    "rounded-xl border px-2 py-2 text-xs font-medium cursor-pointer transition-colors",
+                    coverShape === item.id
+                      ? "border-primary bg-primary/12 text-foreground"
+                      : "border-border/70 text-muted-foreground hover:bg-accent/60"
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <Separator />
+
+          <div className="space-y-2.5">
+            <div>
+              <p className="text-sm font-medium">Player Widget Style</p>
+              <p className="text-xs text-muted-foreground">Choose the layout for DeskThing &amp; compact widget views.</p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {(
+                [
+                  { id: "split-karaoke", label: "Split Karaoke" },
+                  { id: "pill-player", label: "Pill Player" },
+                  { id: "big-art", label: "Big Art" },
+                  { id: "vinyl-card", label: "Vinyl Card" },
+                ] as { id: WidgetLayout; label: string }[]
+              ).map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  onClick={() => setWidgetLayout(w.id)}
+                  className={cn(
+                    "rounded-xl border px-2.5 py-2 text-xs font-medium cursor-pointer transition-colors",
+                    widgetLayout === w.id
+                      ? "border-primary bg-primary/12 text-foreground"
+                      : "border-border/70 text-muted-foreground hover:bg-accent/60"
+                  )}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <Separator />
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium">Single Lyric Line in Pill Player</p>
+              <p className="text-xs text-muted-foreground">Show a live lyric strip inside Pill Player, Big Art, and Vinyl Card.</p>
+            </div>
+            <Switch checked={pillSingleLyric} onCheckedChange={setPillSingleLyric} />
+          </div>
+
+          <Separator />
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium">Animate Lyrics in Widget Views</p>
+              <p className="text-xs text-muted-foreground">Word-by-word karaoke sweep inside Pill Player, Big Art, Vinyl Card, and OBS widgets.</p>
+            </div>
+            <Switch checked={animateWidgetLyrics} onCheckedChange={setAnimateWidgetLyrics} />
+          </div>
+
+          <Separator />
+
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium">No-Lyrics Preview Indicator</p>
+              <p className="text-xs text-muted-foreground">Show either pulsing ellipsis (•••) or EQ bars when no lyrics are active.</p>
+            </div>
+            <div className="inline-flex rounded-lg bg-muted p-1">
+              {(
+                [
+                  { id: "ellipsis", label: "Ellipsis (•••)" },
+                  { id: "eq", label: "Equalizer" },
+                ] as { id: IdleIndicator; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setIdleIndicator(opt.id)}
+                  className={cn(
+                    "rounded-md px-3 py-1 text-xs font-medium cursor-pointer",
+                    idleIndicator === opt.id ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <Separator />
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium">Show On-Screen DeskThing Controls</p>
+              <p className="text-xs text-muted-foreground">Off by default so DeskThing&apos;s built-in play/pause/volume controls stay uncluttered.</p>
+            </div>
+            <Switch checked={showDeskThingControls} onCheckedChange={setShowDeskThingControls} />
+          </div>
+
+          <Separator />
+
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium">Animation Feel</p>
+              <p className="text-xs text-muted-foreground">Springy Expressive, Smooth, or Minimal motion.</p>
+            </div>
+            <div className="inline-flex rounded-lg bg-muted p-1">
+              {(["expressive", "smooth", "minimal"] as AnimationPreset[]).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setAnimationPreset(p)}
+                  className={cn(
+                    "rounded-md px-3 py-1 text-xs font-medium capitalize cursor-pointer",
+                    animationPreset === p ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
+                  )}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Lyrics */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Type className="h-4 w-4 text-primary" />
+            Karaoke Lyrics
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium">Lyrics Size</p>
+            </div>
+            <div className="inline-flex rounded-lg bg-muted p-1">
+              {(["sm", "md", "lg"] as LyricsSize[]).map((s) => (
+                <button key={s} type="button" onClick={() => setLyricsSize(s)} className={cn("rounded-md px-3 py-1 text-xs font-medium uppercase cursor-pointer", lyricsSize === s ? "bg-background text-foreground shadow-xs" : "text-muted-foreground")}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+          <Separator />
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium">Instrumental Ellipsis Interludes (•••)</p>
+              <p className="text-xs text-muted-foreground">Show 3-dot indicator during intros &amp; breaks.</p>
+            </div>
+            <Switch checked={showKaraokeInterludes} onCheckedChange={setShowKaraokeInterludes} />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Cache & Updates */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Database className="h-4 w-4 text-primary" />
+              Local Cache &amp; Updates
+            </CardTitle>
+            <Badge variant="secondary">{cachedCount} cached · v0.1.0</Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium">Clear Cached Lyrics</p>
+              <p className="text-xs text-muted-foreground">Keeps notes, bookmarks, and stats intact.</p>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleClearCache}>
+              <Trash2 className="h-3.5 w-3.5" />
+              Clear
+            </Button>
+          </div>
+          <Separator />
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium">Automatic Updates</p>
+              <p className="text-xs text-muted-foreground">{updateStatus ?? "Check GitHub Releases for newer builds."}</p>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleCheckForUpdates} disabled={checkingUpdate}>
+              {checkingUpdate ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+              Check
+            </Button>
+          </div>
+          <Separator />
+          <div className="space-y-2">
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <Keyboard className="h-3.5 w-3.5" />
+              Global Desktop Hotkeys
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+              <div className="flex justify-between rounded-lg border bg-muted/30 px-2.5 py-1.5"><span>Play / Pause</span><kbd className="font-mono">Ctrl+Shift+Space</kbd></div>
+              <div className="flex justify-between rounded-lg border bg-muted/30 px-2.5 py-1.5"><span>Next</span><kbd className="font-mono">Ctrl+Shift+→</kbd></div>
+              <div className="flex justify-between rounded-lg border bg-muted/30 px-2.5 py-1.5"><span>Prev</span><kbd className="font-mono">Ctrl+Shift+←</kbd></div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

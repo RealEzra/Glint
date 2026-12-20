@@ -1,0 +1,127 @@
+import { useEffect, useState } from "react";
+import { Bookmark, Play, Plus, StickyNote, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { formatDuration } from "@/lib/utils";
+import { useExtrasStore } from "@/store/extrasStore";
+import { type CompanionTrack, usePlayerStore } from "@/store/playerStore";
+
+interface TrackNotesDialogProps {
+  track: CompanionTrack | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function TrackNotesDialog({ track, open, onOpenChange }: TrackNotesDialogProps) {
+  const progressMs = usePlayerStore((s) => s.progressMs);
+  const seek = usePlayerStore((s) => s.seek);
+  const trackNotes = useExtrasStore((s) => s.trackNotes);
+  const saveTrackNote = useExtrasStore((s) => s.saveTrackNote);
+  const addBookmark = useExtrasStore((s) => s.addBookmark);
+  const removeBookmark = useExtrasStore((s) => s.removeBookmark);
+
+  const entry = track ? trackNotes[track.id] : undefined;
+  const [noteText, setNoteText] = useState(entry?.note ?? "");
+  const [bookmarkLabel, setBookmarkLabel] = useState("");
+
+  useEffect(() => {
+    setNoteText(entry?.note ?? "");
+  }, [track?.id, entry?.note, open]);
+
+  if (!track) return null;
+  const bookmarks = entry?.bookmarks ?? [];
+
+  const handleAddBookmark = (e: React.FormEvent) => {
+    e.preventDefault();
+    addBookmark(track.id, progressMs, bookmarkLabel || `Moment at ${formatDuration(progressMs)}`);
+    setBookmarkLabel("");
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 truncate">
+            <StickyNote className="h-4 w-4 text-primary shrink-0" />
+            <span className="truncate">{track.title}</span>
+          </DialogTitle>
+          <DialogDescription>Local song notes &amp; timestamp bookmarks.</DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Timestamp Bookmarks
+            </p>
+            <form onSubmit={handleAddBookmark} className="flex items-center gap-2">
+              <Input
+                value={bookmarkLabel}
+                onChange={(e) => setBookmarkLabel(e.target.value)}
+                placeholder={`Note for ${formatDuration(progressMs)}...`}
+                className="flex-1 text-xs"
+              />
+              <Button type="submit" size="sm">
+                <Plus className="h-3.5 w-3.5" />
+                {formatDuration(progressMs)}
+              </Button>
+            </form>
+
+            {bookmarks.length > 0 ? (
+              <ScrollArea className="max-h-36">
+                <div className="space-y-1 pr-2">
+                  {bookmarks.map((bm) => (
+                    <div key={bm.id} className="flex items-center justify-between gap-2 rounded-lg border bg-muted/30 px-2.5 py-1.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => seek(bm.timeMs)}
+                        className="flex min-w-0 flex-1 items-center gap-2 text-left hover:text-primary cursor-pointer"
+                      >
+                        <Play className="h-3 w-3 shrink-0 fill-current text-primary" />
+                        <span className="font-mono text-[11px] text-primary">{formatDuration(bm.timeMs)}</span>
+                        <span className="truncate">{bm.label}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeBookmark(track.id, bm.id)}
+                        className="text-muted-foreground hover:text-destructive cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            ) : (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground py-1">
+                <Bookmark className="h-3.5 w-3.5 opacity-60" />
+                No bookmarks yet.
+              </p>
+            )}
+          </div>
+
+          <Separator />
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Personal Notes</p>
+            <textarea
+              value={noteText}
+              onChange={(e) => setNoteText(e.target.value)}
+              onBlur={() => saveTrackNote(track.id, noteText)}
+              rows={4}
+              placeholder="Write down thoughts, chords, or memories..."
+              className="w-full resize-none rounded-lg border border-input bg-transparent p-2.5 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            <div className="flex justify-end">
+              <Button size="sm" onClick={() => { saveTrackNote(track.id, noteText); onOpenChange(false); }}>
+                Save Note
+              </Button>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
