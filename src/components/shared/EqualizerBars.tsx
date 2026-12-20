@@ -28,12 +28,11 @@ export function EqualizerBars({ playing, bars = 4, className }: EqualizerBarsPro
       for (let i = 0; i < bars; i++) {
         const el = barRefs.current[i];
         if (!el) continue;
-        // Map bar index evenly across the lower-to-upper audible bands
         const bandIdx = Math.min(
           totalBands - 1,
           Math.floor((i / Math.max(1, bars)) * (totalBands - 2))
         );
-        const level = Math.max(0.12, frame.bands[bandIdx] ?? 0);
+        const level = Math.max(0.08, frame.bands[bandIdx] ?? 0);
         el.style.transform = `scaleY(${level.toFixed(3)})`;
       }
     });
@@ -57,7 +56,7 @@ export function EqualizerBars({ playing, bars = 4, className }: EqualizerBarsPro
           className={cn(
             "w-[2.5px] rounded-full bg-primary origin-bottom transition-opacity",
             visualizerActive
-              ? "h-full transition-transform duration-75 ease-out will-change-transform"
+              ? "h-full transition-transform duration-50 ease-out will-change-transform"
               : active
               ? "eq-bar-active"
               : "h-[3px] opacity-40"

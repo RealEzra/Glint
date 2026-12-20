@@ -1,15 +1,19 @@
 import { useEffect, useRef } from "react";
-import { Check, Moon, Palette, Sun, X } from "lucide-react";
+import { AudioWaveform, Check, Moon, Palette, Sun, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import { cn } from "@/lib/utils";
 import {
   ACCENT_PRESETS,
+  EQ_PRESETS,
+  UI_STYLE_OPTIONS,
   type AnimationPreset,
+  type BackgroundEffect,
   type CoverShape,
+  type EqPreset,
+  type EqStyle,
   type IdleIndicator,
-  type UiStyle,
-  type WidgetLayout,
   useAppStore,
 } from "@/store/appStore";
 
@@ -38,6 +42,20 @@ export function PlayerThemePanel({
   const setCoverShape = useAppStore((s) => s.setCoverShape);
   const widgetLayout = useAppStore((s) => s.widgetLayout);
   const setWidgetLayout = useAppStore((s) => s.setWidgetLayout);
+  const backgroundEffect = useAppStore((s) => s.backgroundEffect);
+  const setBackgroundEffect = useAppStore((s) => s.setBackgroundEffect);
+  const customTheme = useAppStore((s) => s.customTheme);
+  const setCustomTheme = useAppStore((s) => s.setCustomTheme);
+  const eqStyle = useAppStore((s) => s.eqStyle);
+  const setEqStyle = useAppStore((s) => s.setEqStyle);
+  const eqPreset = useAppStore((s) => s.eqPreset);
+  const setEqPreset = useAppStore((s) => s.setEqPreset);
+  const eqBarCount = useAppStore((s) => s.eqBarCount);
+  const setEqBarCount = useAppStore((s) => s.setEqBarCount);
+  const eqMirrored = useAppStore((s) => s.eqMirrored);
+  const setEqMirrored = useAppStore((s) => s.setEqMirrored);
+  const eqPeakCaps = useAppStore((s) => s.eqPeakCaps);
+  const setEqPeakCaps = useAppStore((s) => s.setEqPeakCaps);
   const animationPreset = useAppStore((s) => s.animationPreset);
   const setAnimationPreset = useAppStore((s) => s.setAnimationPreset);
   const pillSingleLyric = useAppStore((s) => s.pillSingleLyric);
@@ -46,6 +64,10 @@ export function PlayerThemePanel({
   const setAnimateWidgetLyrics = useAppStore((s) => s.setAnimateWidgetLyrics);
   const idleIndicator = useAppStore((s) => s.idleIndicator);
   const setIdleIndicator = useAppStore((s) => s.setIdleIndicator);
+
+  const visualizerActive = useAudioVisualizerStore((s) => s.active);
+  const startVisualizer = useAudioVisualizerStore((s) => s.start);
+  const stopVisualizer = useAudioVisualizerStore((s) => s.stop);
 
   const panelRef = useRef<HTMLDivElement | null>(null);
 
@@ -70,7 +92,9 @@ export function PlayerThemePanel({
   }, [open, onClose]);
 
   const accentDisabled =
-    (uiStyle === "material" && dynamicColors) || (uiStyle === "glass" && adaptiveControls);
+    customTheme.enabled ||
+    (uiStyle === "material" && dynamicColors) ||
+    (uiStyle !== "material" && adaptiveControls);
 
   return (
     <div
@@ -79,7 +103,7 @@ export function PlayerThemePanel({
       data-placement={placement}
       aria-hidden={!open}
       className={cn(
-        "theme-morph-panel glass-panel absolute right-4 z-40 w-[370px] max-w-[calc(100vw-2rem)] p-4 shadow-2xl",
+        "theme-morph-panel glass-panel absolute right-4 z-40 w-[390px] max-w-[calc(100vw-2rem)] max-h-[82vh] overflow-y-auto p-4 shadow-2xl",
         placement === "top-right"
           ? "top-[calc(100%+10px)] origin-top-right"
           : "bottom-[calc(100%+12px)] origin-bottom-right",
@@ -114,31 +138,32 @@ export function PlayerThemePanel({
           </div>
         </div>
 
-        {/* UI Style */}
-        <div className="grid grid-cols-2 gap-1.5">
-          {(
-            [
-              { id: "glass", label: "Studio Glass" },
-              { id: "material", label: "Material You (M3)" },
-            ] as { id: UiStyle; label: string }[]
-          ).map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setUiStyle(s.id)}
-              className={cn(
-                "rounded-xl border px-3 py-2 font-semibold cursor-pointer transition-colors",
-                uiStyle === s.id
-                  ? "border-primary bg-primary/15 text-foreground"
-                  : "border-border/70 text-muted-foreground hover:bg-accent/50"
-              )}
-            >
-              {s.label}
-            </button>
-          ))}
+        {/* UI Style (9 Design Languages) */}
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Design Theme
+          </p>
+          <div className="grid grid-cols-3 gap-1">
+            {UI_STYLE_OPTIONS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                title={s.desc}
+                onClick={() => setUiStyle(s.id)}
+                className={cn(
+                  "rounded-lg border px-2 py-1.5 text-[11px] font-semibold cursor-pointer transition-colors truncate",
+                  uiStyle === s.id
+                    ? "border-primary bg-primary/15 text-foreground"
+                    : "border-border/70 text-muted-foreground hover:bg-accent/50"
+                )}
+              >
+                {s.shortLabel}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Dynamic Album Colors + Swatches */}
+        {/* Dynamic Album Colors + Swatches + Quick Custom Accent */}
         <div className="space-y-2 rounded-xl border border-border/60 bg-background/30 p-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium">
@@ -150,6 +175,24 @@ export function PlayerThemePanel({
                 uiStyle === "material" ? setDynamicColors(v) : setAdaptiveControls(v)
               }
             />
+          </div>
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <span className="font-medium">Custom Theme Override</span>
+            <div className="flex items-center gap-2">
+              {customTheme.enabled && (
+                <input
+                  type="color"
+                  aria-label="Custom accent color"
+                  value={customTheme.accentHex}
+                  onChange={(e) => setCustomTheme({ accentHex: e.target.value })}
+                  className="h-5 w-6 cursor-pointer rounded border border-border bg-transparent p-0"
+                />
+              )}
+              <Switch
+                checked={customTheme.enabled}
+                onCheckedChange={(v) => setCustomTheme({ enabled: v })}
+              />
+            </div>
           </div>
           <div className={cn("flex items-center justify-between gap-1.5 pt-1", accentDisabled && "opacity-40")}>
             {ACCENT_PRESETS.map((preset) => {
@@ -211,7 +254,7 @@ export function PlayerThemePanel({
                 { id: "pill-player", label: "Pill Player" },
                 { id: "big-art", label: "Big Art" },
                 { id: "vinyl-card", label: "Vinyl Card" },
-              ] as { id: WidgetLayout; label: string }[]
+              ] as const
             ).map((w) => (
               <button
                 key={w.id}
@@ -227,6 +270,157 @@ export function PlayerThemePanel({
                 {w.label}
               </button>
             ))}
+          </div>
+        </div>
+
+        {/* Background Effect & Live Audio */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Background Visualizer
+            </p>
+            <button
+              type="button"
+              onClick={() => (visualizerActive ? stopVisualizer() : void startVisualizer())}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold cursor-pointer transition-colors",
+                visualizerActive
+                  ? "border-primary bg-primary/15 text-primary"
+                  : "border-border/70 text-muted-foreground hover:bg-accent/50"
+              )}
+            >
+              <AudioWaveform className="h-3 w-3" />
+              {visualizerActive ? "Live Audio On" : "Enable Audio"}
+            </button>
+          </div>
+          <div className="grid grid-cols-5 gap-1">
+            {(
+              [
+                { id: "aurora", label: "Aurora" },
+                { id: "spectrum", label: "Spectrum" },
+                { id: "wave", label: "Wave" },
+                { id: "rings", label: "Rings" },
+                { id: "embers", label: "Embers" },
+              ] as { id: BackgroundEffect; label: string }[]
+            ).map((fx) => (
+              <button
+                key={fx.id}
+                type="button"
+                onClick={() => setBackgroundEffect(fx.id)}
+                className={cn(
+                  "rounded-lg border py-1.5 text-[11px] font-medium cursor-pointer transition-colors",
+                  backgroundEffect === fx.id
+                    ? "border-primary bg-primary/15 text-foreground"
+                    : "border-border/70 text-muted-foreground hover:bg-accent/50"
+                )}
+              >
+                {fx.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Background Spectrum EQ Options */}
+        <div className="space-y-1.5 rounded-xl border border-border/60 bg-background/25 p-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Spectrum EQ Options
+            </p>
+            {eqPreset === "custom" && (
+              <span className="text-[10px] font-semibold text-primary">Custom Curve</span>
+            )}
+          </div>
+          <div className="grid grid-cols-5 gap-1">
+            {(
+              [
+                { id: "bars", label: "Bars" },
+                { id: "segmented", label: "LED" },
+                { id: "mirror", label: "Mirror" },
+                { id: "dots", label: "Dots" },
+                { id: "wave", label: "Curve" },
+              ] as { id: EqStyle; label: string }[]
+            ).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => {
+                  setBackgroundEffect("spectrum");
+                  setEqStyle(s.id);
+                }}
+                className={cn(
+                  "rounded-lg border py-1 text-[11px] font-medium cursor-pointer transition-colors",
+                  eqStyle === s.id
+                    ? "border-primary bg-primary/15 text-foreground"
+                    : "border-border/70 text-muted-foreground hover:bg-accent/50"
+                )}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-5 gap-1">
+            {(Object.keys(EQ_PRESETS) as Exclude<EqPreset, "custom">[]).map((id) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setBackgroundEffect("spectrum");
+                  setEqPreset(id);
+                }}
+                className={cn(
+                  "rounded-lg border py-1 text-[10px] font-medium cursor-pointer transition-colors truncate px-1",
+                  eqPreset === id
+                    ? "border-primary bg-primary/15 text-foreground"
+                    : "border-border/70 text-muted-foreground hover:bg-accent/50"
+                )}
+              >
+                {EQ_PRESETS[id].label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                setBackgroundEffect("spectrum");
+                setEqMirrored(!eqMirrored);
+              }}
+              className={cn(
+                "rounded-full border px-2 py-0.5 text-[10px] font-medium cursor-pointer",
+                eqMirrored
+                  ? "border-primary bg-primary/15 text-primary"
+                  : "border-border/70 text-muted-foreground"
+              )}
+            >
+              Mirrored: {eqMirrored ? "On" : "Off"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setBackgroundEffect("spectrum");
+                setEqPeakCaps(!eqPeakCaps);
+              }}
+              className={cn(
+                "rounded-full border px-2 py-0.5 text-[10px] font-medium cursor-pointer",
+                eqPeakCaps
+                  ? "border-primary bg-primary/15 text-primary"
+                  : "border-border/70 text-muted-foreground"
+              )}
+            >
+              Peak Caps: {eqPeakCaps ? "On" : "Off"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setBackgroundEffect("spectrum");
+                const sizes = [16, 24, 32, 48, 64];
+                const next = sizes[(sizes.indexOf(eqBarCount) + 1) % sizes.length];
+                setEqBarCount(next);
+              }}
+              className="rounded-full border border-border/70 px-2 py-0.5 text-[10px] font-medium text-foreground cursor-pointer"
+            >
+              Bars: {eqBarCount}
+            </button>
           </div>
         </div>
 

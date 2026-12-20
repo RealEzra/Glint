@@ -1,20 +1,16 @@
 {
   "id": "glint",
   "label": "Glint Karaoke",
-  "version": "1.0.0",
-  "description": "Standalone Spotify Soloist + LRCLIB karaoke player designed for Spotify Car Thing (800x480) with zero Web API rate limits.",
+  "version": "1.1.0",
+  "description": "Spotify Soloist + Glint Companion karaoke player for Car Thing (800x480) with live LRCLIB lyrics, 9 themes, and zero Web API rate limits.",
   "author": "Glint",
   "platforms": ["windows", "linux", "mac"],
   "requiredVersions": {
-    "server": ">=0.10.0",
-    "client": ">=0.10.0"
+    "server": ">=0.11.0",
+    "client": ">=0.11.0"
   },
-  "tags": ["music", "lyrics", "spotify", "soloist"],
+  "tags": ["audiosource"],
   "requires": [],
-  "isAudioSource": true,
-  "isScreenSaver": false,
-  "isWebApp": true,
-  "isLocalApp": true,
   "homepage": "",
   "repository": ""
 }

@@ -1,26 +1,172 @@
+import type { CSSProperties } from "react";
 import { EqualizerBars } from "@/components/shared/EqualizerBars";
 import { SingleLineKaraoke } from "@/components/shared/SingleLineKaraoke";
 import { getCoverShapeClass } from "@/lib/coverShape";
-import { cn } from "@/lib/utils";
-import { type ObsAlign, type ObsLayout, useAppStore } from "@/store/appStore";
+import { cn, formatDuration } from "@/lib/utils";
+import {
+  type ObsAlign,
+  type ObsAnimation,
+  type ObsFont,
+  type ObsLayout,
+  type ObsTheme,
+  useAppStore,
+} from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
-interface ObsWidgetRendererProps {
+export interface ObsWidgetRendererProps {
   layout: ObsLayout;
+  theme?: ObsTheme;
+  font?: ObsFont;
+  animation?: ObsAnimation;
   autoHide: boolean;
   showLyrics: boolean;
   showEq: boolean;
   showProgress: boolean;
+  showAlbum?: boolean;
+  showTimestamps?: boolean;
+  showCover?: boolean;
+  flip?: boolean;
+  glow?: boolean;
+  scale?: number;
+  opacity?: number;
+  radius?: number;
+  accentOverride?: string;
   align: ObsAlign;
   forceVisible?: boolean;
 }
 
+const FONT_STACKS: Record<ObsFont, string> = {
+  system: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+  serif: 'Georgia, "Times New Roman", Cambria, serif',
+  display: '"Trebuchet MS", "Segoe UI", system-ui, sans-serif',
+};
+
+function getThemeSurfaceStyle(
+  theme: ObsTheme,
+  opacity: number,
+  radius: number,
+  accent: string,
+  glow: boolean
+): { style: CSSProperties; isLight: boolean } {
+  const a = Math.max(0, Math.min(1, opacity));
+  const glowShadow = glow ? `, 0 0 28px ${accent}38` : "";
+
+  switch (theme) {
+    case "light":
+      return {
+        isLight: true,
+        style: {
+          background: `linear-gradient(135deg, rgba(255,255,255,${(a * 0.94).toFixed(2)}), rgba(242,244,248,${(a * 0.86).toFixed(2)}))`,
+          border: "1px solid rgba(15,23,42,0.14)",
+          borderRadius: `${radius}px`,
+          color: "#111318",
+          boxShadow: `0 14px 36px rgba(15,23,42,0.18)${glowShadow}`,
+        },
+      };
+    case "material":
+      return {
+        isLight: false,
+        style: {
+          background: `rgba(24, 28, 26, ${a.toFixed(2)})`,
+          border: `1px solid ${accent}44`,
+          borderRadius: `${Math.max(radius, 22)}px`,
+          color: "#f4f7f5",
+          boxShadow: `0 12px 32px rgba(0,0,0,0.42), inset 0 0 0 999px ${accent}16${glowShadow}`,
+        },
+      };
+    case "liquid":
+      return {
+        isLight: false,
+        style: {
+          background: `linear-gradient(145deg, rgba(255,255,255,${(a * 0.28).toFixed(2)}), rgba(255,255,255,${(a * 0.1).toFixed(2)}))`,
+          backdropFilter: "blur(22px) saturate(180%)",
+          WebkitBackdropFilter: "blur(22px) saturate(180%)",
+          border: "1px solid rgba(255,255,255,0.38)",
+          borderRadius: `${Math.max(radius, 24)}px`,
+          color: "#ffffff",
+          boxShadow: `0 16px 40px rgba(0,0,0,0.36), inset 0 1.5px 1px rgba(255,255,255,0.55)${glowShadow}`,
+        },
+      };
+    case "hardware":
+      return {
+        isLight: false,
+        style: {
+          background: `rgba(26, 28, 32, ${Math.min(1, a + 0.08).toFixed(2)})`,
+          border: "1px solid rgba(255,255,255,0.16)",
+          borderRadius: `${Math.min(radius, 10)}px`,
+          color: "#efeee9",
+          boxShadow: `0 3px 0 rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.09)${glowShadow}`,
+        },
+      };
+    case "brutalist":
+      return {
+        isLight: false,
+        style: {
+          background: `rgba(20, 20, 24, ${Math.min(1, a + 0.12).toFixed(2)})`,
+          border: "2.5px solid #f4f1e6",
+          borderRadius: `${Math.min(radius, 10)}px`,
+          color: "#f7f5ee",
+          boxShadow: `5px 5px 0 ${accent}`,
+        },
+      };
+    case "hifi":
+      return {
+        isLight: false,
+        style: {
+          background: `repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 3px), linear-gradient(180deg, rgba(22,26,32,${Math.min(1, a + 0.08).toFixed(2)}), rgba(10,12,16,${Math.min(1, a + 0.12).toFixed(2)}))`,
+          border: `1px solid ${accent}66`,
+          borderRadius: `${Math.min(radius, 8)}px`,
+          color: "#e6f5ee",
+          boxShadow: `0 12px 30px rgba(0,0,0,0.65), 0 0 22px ${accent}33`,
+        },
+      };
+    case "swiss":
+      return {
+        isLight: false,
+        style: {
+          background: `rgba(8, 8, 10, ${Math.min(1, a + 0.08).toFixed(2)})`,
+          border: "1px solid rgba(255,255,255,0.22)",
+          borderRadius: `${Math.min(radius, 4)}px`,
+          color: "#fafafa",
+          boxShadow: glow ? `0 0 24px ${accent}30` : "none",
+        },
+      };
+    case "glass":
+    default:
+      return {
+        isLight: false,
+        style: {
+          background: `linear-gradient(135deg, rgba(22,22,30,${a.toFixed(2)}), rgba(12,12,18,${(a * 0.82).toFixed(2)}))`,
+          backdropFilter: "blur(20px) saturate(160%)",
+          WebkitBackdropFilter: "blur(20px) saturate(160%)",
+          border: "1px solid rgba(255,255,255,0.16)",
+          borderRadius: `${radius}px`,
+          color: "#ffffff",
+          boxShadow: `0 14px 36px rgba(0,0,0,0.45)${glowShadow}`,
+        },
+      };
+  }
+}
+
 export function ObsWidgetRenderer({
   layout,
+  theme = "glass",
+  font = "system",
+  animation = "slide-up",
   autoHide,
   showLyrics,
   showEq,
   showProgress,
+  showAlbum = false,
+  showTimestamps = false,
+  showCover = true,
+  flip = false,
+  glow = true,
+  scale = 1,
+  opacity = 0.84,
+  radius = 20,
+  accentOverride = "",
   align,
   forceVisible = false,
 }: ObsWidgetRendererProps) {
@@ -31,29 +177,131 @@ export function ObsWidgetRenderer({
   const nextLyric = usePlayerStore((s) => s.nextLyric);
   const coverShape = useAppStore((s) => s.coverShape);
   const animateWidgetLyrics = useAppStore((s) => s.animateWidgetLyrics);
+  const activeAccentHex = useAppStore((s) => s.activeAccentHex);
 
   const visible = forceVisible || Boolean(track && (!autoHide || isPlaying));
   const title = track?.title ?? "Blinding Lights";
   const artist = track?.artist ?? "The Weeknd";
+  const album = track?.album || "After Hours";
   const coverUrl = track?.coverUrl ?? null;
-  const pct = track?.durationMs ? Math.min(100, (progressMs / track.durationMs) * 100) : 42;
+  const durationMs = track?.durationMs || 200_000;
+  const pct = durationMs > 0 ? Math.min(100, (progressMs / durationMs) * 100) : 42;
+  const accent =
+    accentOverride && /^#[0-9a-fA-F]{6}$/.test(accentOverride)
+      ? accentOverride
+      : activeAccentHex || "#1db954";
 
   const alignClass =
     align === "center" ? "justify-center" : align === "right" ? "justify-end" : "justify-start";
+
+  const hiddenTransform =
+    animation === "slide-left"
+      ? "opacity-0 -translate-x-5"
+      : animation === "pop"
+      ? "opacity-0 scale-90"
+      : animation === "fade"
+      ? "opacity-0"
+      : "opacity-0 translate-y-3 scale-95";
+
+  const effectiveTheme: ObsTheme =
+    layout === "material-card" && theme === "glass" ? "material" : theme;
+  const { style: surfaceStyle, isLight } = getThemeSurfaceStyle(
+    effectiveTheme,
+    opacity,
+    layout === "compact" || layout === "ticker" ? Math.max(radius, 28) : radius,
+    accent,
+    glow
+  );
+
+  const mutedText = isLight ? "rgba(17,19,24,0.68)" : "rgba(255,255,255,0.7)";
+  const trackBg = isLight ? "rgba(17,19,24,0.14)" : "rgba(255,255,255,0.16)";
+  const accentVars = {
+    "--primary": accent,
+    fontFamily: FONT_STACKS[font],
+  } as CSSProperties;
+
+  const renderCover = (sizeClass: string, isVinyl = false) => {
+    if (!showCover) return null;
+    const spin = isVinyl || coverShape === "vinyl";
+    return (
+      <div
+        className={cn(
+          "relative shrink-0 overflow-hidden bg-white/10 flex items-center justify-center shadow-md",
+          sizeClass,
+          isVinyl
+            ? "rounded-full border-[5px] border-zinc-950 ring-2 ring-white/20 animate-vinyl"
+            : getCoverShapeClass(coverShape, isPlaying || forceVisible)
+        )}
+        style={
+          spin
+            ? { animationPlayState: isPlaying || forceVisible ? "running" : "paused" }
+            : undefined
+        }
+      >
+        {coverUrl ? (
+          <img src={coverUrl} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <span className="text-xl opacity-60">♪</span>
+        )}
+        {isVinyl && (
+          <>
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0 rounded-full"
+              style={{
+                backgroundImage:
+                  "repeating-radial-gradient(circle at center, transparent 0px, transparent 2px, rgba(0,0,0,0.28) 2px, rgba(255,255,255,0.08) 3px)",
+              }}
+            />
+            <span className="pointer-events-none absolute h-3 w-3 rounded-full bg-zinc-950 ring-1 ring-white/35" />
+          </>
+        )}
+      </div>
+    );
+  };
+
+  const renderProgressBlock = () => {
+    if (!showProgress) return null;
+    return (
+      <div className="mt-1.5 space-y-1">
+        <div className="h-1 w-full overflow-hidden rounded-full" style={{ background: trackBg }}>
+          <div
+            className="h-full rounded-full transition-[width] duration-300"
+            style={{ width: `${pct}%`, background: accent }}
+          />
+        </div>
+        {showTimestamps && (
+          <div className="flex justify-between text-[10px] tabular-nums" style={{ color: mutedText }}>
+            <span>{formatDuration(track ? progressMs : 84_000)}</span>
+            <span>{formatDuration(durationMs)}</span>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className={cn("flex w-full items-center p-4", alignClass)}>
       <div
         className={cn(
-          "transition-all duration-500 ease-out",
-          !visible && "opacity-0 translate-y-3 scale-95 pointer-events-none"
+          "transition-all duration-500 ease-out origin-left",
+          align === "center" && "origin-center",
+          align === "right" && "origin-right",
+          !visible && cn(hiddenTransform, "pointer-events-none")
         )}
+        style={{ ...accentVars, transform: visible ? `scale(${scale})` : undefined }}
       >
         {layout === "lyrics-bar" ? (
-          <div className="glass-panel flex min-w-[340px] max-w-[640px] flex-col gap-1 rounded-3xl px-6 py-4 text-white">
-            <div className="flex items-center gap-2 text-[11px] text-white/60">
+          <div
+            className="flex min-w-[340px] max-w-[640px] flex-col gap-1 px-6 py-4"
+            style={surfaceStyle}
+          >
+            <div className="flex items-center gap-2 text-[11px]" style={{ color: mutedText }}>
               {showEq && <EqualizerBars playing={isPlaying || forceVisible} bars={3} className="h-2.5" />}
-              <span className="truncate">{title} · {artist}</span>
+              <span className="truncate">
+                {title} · {artist}
+                {showAlbum && album ? ` — ${album}` : ""}
+              </span>
             </div>
             <SingleLineKaraoke
               animate={animateWidgetLyrics}
@@ -61,51 +309,109 @@ export function ObsWidgetRenderer({
               className="text-xl sm:text-2xl font-extrabold tracking-tight drop-shadow justify-start"
             />
             {(nextLyric || !currentLyric) && (
-              <p className="text-sm font-medium text-white/50 truncate">
+              <p className="text-sm font-medium truncate" style={{ color: mutedText }}>
                 {nextLyric || "No, I can't sleep until I feel your touch"}
               </p>
             )}
+            {renderProgressBlock()}
+          </div>
+        ) : layout === "ticker" ? (
+          <div
+            className={cn(
+              "flex items-center gap-3 px-3.5 py-2 min-w-[360px] max-w-[620px]",
+              flip && "flex-row-reverse"
+            )}
+            style={surfaceStyle}
+          >
+            {renderCover("h-9 w-9")}
+            {showEq && <EqualizerBars playing={isPlaying || forceVisible} bars={3} className="h-3 shrink-0" />}
+            <div className="flex min-w-0 flex-1 items-baseline gap-2 truncate">
+              <span className="truncate text-sm font-bold">{title}</span>
+              <span className="shrink-0 text-xs" style={{ color: mutedText }}>
+                — {artist}
+              </span>
+              {showLyrics && (
+                <span className="truncate text-xs font-semibold" style={{ color: accent }}>
+                  · {currentLyric || "♪ Live karaoke lyrics"}
+                </span>
+              )}
+            </div>
+            {showTimestamps && (
+              <span className="shrink-0 text-[11px] tabular-nums" style={{ color: mutedText }}>
+                {formatDuration(track ? progressMs : 84_000)}
+              </span>
+            )}
+          </div>
+        ) : layout === "poster" ? (
+          <div className="flex w-[240px] flex-col gap-3 p-3.5" style={surfaceStyle}>
+            {showCover && (
+              <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-white/10 shadow-lg">
+                {coverUrl ? (
+                  <img src={coverUrl} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-4xl opacity-60">♪</div>
+                )}
+              </div>
+            )}
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-2">
+                {showEq && <EqualizerBars playing={isPlaying || forceVisible} bars={3} className="h-3 shrink-0" />}
+                <p className="truncate text-base font-bold">{title}</p>
+              </div>
+              <p className="truncate text-xs" style={{ color: mutedText }}>
+                {artist}
+              </p>
+              {showAlbum && album && (
+                <p className="truncate text-[11px] opacity-65">{album}</p>
+              )}
+              {showLyrics && (
+                <p className="truncate pt-1 text-xs font-semibold" style={{ color: accent }}>
+                  {currentLyric || "♪ Live karaoke lyrics"}
+                </p>
+              )}
+              {renderProgressBlock()}
+            </div>
+          </div>
+        ) : layout === "minimal" ? (
+          <div
+            className={cn(
+              "flex items-center gap-3.5 px-2 py-1 text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]",
+              flip && "flex-row-reverse text-right"
+            )}
+          >
+            {renderCover("h-14 w-14")}
+            <div className="min-w-0 max-w-[420px] space-y-0.5">
+              <div className={cn("flex items-center gap-2", flip && "flex-row-reverse")}>
+                {showEq && <EqualizerBars playing={isPlaying || forceVisible} bars={3} className="h-3 shrink-0" />}
+                <p className="truncate text-lg font-extrabold tracking-tight">{title}</p>
+              </div>
+              <p className="truncate text-xs text-white/80">
+                {artist}
+                {showAlbum && album ? ` · ${album}` : ""}
+              </p>
+              {showLyrics && (
+                <p className="truncate text-xs font-bold" style={{ color: accent }}>
+                  {currentLyric || "♪ Live karaoke lyrics"}
+                </p>
+              )}
+              {renderProgressBlock()}
+            </div>
           </div>
         ) : (
           <div
             className={cn(
-              "flex items-center gap-3.5 text-white shadow-2xl",
+              "flex items-center gap-3.5",
+              flip && "flex-row-reverse text-right",
               layout === "compact"
-                ? "glass-panel rounded-full py-2 pl-2 pr-4 min-w-[230px] max-w-[360px]"
-                : layout === "material-card"
-                ? "rounded-[28px] border border-white/15 bg-card/95 p-3 pr-5 min-w-[320px] max-w-[480px]"
-                : "glass-panel rounded-2xl p-3 pr-5 min-w-[320px] max-w-[480px]"
+                ? "py-2 pl-2 pr-4 min-w-[230px] max-w-[380px]"
+                : "p-3 pr-5 min-w-[320px] max-w-[500px]"
             )}
+            style={surfaceStyle}
           >
-            {/* Cover / Spinning Vinyl */}
-            <div
-              className={cn(
-                "shrink-0 overflow-hidden bg-white/10 flex items-center justify-center",
-                layout === "compact"
-                  ? cn("h-10 w-10", getCoverShapeClass(coverShape, isPlaying || forceVisible))
-                  : layout === "vinyl"
-                  ? "relative h-16 w-16 rounded-full border-[6px] border-zinc-900 shadow-lg ring-2 ring-white/15 animate-vinyl"
-                  : cn("h-16 w-16 shadow-md", getCoverShapeClass(coverShape, isPlaying || forceVisible))
-              )}
-              style={
-                layout === "vinyl" || coverShape === "vinyl"
-                  ? { animationPlayState: isPlaying || forceVisible ? "running" : "paused" }
-                  : undefined
-              }
-            >
-              {coverUrl ? (
-                <img src={coverUrl} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <span className="text-xl text-white/60">♪</span>
-              )}
-              {layout === "vinyl" && (
-                <span className="absolute h-3 w-3 rounded-full bg-zinc-900 ring-1 ring-white/30" />
-              )}
-            </div>
+            {renderCover(layout === "compact" ? "h-10 w-10" : "h-16 w-16", layout === "vinyl")}
 
-            {/* Metadata */}
             <div className="min-w-0 flex-1 space-y-0.5">
-              <div className="flex items-center gap-2">
+              <div className={cn("flex items-center gap-2", flip && "flex-row-reverse")}>
                 {showEq && (
                   <EqualizerBars
                     playing={isPlaying || forceVisible}
@@ -117,22 +423,18 @@ export function ObsWidgetRenderer({
                   {title}
                 </p>
               </div>
-              <p className="truncate text-xs text-white/70">{artist}</p>
+              <p className="truncate text-xs" style={{ color: mutedText }}>
+                {artist}
+                {showAlbum && album ? ` · ${album}` : ""}
+              </p>
 
               {showLyrics && layout !== "compact" && (
-                <p className="truncate text-xs font-semibold text-primary pt-0.5">
+                <p className="truncate text-xs font-semibold pt-0.5" style={{ color: accent }}>
                   {currentLyric || "♪ Live karaoke lyrics synced via LRCLIB"}
                 </p>
               )}
 
-              {showProgress && layout !== "compact" && (
-                <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-white/15">
-                  <div
-                    className="h-full rounded-full bg-primary transition-[width] duration-300"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              )}
+              {layout !== "compact" && renderProgressBlock()}
             </div>
           </div>
         )}

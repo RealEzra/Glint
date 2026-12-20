@@ -36,12 +36,16 @@ import { isTauriRuntime } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import {
   ACCENT_PRESETS,
+  EQ_BAND_LABELS,
+  EQ_PRESETS,
+  UI_STYLE_OPTIONS,
   type AnimationPreset,
   type CoverShape,
+  type EqPreset,
+  type EqStyle,
   type GlassIntensity,
   type IdleIndicator,
   type LyricsSize,
-  type UiStyle,
   type WidgetLayout,
   useAppStore,
 } from "@/store/appStore";
@@ -84,6 +88,21 @@ export function SettingsView() {
   const setSoloistEnabled = useAppStore((s) => s.setSoloistEnabled);
   const soloistWsUrl = useAppStore((s) => s.soloistWsUrl);
   const setSoloistWsUrl = useAppStore((s) => s.setSoloistWsUrl);
+  const customTheme = useAppStore((s) => s.customTheme);
+  const setCustomTheme = useAppStore((s) => s.setCustomTheme);
+  const resetCustomTheme = useAppStore((s) => s.resetCustomTheme);
+  const eqStyle = useAppStore((s) => s.eqStyle);
+  const setEqStyle = useAppStore((s) => s.setEqStyle);
+  const eqPreset = useAppStore((s) => s.eqPreset);
+  const setEqPreset = useAppStore((s) => s.setEqPreset);
+  const eqBands = useAppStore((s) => s.eqBands);
+  const setEqBand = useAppStore((s) => s.setEqBand);
+  const eqBarCount = useAppStore((s) => s.eqBarCount);
+  const setEqBarCount = useAppStore((s) => s.setEqBarCount);
+  const eqMirrored = useAppStore((s) => s.eqMirrored);
+  const setEqMirrored = useAppStore((s) => s.setEqMirrored);
+  const eqPeakCaps = useAppStore((s) => s.eqPeakCaps);
+  const setEqPeakCaps = useAppStore((s) => s.setEqPeakCaps);
   const resetCustomizations = useAppStore((s) => s.resetCustomizations);
 
   const sourceLabel = usePlayerStore((s) => s.sourceLabel);
@@ -304,7 +323,9 @@ export function SettingsView() {
             <div>
               <p className="text-sm font-medium">Desktop Audio Loopback</p>
               <p className="text-xs text-muted-foreground">
-                Pick a screen/tab and check &ldquo;Share system audio&rdquo; to enable live beat reactivity.
+                {isTauriRuntime()
+                  ? "Captures your default desktop audio output for live beat reactivity."
+                  : 'Pick a screen or tab and check "Share system audio" to enable live beat reactivity.'}
               </p>
             </div>
             <Button
@@ -338,6 +359,107 @@ export function SettingsView() {
               onValueChange={([v]) => setVisualizerSensitivity(v / 100)}
             />
           </div>
+
+          <Separator />
+
+          {/* Background Spectrum Visualizer EQ Customizer */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Background Spectrum EQ
+              </p>
+              <Badge variant="secondary" className="text-[10px] capitalize">
+                {eqPreset === "custom" ? "Custom Curve" : EQ_PRESETS[eqPreset].label}
+              </Badge>
+            </div>
+            <div className="grid grid-cols-5 gap-1.5">
+              {(
+                [
+                  { id: "bars", label: "Bars" },
+                  { id: "segmented", label: "LED" },
+                  { id: "mirror", label: "Mirror" },
+                  { id: "dots", label: "Dots" },
+                  { id: "wave", label: "Curve" },
+                ] as { id: EqStyle; label: string }[]
+              ).map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setEqStyle(s.id)}
+                  className={cn(
+                    "rounded-lg border py-1.5 text-xs font-medium cursor-pointer transition-colors",
+                    eqStyle === s.id
+                      ? "border-primary bg-primary/15 text-foreground"
+                      : "border-border/70 text-muted-foreground hover:bg-accent/50"
+                  )}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-border/60 bg-muted/20 p-3">
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-xs">
+                  <span className="text-muted-foreground">Bar Count</span>
+                  <span className="font-mono">{eqBarCount}</span>
+                </div>
+                <Slider
+                  value={[eqBarCount]}
+                  min={16}
+                  max={64}
+                  step={4}
+                  onValueChange={([v]) => setEqBarCount(v)}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">Mirrored Symmetry</span>
+                <Switch checked={eqMirrored} onCheckedChange={setEqMirrored} />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">Peak Hold Caps</span>
+                <Switch checked={eqPeakCaps} onCheckedChange={setEqPeakCaps} />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {(Object.keys(EQ_PRESETS) as Exclude<EqPreset, "custom">[]).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setEqPreset(id)}
+                  className={cn(
+                    "rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors",
+                    eqPreset === id
+                      ? "border-primary bg-primary/15 text-primary"
+                      : "border-border/70 text-muted-foreground hover:bg-accent/50"
+                  )}
+                >
+                  {EQ_PRESETS[id].label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 rounded-xl border border-border/60 bg-muted/20 p-3">
+              {EQ_BAND_LABELS.map((label, idx) => (
+                <div key={label} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-medium text-foreground/85">{label}</span>
+                    <span className="font-mono text-muted-foreground">
+                      {eqBands[idx].toFixed(2)}×
+                    </span>
+                  </div>
+                  <Slider
+                    value={[Math.round(eqBands[idx] * 100)]}
+                    min={20}
+                    max={220}
+                    step={5}
+                    onValueChange={([v]) => setEqBand(idx, v / 100)}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -350,13 +472,8 @@ export function SettingsView() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {(
-              [
-                { id: "glass" as UiStyle, title: "Studio Glass", desc: "Deep frosted glassmorphism & live ambient glow" },
-                { id: "material" as UiStyle, title: "Material You (M3)", desc: "Album-tinted tonal containers & morphing FAB" },
-              ] as const
-            ).map((s) => {
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {UI_STYLE_OPTIONS.map((s) => {
               const selected = uiStyle === s.id;
               return (
                 <button
@@ -364,13 +481,13 @@ export function SettingsView() {
                   type="button"
                   onClick={() => setUiStyle(s.id)}
                   className={cn(
-                    "flex items-start justify-between gap-3 rounded-2xl border p-3.5 text-left cursor-pointer",
+                    "flex items-start justify-between gap-2.5 rounded-2xl border p-3 text-left cursor-pointer transition-colors",
                     selected ? "border-primary bg-primary/10 ring-1 ring-primary/40" : "border-border/70 hover:bg-accent/60"
                   )}
                 >
-                  <div>
-                    <p className="text-sm font-semibold">{s.title}</p>
-                    <p className="text-xs text-muted-foreground">{s.desc}</p>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold truncate">{s.label}</p>
+                    <p className="text-[11px] text-muted-foreground leading-snug mt-0.5">{s.desc}</p>
                   </div>
                   <span className={cn("mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border", selected ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40")}>
                     {selected && <Check className="h-3 w-3" />}
@@ -378,6 +495,117 @@ export function SettingsView() {
                 </button>
               );
             })}
+          </div>
+
+          <Separator />
+
+          {/* Custom Theme Overrides */}
+          <div className="space-y-3 rounded-2xl border border-border/70 bg-muted/20 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold">Custom Theme Studio</p>
+                <p className="text-xs text-muted-foreground">
+                  Override accent color, surface tint, corner radius, opacity, and border thickness on top of any base theme.
+                </p>
+              </div>
+              <Switch
+                checked={customTheme.enabled}
+                onCheckedChange={(v) => setCustomTheme({ enabled: v })}
+              />
+            </div>
+
+            {customTheme.enabled && (
+              <div className="space-y-3 pt-2 border-t border-border/60">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/50 px-3 py-2">
+                    <div>
+                      <p className="text-xs font-medium">Custom Accent</p>
+                      <p className="font-mono text-[11px] text-muted-foreground">{customTheme.accentHex}</p>
+                    </div>
+                    <input
+                      type="color"
+                      value={customTheme.accentHex}
+                      onChange={(e) => setCustomTheme({ accentHex: e.target.value })}
+                      className="h-8 w-10 cursor-pointer rounded border border-border bg-transparent p-0.5"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/50 px-3 py-2">
+                    <div>
+                      <p className="text-xs font-medium">Panel Surface Tint</p>
+                      <p className="font-mono text-[11px] text-muted-foreground">
+                        {customTheme.surfaceHex || "Theme default"}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {customTheme.surfaceHex && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-[11px]"
+                          onClick={() => setCustomTheme({ surfaceHex: "" })}
+                        >
+                          Clear
+                        </Button>
+                      )}
+                      <input
+                        type="color"
+                        value={customTheme.surfaceHex || "#18181f"}
+                        onChange={(e) => setCustomTheme({ surfaceHex: e.target.value })}
+                        className="h-8 w-10 cursor-pointer rounded border border-border bg-transparent p-0.5"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-muted-foreground">Corner Radius</span>
+                      <span className="font-mono">{customTheme.radiusPx}px</span>
+                    </div>
+                    <Slider
+                      value={[customTheme.radiusPx]}
+                      min={0}
+                      max={32}
+                      step={2}
+                      onValueChange={([v]) => setCustomTheme({ radiusPx: v })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-muted-foreground">Panel Opacity</span>
+                      <span className="font-mono">{Math.round(customTheme.panelOpacity * 100)}%</span>
+                    </div>
+                    <Slider
+                      value={[Math.round(customTheme.panelOpacity * 100)]}
+                      min={35}
+                      max={100}
+                      step={5}
+                      onValueChange={([v]) => setCustomTheme({ panelOpacity: v / 100 })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-muted-foreground">Border Width</span>
+                      <span className="font-mono">{customTheme.borderWidthPx}px</span>
+                    </div>
+                    <Slider
+                      value={[customTheme.borderWidthPx]}
+                      min={0}
+                      max={3}
+                      step={0.5}
+                      onValueChange={([v]) => setCustomTheme({ borderWidthPx: v })}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end">
+                  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={resetCustomTheme}>
+                    Reset Custom Theme
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
 
           <Separator />

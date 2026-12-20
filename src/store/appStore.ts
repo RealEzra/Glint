@@ -11,15 +11,96 @@ export type RouteView =
   | { type: "settings" };
 
 export type AccentPreset = "emerald" | "violet" | "rose" | "sky" | "amber" | "crimson";
-export type UiStyle = "glass" | "material";
+export type UiStyle =
+  | "glass"
+  | "material"
+  | "hardware"
+  | "brutalist"
+  | "neumorphic"
+  | "hifi"
+  | "swiss"
+  | "fluent"
+  | "liquid";
 export type LyricsSize = "sm" | "md" | "lg";
 export type GlassIntensity = "subtle" | "rich";
 export type CoverShape = "rounded" | "square" | "squircle" | "circle" | "vinyl";
 export type WidgetLayout = "split-karaoke" | "pill-player" | "big-art" | "vinyl-card";
+export type BackgroundEffect = "aurora" | "spectrum" | "wave" | "rings" | "embers";
 export type AnimationPreset = "expressive" | "smooth" | "minimal";
 export type IdleIndicator = "ellipsis" | "eq";
-export type ObsLayout = "glass-pill" | "material-card" | "vinyl" | "compact" | "lyrics-bar";
+export type EqStyle = "bars" | "segmented" | "mirror" | "dots" | "wave";
+export type EqPreset = "flat" | "bass-boost" | "vocal" | "v-shape" | "lofi" | "custom";
+export type ObsLayout =
+  | "glass-pill"
+  | "material-card"
+  | "vinyl"
+  | "compact"
+  | "lyrics-bar"
+  | "ticker"
+  | "poster"
+  | "minimal";
 export type ObsAlign = "left" | "center" | "right";
+export type ObsTheme =
+  | "glass"
+  | "material"
+  | "liquid"
+  | "hardware"
+  | "brutalist"
+  | "hifi"
+  | "swiss"
+  | "light";
+export type ObsFont = "system" | "mono" | "serif" | "display";
+export type ObsAnimation = "slide-up" | "slide-left" | "fade" | "pop";
+
+export interface CustomThemeConfig {
+  enabled: boolean;
+  accentHex: string;
+  surfaceHex: string;
+  radiusPx: number;
+  panelOpacity: number;
+  borderWidthPx: number;
+}
+
+export interface UiStyleOption {
+  id: UiStyle;
+  label: string;
+  shortLabel: string;
+  desc: string;
+}
+
+export const UI_STYLE_OPTIONS: UiStyleOption[] = [
+  { id: "glass", label: "Studio Glass", shortLabel: "Glass", desc: "Deep frosted glassmorphism & live ambient glow" },
+  { id: "material", label: "Material You (M3)", shortLabel: "Material", desc: "Album-tinted tonal containers & expressive springs" },
+  { id: "liquid", label: "Liquid Glass", shortLabel: "Liquid", desc: "High-refraction specular rims & floating capsules" },
+  { id: "hardware", label: "Tactile Hardware", shortLabel: "Hardware", desc: "Braun & Teenage Engineering matte industrial chassis" },
+  { id: "brutalist", label: "Neubrutalism", shortLabel: "Brutalist", desc: "Bold ink borders, hard offset shadows & punchy blocks" },
+  { id: "neumorphic", label: "Neumorphism", shortLabel: "Soft UI", desc: "Soft extruded & recessed monochrome surfaces" },
+  { id: "hifi", label: "Retro Hi-Fi Deck", shortLabel: "Hi-Fi", desc: "Brushed dark faceplate & phosphor VFD readout" },
+  { id: "swiss", label: "Swiss Editorial", shortLabel: "Swiss", desc: "Sharp hairlines, stark contrast & grid precision" },
+  { id: "fluent", label: "Windows Fluent", shortLabel: "Fluent", desc: "Subtle Mica acrylic & crisp top-edge highlights" },
+];
+
+export const EQ_BAND_LABELS = ["Sub", "Bass", "Mid", "Treble", "Air"] as const;
+
+export const EQ_PRESETS: Record<
+  Exclude<EqPreset, "custom">,
+  { label: string; bands: [number, number, number, number, number] }
+> = {
+  flat: { label: "Flat", bands: [1.0, 1.0, 1.0, 1.0, 1.0] },
+  "bass-boost": { label: "Bass Boost", bands: [1.75, 1.45, 0.9, 0.95, 1.0] },
+  vocal: { label: "Vocal", bands: [0.75, 0.9, 1.55, 1.35, 1.05] },
+  "v-shape": { label: "Club V", bands: [1.6, 1.25, 0.75, 1.35, 1.65] },
+  lofi: { label: "Lo-Fi Warm", bands: [1.3, 1.2, 1.05, 0.65, 0.45] },
+};
+
+export const DEFAULT_CUSTOM_THEME: CustomThemeConfig = {
+  enabled: false,
+  accentHex: "#1db954",
+  surfaceHex: "",
+  radiusPx: 18,
+  panelOpacity: 0.72,
+  borderWidthPx: 1,
+};
 
 export interface AccentDefinition {
   id: AccentPreset;
@@ -105,6 +186,14 @@ interface PersistedPrefs {
   glassIntensity: GlassIntensity;
   coverShape: CoverShape;
   widgetLayout: WidgetLayout;
+  backgroundEffect: BackgroundEffect;
+  customTheme: CustomThemeConfig;
+  eqStyle: EqStyle;
+  eqPreset: EqPreset;
+  eqBands: [number, number, number, number, number];
+  eqBarCount: number;
+  eqMirrored: boolean;
+  eqPeakCaps: boolean;
   pillSingleLyric: boolean;
   animateWidgetLyrics: boolean;
   idleIndicator: IdleIndicator;
@@ -115,10 +204,22 @@ interface PersistedPrefs {
   showKaraokeInterludes: boolean;
   // OBS Widget Studio settings
   obsLayout: ObsLayout;
+  obsTheme: ObsTheme;
+  obsFont: ObsFont;
+  obsAnimation: ObsAnimation;
   obsAutoHide: boolean;
   obsShowLyrics: boolean;
   obsShowEq: boolean;
   obsShowProgress: boolean;
+  obsShowAlbum: boolean;
+  obsShowTimestamps: boolean;
+  obsShowCover: boolean;
+  obsFlip: boolean;
+  obsGlow: boolean;
+  obsScale: number;
+  obsOpacity: number;
+  obsRadius: number;
+  obsAccentOverride: string;
   obsAlign: ObsAlign;
   // Spotify Soloist official local WebSocket
   soloistEnabled: boolean;
@@ -137,6 +238,14 @@ const DEFAULT_PREFS: PersistedPrefs = {
   glassIntensity: "rich",
   coverShape: "rounded",
   widgetLayout: "split-karaoke",
+  backgroundEffect: "aurora",
+  customTheme: DEFAULT_CUSTOM_THEME,
+  eqStyle: "bars",
+  eqPreset: "flat",
+  eqBands: [1.0, 1.0, 1.0, 1.0, 1.0],
+  eqBarCount: 32,
+  eqMirrored: true,
+  eqPeakCaps: true,
   pillSingleLyric: true,
   animateWidgetLyrics: true,
   idleIndicator: "ellipsis",
@@ -146,10 +255,22 @@ const DEFAULT_PREFS: PersistedPrefs = {
   lyricsOffsetMs: 0,
   showKaraokeInterludes: true,
   obsLayout: "glass-pill",
+  obsTheme: "glass",
+  obsFont: "system",
+  obsAnimation: "slide-up",
   obsAutoHide: true,
   obsShowLyrics: true,
   obsShowEq: true,
   obsShowProgress: true,
+  obsShowAlbum: false,
+  obsShowTimestamps: false,
+  obsShowCover: true,
+  obsFlip: false,
+  obsGlow: true,
+  obsScale: 1,
+  obsOpacity: 0.84,
+  obsRadius: 20,
+  obsAccentOverride: "",
   obsAlign: "left",
   soloistEnabled: true,
   soloistWsUrl: "ws://127.0.0.1:9090",
@@ -159,7 +280,19 @@ function loadPrefs(): PersistedPrefs {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_PREFS);
     if (!raw) return DEFAULT_PREFS;
-    return { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<PersistedPrefs>) };
+    const parsed = JSON.parse(raw) as Partial<PersistedPrefs>;
+    return {
+      ...DEFAULT_PREFS,
+      ...parsed,
+      customTheme: {
+        ...DEFAULT_CUSTOM_THEME,
+        ...(parsed.customTheme ?? {}),
+      },
+      eqBands:
+        Array.isArray(parsed.eqBands) && parsed.eqBands.length === 5
+          ? (parsed.eqBands as [number, number, number, number, number])
+          : DEFAULT_PREFS.eqBands,
+    };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -173,10 +306,27 @@ function savePrefs(prefs: PersistedPrefs) {
   }
 }
 
+function getContrastingForeground(hex: string): string {
+  const clean = hex.replace("#", "").trim();
+  if (clean.length !== 6) return "#ffffff";
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.52 ? "#111116" : "#fafafa";
+}
+
 function applyAppearanceToDocument(
   prefs: Pick<
     PersistedPrefs,
-    "theme" | "uiStyle" | "accent" | "glassIntensity" | "animationPreset" | "dynamicColors" | "adaptiveControls"
+    | "theme"
+    | "uiStyle"
+    | "accent"
+    | "glassIntensity"
+    | "animationPreset"
+    | "dynamicColors"
+    | "adaptiveControls"
+    | "customTheme"
   >
 ) {
   const root = document.documentElement;
@@ -185,10 +335,37 @@ function applyAppearanceToDocument(
   root.dataset.style = prefs.uiStyle;
   root.dataset.motion = prefs.animationPreset;
 
+  const ct = prefs.customTheme;
+  if (ct.enabled) {
+    root.dataset.customTheme = "true";
+    root.style.setProperty("--custom-radius", `${ct.radiusPx}px`);
+    root.style.setProperty("--radius", `${ct.radiusPx}px`);
+    root.style.setProperty("--custom-panel-opacity", ct.panelOpacity.toFixed(2));
+    root.style.setProperty("--custom-border-width", `${ct.borderWidthPx}px`);
+    if (ct.surfaceHex && /^#[0-9a-fA-F]{6}$/.test(ct.surfaceHex)) {
+      root.style.setProperty("--custom-surface", ct.surfaceHex);
+    } else {
+      root.style.removeProperty("--custom-surface");
+    }
+    if (ct.accentHex && /^#[0-9a-fA-F]{6}$/.test(ct.accentHex)) {
+      root.style.setProperty("--primary", ct.accentHex);
+      root.style.setProperty("--ring", ct.accentHex);
+      root.style.setProperty("--primary-foreground", getContrastingForeground(ct.accentHex));
+      return;
+    }
+  } else {
+    delete root.dataset.customTheme;
+    root.style.removeProperty("--custom-radius");
+    root.style.removeProperty("--radius");
+    root.style.removeProperty("--custom-panel-opacity");
+    root.style.removeProperty("--custom-border-width");
+    root.style.removeProperty("--custom-surface");
+  }
+
   // Do not clobber dynamic album-art colors when dynamic/adaptive coloring is enabled
   const usingDynamicAlbumColor =
     (prefs.uiStyle === "material" && prefs.dynamicColors) ||
-    (prefs.uiStyle === "glass" && prefs.adaptiveControls);
+    (prefs.uiStyle !== "material" && prefs.adaptiveControls);
   if (usingDynamicAlbumColor && root.style.getPropertyValue("--accent-hue")) {
     return;
   }
@@ -227,6 +404,15 @@ interface AppStore extends PersistedPrefs {
   setGlassIntensity: (intensity: GlassIntensity) => void;
   setCoverShape: (shape: CoverShape) => void;
   setWidgetLayout: (layout: WidgetLayout) => void;
+  setBackgroundEffect: (effect: BackgroundEffect) => void;
+  setCustomTheme: (patch: Partial<CustomThemeConfig>) => void;
+  resetCustomTheme: () => void;
+  setEqStyle: (style: EqStyle) => void;
+  setEqPreset: (preset: EqPreset) => void;
+  setEqBand: (bandIndex: number, value: number) => void;
+  setEqBarCount: (count: number) => void;
+  setEqMirrored: (mirrored: boolean) => void;
+  setEqPeakCaps: (enabled: boolean) => void;
   setPillSingleLyric: (enabled: boolean) => void;
   setAnimateWidgetLyrics: (enabled: boolean) => void;
   setIdleIndicator: (indicator: IdleIndicator) => void;
@@ -235,7 +421,32 @@ interface AppStore extends PersistedPrefs {
   setLyricsSize: (size: LyricsSize) => void;
   setLyricsOffsetMs: (offsetMs: number) => void;
   setShowKaraokeInterludes: (show: boolean) => void;
-  setObsConfig: (patch: Partial<Pick<PersistedPrefs, "obsLayout" | "obsAutoHide" | "obsShowLyrics" | "obsShowEq" | "obsShowProgress" | "obsAlign">>) => void;
+  setObsConfig: (
+    patch: Partial<
+      Pick<
+        PersistedPrefs,
+        | "obsLayout"
+        | "obsTheme"
+        | "obsFont"
+        | "obsAnimation"
+        | "obsAutoHide"
+        | "obsShowLyrics"
+        | "obsShowEq"
+        | "obsShowProgress"
+        | "obsShowAlbum"
+        | "obsShowTimestamps"
+        | "obsShowCover"
+        | "obsFlip"
+        | "obsGlow"
+        | "obsScale"
+        | "obsOpacity"
+        | "obsRadius"
+        | "obsAccentOverride"
+        | "obsAlign"
+      >
+    >
+  ) => void;
+  resetObsConfig: () => void;
   setSoloistEnabled: (enabled: boolean) => void;
   setSoloistWsUrl: (url: string) => void;
   resetCustomizations: () => void;
@@ -261,6 +472,14 @@ export const useAppStore = create<AppStore>((set, get) => {
       glassIntensity: patch.glassIntensity ?? state.glassIntensity,
       coverShape: patch.coverShape ?? state.coverShape,
       widgetLayout: patch.widgetLayout ?? state.widgetLayout,
+      backgroundEffect: patch.backgroundEffect ?? state.backgroundEffect,
+      customTheme: patch.customTheme ?? state.customTheme,
+      eqStyle: patch.eqStyle ?? state.eqStyle,
+      eqPreset: patch.eqPreset ?? state.eqPreset,
+      eqBands: patch.eqBands ?? state.eqBands,
+      eqBarCount: patch.eqBarCount ?? state.eqBarCount,
+      eqMirrored: patch.eqMirrored ?? state.eqMirrored,
+      eqPeakCaps: patch.eqPeakCaps ?? state.eqPeakCaps,
       pillSingleLyric: patch.pillSingleLyric ?? state.pillSingleLyric,
       animateWidgetLyrics: patch.animateWidgetLyrics ?? state.animateWidgetLyrics,
       idleIndicator: patch.idleIndicator ?? state.idleIndicator,
@@ -270,10 +489,22 @@ export const useAppStore = create<AppStore>((set, get) => {
       lyricsOffsetMs: patch.lyricsOffsetMs ?? state.lyricsOffsetMs,
       showKaraokeInterludes: patch.showKaraokeInterludes ?? state.showKaraokeInterludes,
       obsLayout: patch.obsLayout ?? state.obsLayout,
+      obsTheme: patch.obsTheme ?? state.obsTheme,
+      obsFont: patch.obsFont ?? state.obsFont,
+      obsAnimation: patch.obsAnimation ?? state.obsAnimation,
       obsAutoHide: patch.obsAutoHide ?? state.obsAutoHide,
       obsShowLyrics: patch.obsShowLyrics ?? state.obsShowLyrics,
       obsShowEq: patch.obsShowEq ?? state.obsShowEq,
       obsShowProgress: patch.obsShowProgress ?? state.obsShowProgress,
+      obsShowAlbum: patch.obsShowAlbum ?? state.obsShowAlbum,
+      obsShowTimestamps: patch.obsShowTimestamps ?? state.obsShowTimestamps,
+      obsShowCover: patch.obsShowCover ?? state.obsShowCover,
+      obsFlip: patch.obsFlip ?? state.obsFlip,
+      obsGlow: patch.obsGlow ?? state.obsGlow,
+      obsScale: patch.obsScale ?? state.obsScale,
+      obsOpacity: patch.obsOpacity ?? state.obsOpacity,
+      obsRadius: patch.obsRadius ?? state.obsRadius,
+      obsAccentOverride: patch.obsAccentOverride ?? state.obsAccentOverride,
       obsAlign: patch.obsAlign ?? state.obsAlign,
       soloistEnabled: patch.soloistEnabled ?? state.soloistEnabled,
       soloistWsUrl: patch.soloistWsUrl ?? state.soloistWsUrl,
@@ -321,6 +552,29 @@ export const useAppStore = create<AppStore>((set, get) => {
     setGlassIntensity: (glassIntensity) => updatePrefs({ glassIntensity }),
     setCoverShape: (coverShape) => updatePrefs({ coverShape }),
     setWidgetLayout: (widgetLayout) => updatePrefs({ widgetLayout }),
+    setBackgroundEffect: (backgroundEffect) => updatePrefs({ backgroundEffect }),
+    setCustomTheme: (patch) => {
+      const current = get().customTheme;
+      updatePrefs({ customTheme: { ...current, ...patch } });
+    },
+    resetCustomTheme: () => updatePrefs({ customTheme: DEFAULT_CUSTOM_THEME }),
+    setEqStyle: (eqStyle) => updatePrefs({ eqStyle }),
+    setEqPreset: (eqPreset) => {
+      if (eqPreset === "custom") {
+        updatePrefs({ eqPreset });
+      } else {
+        updatePrefs({ eqPreset, eqBands: [...EQ_PRESETS[eqPreset].bands] as [number, number, number, number, number] });
+      }
+    },
+    setEqBand: (bandIndex, value) => {
+      const next = [...get().eqBands] as [number, number, number, number, number];
+      next[bandIndex] = Math.max(0.2, Math.min(2.2, Math.round(value * 20) / 20));
+      updatePrefs({ eqPreset: "custom", eqBands: next });
+    },
+    setEqBarCount: (eqBarCount) =>
+      updatePrefs({ eqBarCount: Math.max(12, Math.min(64, Math.round(eqBarCount))) }),
+    setEqMirrored: (eqMirrored) => updatePrefs({ eqMirrored }),
+    setEqPeakCaps: (eqPeakCaps) => updatePrefs({ eqPeakCaps }),
     setPillSingleLyric: (pillSingleLyric) => updatePrefs({ pillSingleLyric }),
     setAnimateWidgetLyrics: (animateWidgetLyrics) => updatePrefs({ animateWidgetLyrics }),
     setIdleIndicator: (idleIndicator) => updatePrefs({ idleIndicator }),
@@ -331,6 +585,27 @@ export const useAppStore = create<AppStore>((set, get) => {
       updatePrefs({ lyricsOffsetMs: Math.max(-2000, Math.min(2000, lyricsOffsetMs)) }),
     setShowKaraokeInterludes: (showKaraokeInterludes) => updatePrefs({ showKaraokeInterludes }),
     setObsConfig: (patch) => updatePrefs(patch),
+    resetObsConfig: () =>
+      updatePrefs({
+        obsLayout: DEFAULT_PREFS.obsLayout,
+        obsTheme: DEFAULT_PREFS.obsTheme,
+        obsFont: DEFAULT_PREFS.obsFont,
+        obsAnimation: DEFAULT_PREFS.obsAnimation,
+        obsAutoHide: DEFAULT_PREFS.obsAutoHide,
+        obsShowLyrics: DEFAULT_PREFS.obsShowLyrics,
+        obsShowEq: DEFAULT_PREFS.obsShowEq,
+        obsShowProgress: DEFAULT_PREFS.obsShowProgress,
+        obsShowAlbum: DEFAULT_PREFS.obsShowAlbum,
+        obsShowTimestamps: DEFAULT_PREFS.obsShowTimestamps,
+        obsShowCover: DEFAULT_PREFS.obsShowCover,
+        obsFlip: DEFAULT_PREFS.obsFlip,
+        obsGlow: DEFAULT_PREFS.obsGlow,
+        obsScale: DEFAULT_PREFS.obsScale,
+        obsOpacity: DEFAULT_PREFS.obsOpacity,
+        obsRadius: DEFAULT_PREFS.obsRadius,
+        obsAccentOverride: DEFAULT_PREFS.obsAccentOverride,
+        obsAlign: DEFAULT_PREFS.obsAlign,
+      }),
     setSoloistEnabled: (soloistEnabled) => updatePrefs({ soloistEnabled }),
     setSoloistWsUrl: (soloistWsUrl) => updatePrefs({ soloistWsUrl }),
     resetCustomizations: () => updatePrefs(DEFAULT_PREFS),

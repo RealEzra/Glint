@@ -1,6 +1,8 @@
+mod audio;
 mod media;
 mod server;
 
+use audio::VisualizerController;
 use media::NativeMediaState;
 use server::{OverlayState, COMPANION_SERVER_PORT};
 use std::sync::{Arc, RwLock};
@@ -15,6 +17,23 @@ use tauri::{
 };
 
 struct SharedOverlay(Arc<RwLock<OverlayState>>);
+struct SharedVisualizer(Arc<VisualizerController>);
+
+#[tauri::command]
+async fn start_audio_visualizer(
+    app: AppHandle,
+    state: State<'_, SharedVisualizer>,
+) -> Result<(), String> {
+    let controller = Arc::clone(&state.0);
+    tauri::async_runtime::spawn_blocking(move || controller.start(app))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn stop_audio_visualizer(state: State<'_, SharedVisualizer>) {
+    state.0.stop();
+}
 
 #[tauri::command]
 fn get_companion_port() -> u16 {
@@ -22,10 +41,14 @@ fn get_companion_port() -> u16 {
 }
 
 #[tauri::command]
-fn get_media_session() -> NativeMediaState {
-    let mut key = String::new();
-    let mut cover = None;
-    media::read_media_state(&mut key, &mut cover)
+async fn get_media_session() -> NativeMediaState {
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut key = String::new();
+        let mut cover = None;
+        media::read_media_state(&mut key, &mut cover)
+    })
+    .await
+    .unwrap_or_default()
 }
 
 #[tauri::command]
@@ -52,23 +75,31 @@ fn sync_overlay_meta(
 }
 
 #[tauri::command]
-fn media_toggle_play() -> Result<(), String> {
-    media::toggle_play()
+async fn media_toggle_play() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(media::toggle_play)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn media_next() -> Result<(), String> {
-    media::next_track()
+async fn media_next() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(media::next_track)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn media_previous() -> Result<(), String> {
-    media::previous_track()
+async fn media_previous() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(media::previous_track)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn media_seek(position_ms: u64) -> Result<(), String> {
-    media::seek_ms(position_ms)
+async fn media_seek(position_ms: u64) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || media::seek_ms(position_ms))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[cfg(desktop)]
@@ -124,6 +155,7 @@ pub fn run() {
 
     let builder = tauri::Builder::default()
         .manage(SharedOverlay(Arc::clone(&shared_overlay)))
+        .manage(SharedVisualizer(Arc::new(VisualizerController::default())))
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             get_companion_port,
@@ -134,7 +166,9 @@ pub fn run() {
             media_next,
             media_previous,
             media_seek,
-            set_mini_mode
+            set_mini_mode,
+            start_audio_visualizer,
+            stop_audio_visualizer
         ]);
 
     #[cfg(desktop)]
@@ -152,18 +186,25 @@ pub fn run() {
                             return;
                         }
                         if shortcut.mods.contains(Modifiers::CONTROL | Modifiers::SHIFT) {
+                            let app_handle = app.clone();
                             match shortcut.key {
                                 Code::Space => {
-                                    let _ = media::toggle_play();
-                                    let _ = app.emit("glint-global-hotkey", "toggle_play");
+                                    std::thread::spawn(move || {
+                                        let _ = media::toggle_play();
+                                        let _ = app_handle.emit("glint-global-hotkey", "toggle_play");
+                                    });
                                 }
                                 Code::ArrowRight => {
-                                    let _ = media::next_track();
-                                    let _ = app.emit("glint-global-hotkey", "next");
+                                    std::thread::spawn(move || {
+                                        let _ = media::next_track();
+                                        let _ = app_handle.emit("glint-global-hotkey", "next");
+                                    });
                                 }
                                 Code::ArrowLeft => {
-                                    let _ = media::previous_track();
-                                    let _ = app.emit("glint-global-hotkey", "previous");
+                                    std::thread::spawn(move || {
+                                        let _ = media::previous_track();
+                                        let _ = app_handle.emit("glint-global-hotkey", "previous");
+                                    });
                                 }
                                 _ => {}
                             }
@@ -203,10 +244,14 @@ pub fn run() {
                             }
                         }
                         "toggle_play" => {
-                            let _ = media::toggle_play();
+                            std::thread::spawn(|| {
+                                let _ = media::toggle_play();
+                            });
                         }
                         "next" => {
-                            let _ = media::next_track();
+                            std::thread::spawn(|| {
+                                let _ = media::next_track();
+                            });
                         }
                         "quit" => app.exit(0),
                         _ => {}

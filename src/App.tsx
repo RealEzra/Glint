@@ -24,7 +24,15 @@ import {
 } from "@/lib/cache/queryCachePersistence";
 import { isTauriRuntime } from "@/lib/runtime";
 import { applyDynamicAlbumColor, extractDominantColor } from "@/lib/theme/dynamicColor";
-import { ACCENT_PRESETS, type ObsAlign, type ObsLayout, useAppStore } from "@/store/appStore";
+import {
+  ACCENT_PRESETS,
+  type ObsAlign,
+  type ObsAnimation,
+  type ObsFont,
+  type ObsLayout,
+  type ObsTheme,
+  useAppStore,
+} from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -49,6 +57,7 @@ function MainShell() {
   const adaptiveControls = useAppStore((s) => s.adaptiveControls);
   const theme = useAppStore((s) => s.theme);
   const accent = useAppStore((s) => s.accent);
+  const customTheme = useAppStore((s) => s.customTheme);
   const activeAccentHex = useAppStore((s) => s.activeAccentHex);
   const setActiveAccentHex = useAppStore((s) => s.setActiveAccentHex);
   const soloistEnabled = useAppStore((s) => s.soloistEnabled);
@@ -90,9 +99,14 @@ function MainShell() {
       setActiveAccentHex(preset.swatch);
     };
 
+    if (customTheme.enabled && /^#[0-9a-fA-F]{6}$/.test(customTheme.accentHex)) {
+      setActiveAccentHex(customTheme.accentHex);
+      return;
+    }
+
     const shouldExtract =
       Boolean(track?.coverUrl) &&
-      ((uiStyle === "material" && dynamicColors) || (uiStyle === "glass" && adaptiveControls));
+      ((uiStyle === "material" && dynamicColors) || (uiStyle !== "material" && adaptiveControls));
 
     if (shouldExtract && track?.coverUrl) {
       extractDominantColor(track.coverUrl).then((color) => {
@@ -111,7 +125,7 @@ function MainShell() {
     return () => {
       cancelled = true;
     };
-  }, [uiStyle, dynamicColors, adaptiveControls, track?.coverUrl, theme, accent, setActiveAccentHex]);
+  }, [uiStyle, dynamicColors, adaptiveControls, customTheme.enabled, customTheme.accentHex, track?.coverUrl, theme, accent, setActiveAccentHex]);
 
   // Push live lyric line & accent hex to Rust local HTTP server (for OBS & DeskThing)
   useEffect(() => {
@@ -274,10 +288,22 @@ function MainShell() {
 function StandaloneObsMode() {
   const params = new URLSearchParams(window.location.search);
   const layout = (params.get("layout") as ObsLayout) || "glass-pill";
+  const theme = (params.get("theme") as ObsTheme) || "glass";
+  const font = (params.get("font") as ObsFont) || "system";
+  const animation = (params.get("anim") as ObsAnimation) || "slide-up";
   const autoHide = params.get("autohide") !== "0";
   const showLyrics = params.get("lyrics") !== "0";
   const showEq = params.get("eq") !== "0";
   const showProgress = params.get("progress") !== "0";
+  const showAlbum = params.get("album") === "1";
+  const showTimestamps = params.get("time") === "1";
+  const showCover = params.get("cover") !== "0";
+  const flip = params.get("flip") === "1";
+  const glow = params.get("glow") !== "0";
+  const scale = Math.max(0.7, Math.min(1.5, Number(params.get("scale") || "1") || 1));
+  const opacity = Math.max(0, Math.min(1, Number(params.get("opacity") ?? "0.84")));
+  const radius = Math.max(0, Math.min(36, Number(params.get("radius") ?? "20")));
+  const accentOverride = params.get("accent") || "";
   const align = (params.get("align") as ObsAlign) || "left";
 
   useEffect(() => {
@@ -289,10 +315,22 @@ function StandaloneObsMode() {
     <div className="flex h-full w-full items-center bg-transparent">
       <ObsWidgetRenderer
         layout={layout}
+        theme={theme}
+        font={font}
+        animation={animation}
         autoHide={autoHide}
         showLyrics={showLyrics}
         showEq={showEq}
         showProgress={showProgress}
+        showAlbum={showAlbum}
+        showTimestamps={showTimestamps}
+        showCover={showCover}
+        flip={flip}
+        glow={glow}
+        scale={scale}
+        opacity={opacity}
+        radius={radius}
+        accentOverride={accentOverride}
         align={align}
       />
     </div>
@@ -307,6 +345,7 @@ function StandaloneDeskThingMode() {
   const adaptiveControls = useAppStore((s) => s.adaptiveControls);
   const theme = useAppStore((s) => s.theme);
   const accent = useAppStore((s) => s.accent);
+  const customTheme = useAppStore((s) => s.customTheme);
   const setActiveAccentHex = useAppStore((s) => s.setActiveAccentHex);
 
   const track = usePlayerStore((s) => s.track);
@@ -342,9 +381,14 @@ function StandaloneDeskThingMode() {
       setActiveAccentHex(preset.swatch);
     };
 
+    if (customTheme.enabled && /^#[0-9a-fA-F]{6}$/.test(customTheme.accentHex)) {
+      setActiveAccentHex(customTheme.accentHex);
+      return;
+    }
+
     const shouldExtract =
       Boolean(track?.coverUrl) &&
-      ((uiStyle === "material" && dynamicColors) || (uiStyle === "glass" && adaptiveControls));
+      ((uiStyle === "material" && dynamicColors) || (uiStyle !== "material" && adaptiveControls));
 
     if (shouldExtract && track?.coverUrl) {
       extractDominantColor(track.coverUrl).then((color) => {
@@ -362,7 +406,7 @@ function StandaloneDeskThingMode() {
     return () => {
       cancelled = true;
     };
-  }, [uiStyle, dynamicColors, adaptiveControls, track?.coverUrl, theme, accent, setActiveAccentHex]);
+  }, [uiStyle, dynamicColors, adaptiveControls, customTheme.enabled, customTheme.accentHex, track?.coverUrl, theme, accent, setActiveAccentHex]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { BackdropVisualizerCanvas } from "@/components/shared/BackdropVisualizerCanvas";
 import {
   subscribeAudioFrame,
   useAudioVisualizerStore,
@@ -15,16 +16,26 @@ interface AmbientBackdropProps {
 
 type Palette = [string, string, string];
 
+interface AlbumVisuals {
+  palette: Palette;
+  blurredUrl: string | null;
+}
+
 const DEFAULT_PALETTE: Palette = [
   "rgba(29, 185, 84, 0.5)",
   "rgba(59, 130, 246, 0.42)",
   "rgba(168, 85, 247, 0.38)",
 ];
 
-const paletteCache = new Map<string, Palette>();
+const DEFAULT_VISUALS: AlbumVisuals = {
+  palette: DEFAULT_PALETTE,
+  blurredUrl: null,
+};
 
-function extractAlbumPalette(url: string): Promise<Palette> {
-  const cached = paletteCache.get(url);
+const visualsCache = new Map<string, AlbumVisuals>();
+
+function extractAlbumVisuals(url: string): Promise<AlbumVisuals> {
+  const cached = visualsCache.get(url);
   if (cached) return Promise.resolve(cached);
 
   return new Promise((resolve) => {
@@ -32,11 +43,11 @@ function extractAlbumPalette(url: string): Promise<Palette> {
     img.crossOrigin = "anonymous";
     img.onload = () => {
       try {
-        const canvas = document.createElement("canvas");
-        canvas.width = 12;
-        canvas.height = 12;
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
-        if (!ctx) return resolve(DEFAULT_PALETTE);
+        const sampleCanvas = document.createElement("canvas");
+        sampleCanvas.width = 12;
+        sampleCanvas.height = 12;
+        const ctx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return resolve(DEFAULT_VISUALS);
         ctx.drawImage(img, 0, 0, 12, 12);
         const data = ctx.getImageData(0, 0, 12, 12).data;
 
@@ -55,55 +66,93 @@ function extractAlbumPalette(url: string): Promise<Palette> {
           return `rgba(${Math.min(255, Math.round((r / n) * 1.2))}, ${Math.min(255, Math.round((g / n) * 1.2))}, ${Math.min(255, Math.round((b / n) * 1.2))}, ${alpha})`;
         };
 
-        const pal: Palette = [
+        const palette: Palette = [
           pick(0, 0, 6, 6, 0.56),
           pick(6, 0, 12, 6, 0.48),
           pick(3, 6, 12, 12, 0.45),
         ];
-        paletteCache.set(url, pal);
-        resolve(pal);
+
+        // Pre-blur album art once onto a tiny offscreen canvas so the GPU never runs live full-screen blur passes
+        let blurredUrl: string | null = null;
+        try {
+          const blurCanvas = document.createElement("canvas");
+          blurCanvas.width = 64;
+          blurCanvas.height = 64;
+          const bCtx = blurCanvas.getContext("2d");
+          if (bCtx) {
+            bCtx.filter = "blur(6px) saturate(165%)";
+            bCtx.drawImage(img, -8, -8, 80, 80);
+            blurredUrl = blurCanvas.toDataURL("image/jpeg", 0.72);
+          }
+        } catch {
+          blurredUrl = null;
+        }
+
+        const result: AlbumVisuals = { palette, blurredUrl };
+        visualsCache.set(url, result);
+        resolve(result);
       } catch {
-        resolve(DEFAULT_PALETTE);
+        resolve(DEFAULT_VISUALS);
       }
     };
-    img.onerror = () => resolve(DEFAULT_PALETTE);
+    img.onerror = () => resolve(DEFAULT_VISUALS);
     img.src = url;
   });
 }
 
 export function AmbientBackdrop({ coverUrl, isPlaying = true, className }: AmbientBackdropProps) {
-  const [palette, setPalette] = useState<Palette>(DEFAULT_PALETTE);
+  const [visuals, setVisuals] = useState<AlbumVisuals>(DEFAULT_VISUALS);
   const pulseOrbRef = useRef<HTMLDivElement | null>(null);
+  const reactiveStageRef = useRef<HTMLDivElement | null>(null);
   const ambientMotion = useAppStore((s) => s.ambientMotion);
   const dynamicColors = useAppStore((s) => s.dynamicColors);
+  const backgroundEffect = useAppStore((s) => s.backgroundEffect);
   const volumePercent = usePlayerStore((s) => s.volumePercent);
   const visualizerActive = useAudioVisualizerStore((s) => s.active);
   const volNorm = Math.max(0, Math.min(1, volumePercent / 100));
   const volNormRef = useRef(volNorm);
   volNormRef.current = volNorm;
 
-  // Live desktop audio loopback bass-reactive orb pulse (when opt-in visualizer is active)
+  // Live desktop audio loopback bass-reactive bloom & pulse (when opt-in visualizer is active)
   useEffect(() => {
-    if (!visualizerActive || !ambientMotion) return;
+    if (!visualizerActive || !ambientMotion) {
+      if (reactiveStageRef.current) {
+        reactiveStageRef.current.style.transform = "";
+      }
+      return;
+    }
+    const orb = pulseOrbRef.current;
+    if (orb) {
+      orb.style.transition = "transform 65ms ease-out, opacity 80ms ease-out";
+    }
+    const stage = reactiveStageRef.current;
+    if (stage) {
+      stage.style.transition = "transform 80ms ease-out";
+    }
     return subscribeAudioFrame((frame) => {
-      const el = pulseOrbRef.current;
-      if (!el) return;
-      const scale = 1 + frame.bass * 0.28;
-      const opacity = 0.2 + frame.energy * 0.56;
-      el.style.transition = "transform 75ms ease-out, opacity 90ms ease-out";
-      el.style.transform = `translate3d(0,0,0) scale(${scale.toFixed(3)})`;
-      el.style.opacity = opacity.toFixed(3);
+      const target = pulseOrbRef.current;
+      if (target) {
+        const scale = 1 + frame.bass * 0.42;
+        const opacity = 0.24 + frame.energy * 0.66;
+        target.style.transform = `translate3d(0,0,0) scale(${scale.toFixed(3)})`;
+        target.style.opacity = opacity.toFixed(3);
+      }
+      const stageEl = reactiveStageRef.current;
+      if (stageEl) {
+        const stageScale = 1 + frame.bass * 0.065;
+        stageEl.style.transform = `translate3d(0,0,0) scale(${stageScale.toFixed(3)})`;
+      }
     });
   }, [visualizerActive, ambientMotion]);
 
   useEffect(() => {
     if (!coverUrl || !dynamicColors) {
-      setPalette(DEFAULT_PALETTE);
+      setVisuals(DEFAULT_VISUALS);
       return;
     }
     let cancelled = false;
-    extractAlbumPalette(coverUrl).then((c) => {
-      if (!cancelled) setPalette(c);
+    extractAlbumVisuals(coverUrl).then((v) => {
+      if (!cancelled) setVisuals(v);
     });
     return () => {
       cancelled = true;
@@ -145,6 +194,8 @@ export function AmbientBackdrop({ coverUrl, isPlaying = true, className }: Ambie
   const energyOpacity = (isPlaying ? 0.42 + volNorm * 0.58 : 0.28 + volNorm * 0.26).toFixed(3);
   const energyScale = (isPlaying ? 0.92 + volNorm * 0.16 : 0.9 + volNorm * 0.05).toFixed(3);
 
+  const { palette, blurredUrl } = visuals;
+
   return (
     <div
       aria-hidden
@@ -157,52 +208,41 @@ export function AmbientBackdrop({ coverUrl, isPlaying = true, className }: Ambie
           transform: `translate3d(0, 0, 0) scale(${energyScale})`,
         }}
       >
-        {coverUrl && (
-          <>
+        <div ref={reactiveStageRef} className="absolute inset-0 will-change-transform">
+          {blurredUrl && (
             <div
-              className="absolute -inset-28 bg-cover bg-center opacity-50 blur-3xl saturate-150 animate-ambient-a"
+              className="absolute -inset-24 bg-cover bg-center opacity-60 animate-ambient-a"
               style={{
-                backgroundImage: `url(${coverUrl})`,
+                backgroundImage: `url(${blurredUrl})`,
                 animationPlayState: playState,
               }}
             />
-            <div
-              className="absolute -inset-28 bg-cover bg-center opacity-35 blur-3xl saturate-200 mix-blend-screen animate-ambient-b"
-              style={{
-                backgroundImage: `url(${coverUrl})`,
-                animationPlayState: playState,
-              }}
-            />
-          </>
-        )}
-        <div
-          className="absolute -top-1/3 -left-1/4 h-[90vmax] w-[90vmax] rounded-full animate-ambient-a"
-          style={{
-            background: `radial-gradient(circle, ${palette[0]} 0%, transparent 62%)`,
-            animationPlayState: playState,
-          }}
-        />
-        <div
-          className="absolute -bottom-1/3 -right-1/4 h-[85vmax] w-[85vmax] rounded-full animate-ambient-b"
-          style={{
-            background: `radial-gradient(circle, ${palette[1]} 0%, transparent 62%)`,
-            animationPlayState: playState,
-          }}
-        />
-        <div
-          className="absolute top-1/4 left-1/4 h-[75vmax] w-[75vmax] rounded-full animate-ambient-breathe"
-          style={{
-            background: `radial-gradient(circle, ${palette[2]} 0%, transparent 60%)`,
-            animationPlayState: playState,
-          }}
-        />
-        <div
-          ref={pulseOrbRef}
-          className="absolute inset-0 m-auto h-[80vmax] w-[80vmax] rounded-full opacity-25 will-change-[transform,opacity]"
-          style={{ background: `radial-gradient(circle, ${palette[0]} 0%, transparent 58%)`, transform: "translate3d(0,0,0) scale(1)" }}
-        />
+          )}
+          <div
+            className="absolute -inset-24 animate-ambient-b"
+            style={{
+              background: `radial-gradient(circle at 22% 24%, ${palette[0]} 0%, transparent 52%), radial-gradient(circle at 78% 76%, ${palette[1]} 0%, transparent 52%), radial-gradient(circle at 54% 48%, ${palette[2]} 0%, transparent 50%)`,
+              animationPlayState: playState,
+            }}
+          />
+          <div
+            ref={pulseOrbRef}
+            className="absolute inset-0 m-auto h-[64vmax] w-[64vmax] rounded-full opacity-25 will-change-[transform,opacity]"
+            style={{
+              background: `radial-gradient(circle, ${palette[0]} 0%, transparent 58%)`,
+              transform: "translate3d(0,0,0) scale(1)",
+            }}
+          />
+        </div>
       </div>
       <div className="absolute inset-0 bg-gradient-to-b from-background/35 via-background/50 to-background/85" />
+      {ambientMotion && backgroundEffect !== "aurora" && (
+        <BackdropVisualizerCanvas
+          effect={backgroundEffect}
+          palette={palette}
+          isPlaying={isPlaying}
+        />
+      )}
     </div>
   );
 }

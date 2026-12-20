@@ -18,13 +18,14 @@ import { AmbientBackdrop } from "@/components/shared/AmbientBackdrop";
 import { EqualizerBars } from "@/components/shared/EqualizerBars";
 import { SingleLineKaraoke } from "@/components/shared/SingleLineKaraoke";
 import { SyncedLyrics } from "@/components/shared/SyncedLyrics";
+import { VinylRecord } from "@/components/shared/VinylRecord";
 import { getCoverShapeClass } from "@/lib/coverShape";
 import { cn, formatDuration } from "@/lib/utils";
 import {
+  UI_STYLE_OPTIONS,
   type AnimationPreset,
   type CoverShape,
   type IdleIndicator,
-  type UiStyle,
   type WidgetLayout,
   useAppStore,
 } from "@/store/appStore";
@@ -75,28 +76,48 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
 
   const effectiveShape: CoverShape = widgetLayout === "vinyl-card" ? "vinyl" : coverShape;
   const coverClass = getCoverShapeClass(effectiveShape, isPlaying);
+  const progressRatio =
+    track && track.durationMs > 0 ? Math.min(1, Math.max(0, progressMs / track.durationMs)) : 0;
 
-  const renderArtwork = (sizeClass: string) => (
-    <div
-      className={cn(
-        "relative shrink-0 overflow-hidden bg-muted/40 shadow-xl ring-1 ring-white/15 transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]",
-        sizeClass,
-        coverClass,
-        effectiveShape !== "vinyl" && (isPlaying ? "scale-100 saturate-100" : "scale-[0.93] saturate-75")
-      )}
-    >
-      {track?.coverUrl ? (
-        <img src={track.coverUrl} alt="" className="h-full w-full object-cover" />
-      ) : (
-        <div className="flex h-full w-full items-center justify-center text-3xl text-muted-foreground">
-          ♪
-        </div>
-      )}
-      {effectiveShape === "vinyl" && (
-        <span className="pointer-events-none absolute inset-0 m-auto h-5 w-5 rounded-full border-2 border-white/30 bg-background/90 shadow-inner" />
-      )}
-    </div>
-  );
+  const renderArtwork = (sizeClass: string) =>
+    effectiveShape === "vinyl" ? (
+      <VinylRecord
+        coverUrl={track?.coverUrl}
+        isPlaying={isPlaying}
+        progressRatio={progressRatio}
+        showNeedle={widgetLayout === "vinyl-card"}
+        onScrubPreview={
+          track && track.durationMs > 0
+            ? (r) => setProgressPreview(Math.round(r * track.durationMs))
+            : undefined
+        }
+        onScrubCommit={
+          track && track.durationMs > 0
+            ? (r) => void seek(Math.round(r * track.durationMs))
+            : undefined
+        }
+        compact={widgetLayout === "pill-player"}
+        className={cn("shrink-0", widgetLayout === "vinyl-card" && "pr-3")}
+        discClassName={sizeClass}
+      />
+    ) : (
+      <div
+        className={cn(
+          "relative shrink-0 overflow-hidden bg-muted/40 shadow-xl ring-1 ring-white/15 transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]",
+          sizeClass,
+          coverClass,
+          isPlaying ? "scale-100 saturate-100" : "scale-[0.93] saturate-75"
+        )}
+      >
+        {track?.coverUrl ? (
+          <img src={track.coverUrl} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-3xl text-muted-foreground">
+            ♪
+          </div>
+        )}
+      </div>
+    );
 
   const renderTransport = (compactBtns = false) => (
     <div className="flex items-center justify-center gap-2">
@@ -354,25 +375,20 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="space-y-1.5">
                 <p className="font-semibold text-muted-foreground">Theme</p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(
-                    [
-                      { id: "glass", label: "Studio Glass" },
-                      { id: "material", label: "Material You" },
-                    ] as { id: UiStyle; label: string }[]
-                  ).map((t) => (
+                <div className="grid grid-cols-3 gap-1">
+                  {UI_STYLE_OPTIONS.map((t) => (
                     <button
                       key={t.id}
                       type="button"
                       onClick={() => setUiStyle(t.id)}
                       className={cn(
-                        "rounded-xl border px-2.5 py-1.5 font-medium cursor-pointer",
+                        "rounded-lg border px-2 py-1 text-[11px] font-medium cursor-pointer truncate",
                         uiStyle === t.id
                           ? "border-primary bg-primary/15 text-foreground"
                           : "border-white/10 text-muted-foreground"
                       )}
                     >
-                      {t.label}
+                      {t.shortLabel}
                     </button>
                   ))}
                 </div>

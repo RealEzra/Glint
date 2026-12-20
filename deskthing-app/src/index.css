@@ -66,6 +66,105 @@ body,
   -webkit-backdrop-filter: blur(20px);
 }
 
+/* Liquid Glass (high-refraction specular rim capsules) */
+.dt-root[data-style="liquid"] .dt-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.08) 52%,
+    rgba(255, 255, 255, 0.14) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 28px;
+  box-shadow:
+    0 16px 38px rgba(0, 0, 0, 0.36),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.52);
+}
+
+/* Tactile Hardware (Braun / Teenage Engineering matte chassis) */
+.dt-root[data-style="hardware"] {
+  background: #141517;
+}
+.dt-root[data-style="hardware"] .dt-panel {
+  background: #1c1e21;
+  border: 1px solid #33373e;
+  border-radius: 8px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.dt-root[data-style="hardware"] .dt-btn {
+  border: 1px solid #353942;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* Neubrutalism (bold ink borders + hard offset shadows) */
+.dt-root[data-style="brutalist"] {
+  background: #101012;
+}
+.dt-root[data-style="brutalist"] .dt-panel {
+  background: #18181c;
+  border: 2.5px solid #f2efe4;
+  border-radius: 8px;
+  box-shadow: 5px 5px 0 #f2efe4;
+}
+.dt-root[data-style="brutalist"] .dt-btn-lg,
+.dt-root[data-style="brutalist"] .dt-btn-md {
+  border: 2px solid #f2efe4;
+  box-shadow: 3px 3px 0 #f2efe4;
+}
+
+/* Neumorphism (Soft UI extruded surfaces) */
+.dt-root[data-style="neumorphic"] {
+  background: #1b1f26;
+}
+.dt-root[data-style="neumorphic"] .dt-panel {
+  background: #1e222a;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: 24px;
+  box-shadow: 9px 9px 20px rgba(8, 10, 14, 0.72), -7px -7px 16px rgba(46, 53, 66, 0.42);
+}
+
+/* Retro Hi-Fi / VFD Deck */
+.dt-root[data-style="hifi"] {
+  background: #0b0d10;
+}
+.dt-root[data-style="hifi"] .dt-panel {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.02) 0px,
+      rgba(255, 255, 255, 0.02) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(180deg, rgba(24, 28, 34, 0.95) 0%, rgba(12, 15, 19, 0.97) 100%);
+  border: 1px solid var(--accent-soft);
+  border-radius: 6px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65), 0 0 16px var(--accent-tint);
+}
+
+/* Swiss Editorial Minimal */
+.dt-root[data-style="swiss"] {
+  background: #060607;
+}
+.dt-root[data-style="swiss"] .dt-panel {
+  background: rgba(11, 11, 13, 0.94);
+  border: 1px solid #27272c;
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+/* Windows Fluent / Mica */
+.dt-root[data-style="fluent"] {
+  background: #202020;
+}
+.dt-root[data-style="fluent"] .dt-panel {
+  background: rgba(43, 43, 43, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top-color: rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+
 /* Ambient Background */
 .dt-bg {
   position: absolute;

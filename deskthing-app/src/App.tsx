@@ -15,7 +15,16 @@ import {
   X,
 } from "lucide-react";
 
-type UiStyle = "glass" | "material";
+type UiStyle =
+  | "glass"
+  | "material"
+  | "liquid"
+  | "hardware"
+  | "brutalist"
+  | "neumorphic"
+  | "hifi"
+  | "swiss"
+  | "fluent";
 type WidgetLayout = "split-karaoke" | "pill-player" | "big-art" | "vinyl-card";
 type CoverShape = "rounded" | "square" | "squircle" | "circle" | "vinyl";
 type AnimationPreset = "expressive" | "smooth" | "minimal";
@@ -645,8 +654,15 @@ export default function App() {
               <div className="dt-opt-row">
                 {(
                   [
-                    { id: "material", label: "Material You (M3)" },
-                    { id: "glass", label: "Studio Glass" },
+                    { id: "material", label: "Material" },
+                    { id: "glass", label: "Glass" },
+                    { id: "liquid", label: "Liquid" },
+                    { id: "hardware", label: "Hardware" },
+                    { id: "brutalist", label: "Brutalist" },
+                    { id: "neumorphic", label: "Soft UI" },
+                    { id: "hifi", label: "Hi-Fi" },
+                    { id: "swiss", label: "Swiss" },
+                    { id: "fluent", label: "Fluent" },
                   ] as { id: UiStyle; label: string }[]
                 ).map((t) => (
                   <button

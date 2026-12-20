@@ -1,4 +1,17 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
+import { isTauriRuntime } from "@/lib/runtime";
+import { useAppStore } from "@/store/appStore";
+
+function getEqBandGain(bandIdx: number, totalBands: number, eqBands: number[]): number {
+  if (eqBands.length !== 5 || totalBands <= 1) return 1;
+  const pos = (bandIdx / (totalBands - 1)) * 4;
+  const lo = Math.floor(pos);
+  const hi = Math.min(4, lo + 1);
+  const frac = pos - lo;
+  return eqBands[lo] * (1 - frac) + eqBands[hi] * frac;
+}
 
 export interface AudioVisualizerFrame {
   bands: number[]; // 16 normalized bands (0..1)
@@ -22,6 +35,9 @@ let analyser: AnalyserNode | null = null;
 let mediaStream: MediaStream | null = null;
 let rafId = 0;
 let lastEmitAt = 0;
+let nativeFrameUnlisten: (() => void) | null = null;
+let nativeErrorUnlisten: (() => void) | null = null;
+let usingNativeLoopback = false;
 
 // 16 log-spaced bin ranges for fftSize=256 (128 frequency bins)
 const BAND_RANGES: [number, number][] = [
@@ -53,6 +69,18 @@ interface AudioVisualizerStore {
 }
 
 function cleanupAudio() {
+  if (nativeFrameUnlisten) {
+    nativeFrameUnlisten();
+    nativeFrameUnlisten = null;
+  }
+  if (nativeErrorUnlisten) {
+    nativeErrorUnlisten();
+    nativeErrorUnlisten = null;
+  }
+  if (usingNativeLoopback && isTauriRuntime()) {
+    usingNativeLoopback = false;
+    invoke("stop_audio_visualizer").catch(() => {});
+  }
   if (rafId) {
     window.cancelAnimationFrame(rafId);
     rafId = 0;
@@ -90,6 +118,53 @@ export const useAudioVisualizerStore = create<AudioVisualizerStore>((set, get) =
   start: async () => {
     cleanupAudio();
     set({ error: null });
+
+    // Use native desktop audio loopback when running in the Tauri runtime
+    if (isTauriRuntime()) {
+      try {
+        nativeFrameUnlisten = await listen<AudioVisualizerFrame>(
+          "audio-visualizer-frame",
+          (event) => {
+            const raw = event.payload;
+            const sens = get().sensitivity;
+            const eqBands = useAppStore.getState().eqBands;
+            const total = raw.bands.length;
+            const bands = raw.bands.map((v, idx) => {
+              if (v <= 0.001) return 0;
+              const eqGain = getEqBandGain(idx, total, eqBands);
+              return Math.min(1, Math.tanh(v * sens * eqGain * 1.25));
+            });
+            const bass = Math.min(1, ((bands[0] + bands[1] + bands[2]) / 3) * 1.15);
+            const energy = bands.reduce((a, b) => a + b, 0) / (bands.length || 1);
+            const frame: AudioVisualizerFrame = { bands, bass, energy };
+            for (const fn of listeners) fn(frame);
+          }
+        );
+
+        nativeErrorUnlisten = await listen<string>("audio-visualizer-error", (event) => {
+          cleanupAudio();
+          set({ active: false, error: event.payload || "Native audio loopback stopped." });
+        });
+
+        await invoke("start_audio_visualizer");
+        usingNativeLoopback = true;
+        set({ active: true, error: null });
+        return;
+      } catch (err) {
+        cleanupAudio();
+        const message =
+          err instanceof Error
+            ? err.message
+            : typeof err === "string"
+            ? err
+            : "Could not start native desktop audio loopback.";
+        // Fall through to browser display-media audio capture on platforms without native loopback (e.g. macOS)
+        if (message !== "UNSUPPORTED_PLATFORM") {
+          set({ active: false, error: message });
+          return;
+        }
+      }
+    }
 
     if (!navigator.mediaDevices?.getDisplayMedia) {
       set({
@@ -153,8 +228,9 @@ export const useAudioVisualizerStore = create<AudioVisualizerStore>((set, get) =
 
         analyser.getByteFrequencyData(freqData);
         const sens = get().sensitivity;
+        const eqBands = useAppStore.getState().eqBands;
 
-        const bands = BAND_RANGES.map(([start, end]) => {
+        const bands = BAND_RANGES.map(([start, end], idx) => {
           let sum = 0;
           let count = 0;
           for (let i = start; i < end && i < freqData.length; i++) {
@@ -162,7 +238,8 @@ export const useAudioVisualizerStore = create<AudioVisualizerStore>((set, get) =
             count++;
           }
           const avg = count > 0 ? sum / count / 255 : 0;
-          return Math.min(1, avg * sens);
+          const eqGain = getEqBandGain(idx, BAND_RANGES.length, eqBands);
+          return Math.min(1, avg * sens * eqGain);
         });
 
         const bass = Math.min(1, ((bands[0] + bands[1] + bands[2]) / 3) * 1.15);

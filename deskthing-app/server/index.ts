@@ -1,5 +1,5 @@
 import { DeskThing } from "@deskthing/server";
-import { DESKTHING_EVENTS, SETTING_TYPES } from "@deskthing/types";
+import { DESKTHING_EVENTS, SETTING_TYPES, SongAbilities } from "@deskthing/types";
 import WebSocket from "ws";
 
 export interface LyricLine {
@@ -17,7 +17,32 @@ export interface DeskThingTrack {
   durationMs: number;
 }
 
-export type UiStyle = "glass" | "material";
+export type UiStyle =
+  | "glass"
+  | "material"
+  | "liquid"
+  | "hardware"
+  | "brutalist"
+  | "neumorphic"
+  | "hifi"
+  | "swiss"
+  | "fluent";
+
+const VALID_UI_STYLES = new Set<UiStyle>([
+  "glass",
+  "material",
+  "liquid",
+  "hardware",
+  "brutalist",
+  "neumorphic",
+  "hifi",
+  "swiss",
+  "fluent",
+]);
+
+function isValidUiStyle(v: unknown): v is UiStyle {
+  return typeof v === "string" && VALID_UI_STYLES.has(v as UiStyle);
+}
 export type WidgetLayout = "split-karaoke" | "pill-player" | "big-art" | "vinyl-card";
 export type CoverShape = "rounded" | "square" | "squircle" | "circle" | "vinyl";
 export type AnimationPreset = "expressive" | "smooth" | "minimal";
@@ -353,8 +378,11 @@ async function fetchLyricsForTrack(track: DeskThingTrack): Promise<LyricLine[]> 
 // --- Bridge State & Soloist WebSocket ---
 let ws: WebSocket | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let companionPollTimer: ReturnType<typeof setInterval> | null = null;
 let stopped = false;
 let soloistWsUrl = "ws://127.0.0.1:9090";
+let companionBaseUrl = "http://127.0.0.1:4190";
+let lastCompanionTrackKey = "";
 
 const state: GlintDeskThingState = {
   connected: false,
@@ -383,6 +411,8 @@ function pushNativeDeskThingSong() {
   if (!state.track) return;
   try {
     DeskThing.sendSong({
+      version: 2,
+      source: "glint",
       id: state.track.id,
       track_name: state.track.title,
       artist: state.track.artist,
@@ -394,18 +424,28 @@ function pushNativeDeskThingSong() {
       volume: state.volume,
       shuffle_state: state.shuffle,
       repeat_state: state.repeat === "context" ? "all" : state.repeat,
+      abilities: [
+        SongAbilities.PLAY,
+        SongAbilities.PAUSE,
+        SongAbilities.STOP,
+        SongAbilities.NEXT,
+        SongAbilities.PREVIOUS,
+        SongAbilities.FAST_FORWARD,
+        SongAbilities.REWIND,
+        SongAbilities.CHANGE_VOLUME,
+        SongAbilities.SHUFFLE,
+        SongAbilities.REPEAT,
+      ],
       can_change_volume: true,
       can_fast_forward: true,
       can_like: false,
-      can_play: true,
       can_set_output: false,
       can_skip: true,
       playlist: null,
       playlist_id: null,
-      device: "Spotify Soloist",
-      device_id: "soloist",
-      version: 2,
-    } as any);
+      device: state.connected ? "Spotify Soloist" : "Glint Companion",
+      device_id: state.connected ? "soloist" : "glint",
+    });
   } catch {
     // ignore if DeskThing server version differs
   }
@@ -419,9 +459,108 @@ function broadcastState() {
   pushNativeDeskThingSong();
 }
 
+async function sendCompanionControl(action: string, positionMs?: number) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1500);
+    await fetch(`${companionBaseUrl.replace(/\/$/, "")}/api/control`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(positionMs !== undefined ? { action, positionMs } : { action }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+  } catch {
+    // Glint desktop server not reachable
+  }
+}
+
 function sendSoloistCommand(command: string, extra?: Record<string, unknown>) {
-  if (!ws || ws.readyState !== WebSocket.OPEN) return;
-  ws.send(JSON.stringify({ type: "command", command, ...extra }));
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: "command", command, ...extra }));
+    return;
+  }
+  // Fallback to Glint Desktop companion HTTP control endpoint when Soloist is offline
+  switch (command) {
+    case "play":
+    case "pause":
+      void sendCompanionControl("toggle_play");
+      break;
+    case "skip_next":
+      void sendCompanionControl("next");
+      break;
+    case "skip_prev":
+      void sendCompanionControl("previous");
+      break;
+    case "seek":
+      if (typeof extra?.position_ms === "number") {
+        void sendCompanionControl("seek", extra.position_ms);
+      }
+      break;
+  }
+}
+
+async function pollGlintCompanionFallback() {
+  if (stopped || (ws && ws.readyState === WebSocket.OPEN)) return;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1200);
+    const res = await fetch(`${companionBaseUrl.replace(/\/$/, "")}/api/state`, {
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return;
+    const data = (await res.json()) as {
+      media?: {
+        active?: boolean;
+        sourceApp?: string;
+        title?: string;
+        artist?: string;
+        album?: string;
+        coverDataUrl?: string | null;
+        isPlaying?: boolean;
+        positionMs?: number;
+        durationMs?: number;
+      };
+    };
+    const m = data?.media;
+    if (!m || !m.active || !m.title) return;
+
+    const trackKey = `${m.title}::${m.artist ?? ""}::${m.album ?? ""}`;
+    state.statusText = m.sourceApp ? `Glint · ${m.sourceApp}` : "Glint Companion";
+    state.isPlaying = Boolean(m.isPlaying);
+    state.positionMs = Number(m.positionMs ?? 0);
+    state.positionUpdatedAt = Date.now();
+    state.track = {
+      id: trackKey,
+      uri: "",
+      title: m.title,
+      artist: m.artist || "Unknown Artist",
+      album: m.album || "",
+      coverUrl: m.coverDataUrl ?? null,
+      durationMs: Number(m.durationMs ?? 180_000),
+    };
+
+    if (trackKey !== lastCompanionTrackKey) {
+      lastCompanionTrackKey = trackKey;
+      state.lyrics = [];
+      broadcastState();
+      const lines = await fetchLyricsCached(
+        state.track.title,
+        state.track.artist,
+        state.track.album,
+        state.track.durationMs
+      );
+      if (lastCompanionTrackKey === trackKey) {
+        state.lyrics = lines;
+        broadcastState();
+      }
+    } else {
+      broadcastState();
+    }
+  } catch {
+    // Glint desktop server offline; keep waiting for Soloist or Glint
+  }
 }
 
 function connectSoloist() {
@@ -575,8 +714,15 @@ const start = async () => {
       id: "soloist_ws_url",
       type: SETTING_TYPES.STRING,
       label: "Spotify Soloist WebSocket URL",
-      description: "Local Soloist WebSocket endpoint (e.g. ws://127.0.0.1:9090)",
+      description: "Primary live Spotify Soloist endpoint (e.g. ws://127.0.0.1:9090)",
       value: "ws://127.0.0.1:9090",
+    },
+    glint_companion_url: {
+      id: "glint_companion_url",
+      type: SETTING_TYPES.STRING,
+      label: "Glint Desktop Fallback URL",
+      description: "Automatic fallback to Glint Desktop local server when Soloist is offline",
+      value: "http://127.0.0.1:4190",
     },
     lyrics_offset_ms: {
       id: "lyrics_offset_ms",
@@ -598,11 +744,18 @@ const start = async () => {
       id: "ui_style",
       type: SETTING_TYPES.SELECT,
       label: "Theme Style",
-      description: "Choose Studio Glass or Material You",
+      description: "Choose a visual theme for Glint DeskThing",
       value: "material",
       options: [
         { label: "Material You (M3)", value: "material" },
         { label: "Studio Glass", value: "glass" },
+        { label: "Liquid Glass", value: "liquid" },
+        { label: "Tactile Hardware", value: "hardware" },
+        { label: "Neubrutalism", value: "brutalist" },
+        { label: "Neumorphism", value: "neumorphic" },
+        { label: "Retro Hi-Fi Deck", value: "hifi" },
+        { label: "Swiss Editorial", value: "swiss" },
+        { label: "Windows Fluent", value: "fluent" },
       ],
     },
     widget_layout: {
@@ -683,13 +836,19 @@ const start = async () => {
     if (typeof saved.soloist_ws_url?.value === "string" && saved.soloist_ws_url.value.trim()) {
       soloistWsUrl = saved.soloist_ws_url.value.trim();
     }
+    if (
+      typeof saved.glint_companion_url?.value === "string" &&
+      saved.glint_companion_url.value.trim()
+    ) {
+      companionBaseUrl = saved.glint_companion_url.value.trim();
+    }
     if (typeof saved.lyrics_offset_ms?.value === "number") {
       state.lyricsOffsetMs = saved.lyrics_offset_ms.value;
     }
     if (typeof saved.low_gpu_mode?.value === "boolean") {
       state.lowGpuMode = saved.low_gpu_mode.value;
     }
-    if (saved.ui_style?.value === "glass" || saved.ui_style?.value === "material") {
+    if (isValidUiStyle(saved.ui_style?.value)) {
       state.uiStyle = saved.ui_style.value;
     }
     if (
@@ -730,7 +889,24 @@ const start = async () => {
     }
   }
 
+  try {
+    DeskThing.initActions([
+      { id: "toggle_play", name: "Play / Pause", description: "Toggle playback via Soloist or Glint", enabled: true },
+      { id: "next_track", name: "Next Track", description: "Skip to the next track", enabled: true },
+      { id: "prev_track", name: "Previous Track", description: "Return to the previous track", enabled: true },
+      { id: "cycle_layout", name: "Cycle Widget Layout", description: "Switch between Split Karaoke, Pill, Big Art, and Vinyl Card", enabled: true },
+      { id: "cycle_theme", name: "Cycle Theme", description: "Switch through Glint's 9 DeskThing themes", enabled: true },
+      { id: "toggle_controls", name: "Toggle On-Screen Controls", description: "Show or hide on-screen media buttons", enabled: true },
+    ] as any);
+  } catch {
+    // ignore if DeskThing server doesn't support initActions
+  }
+
   connectSoloist();
+  if (companionPollTimer) clearInterval(companionPollTimer);
+  companionPollTimer = setInterval(() => {
+    void pollGlintCompanionFallback();
+  }, 900);
 };
 
 const stop = async () => {
@@ -738,6 +914,10 @@ const stop = async () => {
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
+  }
+  if (companionPollTimer) {
+    clearInterval(companionPollTimer);
+    companionPollTimer = null;
   }
   if (ws) {
     ws.removeAllListeners();
@@ -760,13 +940,16 @@ DeskThing.on(DESKTHING_EVENTS.SETTINGS, (settings: any) => {
       urlChanged = true;
     }
   }
+  if (typeof payload.glint_companion_url?.value === "string") {
+    companionBaseUrl = payload.glint_companion_url.value.trim() || "http://127.0.0.1:4190";
+  }
   if (typeof payload.lyrics_offset_ms?.value === "number") {
     state.lyricsOffsetMs = payload.lyrics_offset_ms.value;
   }
   if (typeof payload.low_gpu_mode?.value === "boolean") {
     state.lowGpuMode = payload.low_gpu_mode.value;
   }
-  if (payload.ui_style?.value === "glass" || payload.ui_style?.value === "material") {
+  if (isValidUiStyle(payload.ui_style?.value)) {
     state.uiStyle = payload.ui_style.value;
   }
   if (
@@ -852,7 +1035,7 @@ DeskThing.on("glint_cmd" as any, (data: any) => {
       }
       break;
     case "set_pref":
-      if (payload.uiStyle === "glass" || payload.uiStyle === "material") state.uiStyle = payload.uiStyle;
+      if (isValidUiStyle(payload.uiStyle)) state.uiStyle = payload.uiStyle;
       if (
         payload.widgetLayout === "split-karaoke" ||
         payload.widgetLayout === "pill-player" ||
@@ -893,6 +1076,35 @@ DeskThing.on("glint_cmd" as any, (data: any) => {
   }
 });
 
+DeskThing.on(DESKTHING_EVENTS.ACTION, (data: any) => {
+  const actionId = data?.payload?.id ?? data?.id;
+  const layouts: WidgetLayout[] = ["split-karaoke", "pill-player", "big-art", "vinyl-card"];
+  const themes: UiStyle[] = Array.from(VALID_UI_STYLES);
+  switch (actionId) {
+    case "toggle_play":
+      sendSoloistCommand(state.isPlaying ? "pause" : "play");
+      break;
+    case "next_track":
+      sendSoloistCommand("skip_next");
+      break;
+    case "prev_track":
+      sendSoloistCommand("skip_prev");
+      break;
+    case "cycle_layout":
+      state.widgetLayout = layouts[(layouts.indexOf(state.widgetLayout) + 1) % layouts.length];
+      broadcastState();
+      break;
+    case "cycle_theme":
+      state.uiStyle = themes[(themes.indexOf(state.uiStyle) + 1) % themes.length];
+      broadcastState();
+      break;
+    case "toggle_controls":
+      state.showOnScreenControls = !state.showOnScreenControls;
+      broadcastState();
+      break;
+  }
+});
+
 // Native DeskThing Audio Source handlers (integrates with DeskThing's built-in play/pause/volume/dial controls)
 DeskThing.on("get" as any, (data: any) => {
   if (data?.request === "song" || data?.request === "refresh") {
@@ -903,11 +1115,21 @@ DeskThing.on("get" as any, (data: any) => {
 DeskThing.on("set" as any, (data: any) => {
   const req = data?.request;
   const val = data?.payload;
+  const numVal =
+    typeof val === "number"
+      ? val
+      : typeof val?.position === "number"
+      ? val.position
+      : typeof val?.volume === "number"
+      ? val.volume
+      : undefined;
+
   switch (req) {
     case "play":
       sendSoloistCommand("play");
       break;
     case "pause":
+    case "stop":
       sendSoloistCommand("pause");
       break;
     case "next":
@@ -917,17 +1139,18 @@ DeskThing.on("set" as any, (data: any) => {
       sendSoloistCommand("skip_prev");
       break;
     case "fast_forward":
-      sendSoloistCommand("seek", { position_ms: state.positionMs + (Number(val) || 15_000) });
+      sendSoloistCommand("seek", { position_ms: state.positionMs + (numVal || 15_000) });
       break;
     case "rewind":
-      sendSoloistCommand("seek", { position_ms: Math.max(0, state.positionMs - (Number(val) || 15_000)) });
+      sendSoloistCommand("seek", { position_ms: Math.max(0, state.positionMs - (numVal || 15_000)) });
       break;
     case "seek":
-      if (typeof val === "number") sendSoloistCommand("seek", { position_ms: Math.max(0, Math.floor(val)) });
+      if (numVal !== undefined) sendSoloistCommand("seek", { position_ms: Math.max(0, Math.floor(numVal)) });
       break;
+    case "volume":
     case "vol":
-      if (typeof val === "number") {
-        sendSoloistCommand("set_volume", { volume: Math.max(0, Math.min(100, Math.round(val))) });
+      if (numVal !== undefined) {
+        sendSoloistCommand("set_volume", { volume: Math.max(0, Math.min(100, Math.round(numVal))) });
       }
       break;
     case "shuffle":

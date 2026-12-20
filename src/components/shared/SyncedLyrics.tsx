@@ -106,10 +106,10 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
 
   const lyricSizeClass =
     lyricsSize === "sm"
-      ? compact ? "text-base sm:text-lg" : "text-xl sm:text-2xl"
+      ? compact ? "text-sm sm:text-[15px]" : "text-xl sm:text-2xl"
       : lyricsSize === "lg"
-      ? compact ? "text-xl sm:text-2xl" : "text-3xl sm:text-5xl"
-      : compact ? "text-lg sm:text-xl" : "text-2xl sm:text-4xl";
+      ? compact ? "text-lg sm:text-xl" : "text-3xl sm:text-5xl"
+      : compact ? "text-[15px] sm:text-base" : "text-2xl sm:text-4xl";
 
   const [activeIndex, setActiveIndex] = useState(-1);
   const activeItemRef = useRef<HTMLElement | null>(null);
@@ -268,7 +268,7 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
 
   if (timeline.length > 0) {
     return (
-      <div className={cn("space-y-4 py-12", className)}>
+      <div className={cn(compact ? "space-y-2.5 py-8" : "space-y-4 py-12", className)}>
         {timeline.map((item, idx) => {
           const isActive = idx === activeIndex;
           const isPast = idx < activeIndex;

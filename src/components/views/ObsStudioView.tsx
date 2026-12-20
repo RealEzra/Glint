@@ -1,46 +1,111 @@
 import { useState } from "react";
-import { Check, Copy, ExternalLink, Tv } from "lucide-react";
+import { Check, Copy, ExternalLink, RotateCcw, Tv } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { ObsWidgetRenderer } from "@/components/obs/ObsWidgetRenderer";
 import { openExternalUrl } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
-import { type ObsAlign, type ObsLayout, useAppStore } from "@/store/appStore";
+import {
+  type ObsAlign,
+  type ObsAnimation,
+  type ObsFont,
+  type ObsLayout,
+  type ObsTheme,
+  useAppStore,
+} from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 const LAYOUTS: { id: ObsLayout; label: string; size: string }[] = [
   { id: "glass-pill", label: "Glass Pill", size: "540 × 130" },
   { id: "material-card", label: "Material Card", size: "540 × 130" },
-  { id: "vinyl", label: "Spinning Vinyl", size: "540 × 130" },
-  { id: "compact", label: "Compact Badge", size: "380 × 90" },
-  { id: "lyrics-bar", label: "Karaoke Lyrics", size: "700 × 160" },
+  { id: "vinyl", label: "Spinning Vinyl", size: "540 × 140" },
+  { id: "compact", label: "Compact Badge", size: "400 × 90" },
+  { id: "lyrics-bar", label: "Karaoke Lyrics", size: "700 × 170" },
+  { id: "ticker", label: "Stream Ticker", size: "660 × 76" },
+  { id: "poster", label: "Album Poster", size: "280 × 380" },
+  { id: "minimal", label: "Minimal Text", size: "540 × 120" },
 ];
+
+const OBS_THEMES: { id: ObsTheme; label: string }[] = [
+  { id: "glass", label: "Glass" },
+  { id: "material", label: "Material" },
+  { id: "liquid", label: "Liquid" },
+  { id: "hardware", label: "Hardware" },
+  { id: "brutalist", label: "Brutalist" },
+  { id: "hifi", label: "Hi-Fi" },
+  { id: "swiss", label: "Swiss" },
+  { id: "light", label: "Light" },
+];
+
+const OBS_FONTS: { id: ObsFont; label: string }[] = [
+  { id: "system", label: "Sans" },
+  { id: "mono", label: "Mono" },
+  { id: "serif", label: "Serif" },
+  { id: "display", label: "Display" },
+];
+
+const OBS_ANIMS: { id: ObsAnimation; label: string }[] = [
+  { id: "slide-up", label: "Slide Up" },
+  { id: "slide-left", label: "Slide In" },
+  { id: "fade", label: "Fade" },
+  { id: "pop", label: "Pop" },
+];
+
+type PreviewBg = "checker" | "dark" | "light" | "chroma";
 
 export function ObsStudioView() {
   const obsLayout = useAppStore((s) => s.obsLayout);
+  const obsTheme = useAppStore((s) => s.obsTheme);
+  const obsFont = useAppStore((s) => s.obsFont);
+  const obsAnimation = useAppStore((s) => s.obsAnimation);
   const obsAutoHide = useAppStore((s) => s.obsAutoHide);
   const obsShowLyrics = useAppStore((s) => s.obsShowLyrics);
   const obsShowEq = useAppStore((s) => s.obsShowEq);
   const obsShowProgress = useAppStore((s) => s.obsShowProgress);
+  const obsShowAlbum = useAppStore((s) => s.obsShowAlbum);
+  const obsShowTimestamps = useAppStore((s) => s.obsShowTimestamps);
+  const obsShowCover = useAppStore((s) => s.obsShowCover);
+  const obsFlip = useAppStore((s) => s.obsFlip);
+  const obsGlow = useAppStore((s) => s.obsGlow);
+  const obsScale = useAppStore((s) => s.obsScale);
+  const obsOpacity = useAppStore((s) => s.obsOpacity);
+  const obsRadius = useAppStore((s) => s.obsRadius);
+  const obsAccentOverride = useAppStore((s) => s.obsAccentOverride);
   const obsAlign = useAppStore((s) => s.obsAlign);
   const activeAccentHex = useAppStore((s) => s.activeAccentHex);
   const setObsConfig = useAppStore((s) => s.setObsConfig);
+  const resetObsConfig = useAppStore((s) => s.resetObsConfig);
 
   const serverPort = usePlayerStore((s) => s.serverPort);
   const [copied, setCopied] = useState(false);
+  const [previewBg, setPreviewBg] = useState<PreviewBg>("checker");
 
   const params = new URLSearchParams({
     layout: obsLayout,
+    theme: obsTheme,
+    font: obsFont,
+    anim: obsAnimation,
     autohide: obsAutoHide ? "1" : "0",
     lyrics: obsShowLyrics ? "1" : "0",
     eq: obsShowEq ? "1" : "0",
     progress: obsShowProgress ? "1" : "0",
+    album: obsShowAlbum ? "1" : "0",
+    time: obsShowTimestamps ? "1" : "0",
+    cover: obsShowCover ? "1" : "0",
+    flip: obsFlip ? "1" : "0",
+    glow: obsGlow ? "1" : "0",
+    scale: obsScale.toFixed(2),
+    opacity: obsOpacity.toFixed(2),
+    radius: String(obsRadius),
     align: obsAlign,
-    accent: activeAccentHex,
   });
+  if (obsAccentOverride && /^#[0-9a-fA-F]{6}$/.test(obsAccentOverride)) {
+    params.set("accent", obsAccentOverride);
+  }
 
   const obsUrl = `http://127.0.0.1:${serverPort}/obs?${params.toString()}`;
   const currentLayoutMeta = LAYOUTS.find((l) => l.id === obsLayout) ?? LAYOUTS[0];
@@ -51,6 +116,15 @@ export function ObsStudioView() {
     window.setTimeout(() => setCopied(false), 2000);
   };
 
+  const previewBgClass =
+    previewBg === "chroma"
+      ? "bg-[#00b140]"
+      : previewBg === "light"
+      ? "bg-gradient-to-br from-sky-100 via-zinc-100 to-indigo-100"
+      : previewBg === "dark"
+      ? "bg-gradient-to-br from-slate-950 via-zinc-900 to-neutral-950"
+      : "obs-checkerboard bg-zinc-950/90";
+
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -60,33 +134,79 @@ export function ObsStudioView() {
             <Badge variant="secondary">Transparent Browser Source</Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Customize your stream overlay live and paste the URL straight into an OBS Browser
-            Source.
+            Customize your stream overlay live and paste the URL straight into an OBS Browser Source.
           </p>
         </div>
+        <Button variant="outline" size="sm" onClick={resetObsConfig}>
+          <RotateCcw className="h-3.5 w-3.5" />
+          Reset OBS Defaults
+        </Button>
       </div>
 
-      {/* Live Transparent Checkerboard Preview */}
+      {/* Live Transparent Preview with Scene Backdrop Switcher */}
       <Card className="overflow-hidden">
         <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <Tv className="h-4 w-4 text-primary" />
               Live OBS Preview
             </CardTitle>
-            <span className="text-xs text-muted-foreground">
-              Recommended OBS Size: <strong>{currentLayoutMeta.size}</strong>
-            </span>
+            <div className="flex items-center gap-3">
+              <div className="inline-flex rounded-lg bg-muted p-0.5 text-[11px]">
+                {(
+                  [
+                    { id: "checker", label: "Transparent" },
+                    { id: "dark", label: "Dark" },
+                    { id: "light", label: "Light" },
+                    { id: "chroma", label: "Chroma" },
+                  ] as { id: PreviewBg; label: string }[]
+                ).map((bg) => (
+                  <button
+                    key={bg.id}
+                    type="button"
+                    onClick={() => setPreviewBg(bg.id)}
+                    className={cn(
+                      "rounded-md px-2 py-0.5 font-medium cursor-pointer transition-colors",
+                      previewBg === bg.id
+                        ? "bg-background text-foreground shadow-xs"
+                        : "text-muted-foreground"
+                    )}
+                  >
+                    {bg.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-xs text-muted-foreground">
+                Size: <strong>{currentLayoutMeta.size}</strong>
+              </span>
+            </div>
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="obs-checkerboard flex min-h-[190px] w-full items-center border-t bg-zinc-950/90 px-4 py-6">
+          <div
+            className={cn(
+              "flex min-h-[220px] w-full items-center overflow-hidden border-t px-4 py-6 transition-colors",
+              previewBgClass
+            )}
+          >
             <ObsWidgetRenderer
               layout={obsLayout}
+              theme={obsTheme}
+              font={obsFont}
+              animation={obsAnimation}
               autoHide={obsAutoHide}
               showLyrics={obsShowLyrics}
               showEq={obsShowEq}
               showProgress={obsShowProgress}
+              showAlbum={obsShowAlbum}
+              showTimestamps={obsShowTimestamps}
+              showCover={obsShowCover}
+              flip={obsFlip}
+              glow={obsGlow}
+              scale={obsScale}
+              opacity={obsOpacity}
+              radius={obsRadius}
+              accentOverride={obsAccentOverride}
               align={obsAlign}
               forceVisible
             />
@@ -99,7 +219,7 @@ export function ObsStudioView() {
         <CardHeader className="pb-3">
           <CardTitle className="text-base">OBS Browser Source URL</CardTitle>
           <CardDescription>
-            Served automatically by Glint’s built-in local server on port {serverPort}.
+            Served automatically by Glint’s local server on port {serverPort}.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -115,8 +235,7 @@ export function ObsStudioView() {
           </div>
           <p className="text-xs text-muted-foreground">
             In OBS Studio: <strong>Sources → + → Browser</strong> → paste the URL above, set width &amp;
-            height to <strong>{currentLayoutMeta.size}</strong>, and leave Custom CSS blank (the
-            background is already 100% transparent).
+            height to <strong>{currentLayoutMeta.size}</strong>, and leave Custom CSS blank (already transparent).
           </p>
         </CardContent>
       </Card>
@@ -124,27 +243,30 @@ export function ObsStudioView() {
       {/* Customization Controls */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Overlay Customization</CardTitle>
-          <CardDescription>Changes update the URL and preview automatically.</CardDescription>
+          <CardTitle className="text-base">Layout &amp; Visual Style</CardTitle>
+          <CardDescription>All changes update the preview and Browser Source URL live.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           {/* Layout selector */}
           <div className="space-y-2">
-            <p className="text-xs font-medium text-muted-foreground">Widget Style</p>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Widget Layout
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {LAYOUTS.map((l) => (
                 <button
                   key={l.id}
                   type="button"
                   onClick={() => setObsConfig({ obsLayout: l.id })}
                   className={cn(
-                    "rounded-xl border px-3 py-2.5 text-center text-xs font-medium transition-all cursor-pointer",
+                    "rounded-xl border px-3 py-2 text-left transition-all cursor-pointer",
                     obsLayout === l.id
                       ? "border-primary bg-primary/15 text-foreground ring-1 ring-primary/40"
                       : "border-border/70 text-muted-foreground hover:bg-accent"
                   )}
                 >
-                  {l.label}
+                  <p className="text-xs font-semibold">{l.label}</p>
+                  <p className="text-[10px] opacity-70">{l.size}</p>
                 </button>
               ))}
             </div>
@@ -152,24 +274,25 @@ export function ObsStudioView() {
 
           <Separator />
 
-          {/* Alignment */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-medium">Horizontal Alignment</p>
-              <p className="text-xs text-muted-foreground">Anchor the widget inside your OBS source box.</p>
-            </div>
-            <div className="inline-flex rounded-lg bg-muted p-1">
-              {(["left", "center", "right"] as ObsAlign[]).map((a) => (
+          {/* Theme Style */}
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Surface Theme
+            </p>
+            <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+              {OBS_THEMES.map((t) => (
                 <button
-                  key={a}
+                  key={t.id}
                   type="button"
-                  onClick={() => setObsConfig({ obsAlign: a })}
+                  onClick={() => setObsConfig({ obsTheme: t.id })}
                   className={cn(
-                    "rounded-md px-3 py-1 text-xs font-medium capitalize transition-all cursor-pointer",
-                    obsAlign === a ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
+                    "rounded-lg border py-1.5 text-xs font-medium cursor-pointer transition-colors",
+                    obsTheme === t.id
+                      ? "border-primary bg-primary/15 text-foreground"
+                      : "border-border/70 text-muted-foreground hover:bg-accent"
                   )}
                 >
-                  {a}
+                  {t.label}
                 </button>
               ))}
             </div>
@@ -177,20 +300,159 @@ export function ObsStudioView() {
 
           <Separator />
 
-          {/* Toggles */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Font, Animation, Alignment */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground">Typography</p>
+              <div className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1">
+                {OBS_FONTS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setObsConfig({ obsFont: f.id })}
+                    className={cn(
+                      "rounded-md py-1 text-[11px] font-medium cursor-pointer transition-colors",
+                      obsFont === f.id ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
+                    )}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground">Entrance Animation</p>
+              <div className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1">
+                {OBS_ANIMS.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => setObsConfig({ obsAnimation: a.id })}
+                    className={cn(
+                      "rounded-md py-1 text-[11px] font-medium cursor-pointer transition-colors truncate px-1",
+                      obsAnimation === a.id
+                        ? "bg-background text-foreground shadow-xs"
+                        : "text-muted-foreground"
+                    )}
+                  >
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground">Horizontal Alignment</p>
+              <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+                {(["left", "center", "right"] as ObsAlign[]).map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    onClick={() => setObsConfig({ obsAlign: a })}
+                    className={cn(
+                      "rounded-md py-1 text-[11px] font-medium capitalize cursor-pointer transition-colors",
+                      obsAlign === a ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
+                    )}
+                  >
+                    {a}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Fine-tuning Sliders + Accent Color */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs">
+                <span className="text-muted-foreground">Scale</span>
+                <span className="font-mono">{Math.round(obsScale * 100)}%</span>
+              </div>
+              <Slider
+                value={[Math.round(obsScale * 100)]}
+                min={75}
+                max={140}
+                step={5}
+                onValueChange={([v]) => setObsConfig({ obsScale: v / 100 })}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs">
+                <span className="text-muted-foreground">Background Opacity</span>
+                <span className="font-mono">{Math.round(obsOpacity * 100)}%</span>
+              </div>
+              <Slider
+                value={[Math.round(obsOpacity * 100)]}
+                min={0}
+                max={100}
+                step={5}
+                onValueChange={([v]) => setObsConfig({ obsOpacity: v / 100 })}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs">
+                <span className="text-muted-foreground">Corner Radius</span>
+                <span className="font-mono">{obsRadius}px</span>
+              </div>
+              <Slider
+                value={[obsRadius]}
+                min={0}
+                max={36}
+                step={2}
+                onValueChange={([v]) => setObsConfig({ obsRadius: v })}
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/20 px-3 py-1.5">
+              <div>
+                <p className="text-xs font-medium">Accent Color</p>
+                <p className="font-mono text-[10px] text-muted-foreground">
+                  {obsAccentOverride || "Auto (Album)"}
+                </p>
+              </div>
+              <div className="flex items-center gap-1">
+                {obsAccentOverride && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-1.5 text-[10px]"
+                    onClick={() => setObsConfig({ obsAccentOverride: "" })}
+                  >
+                    Auto
+                  </Button>
+                )}
+                <input
+                  type="color"
+                  aria-label="OBS accent color"
+                  value={obsAccentOverride || activeAccentHex || "#1db954"}
+                  onChange={(e) => setObsConfig({ obsAccentOverride: e.target.value })}
+                  className="h-7 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
+                />
+              </div>
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Element & Behavior Toggles */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium">Auto-Hide When Paused</p>
-                <p className="text-xs text-muted-foreground">Smoothly fades out when music stops.</p>
+                <p className="text-xs text-muted-foreground">Fades out when playback stops.</p>
               </div>
               <Switch checked={obsAutoHide} onCheckedChange={(v) => setObsConfig({ obsAutoHide: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium">Show Live Lyric Line</p>
-                <p className="text-xs text-muted-foreground">Displays current LRCLIB synced lyric.</p>
+                <p className="text-sm font-medium">Live Lyric Line</p>
+                <p className="text-xs text-muted-foreground">Displays synced LRCLIB lyrics.</p>
               </div>
               <Switch checked={obsShowLyrics} onCheckedChange={(v) => setObsConfig({ obsShowLyrics: v })} />
             </div>
@@ -198,7 +460,7 @@ export function ObsStudioView() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium">Animated EQ Bars</p>
-                <p className="text-xs text-muted-foreground">Playing equalizer indicator next to title.</p>
+                <p className="text-xs text-muted-foreground">Playing indicator next to title.</p>
               </div>
               <Switch checked={obsShowEq} onCheckedChange={(v) => setObsConfig({ obsShowEq: v })} />
             </div>
@@ -206,9 +468,49 @@ export function ObsStudioView() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium">Progress Bar</p>
-                <p className="text-xs text-muted-foreground">Live song timeline bar at the bottom.</p>
+                <p className="text-xs text-muted-foreground">Live song timeline bar.</p>
               </div>
               <Switch checked={obsShowProgress} onCheckedChange={(v) => setObsConfig({ obsShowProgress: v })} />
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">Track Timestamps</p>
+                <p className="text-xs text-muted-foreground">Elapsed &amp; total duration.</p>
+              </div>
+              <Switch checked={obsShowTimestamps} onCheckedChange={(v) => setObsConfig({ obsShowTimestamps: v })} />
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">Show Album Name</p>
+                <p className="text-xs text-muted-foreground">Appends album next to artist.</p>
+              </div>
+              <Switch checked={obsShowAlbum} onCheckedChange={(v) => setObsConfig({ obsShowAlbum: v })} />
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">Show Cover Art</p>
+                <p className="text-xs text-muted-foreground">Toggle album artwork visibility.</p>
+              </div>
+              <Switch checked={obsShowCover} onCheckedChange={(v) => setObsConfig({ obsShowCover: v })} />
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">Flip Art to Right</p>
+                <p className="text-xs text-muted-foreground">Mirrors cover &amp; text alignment.</p>
+              </div>
+              <Switch checked={obsFlip} onCheckedChange={(v) => setObsConfig({ obsFlip: v })} />
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">Accent Glow</p>
+                <p className="text-xs text-muted-foreground">Subtle outer glow matching accent.</p>
+              </div>
+              <Switch checked={obsGlow} onCheckedChange={(v) => setObsConfig({ obsGlow: v })} />
             </div>
           </div>
         </CardContent>
