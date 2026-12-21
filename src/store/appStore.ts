@@ -2,16 +2,19 @@ import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import { isTauriRuntime } from "@/lib/runtime";
 
+export type SettingsTab = "general" | "soloist" | "obs" | "deskthing";
+
 export type RouteView =
   | { type: "home" }
   | { type: "obs" }
   | { type: "deskthing" }
   | { type: "lyrics" }
   | { type: "stats" }
-  | { type: "settings" };
+  | { type: "settings"; tab?: SettingsTab };
 
 export type AccentPreset = "emerald" | "violet" | "rose" | "sky" | "amber" | "crimson";
 export type UiStyle =
+  | "classic"
   | "glass"
   | "material"
   | "hardware"
@@ -24,8 +27,199 @@ export type UiStyle =
 export type LyricsSize = "sm" | "md" | "lg";
 export type GlassIntensity = "subtle" | "rich";
 export type CoverShape = "rounded" | "square" | "squircle" | "circle" | "vinyl";
-export type WidgetLayout = "split-karaoke" | "pill-player" | "big-art" | "vinyl-card";
-export type BackgroundEffect = "aurora" | "spectrum" | "wave" | "rings" | "embers";
+export type WidgetLayout = "classic-deck" | "split-karaoke" | "pill-player" | "big-art" | "vinyl-card";
+export type BackgroundEffect =
+  | "aurora"
+  | "spectrum"
+  | "wave"
+  | "rings"
+  | "embers"
+  | "radial"
+  | "starfield"
+  | "matrix"
+  | "orb"
+  | "custom";
+
+export interface BackgroundEffectOption {
+  id: BackgroundEffect;
+  label: string;
+  desc: string;
+}
+
+export const BACKGROUND_EFFECT_OPTIONS: BackgroundEffectOption[] = [
+  { id: "aurora", label: "Aurora", desc: "Soft album-tinted ambient glow" },
+  { id: "spectrum", label: "Spectrum", desc: "Customizable 5-band frequency EQ" },
+  { id: "wave", label: "Wave", desc: "Layered audio-reactive ribbons" },
+  { id: "rings", label: "Rings", desc: "Beat-triggered concentric pulse rings" },
+  { id: "embers", label: "Embers", desc: "Floating audio-reactive sparks" },
+  { id: "radial", label: "Radial", desc: "360° circular spectrum halo" },
+  { id: "starfield", label: "Starfield", desc: "3D warp stars accelerating on beats" },
+  { id: "matrix", label: "Neon Grid", desc: "Synthwave perspective horizon grid" },
+  { id: "orb", label: "Plasma Orb", desc: "Harmonic liquid morphing sphere" },
+  { id: "custom", label: "Custom", desc: "Multi-layer user-built visualizers" },
+];
+
+export type VisualizerColorMode = "album" | "accent" | "rainbow" | "custom";
+
+export interface VisualizerOptions {
+  speed: number;
+  intensity: number;
+  density: number;
+  glow: number;
+  lineWidth: number;
+  colorMode: VisualizerColorMode;
+  customColors: [string, string, string];
+}
+
+export const DEFAULT_VISUALIZER_OPTIONS: VisualizerOptions = {
+  speed: 1.0,
+  intensity: 1.0,
+  density: 1.0,
+  glow: 1.0,
+  lineWidth: 2.5,
+  colorMode: "album",
+  customColors: ["#1db954", "#8b5cf6", "#0ea5e9"],
+};
+
+export type CustomLayerType =
+  | "bars"
+  | "wave"
+  | "radial"
+  | "rings"
+  | "particles"
+  | "starfield"
+  | "grid"
+  | "orb";
+
+export type CustomBandRange = "all" | "bass" | "mid" | "treble";
+
+export interface CustomVisualizerLayer {
+  id: string;
+  type: CustomLayerType;
+  enabled: boolean;
+  bandRange: CustomBandRange;
+  scale: number;
+  speed: number;
+  opacity: number;
+  density: number;
+  offsetY: number;
+  colorIndex: 0 | 1 | 2;
+  mirror: boolean;
+}
+
+export interface CustomVisualizerPreset {
+  id: string;
+  name: string;
+  author?: string;
+  backgroundFade: number;
+  blendMode: "source-over" | "lighter" | "screen";
+  useAlbumColors: boolean;
+  palette: [string, string, string];
+  layers: CustomVisualizerLayer[];
+}
+
+export const DEFAULT_CUSTOM_VISUALIZERS: CustomVisualizerPreset[] = [
+  {
+    id: "cyber-horizon",
+    name: "Cyber Horizon",
+    author: "Glint",
+    backgroundFade: 0.78,
+    blendMode: "lighter",
+    useAlbumColors: false,
+    palette: ["#ff2e93", "#00f0ff", "#a855f7"],
+    layers: [
+      {
+        id: "l-grid",
+        type: "grid",
+        enabled: true,
+        bandRange: "bass",
+        scale: 1.0,
+        speed: 1.1,
+        opacity: 0.75,
+        density: 18,
+        offsetY: 0.08,
+        colorIndex: 0,
+        mirror: false,
+      },
+      {
+        id: "l-radial",
+        type: "radial",
+        enabled: true,
+        bandRange: "all",
+        scale: 0.85,
+        speed: 0.9,
+        opacity: 0.85,
+        density: 40,
+        offsetY: -0.1,
+        colorIndex: 1,
+        mirror: true,
+      },
+      {
+        id: "l-stars",
+        type: "starfield",
+        enabled: true,
+        bandRange: "treble",
+        scale: 1.0,
+        speed: 1.2,
+        opacity: 0.65,
+        density: 44,
+        offsetY: -0.15,
+        colorIndex: 2,
+        mirror: false,
+      },
+    ],
+  },
+  {
+    id: "bass-pulse",
+    name: "Bass Pulse",
+    author: "Glint",
+    backgroundFade: 0.65,
+    blendMode: "screen",
+    useAlbumColors: true,
+    palette: ["#1db954", "#0ea5e9", "#f43f5e"],
+    layers: [
+      {
+        id: "l-orb",
+        type: "orb",
+        enabled: true,
+        bandRange: "bass",
+        scale: 1.1,
+        speed: 1.0,
+        opacity: 0.8,
+        density: 28,
+        offsetY: 0,
+        colorIndex: 0,
+        mirror: false,
+      },
+      {
+        id: "l-rings",
+        type: "rings",
+        enabled: true,
+        bandRange: "bass",
+        scale: 1.15,
+        speed: 1.1,
+        opacity: 0.7,
+        density: 16,
+        offsetY: 0,
+        colorIndex: 1,
+        mirror: false,
+      },
+      {
+        id: "l-bars",
+        type: "bars",
+        enabled: true,
+        bandRange: "mid",
+        scale: 0.8,
+        speed: 1.0,
+        opacity: 0.65,
+        density: 32,
+        offsetY: 0.25,
+        colorIndex: 2,
+        mirror: true,
+      },
+    ],
+  },
+];
 export type AnimationPreset = "expressive" | "smooth" | "minimal";
 export type IdleIndicator = "ellipsis" | "eq";
 export type EqStyle = "bars" | "segmented" | "mirror" | "dots" | "wave";
@@ -69,6 +263,7 @@ export interface UiStyleOption {
 }
 
 export const UI_STYLE_OPTIONS: UiStyleOption[] = [
+  { id: "classic", label: "Classic Open", shortLabel: "Classic", desc: "Minimal borderless canvas with clean floating artwork & lyrics" },
   { id: "glass", label: "Studio Glass", shortLabel: "Glass", desc: "Deep frosted glassmorphism & live ambient glow" },
   { id: "material", label: "Material You (M3)", shortLabel: "Material", desc: "Album-tinted tonal containers & expressive springs" },
   { id: "liquid", label: "Liquid Glass", shortLabel: "Liquid", desc: "High-refraction specular rims & floating capsules" },
@@ -187,6 +382,9 @@ interface PersistedPrefs {
   coverShape: CoverShape;
   widgetLayout: WidgetLayout;
   backgroundEffect: BackgroundEffect;
+  visualizerOptions: VisualizerOptions;
+  customVisualizers: CustomVisualizerPreset[];
+  activeCustomVisualizerId: string;
   customTheme: CustomThemeConfig;
   eqStyle: EqStyle;
   eqPreset: EqPreset;
@@ -221,9 +419,13 @@ interface PersistedPrefs {
   obsRadius: number;
   obsAccentOverride: string;
   obsAlign: ObsAlign;
-  // Spotify Soloist official local WebSocket
+  // Spotify Soloist official local WebSocket & process manager
   soloistEnabled: boolean;
   soloistWsUrl: string;
+  soloistApiKey: string;
+  soloistRememberKey: boolean;
+  soloistAutoStart: boolean;
+  soloistDeviceName: string;
 }
 
 const STORAGE_KEY_PREFS = "glint_companion_prefs_v1";
@@ -239,6 +441,9 @@ const DEFAULT_PREFS: PersistedPrefs = {
   coverShape: "rounded",
   widgetLayout: "split-karaoke",
   backgroundEffect: "aurora",
+  visualizerOptions: DEFAULT_VISUALIZER_OPTIONS,
+  customVisualizers: DEFAULT_CUSTOM_VISUALIZERS,
+  activeCustomVisualizerId: DEFAULT_CUSTOM_VISUALIZERS[0].id,
   customTheme: DEFAULT_CUSTOM_THEME,
   eqStyle: "bars",
   eqPreset: "flat",
@@ -274,6 +479,10 @@ const DEFAULT_PREFS: PersistedPrefs = {
   obsAlign: "left",
   soloistEnabled: true,
   soloistWsUrl: "ws://127.0.0.1:9090",
+  soloistApiKey: "",
+  soloistRememberKey: true,
+  soloistAutoStart: false,
+  soloistDeviceName: "Glint",
 };
 
 function loadPrefs(): PersistedPrefs {
@@ -281,6 +490,15 @@ function loadPrefs(): PersistedPrefs {
     const raw = localStorage.getItem(STORAGE_KEY_PREFS);
     if (!raw) return DEFAULT_PREFS;
     const parsed = JSON.parse(raw) as Partial<PersistedPrefs>;
+    const customVisualizers =
+      Array.isArray(parsed.customVisualizers) && parsed.customVisualizers.length > 0
+        ? parsed.customVisualizers
+        : DEFAULT_CUSTOM_VISUALIZERS;
+    const activeCustomVisualizerId =
+      parsed.activeCustomVisualizerId &&
+      customVisualizers.some((v) => v.id === parsed.activeCustomVisualizerId)
+        ? parsed.activeCustomVisualizerId
+        : customVisualizers[0].id;
     return {
       ...DEFAULT_PREFS,
       ...parsed,
@@ -288,6 +506,17 @@ function loadPrefs(): PersistedPrefs {
         ...DEFAULT_CUSTOM_THEME,
         ...(parsed.customTheme ?? {}),
       },
+      visualizerOptions: {
+        ...DEFAULT_VISUALIZER_OPTIONS,
+        ...(parsed.visualizerOptions ?? {}),
+        customColors:
+          Array.isArray(parsed.visualizerOptions?.customColors) &&
+          parsed.visualizerOptions.customColors.length === 3
+            ? (parsed.visualizerOptions.customColors as [string, string, string])
+            : DEFAULT_VISUALIZER_OPTIONS.customColors,
+      },
+      customVisualizers,
+      activeCustomVisualizerId,
       eqBands:
         Array.isArray(parsed.eqBands) && parsed.eqBands.length === 5
           ? (parsed.eqBands as [number, number, number, number, number])
@@ -300,7 +529,10 @@ function loadPrefs(): PersistedPrefs {
 
 function savePrefs(prefs: PersistedPrefs) {
   try {
-    localStorage.setItem(STORAGE_KEY_PREFS, JSON.stringify(prefs));
+    const toStore: PersistedPrefs = prefs.soloistRememberKey
+      ? prefs
+      : { ...prefs, soloistApiKey: "" };
+    localStorage.setItem(STORAGE_KEY_PREFS, JSON.stringify(toStore));
   } catch {
     // ignore
   }
@@ -449,6 +681,19 @@ interface AppStore extends PersistedPrefs {
   resetObsConfig: () => void;
   setSoloistEnabled: (enabled: boolean) => void;
   setSoloistWsUrl: (url: string) => void;
+  setSoloistApiKey: (key: string) => void;
+  setSoloistRememberKey: (remember: boolean) => void;
+  setSoloistAutoStart: (autoStart: boolean) => void;
+  setSoloistDeviceName: (name: string) => void;
+  setVisualizerOptions: (patch: Partial<VisualizerOptions>) => void;
+  resetVisualizerOptions: () => void;
+  setActiveCustomVisualizerId: (id: string) => void;
+  upsertCustomVisualizer: (preset: CustomVisualizerPreset) => void;
+  deleteCustomVisualizer: (id: string) => void;
+  importCustomVisualizerJson: (
+    raw: string
+  ) => { ok: boolean; preset?: CustomVisualizerPreset; error?: string };
+  exportCustomVisualizerJson: (id: string) => string | null;
   resetCustomizations: () => void;
 
   setAmbientOpen: (open: boolean) => void;
@@ -473,6 +718,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       coverShape: patch.coverShape ?? state.coverShape,
       widgetLayout: patch.widgetLayout ?? state.widgetLayout,
       backgroundEffect: patch.backgroundEffect ?? state.backgroundEffect,
+      visualizerOptions: patch.visualizerOptions ?? state.visualizerOptions,
+      customVisualizers: patch.customVisualizers ?? state.customVisualizers,
+      activeCustomVisualizerId: patch.activeCustomVisualizerId ?? state.activeCustomVisualizerId,
       customTheme: patch.customTheme ?? state.customTheme,
       eqStyle: patch.eqStyle ?? state.eqStyle,
       eqPreset: patch.eqPreset ?? state.eqPreset,
@@ -508,6 +756,10 @@ export const useAppStore = create<AppStore>((set, get) => {
       obsAlign: patch.obsAlign ?? state.obsAlign,
       soloistEnabled: patch.soloistEnabled ?? state.soloistEnabled,
       soloistWsUrl: patch.soloistWsUrl ?? state.soloistWsUrl,
+      soloistApiKey: patch.soloistApiKey ?? state.soloistApiKey,
+      soloistRememberKey: patch.soloistRememberKey ?? state.soloistRememberKey,
+      soloistAutoStart: patch.soloistAutoStart ?? state.soloistAutoStart,
+      soloistDeviceName: patch.soloistDeviceName ?? state.soloistDeviceName,
     };
     savePrefs(next);
     applyAppearanceToDocument(next);
@@ -608,6 +860,113 @@ export const useAppStore = create<AppStore>((set, get) => {
       }),
     setSoloistEnabled: (soloistEnabled) => updatePrefs({ soloistEnabled }),
     setSoloistWsUrl: (soloistWsUrl) => updatePrefs({ soloistWsUrl }),
+    setSoloistApiKey: (soloistApiKey) => updatePrefs({ soloistApiKey }),
+    setSoloistRememberKey: (soloistRememberKey) =>
+      updatePrefs({
+        soloistRememberKey,
+        ...(!soloistRememberKey ? { soloistAutoStart: false } : {}),
+      }),
+    setSoloistAutoStart: (soloistAutoStart) =>
+      updatePrefs({
+        soloistAutoStart,
+        ...(soloistAutoStart ? { soloistRememberKey: true, soloistEnabled: true } : {}),
+      }),
+    setSoloistDeviceName: (soloistDeviceName) => updatePrefs({ soloistDeviceName }),
+    setVisualizerOptions: (patch) => {
+      const current = get().visualizerOptions;
+      updatePrefs({ visualizerOptions: { ...current, ...patch } });
+    },
+    resetVisualizerOptions: () => updatePrefs({ visualizerOptions: DEFAULT_VISUALIZER_OPTIONS }),
+    setActiveCustomVisualizerId: (activeCustomVisualizerId) =>
+      updatePrefs({ activeCustomVisualizerId, backgroundEffect: "custom" }),
+    upsertCustomVisualizer: (preset) => {
+      const list = get().customVisualizers;
+      const idx = list.findIndex((v) => v.id === preset.id);
+      const next =
+        idx >= 0 ? list.map((v, i) => (i === idx ? preset : v)) : [...list, preset];
+      updatePrefs({
+        customVisualizers: next,
+        activeCustomVisualizerId: preset.id,
+        backgroundEffect: "custom",
+      });
+    },
+    deleteCustomVisualizer: (id) => {
+      const list = get().customVisualizers.filter((v) => v.id !== id);
+      const next = list.length > 0 ? list : DEFAULT_CUSTOM_VISUALIZERS;
+      const active =
+        get().activeCustomVisualizerId === id ? next[0].id : get().activeCustomVisualizerId;
+      updatePrefs({ customVisualizers: next, activeCustomVisualizerId: active });
+    },
+    importCustomVisualizerJson: (raw) => {
+      try {
+        const parsed = JSON.parse(raw) as Partial<CustomVisualizerPreset>;
+        if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.layers) || parsed.layers.length === 0) {
+          return { ok: false, error: "Invalid visualizer JSON: missing layers array." };
+        }
+        const validTypes = new Set<CustomLayerType>([
+          "bars",
+          "wave",
+          "radial",
+          "rings",
+          "particles",
+          "starfield",
+          "grid",
+          "orb",
+        ]);
+        const validRanges = new Set<CustomBandRange>(["all", "bass", "mid", "treble"]);
+        const cleanLayers: CustomVisualizerLayer[] = parsed.layers
+          .slice(0, 8)
+          .map((l, idx) => ({
+            id: typeof l?.id === "string" && l.id.trim() ? l.id : `layer-${Date.now()}-${idx}`,
+            type: validTypes.has(l?.type as CustomLayerType) ? (l.type as CustomLayerType) : "bars",
+            enabled: typeof l?.enabled === "boolean" ? l.enabled : true,
+            bandRange: validRanges.has(l?.bandRange as CustomBandRange)
+              ? (l.bandRange as CustomBandRange)
+              : "all",
+            scale: Math.max(0.2, Math.min(2.5, Number(l?.scale) || 1)),
+            speed: Math.max(0.2, Math.min(2.5, Number(l?.speed) || 1)),
+            opacity: Math.max(0.1, Math.min(1, Number(l?.opacity) || 0.75)),
+            density: Math.max(6, Math.min(64, Math.round(Number(l?.density) || 24))),
+            offsetY: Math.max(-0.4, Math.min(0.4, Number(l?.offsetY) || 0)),
+            colorIndex: ([0, 1, 2].includes(Number(l?.colorIndex)) ? Number(l.colorIndex) : 0) as 0 | 1 | 2,
+            mirror: Boolean(l?.mirror),
+          }));
+        const palette: [string, string, string] =
+          Array.isArray(parsed.palette) &&
+          parsed.palette.length === 3 &&
+          parsed.palette.every((c) => typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c))
+            ? (parsed.palette as [string, string, string])
+            : ["#1db954", "#8b5cf6", "#0ea5e9"];
+        const preset: CustomVisualizerPreset = {
+          id:
+            typeof parsed.id === "string" && parsed.id.trim()
+              ? parsed.id.trim()
+              : `custom-${Date.now()}`,
+          name:
+            typeof parsed.name === "string" && parsed.name.trim()
+              ? parsed.name.trim().slice(0, 40)
+              : "Imported Visualizer",
+          author: typeof parsed.author === "string" ? parsed.author.slice(0, 32) : undefined,
+          backgroundFade: Math.max(0.05, Math.min(1, Number(parsed.backgroundFade) || 0.8)),
+          blendMode:
+            parsed.blendMode === "lighter" || parsed.blendMode === "screen"
+              ? parsed.blendMode
+              : "source-over",
+          useAlbumColors: typeof parsed.useAlbumColors === "boolean" ? parsed.useAlbumColors : true,
+          palette,
+          layers: cleanLayers,
+        };
+        get().upsertCustomVisualizer(preset);
+        return { ok: true, preset };
+      } catch {
+        return { ok: false, error: "Could not parse JSON. Check the file format." };
+      }
+    },
+    exportCustomVisualizerJson: (id) => {
+      const found = get().customVisualizers.find((v) => v.id === id);
+      if (!found) return null;
+      return JSON.stringify(found, null, 2);
+    },
     resetCustomizations: () => updatePrefs(DEFAULT_PREFS),
 
     setAmbientOpen: (ambientOpen) => set({ ambientOpen }),

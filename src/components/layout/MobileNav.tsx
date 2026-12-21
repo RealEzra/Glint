@@ -1,4 +1,4 @@
-import { Home, Mic2, Settings, Tablet, Tv } from "lucide-react";
+import { BarChart3, Home, Mic2, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 
@@ -8,10 +8,14 @@ export function MobileNav() {
 
   const items = [
     { label: "Home", icon: Home, active: route.type === "home", onClick: () => navigate({ type: "home" }) },
-    { label: "OBS", icon: Tv, active: route.type === "obs", onClick: () => navigate({ type: "obs" }) },
-    { label: "DeskThing", icon: Tablet, active: route.type === "deskthing", onClick: () => navigate({ type: "deskthing" }) },
     { label: "Lyrics", icon: Mic2, active: route.type === "lyrics", onClick: () => navigate({ type: "lyrics" }) },
-    { label: "Settings", icon: Settings, active: route.type === "settings", onClick: () => navigate({ type: "settings" }) },
+    { label: "Stats", icon: BarChart3, active: route.type === "stats", onClick: () => navigate({ type: "stats" }) },
+    {
+      label: "Settings",
+      icon: Settings,
+      active: route.type === "settings" || route.type === "obs" || route.type === "deskthing",
+      onClick: () => navigate({ type: "settings" }),
+    },
   ];
 
   return (

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
@@ -8,17 +9,22 @@ import {
   Copy,
   Database,
   Download,
+  ExternalLink,
   Keyboard,
   Loader2,
   Moon,
   Palette,
+  Play,
   Radio,
   RefreshCw,
   RotateCcw,
   Sparkles,
+  Square,
   Sun,
+  Tablet,
   Terminal,
   Trash2,
+  Tv,
   Type,
   Zap,
 } from "lucide-react";
@@ -29,13 +35,18 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EqualizerBars } from "@/components/shared/EqualizerBars";
+import { CustomVisualizerStudio } from "@/components/shared/CustomVisualizerStudio";
+import { DeskThingView } from "@/components/views/DeskThingView";
+import { ObsStudioView } from "@/components/views/ObsStudioView";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import { clearPersistedCache, getPersistedCacheCount } from "@/lib/cache/queryCachePersistence";
-import { isTauriRuntime } from "@/lib/runtime";
+import { isTauriRuntime, openExternalUrl } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import {
   ACCENT_PRESETS,
+  BACKGROUND_EFFECT_OPTIONS,
   EQ_BAND_LABELS,
   EQ_PRESETS,
   UI_STYLE_OPTIONS,
@@ -46,12 +57,29 @@ import {
   type GlassIntensity,
   type IdleIndicator,
   type LyricsSize,
+  type SettingsTab,
+  type VisualizerColorMode,
   type WidgetLayout,
   useAppStore,
 } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
-export function SettingsView() {
+interface ManagedSoloistStatus {
+  installed: boolean;
+  binaryPath: string;
+  running: boolean;
+  pid: number | null;
+  expired: boolean;
+  lastError: string | null;
+  logs: string[];
+  defaultDownloadUrl: string;
+}
+
+export function SettingsView({ initialTab = "general" }: { initialTab?: SettingsTab }) {
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const theme = useAppStore((s) => s.theme);
   const setTheme = useAppStore((s) => s.setTheme);
   const uiStyle = useAppStore((s) => s.uiStyle);
@@ -70,6 +98,11 @@ export function SettingsView() {
   const setCoverShape = useAppStore((s) => s.setCoverShape);
   const widgetLayout = useAppStore((s) => s.widgetLayout);
   const setWidgetLayout = useAppStore((s) => s.setWidgetLayout);
+  const backgroundEffect = useAppStore((s) => s.backgroundEffect);
+  const setBackgroundEffect = useAppStore((s) => s.setBackgroundEffect);
+  const visualizerOptions = useAppStore((s) => s.visualizerOptions);
+  const setVisualizerOptions = useAppStore((s) => s.setVisualizerOptions);
+  const resetVisualizerOptions = useAppStore((s) => s.resetVisualizerOptions);
   const pillSingleLyric = useAppStore((s) => s.pillSingleLyric);
   const setPillSingleLyric = useAppStore((s) => s.setPillSingleLyric);
   const animateWidgetLyrics = useAppStore((s) => s.animateWidgetLyrics);
@@ -88,6 +121,14 @@ export function SettingsView() {
   const setSoloistEnabled = useAppStore((s) => s.setSoloistEnabled);
   const soloistWsUrl = useAppStore((s) => s.soloistWsUrl);
   const setSoloistWsUrl = useAppStore((s) => s.setSoloistWsUrl);
+  const soloistApiKey = useAppStore((s) => s.soloistApiKey);
+  const setSoloistApiKey = useAppStore((s) => s.setSoloistApiKey);
+  const soloistRememberKey = useAppStore((s) => s.soloistRememberKey);
+  const setSoloistRememberKey = useAppStore((s) => s.setSoloistRememberKey);
+  const soloistAutoStart = useAppStore((s) => s.soloistAutoStart);
+  const setSoloistAutoStart = useAppStore((s) => s.setSoloistAutoStart);
+  const soloistDeviceName = useAppStore((s) => s.soloistDeviceName);
+  const setSoloistDeviceName = useAppStore((s) => s.setSoloistDeviceName);
   const customTheme = useAppStore((s) => s.customTheme);
   const setCustomTheme = useAppStore((s) => s.setCustomTheme);
   const resetCustomTheme = useAppStore((s) => s.resetCustomTheme);
@@ -126,8 +167,20 @@ export function SettingsView() {
   const [wsInput, setWsInput] = useState(soloistWsUrl);
   const [copiedCmd, setCopiedCmd] = useState(false);
 
-  const soloistLaunchCmd =
-    'soloist --device-name "Glint" --api-key "$SOLOIST_API_KEY" --ws 127.0.0.1:9090';
+  const [managed, setManaged] = useState<ManagedSoloistStatus | null>(null);
+  const [downloadingSoloist, setDownloadingSoloist] = useState(false);
+  const [startingSoloist, setStartingSoloist] = useState(false);
+  const [soloistManagerError, setSoloistManagerError] = useState<string | null>(null);
+  const [showSoloistLogs, setShowSoloistLogs] = useState(false);
+  const [customDownloadUrl, setCustomDownloadUrl] = useState("");
+
+  const soloistWsHost = (wsInput.trim() || "ws://127.0.0.1:9090").replace(/^wss?:\/\//, "");
+  const soloistBinDisplay = managed?.binaryPath
+    ? managed.binaryPath.includes(" ")
+      ? `"${managed.binaryPath}"`
+      : managed.binaryPath
+    : "soloist";
+  const soloistLaunchCmd = `${soloistBinDisplay} --device-name "${soloistDeviceName || "Glint"}" --api-key "$SOLOIST_API_KEY" --ws ${soloistWsHost}`;
 
   useEffect(() => {
     setWsInput(soloistWsUrl);
@@ -185,18 +238,86 @@ export function SettingsView() {
     }
   };
 
+  const refreshManagedSoloist = useCallback(async () => {
+    if (!isTauriRuntime()) return;
+    try {
+      const status = await invoke<ManagedSoloistStatus>("get_soloist_status");
+      setManaged(status);
+    } catch {
+      // non-desktop runtime
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    void refreshManagedSoloist();
+    const id = window.setInterval(() => void refreshManagedSoloist(), 2500);
+    return () => window.clearInterval(id);
+  }, [refreshManagedSoloist]);
+
+  const handleDownloadSoloist = async () => {
+    setDownloadingSoloist(true);
+    setSoloistManagerError(null);
+    try {
+      const status = await invoke<ManagedSoloistStatus>("download_soloist", {
+        customUrl: customDownloadUrl.trim() || null,
+      });
+      setManaged(status);
+    } catch (err) {
+      setSoloistManagerError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDownloadingSoloist(false);
+    }
+  };
+
+  const handleStartSoloist = async () => {
+    setStartingSoloist(true);
+    setSoloistManagerError(null);
+    try {
+      const cleanedWs = wsInput.trim() || "ws://127.0.0.1:9090";
+      setSoloistWsUrl(cleanedWs);
+      const status = await invoke<ManagedSoloistStatus>("start_soloist", {
+        apiKey: soloistApiKey,
+        deviceName: soloistDeviceName || "Glint",
+        wsAddr: cleanedWs,
+      });
+      setManaged(status);
+      setSoloistEnabled(true);
+      window.setTimeout(() => connectSoloist(cleanedWs), 600);
+    } catch (err) {
+      setSoloistManagerError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setStartingSoloist(false);
+    }
+  };
+
+  const handleStopSoloist = async () => {
+    setSoloistManagerError(null);
+    try {
+      const status = await invoke<ManagedSoloistStatus>("stop_soloist");
+      setManaged(status);
+    } catch (err) {
+      setSoloistManagerError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const accentDisabled =
-    (uiStyle === "material" && dynamicColors) || (uiStyle === "glass" && adaptiveControls);
-  const reasonLabel =
-    uiStyle === "material" ? "Dynamic Album Colors are enabled" : "Adaptive Player Controls are enabled";
+    customTheme.enabled ||
+    (uiStyle === "material" && dynamicColors) ||
+    (uiStyle !== "material" && adaptiveControls);
+  const reasonLabel = customTheme.enabled
+    ? "Custom Theme Studio is enabled"
+    : uiStyle === "material"
+    ? "Dynamic Album Colors are enabled"
+    : "Adaptive Player Controls are enabled";
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 p-4 sm:p-6">
-      <div className="flex items-center justify-between gap-4">
+    <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Settings &amp; Customizations</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Settings &amp; Setup</h1>
           <p className="text-sm text-muted-foreground">
-            Customize Studio Glass, Material You, karaoke lyrics, local server, and updates.
+            Customize themes, audio visualizers, Spotify Soloist, OBS overlays, and DeskThing.
           </p>
         </div>
         <Button variant="ghost" size="sm" onClick={resetCustomizations}>
@@ -205,102 +326,300 @@ export function SettingsView() {
         </Button>
       </div>
 
-      {/* Companion Bridge & Local Server */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Radio className="h-4 w-4 text-primary" />
-              Companion Media Bridge &amp; Server
-            </CardTitle>
-            <Badge variant={isNativeBridge ? "default" : "secondary"}>
-              {isNativeBridge ? `Port ${serverPort} Active` : "Browser Preview"}
-            </Badge>
-          </div>
-          <CardDescription>
-            Reads Windows SMTC / Linux MPRIS and serves OBS (`/obs`) &amp; DeskThing (`/deskthing`) locally.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-xs text-muted-foreground">
-          Active media source: <strong className="text-foreground">{sourceLabel}</strong>
-        </CardContent>
-      </Card>
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as SettingsTab)} className="space-y-5">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="general" className="gap-1.5 text-xs sm:text-sm">
+            <Palette className="h-3.5 w-3.5" />
+            General
+          </TabsTrigger>
+          <TabsTrigger value="soloist" className="gap-1.5 text-xs sm:text-sm">
+            <Zap className="h-3.5 w-3.5" />
+            Soloist
+          </TabsTrigger>
+          <TabsTrigger value="obs" className="gap-1.5 text-xs sm:text-sm">
+            <Tv className="h-3.5 w-3.5" />
+            OBS Widget
+          </TabsTrigger>
+          <TabsTrigger value="deskthing" className="gap-1.5 text-xs sm:text-sm">
+            <Tablet className="h-3.5 w-3.5" />
+            DeskThing
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Spotify Soloist (Official Local WebSocket) */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Zap className="h-4 w-4 text-primary" />
-              Spotify Soloist (Local WebSocket)
-            </CardTitle>
-            <Badge
-              variant={
-                soloistStatus === "connected"
-                  ? "default"
-                  : soloistStatus === "error"
-                    ? "destructive"
-                    : "secondary"
-              }
-              className="capitalize"
-            >
-              {soloistStatus}
-            </Badge>
-          </div>
-          <CardDescription>
-            Connects to Spotify&apos;s official headless Soloist client over local loopback with zero Web API rate limits, enabling live queue, volume, shuffle, repeat, and instant seek.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-medium">Auto-Connect to Soloist</p>
-              <p className="text-xs text-muted-foreground">
-                Falls back automatically to Windows SMTC / Linux MPRIS when Soloist is offline.
-              </p>
-            </div>
-            <Switch checked={soloistEnabled} onCheckedChange={setSoloistEnabled} />
-          </div>
+        <TabsContent value="soloist" className="space-y-6">
+          {/* Unified Spotify Soloist Manager (Download, Start, Stop, WebSocket) */}
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Zap className="h-4 w-4 text-primary" />
+                  Spotify Soloist Manager
+                </CardTitle>
+                <div className="flex items-center gap-1.5">
+                  {managed && (
+                    <Badge variant={managed.running ? "default" : "secondary"}>
+                      {managed.running
+                        ? `Running (PID ${managed.pid})`
+                        : managed.installed
+                        ? "Installed"
+                        : "Not Installed"}
+                    </Badge>
+                  )}
+                  <Badge
+                    variant={
+                      soloistStatus === "connected"
+                        ? "default"
+                        : soloistStatus === "error"
+                        ? "destructive"
+                        : "outline"
+                    }
+                    className="capitalize"
+                  >
+                    WS: {soloistStatus}
+                  </Badge>
+                </div>
+              </div>
+              <CardDescription>
+                Download, start, and stop Spotify&apos;s official headless Soloist client directly
+                from Glint with zero Web API rate limits, enabling live queue, volume, shuffle,
+                repeat, and instant seek.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {isTauriRuntime() && (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-medium text-muted-foreground">
+                          Soloist API Key
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => openExternalUrl("https://developer.spotify.com/dashboard")}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline cursor-pointer"
+                        >
+                          Get API key
+                          <ExternalLink className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <Input
+                        type="password"
+                        value={soloistApiKey}
+                        onChange={(e) => setSoloistApiKey(e.target.value)}
+                        placeholder="spak_..."
+                        className="font-mono text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium text-muted-foreground">Device Name</p>
+                      <Input
+                        value={soloistDeviceName}
+                        onChange={(e) => setSoloistDeviceName(e.target.value)}
+                        placeholder="Glint"
+                        className="text-xs"
+                      />
+                    </div>
+                  </div>
 
-          <Separator />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-border/60 bg-background/30 p-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-medium">Remember API Key</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          Store key locally for auto-starts &amp; reconnects.
+                        </p>
+                      </div>
+                      <Switch
+                        checked={soloistRememberKey}
+                        onCheckedChange={setSoloistRememberKey}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-medium">Auto-Start Soloist</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          Launch Soloist automatically when Glint opens.
+                        </p>
+                      </div>
+                      <Switch
+                        checked={soloistAutoStart}
+                        disabled={!managed?.installed || !soloistApiKey.trim()}
+                        onCheckedChange={setSoloistAutoStart}
+                      />
+                    </div>
+                  </div>
 
-          <div className="space-y-2">
-            <p className="text-xs font-medium text-muted-foreground">WebSocket Endpoint</p>
-            <div className="flex items-center gap-2">
-              <Input
-                value={wsInput}
-                onChange={(e) => setWsInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleSaveSoloistUrl();
-                }}
-                placeholder="ws://127.0.0.1:9090"
-                className="font-mono text-xs"
-              />
-              <Button variant="outline" size="sm" onClick={handleSaveSoloistUrl} disabled={!soloistEnabled}>
-                <RefreshCw className="h-3.5 w-3.5" />
-                Reconnect
-              </Button>
-            </div>
-            {soloistError && (
-              <p className="text-xs text-amber-500">{soloistError}</p>
-            )}
-          </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant={managed?.installed ? "outline" : "default"}
+                      disabled={downloadingSoloist}
+                      onClick={() => void handleDownloadSoloist()}
+                    >
+                      {downloadingSoloist ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5" />
+                      )}
+                      {downloadingSoloist
+                        ? "Downloading from Spotify CDN..."
+                        : managed?.expired
+                        ? "Re-Download Latest Soloist"
+                        : managed?.installed
+                        ? "Update Soloist Binary"
+                        : "Download Soloist"}
+                    </Button>
 
-          <div className="space-y-1.5 rounded-xl border border-border/70 bg-muted/40 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                <Terminal className="h-3.5 w-3.5" />
-                Start Soloist locally
-              </span>
-              <Button variant="ghost" size="sm" className="h-6 px-2 text-[11px]" onClick={handleCopySoloistCmd}>
-                {copiedCmd ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-                {copiedCmd ? "Copied" : "Copy"}
-              </Button>
-            </div>
-            <pre className="overflow-x-auto text-[11px] font-mono text-foreground/90">{soloistLaunchCmd}</pre>
-          </div>
-        </CardContent>
-      </Card>
+                    {managed?.running ? (
+                      <Button size="sm" variant="destructive" onClick={() => void handleStopSoloist()}>
+                        <Square className="h-3.5 w-3.5" />
+                        Stop Soloist
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        disabled={startingSoloist || !managed?.installed}
+                        onClick={() => void handleStartSoloist()}
+                      >
+                        {startingSoloist ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Play className="h-3.5 w-3.5" />
+                        )}
+                        {startingSoloist ? "Starting..." : "Start Soloist"}
+                      </Button>
+                    )}
+
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setShowSoloistLogs((v) => !v)}
+                    >
+                      <Terminal className="h-3.5 w-3.5" />
+                      {showSoloistLogs ? "Hide Logs" : "Show Logs"}
+                    </Button>
+                  </div>
+
+                  <div className="rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground space-y-0.5">
+                    <p>
+                      {downloadingSoloist
+                        ? "Downloading official Soloist binary from Spotify's servers (soloist-builds.spotifycdn.com)..."
+                        : "Official Soloist builds are downloaded directly from Spotify's servers (soloist-builds.spotifycdn.com)."}
+                    </p>
+                    {managed?.binaryPath && (
+                      <p className="font-mono text-[10px] text-foreground/75 break-all">
+                        Path: {managed.binaryPath}
+                      </p>
+                    )}
+                  </div>
+
+                  {showSoloistLogs && (
+                    <div className="space-y-2">
+                      <Input
+                        value={customDownloadUrl}
+                        onChange={(e) => setCustomDownloadUrl(e.target.value)}
+                        placeholder={managed?.defaultDownloadUrl || "Optional custom Soloist download URL"}
+                        className="h-8 font-mono text-[11px]"
+                      />
+                      <div className="max-h-44 overflow-y-auto rounded-xl border bg-zinc-950/90 p-3 font-mono text-[11px] text-zinc-300 space-y-0.5">
+                        {managed?.logs && managed.logs.length > 0 ? (
+                          managed.logs.map((line, i) => <div key={i}>{line}</div>)
+                        ) : (
+                          <div className="text-zinc-500">No Soloist logs yet.</div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {(soloistManagerError || managed?.lastError) && (
+                    <p className="text-xs text-amber-500">
+                      {soloistManagerError || managed?.lastError}
+                    </p>
+                  )}
+
+                  <Separator />
+                </>
+              )}
+
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium">Auto-Connect to Soloist</p>
+                  <p className="text-xs text-muted-foreground">
+                    Falls back automatically to Windows SMTC / Linux MPRIS when Soloist is offline.
+                  </p>
+                </div>
+                <Switch checked={soloistEnabled} onCheckedChange={setSoloistEnabled} />
+              </div>
+
+              <Separator />
+
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">WebSocket Endpoint</p>
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={wsInput}
+                    onChange={(e) => setWsInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") handleSaveSoloistUrl();
+                    }}
+                    placeholder="ws://127.0.0.1:9090"
+                    className="font-mono text-xs"
+                  />
+                  <Button variant="outline" size="sm" onClick={handleSaveSoloistUrl} disabled={!soloistEnabled}>
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Reconnect
+                  </Button>
+                </div>
+                {soloistError && <p className="text-xs text-amber-500">{soloistError}</p>}
+              </div>
+
+              <div className="space-y-1.5 rounded-xl border border-border/70 bg-muted/40 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                    <Terminal className="h-3.5 w-3.5" />
+                    Manual CLI command
+                  </span>
+                  <Button variant="ghost" size="sm" className="h-6 px-2 text-[11px]" onClick={handleCopySoloistCmd}>
+                    {copiedCmd ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+                    {copiedCmd ? "Copied" : "Copy"}
+                  </Button>
+                </div>
+                <pre className="overflow-x-auto text-[11px] font-mono text-foreground/90">{soloistLaunchCmd}</pre>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="obs">
+          <ObsStudioView embedded />
+        </TabsContent>
+
+        <TabsContent value="deskthing">
+          <DeskThingView embedded />
+        </TabsContent>
+
+        <TabsContent value="general" className="space-y-6">
+          {/* Companion Bridge & Local Server */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Radio className="h-4 w-4 text-primary" />
+                  Companion Media Bridge &amp; Server
+                </CardTitle>
+                <Badge variant={isNativeBridge ? "default" : "secondary"}>
+                  {isNativeBridge ? `Port ${serverPort} Active` : "Browser Preview"}
+                </Badge>
+              </div>
+              <CardDescription>
+                Reads Windows SMTC / Linux MPRIS and serves OBS (`/obs`) &amp; DeskThing (`/deskthing`) locally.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="text-xs text-muted-foreground">
+              Active media source: <strong className="text-foreground">{sourceLabel}</strong>
+            </CardContent>
+          </Card>
 
       {/* Generic Desktop System Audio Visualizer (Opt-In) */}
       <Card>
@@ -359,6 +678,174 @@ export function SettingsView() {
               onValueChange={([v]) => setVisualizerSensitivity(v / 100)}
             />
           </div>
+
+          <Separator />
+
+          {/* Background Visualizer Picker */}
+          <div className="space-y-2.5">
+            <div>
+              <p className="text-sm font-medium">Background Visualizer</p>
+              <p className="text-xs text-muted-foreground">
+                Choose a built-in audio-reactive effect or build a multi-layer custom visualizer.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+              {BACKGROUND_EFFECT_OPTIONS.map((fx) => (
+                <button
+                  key={fx.id}
+                  type="button"
+                  title={fx.desc}
+                  onClick={() => setBackgroundEffect(fx.id)}
+                  className={cn(
+                    "rounded-xl border px-2.5 py-2 text-xs font-medium cursor-pointer transition-colors text-left",
+                    backgroundEffect === fx.id
+                      ? "border-primary bg-primary/12 text-foreground"
+                      : "border-border/70 text-muted-foreground hover:bg-accent/60"
+                  )}
+                >
+                  <span className="block font-semibold">{fx.label}</span>
+                  <span className="block truncate text-[10px] opacity-75">{fx.desc}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Per-Visualizer Custom Options (for Wave, Rings, Embers, Radial, Starfield, Neon Grid, Plasma Orb, Spectrum) */}
+          {backgroundEffect !== "aurora" && (
+            <div className="space-y-3 rounded-2xl border border-border/60 bg-background/30 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Visualizer Tuning
+                </p>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 px-2 text-[11px]"
+                  onClick={resetVisualizerOptions}
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Reset
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                <div className="space-y-1">
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Speed</span>
+                    <span className="font-mono">{visualizerOptions.speed.toFixed(1)}×</span>
+                  </div>
+                  <Slider
+                    value={[visualizerOptions.speed]}
+                    min={0.3}
+                    max={2.4}
+                    step={0.1}
+                    onValueChange={([v]) => setVisualizerOptions({ speed: v })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Intensity</span>
+                    <span className="font-mono">{visualizerOptions.intensity.toFixed(1)}×</span>
+                  </div>
+                  <Slider
+                    value={[visualizerOptions.intensity]}
+                    min={0.3}
+                    max={2.4}
+                    step={0.1}
+                    onValueChange={([v]) => setVisualizerOptions({ intensity: v })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Density</span>
+                    <span className="font-mono">{visualizerOptions.density.toFixed(1)}×</span>
+                  </div>
+                  <Slider
+                    value={[visualizerOptions.density]}
+                    min={0.4}
+                    max={2.0}
+                    step={0.1}
+                    onValueChange={([v]) => setVisualizerOptions({ density: v })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Glow</span>
+                    <span className="font-mono">{Math.round(visualizerOptions.glow * 100)}%</span>
+                  </div>
+                  <Slider
+                    value={[visualizerOptions.glow]}
+                    min={0.3}
+                    max={1.5}
+                    step={0.05}
+                    onValueChange={([v]) => setVisualizerOptions({ glow: v })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Stroke</span>
+                    <span className="font-mono">{visualizerOptions.lineWidth.toFixed(1)}px</span>
+                  </div>
+                  <Slider
+                    value={[visualizerOptions.lineWidth]}
+                    min={1}
+                    max={6}
+                    step={0.5}
+                    onValueChange={([v]) => setVisualizerOptions({ lineWidth: v })}
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs text-muted-foreground">Colors:</span>
+                  {(
+                    [
+                      { id: "album", label: "Album Art" },
+                      { id: "accent", label: "Accent" },
+                      { id: "rainbow", label: "Rainbow" },
+                      { id: "custom", label: "Custom" },
+                    ] as { id: VisualizerColorMode; label: string }[]
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setVisualizerOptions({ colorMode: m.id })}
+                      className={cn(
+                        "rounded-lg border px-2 py-1 text-[11px] font-medium cursor-pointer",
+                        visualizerOptions.colorMode === m.id
+                          ? "border-primary bg-primary/15 text-foreground"
+                          : "border-border/70 text-muted-foreground"
+                      )}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+                {visualizerOptions.colorMode === "custom" && (
+                  <div className="flex items-center gap-2">
+                    {visualizerOptions.customColors.map((hex, idx) => (
+                      <input
+                        key={idx}
+                        type="color"
+                        aria-label={`Visualizer color ${idx + 1}`}
+                        value={hex}
+                        onChange={(e) => {
+                          const next = [...visualizerOptions.customColors] as [string, string, string];
+                          next[idx] = e.target.value;
+                          setVisualizerOptions({ customColors: next });
+                        }}
+                        className="h-6 w-7 cursor-pointer rounded border border-border bg-transparent p-0"
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Custom Visualizer Studio (Multi-Layer Builder + Import / Export) */}
+          <CustomVisualizerStudio />
 
           <Separator />
 
@@ -763,9 +1250,10 @@ export function SettingsView() {
               <p className="text-sm font-medium">Player Widget Style</p>
               <p className="text-xs text-muted-foreground">Choose the layout for DeskThing &amp; compact widget views.</p>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {(
                 [
+                  { id: "classic-deck", label: "Classic Deck" },
                   { id: "split-karaoke", label: "Split Karaoke" },
                   { id: "pill-player", label: "Pill Player" },
                   { id: "big-art", label: "Big Art" },
@@ -932,7 +1420,7 @@ export function SettingsView() {
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-sm font-medium">Automatic Updates</p>
-              <p className="text-xs text-muted-foreground">{updateStatus ?? "Check GitHub Releases for newer builds."}</p>
+              <p className="text-xs text-muted-foreground">{updateStatus ?? "Check GitLab Releases for newer builds."}</p>
             </div>
             <Button variant="outline" size="sm" onClick={handleCheckForUpdates} disabled={checkingUpdate}>
               {checkingUpdate ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
@@ -953,6 +1441,8 @@ export function SettingsView() {
           </div>
         </CardContent>
       </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

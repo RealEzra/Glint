@@ -1,4 +1,4 @@
-import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -9,6 +9,14 @@ const distDir = resolve(appDir, "dist");
 const outZip = resolve(appDir, "..", "glint-deskthing.zip");
 
 copyFileSync(resolve(appDir, "manifest.json"), resolve(distDir, "manifest.json"));
+
+// DeskThing v0.11 loads server/index.js in an ESM Node worker; ensure server/package.json declares type: module
+const serverDir = resolve(distDir, "server");
+mkdirSync(serverDir, { recursive: true });
+writeFileSync(
+  resolve(serverDir, "package.json"),
+  JSON.stringify({ type: "module" }, null, 2) + "\n"
+);
 
 const iconsSrc = resolve(appDir, "icons");
 const iconsDst = resolve(distDir, "icons");

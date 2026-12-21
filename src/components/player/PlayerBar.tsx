@@ -101,7 +101,7 @@ export function PlayerBar() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{track?.title ?? "Waiting for music..."}</p>
-            <p className="truncate text-xs text-muted-foreground">{track?.artist ?? "Play in Spotify Desktop"}</p>
+            <p className="truncate text-xs text-muted-foreground">{track?.artist ?? "Play any media on your PC"}</p>
           </div>
         </button>
 
@@ -143,7 +143,7 @@ export function PlayerBar() {
                     type="button"
                     onClick={() => openExternalUrl(track.spotifySearchUrl)}
                     className="shrink-0 text-muted-foreground hover:text-primary cursor-pointer"
-                    title="Open in Spotify"
+                    title="Search track"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                   </button>
@@ -151,7 +151,7 @@ export function PlayerBar() {
                 <p className="truncate text-xs text-muted-foreground">{track.artist}</p>
               </>
             ) : (
-              <p className="text-xs text-muted-foreground">Waiting for Spotify Desktop...</p>
+              <p className="text-xs text-muted-foreground">Waiting for media...</p>
             )}
           </div>
         </div>

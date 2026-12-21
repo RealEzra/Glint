@@ -218,6 +218,7 @@ export function ObsWidgetRenderer({
   const accentVars = {
     "--primary": accent,
     fontFamily: FONT_STACKS[font],
+    zoom: scale,
   } as CSSProperties;
 
   const renderCover = (sizeClass: string, isVinyl = false) => {
@@ -289,61 +290,61 @@ export function ObsWidgetRenderer({
           align === "right" && "origin-right",
           !visible && cn(hiddenTransform, "pointer-events-none")
         )}
-        style={{ ...accentVars, transform: visible ? `scale(${scale})` : undefined }}
+        style={accentVars}
       >
         {layout === "lyrics-bar" ? (
           <div
-            className="flex min-w-[340px] max-w-[640px] flex-col gap-1 px-6 py-4"
+            className="flex w-[660px] max-w-full flex-col gap-1 px-6 py-4"
             style={surfaceStyle}
           >
-            <div className="flex items-center gap-2 text-[11px]" style={{ color: mutedText }}>
-              {showEq && <EqualizerBars playing={isPlaying || forceVisible} bars={3} className="h-2.5" />}
+            <div className="flex h-4 items-center gap-2 text-xs overflow-hidden" style={{ color: mutedText }}>
+              {showEq && <EqualizerBars playing={isPlaying || forceVisible} bars={3} className="h-3 shrink-0" />}
               <span className="truncate">
                 {title} · {artist}
                 {showAlbum && album ? ` — ${album}` : ""}
               </span>
             </div>
-            <SingleLineKaraoke
-              animate={animateWidgetLyrics}
-              fallbackText={currentLyric || "I said, ooh, I'm blinded by the lights"}
-              className="text-xl sm:text-2xl font-extrabold tracking-tight drop-shadow justify-start"
-            />
-            {(nextLyric || !currentLyric) && (
-              <p className="text-sm font-medium truncate" style={{ color: mutedText }}>
-                {nextLyric || "No, I can't sleep until I feel your touch"}
-              </p>
-            )}
+            <div className="h-9 overflow-hidden flex items-center">
+              <SingleLineKaraoke
+                animate={animateWidgetLyrics}
+                fallbackText={currentLyric || "I said, ooh, I'm blinded by the lights"}
+                className="text-2xl font-extrabold tracking-tight drop-shadow justify-start truncate"
+              />
+            </div>
+            <p className="h-5 leading-5 text-sm font-medium truncate" style={{ color: mutedText }}>
+              {nextLyric || (!currentLyric ? "No, I can't sleep until I feel your touch" : "\u00A0")}
+            </p>
             {renderProgressBlock()}
           </div>
         ) : layout === "ticker" ? (
           <div
             className={cn(
-              "flex items-center gap-3 px-3.5 py-2 min-w-[360px] max-w-[620px]",
+              "flex items-center gap-3 px-4 py-2.5 w-[600px] max-w-full",
               flip && "flex-row-reverse"
             )}
             style={surfaceStyle}
           >
-            {renderCover("h-9 w-9")}
+            {renderCover("h-10 w-10")}
             {showEq && <EqualizerBars playing={isPlaying || forceVisible} bars={3} className="h-3 shrink-0" />}
-            <div className="flex min-w-0 flex-1 items-baseline gap-2 truncate">
-              <span className="truncate text-sm font-bold">{title}</span>
-              <span className="shrink-0 text-xs" style={{ color: mutedText }}>
+            <div className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
+              <span className="shrink-0 max-w-[42%] truncate text-[15px] font-bold">{title}</span>
+              <span className="shrink-0 max-w-[26%] truncate text-xs" style={{ color: mutedText }}>
                 — {artist}
               </span>
               {showLyrics && (
-                <span className="truncate text-xs font-semibold" style={{ color: accent }}>
-                  · {currentLyric || "♪ Live karaoke lyrics"}
+                <span className="min-w-0 flex-1 truncate text-xs font-semibold" style={{ color: accent }}>
+                  {currentLyric ? `· ${currentLyric}` : "\u00A0"}
                 </span>
               )}
             </div>
             {showTimestamps && (
-              <span className="shrink-0 text-[11px] tabular-nums" style={{ color: mutedText }}>
+              <span className="shrink-0 text-xs tabular-nums" style={{ color: mutedText }}>
                 {formatDuration(track ? progressMs : 84_000)}
               </span>
             )}
           </div>
         ) : layout === "poster" ? (
-          <div className="flex w-[240px] flex-col gap-3 p-3.5" style={surfaceStyle}>
+          <div className="flex w-[264px] flex-col gap-3 p-4" style={surfaceStyle}>
             {showCover && (
               <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-white/10 shadow-lg">
                 {coverUrl ? (
@@ -365,8 +366,8 @@ export function ObsWidgetRenderer({
                 <p className="truncate text-[11px] opacity-65">{album}</p>
               )}
               {showLyrics && (
-                <p className="truncate pt-1 text-xs font-semibold" style={{ color: accent }}>
-                  {currentLyric || "♪ Live karaoke lyrics"}
+                <p className="h-5 leading-5 truncate pt-0.5 text-xs font-semibold" style={{ color: accent }}>
+                  {currentLyric || "\u00A0"}
                 </p>
               )}
               {renderProgressBlock()}
@@ -375,23 +376,23 @@ export function ObsWidgetRenderer({
         ) : layout === "minimal" ? (
           <div
             className={cn(
-              "flex items-center gap-3.5 px-2 py-1 text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]",
+              "flex w-[500px] max-w-full items-center gap-4 px-2 py-1 text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]",
               flip && "flex-row-reverse text-right"
             )}
           >
-            {renderCover("h-14 w-14")}
-            <div className="min-w-0 max-w-[420px] space-y-0.5">
+            {renderCover("h-16 w-16")}
+            <div className="min-w-0 flex-1 space-y-0.5">
               <div className={cn("flex items-center gap-2", flip && "flex-row-reverse")}>
-                {showEq && <EqualizerBars playing={isPlaying || forceVisible} bars={3} className="h-3 shrink-0" />}
-                <p className="truncate text-lg font-extrabold tracking-tight">{title}</p>
+                {showEq && <EqualizerBars playing={isPlaying || forceVisible} bars={3} className="h-3.5 shrink-0" />}
+                <p className="truncate text-xl font-extrabold tracking-tight">{title}</p>
               </div>
-              <p className="truncate text-xs text-white/80">
+              <p className="truncate text-sm text-white/80">
                 {artist}
                 {showAlbum && album ? ` · ${album}` : ""}
               </p>
               {showLyrics && (
-                <p className="truncate text-xs font-bold" style={{ color: accent }}>
-                  {currentLyric || "♪ Live karaoke lyrics"}
+                <p className="h-5 leading-5 truncate text-sm font-bold" style={{ color: accent }}>
+                  {currentLyric || "\u00A0"}
                 </p>
               )}
               {renderProgressBlock()}
@@ -400,15 +401,15 @@ export function ObsWidgetRenderer({
         ) : (
           <div
             className={cn(
-              "flex items-center gap-3.5",
+              "flex items-center gap-4",
               flip && "flex-row-reverse text-right",
               layout === "compact"
-                ? "py-2 pl-2 pr-4 min-w-[230px] max-w-[380px]"
-                : "p-3 pr-5 min-w-[320px] max-w-[500px]"
+                ? "py-2.5 pl-2.5 pr-5 w-[350px] max-w-full"
+                : "p-3.5 pr-5 w-[500px] max-w-full"
             )}
             style={surfaceStyle}
           >
-            {renderCover(layout === "compact" ? "h-10 w-10" : "h-16 w-16", layout === "vinyl")}
+            {renderCover(layout === "compact" ? "h-11 w-11" : "h-[74px] w-[74px]", layout === "vinyl")}
 
             <div className="min-w-0 flex-1 space-y-0.5">
               <div className={cn("flex items-center gap-2", flip && "flex-row-reverse")}>
@@ -416,21 +417,21 @@ export function ObsWidgetRenderer({
                   <EqualizerBars
                     playing={isPlaying || forceVisible}
                     bars={3}
-                    className="h-3 shrink-0"
+                    className="h-3.5 shrink-0"
                   />
                 )}
-                <p className={cn("truncate font-bold", layout === "compact" ? "text-sm" : "text-base")}>
+                <p className={cn("truncate font-bold", layout === "compact" ? "text-[15px]" : "text-lg")}>
                   {title}
                 </p>
               </div>
-              <p className="truncate text-xs" style={{ color: mutedText }}>
+              <p className="truncate text-[13px]" style={{ color: mutedText }}>
                 {artist}
                 {showAlbum && album ? ` · ${album}` : ""}
               </p>
 
               {showLyrics && layout !== "compact" && (
-                <p className="truncate text-xs font-semibold pt-0.5" style={{ color: accent }}>
-                  {currentLyric || "♪ Live karaoke lyrics synced via LRCLIB"}
+                <p className="h-5 leading-5 truncate text-[13px] font-semibold" style={{ color: accent }}>
+                  {currentLyric || "\u00A0"}
                 </p>
               )}
 

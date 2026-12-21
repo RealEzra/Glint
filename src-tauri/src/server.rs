@@ -2,8 +2,10 @@ use crate::media::{self, NativeMediaState};
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
+use tauri::AppHandle;
 
 pub const COMPANION_SERVER_PORT: u16 = 4190;
 
@@ -42,6 +44,7 @@ const OBS_HTML: &str = r##"<!doctype html>
   body.align-center { justify-content: center; }
   body.align-right { justify-content: flex-end; }
   .wrap {
+    zoom: var(--scale, 1);
     transform-origin: left center;
     transition: opacity 420ms ease, transform 420ms cubic-bezier(0.22,1,0.36,1);
   }
@@ -53,9 +56,9 @@ const OBS_HTML: &str = r##"<!doctype html>
   .wrap.hidden.anim-pop { transform: scale(0.88); }
   .wrap.hidden.anim-fade { transform: none; }
   .widget {
-    display: flex; align-items: center; gap: 14px;
-    max-width: 520px; width: fit-content; min-width: 300px;
-    padding: 12px 18px 12px 12px; border-radius: var(--radius, 20px);
+    display: flex; align-items: center; gap: 16px;
+    width: 500px; max-width: calc(100vw - 32px);
+    padding: 14px 20px 14px 14px; border-radius: var(--radius, 20px);
     background: linear-gradient(135deg, rgba(22,22,30,var(--op,0.84)), rgba(12,12,18,calc(var(--op,0.84)*0.82)));
     backdrop-filter: blur(20px) saturate(160%);
     -webkit-backdrop-filter: blur(20px) saturate(160%);
@@ -75,21 +78,21 @@ const OBS_HTML: &str = r##"<!doctype html>
   .widget.theme-light { background: linear-gradient(135deg, rgba(255,255,255,calc(var(--op,0.84)*0.94)), rgba(242,244,248,calc(var(--op,0.84)*0.86))); border: 1px solid rgba(15,23,42,0.14); color: #111318; }
   .widget.theme-light .artist, .widget.theme-light .times { color: rgba(17,19,24,0.68); }
   .widget.theme-light .bar-track { background: rgba(17,19,24,0.14); }
-  /* Layouts */
-  .widget.compact { min-width: 220px; max-width: 380px; padding: 8px 16px 8px 8px; border-radius: 999px; gap: 10px; }
-  .widget.ticker { min-width: 340px; max-width: 640px; padding: 8px 16px 8px 10px; border-radius: 999px; gap: 10px; }
-  .widget.poster { flex-direction: column; align-items: stretch; width: 240px; min-width: 240px; padding: 14px; gap: 12px; }
+  /* Layouts (fixed widths prevent lyric-length resizing) */
+  .widget.compact { width: 350px; padding: 10px 18px 10px 10px; border-radius: 999px; gap: 12px; }
+  .widget.ticker { width: 600px; padding: 10px 18px 10px 12px; border-radius: 999px; gap: 12px; }
+  .widget.poster { flex-direction: column; align-items: stretch; width: 264px; padding: 16px; gap: 12px; }
   .widget.poster .cover { width: 100%; height: auto; aspect-ratio: 1 / 1; border-radius: 14px; }
-  .widget.minimal { background: transparent !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; padding: 4px; filter: drop-shadow(0 2px 10px rgba(0,0,0,0.85)); }
-  .widget.lyrics-bar { flex-direction: column; align-items: flex-start; gap: 4px; min-width: 360px; max-width: 680px; padding: 16px 22px; }
+  .widget.minimal { width: 500px; background: transparent !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; padding: 4px; filter: drop-shadow(0 2px 10px rgba(0,0,0,0.85)); }
+  .widget.lyrics-bar { flex-direction: column; align-items: stretch; gap: 4px; width: 660px; padding: 16px 24px; }
   .cover {
-    position: relative; width: 64px; height: 64px; border-radius: 14px; overflow: hidden;
+    position: relative; width: 74px; height: 74px; border-radius: 14px; overflow: hidden;
     flex-shrink: 0; background: rgba(255,255,255,0.08);
-    display: flex; align-items: center; justify-content: center; font-size: 24px;
+    display: flex; align-items: center; justify-content: center; font-size: 26px;
   }
-  .compact .cover, .ticker .cover { width: 38px; height: 38px; border-radius: 999px; }
+  .compact .cover, .ticker .cover { width: 42px; height: 42px; border-radius: 999px; }
   .vinyl .cover {
-    width: 68px; height: 68px; border-radius: 999px;
+    width: 76px; height: 76px; border-radius: 999px;
     border: 5px solid #101014; box-shadow: 0 0 0 2px rgba(255,255,255,0.18);
     animation: spin 12s linear infinite;
   }
@@ -101,13 +104,13 @@ const OBS_HTML: &str = r##"<!doctype html>
   @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
   .cover img { width: 100%; height: 100%; object-fit: cover; }
   .meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
-  .title-row { display: flex; align-items: center; gap: 8px; }
-  .title { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .compact .title, .ticker .title { font-size: 14px; }
-  .artist { font-size: 12.5px; color: rgba(255,255,255,0.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .lyric { font-size: 12px; color: var(--accent, #1db954); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-  .lyrics-bar .lyric-main { font-size: 22px; font-weight: 800; text-shadow: 0 2px 14px rgba(0,0,0,0.45); }
-  .lyrics-bar .lyric-next { font-size: 14px; opacity: 0.58; }
+  .title-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .title { font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .compact .title, .ticker .title { font-size: 15px; }
+  .artist { font-size: 13.5px; color: rgba(255,255,255,0.74); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lyric { font-size: 13px; line-height: 20px; height: 20px; min-height: 20px; color: var(--accent, #1db954); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .lyrics-bar .lyric-main { font-size: 24px; line-height: 34px; height: 34px; min-height: 34px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 14px rgba(0,0,0,0.45); }
+  .lyrics-bar .lyric-next { font-size: 14px; line-height: 20px; height: 20px; min-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.58; }
   .bar-track { width: 100%; height: 3.5px; background: rgba(255,255,255,0.16); border-radius: 999px; overflow: hidden; margin-top: 5px; }
   .bar-fill { height: 100%; width: 0%; background: var(--accent, #1db954); transition: width 450ms linear; }
   .times { display: flex; justify-content: space-between; font-size: 10px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,0.65); margin-top: 3px; }
@@ -138,7 +141,7 @@ const OBS_HTML: &str = r##"<!doctype html>
   const showCover = p.get("cover") !== "0";
   const flip = p.get("flip") === "1";
   const glow = p.get("glow") !== "0";
-  const scale = Math.max(0.7, Math.min(1.5, parseFloat(p.get("scale") || "1") || 1));
+  const scale = Math.max(0.7, Math.min(2.0, parseFloat(p.get("scale") || "1") || 1));
   const opacity = Math.max(0, Math.min(1, parseFloat(p.get("opacity") ?? "0.84")));
   const radius = Math.max(0, Math.min(36, parseInt(p.get("radius") ?? "20", 10) || 20));
   const align = p.get("align") || "left";
@@ -150,6 +153,7 @@ const OBS_HTML: &str = r##"<!doctype html>
     display: '"Trebuchet MS", "Segoe UI", system-ui, sans-serif',
   };
   document.documentElement.style.setProperty("--font", FONTS[font] || FONTS.system);
+  document.documentElement.style.setProperty("--scale", String(scale));
   document.documentElement.style.setProperty("--op", String(opacity));
   document.documentElement.style.setProperty("--radius", radius + "px");
   if (align === "center") document.body.classList.add("align-center");
@@ -179,7 +183,6 @@ const OBS_HTML: &str = r##"<!doctype html>
       document.documentElement.style.setProperty("--accent", accent);
       const visible = Boolean(m.active && m.title && (!autohide || m.isPlaying));
       wrap.classList.toggle("hidden", !visible);
-      wrap.style.transform = visible ? `scale(${scale})` : "";
       w.classList.toggle("paused", !m.isPlaying);
       if (!m.active || !m.title) return;
 
@@ -190,23 +193,24 @@ const OBS_HTML: &str = r##"<!doctype html>
       const progressHtml = showProgress && layout !== "compact"
         ? `<div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>${showTime ? `<div class="times"><span>${fmt(m.positionMs)}</span><span>${fmt(m.durationMs)}</span></div>` : ""}`
         : "";
+      const lyricText = data.currentLyric ? esc(data.currentLyric) : "&nbsp;";
 
       if (layout === "lyrics-bar") {
         w.innerHTML = `
-          <div class="title-row" style="font-size:11px;opacity:0.68">${eqHtml}<span>${esc(m.title)} · ${artistLine}</span></div>
+          <div class="title-row" style="font-size:12px;opacity:0.68">${eqHtml}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.title)} · ${artistLine}</span></div>
           <div class="lyric-main">${esc(data.currentLyric || "♪")}</div>
-          ${data.nextLyric ? `<div class="lyric-next">${esc(data.nextLyric)}</div>` : ""}
+          <div class="lyric-next">${data.nextLyric ? esc(data.nextLyric) : "&nbsp;"}</div>
           ${progressHtml}
         `;
       } else if (layout === "ticker") {
         w.innerHTML = `
           ${coverHtml}${eqHtml}
           <div style="display:flex;align-items:baseline;gap:8px;min-width:0;flex:1;overflow:hidden">
-            <span class="title">${esc(m.title)}</span>
-            <span class="artist">— ${esc(m.artist)}</span>
-            ${showLyrics && data.currentLyric ? `<span class="lyric" style="margin:0">· ${esc(data.currentLyric)}</span>` : ""}
+            <span class="title" style="max-width:42%;flex-shrink:0">${esc(m.title)}</span>
+            <span class="artist" style="max-width:26%;flex-shrink:0">— ${esc(m.artist)}</span>
+            ${showLyrics ? `<span class="lyric" style="margin:0;flex:1;min-width:0">${data.currentLyric ? "· " + esc(data.currentLyric) : "&nbsp;"}</span>` : ""}
           </div>
-          ${showTime ? `<span class="times" style="margin:0">${fmt(m.positionMs)}</span>` : ""}
+          ${showTime ? `<span class="times" style="margin:0;flex-shrink:0">${fmt(m.positionMs)}</span>` : ""}
         `;
       } else {
         w.innerHTML = `
@@ -214,7 +218,7 @@ const OBS_HTML: &str = r##"<!doctype html>
           <div class="meta">
             <div class="title-row">${eqHtml}<div class="title">${esc(m.title)}</div></div>
             <div class="artist">${artistLine}</div>
-            ${showLyrics && layout !== "compact" && data.currentLyric ? `<div class="lyric">${esc(data.currentLyric)}</div>` : ""}
+            ${showLyrics && layout !== "compact" ? `<div class="lyric">${lyricText}</div>` : ""}
             ${progressHtml}
           </div>
         `;
@@ -232,9 +236,9 @@ const DESKTHING_HTML: &str = r##"<!doctype html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-<title>Glint DeskThing (800x480)</title>
+<title>Glint DeskThing</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
   html, body {
     width: 100%; height: 100%; overflow: hidden;
     background: #0b0c10; color: #fff;
@@ -242,74 +246,279 @@ const DESKTHING_HTML: &str = r##"<!doctype html>
   }
   .bg {
     position: fixed; inset: -40px; background-size: cover; background-position: center;
-    filter: blur(48px) saturate(160%); opacity: 0.42; transition: background-image 600ms ease;
+    filter: blur(48px) saturate(160%); opacity: 0.42; transition: background-image 600ms ease, opacity 300ms ease;
   }
-  .vignette { position: fixed; inset: 0; background: linear-gradient(120deg, rgba(10,10,14,0.72), rgba(10,10,14,0.9)); }
-  .shell {
+  .vignette { position: fixed; inset: 0; background: linear-gradient(120deg, rgba(10,10,14,0.72), rgba(10,10,14,0.9)); transition: background 300ms ease; }
+  .stage {
     position: relative; z-index: 2; width: 100%; height: 100%;
-    display: grid; grid-template-columns: 300px 1fr; gap: 28px;
-    align-items: center; padding: 28px 34px;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .shell {
+    width: 100%; max-width: 860px;
+    display: grid; grid-template-columns: 290px 1fr; gap: 28px;
+    align-items: center; padding: 14px 18px;
+    border-radius: 26px; transition: background 260ms ease, border-color 260ms ease, box-shadow 260ms ease, border-radius 260ms ease;
   }
   .art {
-    width: 290px; height: 290px; border-radius: 26px; overflow: hidden;
+    position: relative; width: 290px; height: 290px; border-radius: 26px; overflow: hidden;
     background: rgba(255,255,255,0.08); box-shadow: 0 20px 50px rgba(0,0,0,0.6);
     border: 1px solid rgba(255,255,255,0.16);
     display: flex; align-items: center; justify-content: center; font-size: 64px;
+    transition: border-radius 300ms ease;
   }
+  .art.vinyl {
+    border-radius: 999px; border: 12px solid #101014;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.7), 0 0 0 2px rgba(255,255,255,0.18);
+    animation: spin 14s linear infinite;
+  }
+  .art.vinyl.paused { animation-play-state: paused; }
+  .art.vinyl::after {
+    content: ""; position: absolute; inset: 0; border-radius: 999px; pointer-events: none;
+    background-image: repeating-radial-gradient(circle at center, transparent 0 2.5px, rgba(0,0,0,0.25) 2.5px, rgba(255,255,255,0.07) 3.5px);
+  }
+  .art .spindle {
+    display: none; position: absolute; width: 28px; height: 28px; border-radius: 999px;
+    background: #0b0c10; border: 3px solid rgba(255,255,255,0.3); z-index: 2;
+  }
+  .art.vinyl .spindle { display: block; }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
   .art img { width: 100%; height: 100%; object-fit: cover; }
-  .right { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .right { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
   .badge { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent, #1db954); font-weight: 700; }
   .title { font-size: 34px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .artist { font-size: 20px; color: rgba(255,255,255,0.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lyric {
-    margin-top: 4px; padding: 10px 16px; border-radius: 16px;
+    margin-top: 2px; padding: 10px 16px; border-radius: 16px; min-height: 44px;
     background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
     font-size: 18px; font-weight: 600; color: #fff;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .bar { height: 8px; width: 100%; background: rgba(255,255,255,0.16); border-radius: 999px; overflow: hidden; margin-top: 4px; }
+  .bar-wrap { padding: 6px 0; cursor: pointer; }
+  .bar { height: 8px; width: 100%; background: rgba(255,255,255,0.16); border-radius: 999px; overflow: hidden; }
   .fill { height: 100%; width: 0%; background: var(--accent, #1db954); transition: width 400ms linear; }
-  .controls { display: flex; align-items: center; gap: 18px; margin-top: 6px; }
-  button {
-    border: 0; cursor: pointer; color: #fff;
-    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.16);
-    width: 62px; height: 62px; border-radius: 999px; font-size: 22px;
+  .times { display: flex; justify-content: space-between; font-size: 11px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,0.6); margin-top: 4px; }
+  .controls { display: flex; align-items: center; gap: 18px; margin-top: 4px; }
+  button.ctrl {
+    border: 1px solid rgba(255,255,255,0.16); cursor: pointer; color: #fff;
+    background: rgba(255,255,255,0.12);
+    width: 60px; height: 60px; border-radius: 999px; font-size: 21px;
     display: flex; align-items: center; justify-content: center;
-    transition: transform 120ms ease, background 150ms ease;
+    transition: transform 120ms ease, background 150ms ease, border-radius 240ms ease;
   }
-  button:active { transform: scale(0.92); }
-  button.play { width: 76px; height: 76px; background: var(--accent, #1db954); color: #0a0a0e; font-size: 26px; font-weight: 800; border: 0; }
+  button.ctrl:active { transform: scale(0.92); }
+  button.ctrl.play { width: 74px; height: 74px; background: var(--accent, #1db954); color: #0a0a0e; font-size: 25px; font-weight: 800; border: 0; }
+
+  /* Floating Theme Picker */
+  .theme-trigger {
+    position: fixed; top: 14px; right: 14px; z-index: 20;
+    border: 1px solid rgba(255,255,255,0.18); background: rgba(16,18,24,0.72); color: #fff;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .theme-menu {
+    position: fixed; top: 54px; right: 14px; z-index: 30; width: 290px;
+    background: rgba(16,18,24,0.94); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 20px; padding: 14px; box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    display: none; flex-direction: column; gap: 10px;
+  }
+  .theme-menu.open { display: flex; }
+  .menu-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255,255,255,0.55); font-weight: 700; }
+  .theme-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .chip {
+    border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.85);
+    padding: 7px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer; text-align: left;
+  }
+  .chip.active { border-color: var(--accent, #1db954); background: rgba(29,185,84,0.18); color: #fff; }
+
+  /* Themes (Classic is default; all 9 Glint themes selectable) */
+  body[data-theme="glass"] .shell {
+    background: linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04));
+    border: 1px solid rgba(255,255,255,0.18); padding: 26px 30px;
+    box-shadow: 0 20px 54px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,255,255,0.22);
+    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+  }
+  body[data-theme="material"] .shell {
+    background: rgba(24,30,26,0.92); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 32px; padding: 26px 30px; box-shadow: 0 16px 40px rgba(0,0,0,0.45);
+  }
+  body[data-theme="material"] button.ctrl.play { border-radius: 22px; }
+  body[data-theme="liquid"] .shell {
+    background: linear-gradient(145deg, rgba(255,255,255,0.24), rgba(255,255,255,0.08) 55%, rgba(255,255,255,0.15));
+    border: 1px solid rgba(255,255,255,0.38); border-radius: 34px; padding: 26px 30px;
+    box-shadow: 0 20px 56px rgba(0,0,0,0.38), inset 0 1.5px 1px rgba(255,255,255,0.58);
+    backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%);
+  }
+  body[data-theme="hardware"] { background: #141517; }
+  body[data-theme="hardware"] .bg { opacity: 0.14; }
+  body[data-theme="hardware"] .shell {
+    background: #1c1e21; border: 1px solid #343840; border-radius: 10px; padding: 26px 30px;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+  body[data-theme="hardware"] .times, body[data-theme="hardware"] .badge { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  body[data-theme="brutalist"] { background: #101012; }
+  body[data-theme="brutalist"] .bg { opacity: 0.12; }
+  body[data-theme="brutalist"] .shell {
+    background: #18181c; border: 3px solid #f4f1e6; border-radius: 10px; padding: 26px 30px;
+    box-shadow: 8px 8px 0 var(--accent, #1db954);
+  }
+  body[data-theme="brutalist"] button.ctrl { border: 2px solid #f4f1e6; box-shadow: 3px 3px 0 #f4f1e6; }
+  body[data-theme="neumorphic"] { background: #1b1f26; }
+  body[data-theme="neumorphic"] .bg, body[data-theme="neumorphic"] .vignette { opacity: 0; }
+  body[data-theme="neumorphic"] .shell {
+    background: #1e222a; border: 1px solid rgba(255,255,255,0.04); border-radius: 30px; padding: 28px 32px;
+    box-shadow: 12px 12px 28px rgba(8,10,14,0.75), -10px -10px 24px rgba(46,53,66,0.42);
+  }
+  body[data-theme="hifi"] { background: #0b0d10; }
+  body[data-theme="hifi"] .bg { opacity: 0.18; }
+  body[data-theme="hifi"] .shell {
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0 1px, transparent 1px 3px), linear-gradient(180deg, #171b22, #0d1015);
+    border: 1px solid var(--accent, #1db954); border-radius: 8px; padding: 26px 30px;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.7), 0 0 24px rgba(29,185,84,0.16);
+  }
+  body[data-theme="hifi"] .times, body[data-theme="hifi"] .lyric { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  body[data-theme="swiss"] { background: #060607; }
+  body[data-theme="swiss"] .bg { opacity: 0.1; }
+  body[data-theme="swiss"] .shell {
+    background: rgba(11,11,13,0.96); border: 1px solid #2b2b32; border-radius: 4px; padding: 26px 30px; box-shadow: none;
+  }
+  body[data-theme="swiss"] .art { border-radius: 4px; box-shadow: none; }
+  body[data-theme="fluent"] { background: #202020; }
+  body[data-theme="fluent"] .shell {
+    background: rgba(43,43,43,0.86); border: 1px solid rgba(255,255,255,0.08);
+    border-top-color: rgba(255,255,255,0.2); border-radius: 14px; padding: 26px 30px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.34);
+  }
+
+  /* Responsive Mobile Portrait Layout */
+  @media (max-width: 720px) {
+    .stage { padding: 14px; overflow-y: auto; }
+    .shell { grid-template-columns: 1fr; gap: 18px; text-align: center; padding: 20px !important; }
+    .art { width: min(68vw, 250px); height: min(68vw, 250px); margin: 0 auto; }
+    .title { font-size: 24px; }
+    .artist { font-size: 16px; }
+    .lyric { font-size: 15px; }
+    .controls { justify-content: center; }
+  }
 </style>
 </head>
-<body>
+<body data-theme="classic">
   <div id="bg" class="bg"></div>
   <div class="vignette"></div>
-  <div class="shell">
-    <div id="art" class="art">♪</div>
-    <div class="right">
-      <div id="source" class="badge">Glint DeskThing</div>
-      <div id="title" class="title">Waiting for Spotify...</div>
-      <div id="artist" class="artist">Play a track on your PC</div>
-      <div id="lyric" class="lyric" style="display:none"></div>
-      <div class="bar"><div id="fill" class="fill"></div></div>
-      <div class="controls">
-        <button onclick="send('previous')">⏮</button>
-        <button id="playBtn" class="play" onclick="send('toggle_play')">▶</button>
-        <button onclick="send('next')">⏭</button>
+
+  <button id="themeBtn" class="theme-trigger" type="button">Theme: Classic</button>
+  <div id="themeMenu" class="theme-menu">
+    <div class="menu-label">Theme</div>
+    <div id="themeGrid" class="theme-grid"></div>
+    <div class="menu-label">Artwork</div>
+    <button id="vinylToggle" class="chip" type="button">Spinning Vinyl: Off</button>
+  </div>
+
+  <div class="stage">
+    <div class="shell">
+      <div id="art" class="art">♪<span class="spindle"></span></div>
+      <div class="right">
+        <div id="source" class="badge">Glint DeskThing</div>
+        <div id="title" class="title">Waiting for media...</div>
+        <div id="artist" class="artist">Play a track on your PC</div>
+        <div id="lyric" class="lyric" style="display:none"></div>
+        <div id="barWrap" class="bar-wrap">
+          <div class="bar"><div id="fill" class="fill"></div></div>
+          <div class="times"><span id="posTime">0:00</span><span id="durTime">0:00</span></div>
+        </div>
+        <div class="controls">
+          <button class="ctrl" onclick="send('previous')">⏮</button>
+          <button id="playBtn" class="ctrl play" onclick="send('toggle_play')">▶</button>
+          <button class="ctrl" onclick="send('next')">⏭</button>
+        </div>
       </div>
     </div>
   </div>
 <script>
-  async function send(action) {
+  const THEMES = [
+    { id: "classic", label: "Classic" },
+    { id: "glass", label: "Glass" },
+    { id: "material", label: "Material" },
+    { id: "liquid", label: "Liquid" },
+    { id: "hardware", label: "Hardware" },
+    { id: "brutalist", label: "Brutalist" },
+    { id: "neumorphic", label: "Soft UI" },
+    { id: "hifi", label: "Hi-Fi" },
+    { id: "swiss", label: "Swiss" },
+    { id: "fluent", label: "Fluent" },
+  ];
+  const params = new URLSearchParams(location.search);
+  let currentTheme = params.get("theme") || localStorage.getItem("glint_dt_theme") || "classic";
+  let vinylMode = localStorage.getItem("glint_dt_vinyl") === "1";
+  let lastDurationMs = 0;
+
+  const themeBtn = document.getElementById("themeBtn");
+  const themeMenu = document.getElementById("themeMenu");
+  const themeGrid = document.getElementById("themeGrid");
+  const vinylToggle = document.getElementById("vinylToggle");
+  const artEl = document.getElementById("art");
+
+  function applyTheme(id) {
+    const found = THEMES.find((t) => t.id === id) || THEMES[0];
+    currentTheme = found.id;
+    document.body.dataset.theme = currentTheme;
+    themeBtn.textContent = "Theme: " + found.label;
+    localStorage.setItem("glint_dt_theme", currentTheme);
+    renderThemeMenu();
+  }
+
+  function applyVinyl(on) {
+    vinylMode = on;
+    artEl.classList.toggle("vinyl", vinylMode);
+    vinylToggle.textContent = "Spinning Vinyl: " + (vinylMode ? "On" : "Off");
+    vinylToggle.classList.toggle("active", vinylMode);
+    localStorage.setItem("glint_dt_vinyl", vinylMode ? "1" : "0");
+  }
+
+  function renderThemeMenu() {
+    themeGrid.innerHTML = "";
+    THEMES.forEach((t) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip" + (t.id === currentTheme ? " active" : "");
+      btn.textContent = t.label;
+      btn.onclick = () => { applyTheme(t.id); themeMenu.classList.remove("open"); };
+      themeGrid.appendChild(btn);
+    });
+  }
+
+  themeBtn.onclick = (e) => { e.stopPropagation(); themeMenu.classList.toggle("open"); };
+  vinylToggle.onclick = () => applyVinyl(!vinylMode);
+  document.addEventListener("click", (e) => {
+    if (!themeMenu.contains(e.target) && e.target !== themeBtn) themeMenu.classList.remove("open");
+  });
+
+  applyTheme(currentTheme);
+  applyVinyl(vinylMode);
+
+  function fmt(ms) {
+    const s = Math.max(0, Math.floor((ms || 0) / 1000));
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  }
+
+  async function send(action, extra) {
     await fetch("/api/control", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action })
+      body: JSON.stringify(Object.assign({ action }, extra || {}))
     });
     setTimeout(poll, 180);
   }
-  // Support Car Thing rotary dial / keyboard events
+
+  document.getElementById("barWrap").onclick = (e) => {
+    if (!lastDurationMs) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    send("seek", { positionMs: Math.round(ratio * lastDurationMs) });
+  };
+
   window.addEventListener("wheel", (e) => {
+    if (themeMenu.classList.contains("open")) return;
     if (e.deltaY > 0) send("next");
     else if (e.deltaY < 0) send("previous");
   }, { passive: true });
@@ -319,21 +528,22 @@ const DESKTHING_HTML: &str = r##"<!doctype html>
     if (e.key === "ArrowLeft") send("previous");
   });
 
+  let lastCover = "";
   async function poll() {
     try {
       const res = await fetch("/api/state");
       const data = await res.json();
       const m = data.media || {};
       document.documentElement.style.setProperty("--accent", data.accentHex || "#1db954");
-      document.getElementById("source").textContent = m.sourceApp ? `Glint · ${m.sourceApp}` : "Glint DeskThing";
-      document.getElementById("title").textContent = m.title || "Waiting for Spotify...";
+      document.getElementById("source").textContent = m.sourceApp || "System Media";
+      document.getElementById("title").textContent = m.title || "Waiting for media...";
       document.getElementById("artist").textContent = m.artist || "Play a track on your PC";
       document.getElementById("playBtn").textContent = m.isPlaying ? "⏸" : "▶";
-      const art = document.getElementById("art");
-      const bg = document.getElementById("bg");
-      if (m.coverDataUrl) {
-        art.innerHTML = `<img src="${m.coverDataUrl}" />`;
-        bg.style.backgroundImage = `url(${m.coverDataUrl})`;
+      artEl.classList.toggle("paused", !m.isPlaying);
+      if (m.coverDataUrl && m.coverDataUrl !== lastCover) {
+        lastCover = m.coverDataUrl;
+        artEl.innerHTML = `<img src="${m.coverDataUrl}" /><span class="spindle"></span>`;
+        document.getElementById("bg").style.backgroundImage = `url(${m.coverDataUrl})`;
       }
       const lyricEl = document.getElementById("lyric");
       if (data.currentLyric) {
@@ -342,8 +552,11 @@ const DESKTHING_HTML: &str = r##"<!doctype html>
       } else {
         lyricEl.style.display = "none";
       }
-      const pct = m.durationMs > 0 ? Math.min(100, (m.positionMs / m.durationMs) * 100) : 0;
+      lastDurationMs = m.durationMs || 0;
+      const pct = lastDurationMs > 0 ? Math.min(100, (m.positionMs / lastDurationMs) * 100) : 0;
       document.getElementById("fill").style.width = pct + "%";
+      document.getElementById("posTime").textContent = fmt(m.positionMs);
+      document.getElementById("durTime").textContent = fmt(lastDurationMs);
     } catch {}
   }
   poll();
@@ -353,18 +566,95 @@ const DESKTHING_HTML: &str = r##"<!doctype html>
 </html>"##;
 
 fn write_response(stream: &mut TcpStream, status: &str, content_type: &str, body: &str) {
-    let resp = format!(
-        "HTTP/1.1 {}\r\nContent-Type: {}; charset=utf-8\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+    write_bytes_response(stream, status, content_type, body.as_bytes());
+}
+
+fn write_bytes_response(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]) {
+    let header = format!(
+        "HTTP/1.1 {}\r\nContent-Type: {}\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         status,
         content_type,
-        body.len(),
-        body
+        body.len()
     );
-    let _ = stream.write_all(resp.as_bytes());
+    let _ = stream.write_all(header.as_bytes());
+    let _ = stream.write_all(body);
     let _ = stream.flush();
 }
 
-fn handle_connection(mut stream: TcpStream, shared: Arc<RwLock<OverlayState>>) {
+fn guess_mime(path: &str) -> &'static str {
+    if path.ends_with(".html") {
+        "text/html; charset=utf-8"
+    } else if path.ends_with(".js") || path.ends_with(".mjs") {
+        "application/javascript; charset=utf-8"
+    } else if path.ends_with(".css") {
+        "text/css; charset=utf-8"
+    } else if path.ends_with(".svg") {
+        "image/svg+xml"
+    } else if path.ends_with(".png") {
+        "image/png"
+    } else if path.ends_with(".ico") {
+        "image/x-icon"
+    } else if path.ends_with(".json") {
+        "application/json; charset=utf-8"
+    } else if path.ends_with(".woff2") {
+        "font/woff2"
+    } else {
+        "application/octet-stream"
+    }
+}
+
+fn resolve_frontend_asset(app: &AppHandle, req_path: &str) -> Option<(Vec<u8>, String)> {
+    let clean = req_path.trim_start_matches('/');
+    let rel = if clean.is_empty() { "index.html" } else { clean };
+    if rel.contains("..") {
+        return None;
+    }
+
+    // 1. Production builds: read directly from Tauri's embedded frontendDist assets
+    if let Some(asset) = app.asset_resolver().get(rel.to_string()) {
+        return Some((asset.bytes, asset.mime_type));
+    }
+
+    // 2. Dev builds: fall back to the built ../dist directory on disk if present
+    for base in [PathBuf::from("../dist"), PathBuf::from("dist")] {
+        let candidate = base.join(rel);
+        if candidate.is_file() {
+            if let Ok(bytes) = std::fs::read(&candidate) {
+                return Some((bytes, guess_mime(rel).to_string()));
+            }
+        }
+    }
+    None
+}
+
+fn resolve_deskthing_asset(app: &AppHandle, req_subpath: &str) -> Option<(Vec<u8>, String)> {
+    let clean = req_subpath.trim_start_matches('/');
+    let rel = if clean.is_empty() { "index.html" } else { clean };
+    if rel.contains("..") {
+        return None;
+    }
+
+    // 1. Production builds: check embedded deskthing/ bundle if included in frontendDist
+    if let Some(asset) = app.asset_resolver().get(format!("deskthing/{rel}")) {
+        return Some((asset.bytes, asset.mime_type));
+    }
+
+    // 2. Local / dev builds: serve the exact built deskthing-app/dist bundle
+    for base in [
+        PathBuf::from("../deskthing-app/dist"),
+        PathBuf::from("deskthing-app/dist"),
+    ] {
+        let candidate = base.join(rel);
+        if candidate.is_file() {
+            if let Ok(bytes) = std::fs::read(&candidate) {
+                return Some((bytes, guess_mime(rel).to_string()));
+            }
+        }
+    }
+    None
+}
+
+fn handle_connection(mut stream: TcpStream, app: AppHandle, shared: Arc<RwLock<OverlayState>>) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
     let mut reader = BufReader::new(&stream);
 
@@ -428,26 +718,62 @@ fn handle_connection(mut stream: TcpStream, shared: Arc<RwLock<OverlayState>>) {
             }
         }
         ("GET", "/obs") => {
-            write_response(&mut stream, "200 OK", "text/html", OBS_HTML);
+            write_response(&mut stream, "200 OK", "text/html; charset=utf-8", OBS_HTML);
         }
-        ("GET", "/deskthing") | ("GET", "/") => {
-            write_response(&mut stream, "200 OK", "text/html", DESKTHING_HTML);
+        ("GET", "/deskthing") => {
+            // Redirect to /deskthing/ so relative ./assets/... URLs inside deskthing-app/dist/index.html resolve cleanly
+            let redirect = "HTTP/1.1 302 Found\r\nLocation: /deskthing/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            let _ = stream.write_all(redirect.as_bytes());
+            let _ = stream.flush();
+        }
+        ("GET", "/deskthing/") => {
+            if let Some((bytes, mime)) = resolve_deskthing_asset(&app, "index.html") {
+                write_bytes_response(&mut stream, "200 OK", &mime, &bytes);
+            } else {
+                write_response(&mut stream, "200 OK", "text/html; charset=utf-8", DESKTHING_HTML);
+            }
+        }
+        ("GET", p) if p.starts_with("/deskthing/") => {
+            let sub = p.trim_start_matches("/deskthing/");
+            if let Some((bytes, mime)) = resolve_deskthing_asset(&app, sub) {
+                write_bytes_response(&mut stream, "200 OK", &mime, &bytes);
+            } else {
+                write_response(&mut stream, "404 Not Found", "text/plain; charset=utf-8", "Not Found");
+            }
+        }
+        ("GET", "/") => {
+            if let Some((bytes, mime)) = resolve_frontend_asset(&app, "index.html") {
+                write_bytes_response(&mut stream, "200 OK", &mime, &bytes);
+            } else {
+                write_response(&mut stream, "200 OK", "text/html; charset=utf-8", DESKTHING_HTML);
+            }
+        }
+        ("GET", other) => {
+            if let Some((bytes, mime)) = resolve_frontend_asset(&app, other) {
+                write_bytes_response(&mut stream, "200 OK", &mime, &bytes);
+            } else {
+                write_response(&mut stream, "404 Not Found", "text/plain; charset=utf-8", "Not Found");
+            }
         }
         _ => {
-            write_response(&mut stream, "404 Not Found", "text/plain", "Not Found");
+            write_response(&mut stream, "404 Not Found", "text/plain; charset=utf-8", "Not Found");
         }
     }
 }
 
-pub fn start_companion_server(shared: Arc<RwLock<OverlayState>>) {
+pub fn start_companion_server(app: AppHandle, shared: Arc<RwLock<OverlayState>>) {
     std::thread::spawn(move || {
-        let addr = format!("127.0.0.1:{}", COMPANION_SERVER_PORT);
-        let Ok(listener) = TcpListener::bind(&addr) else {
+        // Bind on all interfaces so phones, tablets, and Car Thing on the LAN can connect
+        let addr = format!("0.0.0.0:{}", COMPANION_SERVER_PORT);
+        let listener = TcpListener::bind(&addr)
+            .or_else(|_| TcpListener::bind(format!("127.0.0.1:{}", COMPANION_SERVER_PORT)));
+        let Ok(listener) = listener else {
             return;
         };
         for stream in listener.incoming().flatten() {
             let state_ref = Arc::clone(&shared);
-            std::thread::spawn(move || handle_connection(stream, state_ref));
+            let app_ref = app.clone();
+            std::thread::spawn(move || handle_connection(stream, app_ref, state_ref));
         }
     });
 }

@@ -1,10 +1,14 @@
 mod audio;
 mod media;
 mod server;
+#[cfg(desktop)]
+mod soloist;
 
 use audio::VisualizerController;
 use media::NativeMediaState;
 use server::{OverlayState, COMPANION_SERVER_PORT};
+#[cfg(desktop)]
+use soloist::{SoloistManager, SoloistStatus};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -18,6 +22,61 @@ use tauri::{
 
 struct SharedOverlay(Arc<RwLock<OverlayState>>);
 struct SharedVisualizer(Arc<VisualizerController>);
+#[cfg(desktop)]
+struct SharedSoloist(Arc<SoloistManager>);
+
+#[tauri::command]
+fn get_lan_ip() -> Option<String> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("8.8.8.8:80").ok()?;
+    let ip = socket.local_addr().ok()?.ip();
+    if ip.is_loopback() {
+        None
+    } else {
+        Some(ip.to_string())
+    }
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+fn get_soloist_status(app: AppHandle, state: State<'_, SharedSoloist>) -> SoloistStatus {
+    state.0.status(&app)
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+async fn download_soloist(
+    app: AppHandle,
+    state: State<'_, SharedSoloist>,
+    custom_url: Option<String>,
+) -> Result<SoloistStatus, String> {
+    let mgr = Arc::clone(&state.0);
+    tauri::async_runtime::spawn_blocking(move || mgr.download(&app, custom_url))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+async fn start_soloist(
+    app: AppHandle,
+    state: State<'_, SharedSoloist>,
+    api_key: String,
+    device_name: String,
+    ws_addr: String,
+) -> Result<SoloistStatus, String> {
+    let mgr = Arc::clone(&state.0);
+    tauri::async_runtime::spawn_blocking(move || mgr.start(&app, api_key, device_name, ws_addr))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+fn stop_soloist(app: AppHandle, state: State<'_, SharedSoloist>) -> SoloistStatus {
+    state.0.stop();
+    state.0.status(&app)
+}
 
 #[tauri::command]
 async fn start_audio_visualizer(
@@ -156,26 +215,33 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .manage(SharedOverlay(Arc::clone(&shared_overlay)))
         .manage(SharedVisualizer(Arc::new(VisualizerController::default())))
-        .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![
-            get_companion_port,
-            get_media_session,
-            sync_overlay_media,
-            sync_overlay_meta,
-            media_toggle_play,
-            media_next,
-            media_previous,
-            media_seek,
-            set_mini_mode,
-            start_audio_visualizer,
-            stop_audio_visualizer
-        ]);
+        .plugin(tauri_plugin_opener::init());
 
     #[cfg(desktop)]
     let builder = {
+        let soloist_mgr = Arc::new(SoloistManager::default());
         let server_state = Arc::clone(&shared_overlay);
         let watcher_state = Arc::clone(&shared_overlay);
         builder
+            .manage(SharedSoloist(soloist_mgr))
+            .invoke_handler(tauri::generate_handler![
+                get_companion_port,
+                get_lan_ip,
+                get_media_session,
+                sync_overlay_media,
+                sync_overlay_meta,
+                media_toggle_play,
+                media_next,
+                media_previous,
+                media_seek,
+                set_mini_mode,
+                start_audio_visualizer,
+                stop_audio_visualizer,
+                get_soloist_status,
+                download_soloist,
+                start_soloist,
+                stop_soloist
+            ])
             .plugin(tauri_plugin_process::init())
             .plugin(tauri_plugin_updater::Builder::new().build())
             .plugin(
@@ -213,7 +279,7 @@ pub fn run() {
                     .build(),
             )
             .setup(move |app| {
-                server::start_companion_server(server_state);
+                server::start_companion_server(app.handle().clone(), server_state);
                 start_media_watcher(app.handle().clone(), watcher_state);
 
                 {
@@ -277,6 +343,22 @@ pub fn run() {
                 Ok(())
             })
     };
+
+    #[cfg(not(desktop))]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        get_companion_port,
+        get_lan_ip,
+        get_media_session,
+        sync_overlay_media,
+        sync_overlay_meta,
+        media_toggle_play,
+        media_next,
+        media_previous,
+        media_seek,
+        set_mini_mode,
+        start_audio_visualizer,
+        stop_audio_visualizer
+    ]);
 
     builder
         .run(tauri::generate_context!())

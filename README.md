@@ -1,6 +1,8 @@
 # Glint
 
-A Spotify-ToS-compliant desktop music player and companion built with **Tauri v2**, **React 19**, **TypeScript**, **Tailwind CSS v4**, and **shadcn/ui** — designed for desktop, **Spotify Car Thing (DeskThing v0.11+)**, **Android**, and **OBS Browser Source** widgets with **zero Spotify Web API rate limits**.
+> **Media Companion** — Ambient player, live lyrics, and widgets for whatever's playing.
+
+A universal desktop media companion built with **Tauri v2**, **React 19**, **TypeScript**, **Tailwind CSS v4**, and **shadcn/ui** — working with Spotify, TIDAL, VLC, Windows Media Player, browsers, and more, with built-in support for **DeskThing (v0.11+)**, **Android**, and **OBS Browser Source** overlays.
 
 ## Highlights
 - **Spotify Soloist + Native OS Media Bridge:** Connects to Spotify's official local Soloist WebSocket (`ws://127.0.0.1:9090`) for instant play/pause, seek, volume, shuffle, repeat, live Up Next queue management, and pinned playlists/albums — falling back automatically to Windows SMTC / Linux MPRIS.

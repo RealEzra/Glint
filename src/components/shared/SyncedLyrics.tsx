@@ -143,8 +143,8 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
     }
 
     const drift = exactProgressMs - visualMsRef.current;
-    // Snap tightly on authoritative Soloist/seek sync (>120ms), or on pause, or large drift (>400ms)
-    if (!isPlaying || (authSynced && Math.abs(drift) > 120) || Math.abs(drift) > 400) {
+    // Snap on pause, genuine authoritative seek/sync (>250ms), or large drift (>1200ms)
+    if (!isPlaying || (authSynced && Math.abs(drift) > 250) || Math.abs(drift) > 1200) {
       visualMsRef.current = exactProgressMs;
       const idx = activeIndexRef.current;
       if (idx >= 0 && activeItemRef.current && timeline[idx]) {

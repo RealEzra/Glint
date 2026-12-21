@@ -59,7 +59,7 @@ export function SingleLineKaraoke({
     }
 
     const drift = exactMs - visualMsRef.current;
-    if (!isPlaying || (authSynced && Math.abs(drift) > 120) || Math.abs(drift) > 400) {
+    if (!isPlaying || (authSynced && Math.abs(drift) > 250) || Math.abs(drift) > 1200) {
       visualMsRef.current = exactMs;
     }
   }, [progressMs, progressUpdatedAt, authoritativeSyncAt, isPlaying, track?.id, track?.durationMs]);

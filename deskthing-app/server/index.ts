@@ -18,6 +18,7 @@ export interface DeskThingTrack {
 }
 
 export type UiStyle =
+  | "classic"
   | "glass"
   | "material"
   | "liquid"
@@ -29,6 +30,7 @@ export type UiStyle =
   | "fluent";
 
 const VALID_UI_STYLES = new Set<UiStyle>([
+  "classic",
   "glass",
   "material",
   "liquid",
@@ -43,7 +45,7 @@ const VALID_UI_STYLES = new Set<UiStyle>([
 function isValidUiStyle(v: unknown): v is UiStyle {
   return typeof v === "string" && VALID_UI_STYLES.has(v as UiStyle);
 }
-export type WidgetLayout = "split-karaoke" | "pill-player" | "big-art" | "vinyl-card";
+export type WidgetLayout = "classic-deck" | "split-karaoke" | "pill-player" | "big-art" | "vinyl-card";
 export type CoverShape = "rounded" | "square" | "squircle" | "circle" | "vinyl";
 export type AnimationPreset = "expressive" | "smooth" | "minimal";
 export type IdleIndicator = "ellipsis" | "eq";
@@ -443,7 +445,7 @@ function pushNativeDeskThingSong() {
       can_skip: true,
       playlist: null,
       playlist_id: null,
-      device: state.connected ? "Spotify Soloist" : "Glint Companion",
+      device: state.connected ? "Spotify Soloist" : (state.statusText || "System Media"),
       device_id: state.connected ? "soloist" : "glint",
     });
   } catch {
@@ -527,7 +529,7 @@ async function pollGlintCompanionFallback() {
     if (!m || !m.active || !m.title) return;
 
     const trackKey = `${m.title}::${m.artist ?? ""}::${m.album ?? ""}`;
-    state.statusText = m.sourceApp ? `Glint · ${m.sourceApp}` : "Glint Companion";
+    state.statusText = m.sourceApp || "System Media";
     state.isPlaying = Boolean(m.isPlaying);
     state.positionMs = Number(m.positionMs ?? 0);
     state.positionUpdatedAt = Date.now();
@@ -747,6 +749,7 @@ const start = async () => {
       description: "Choose a visual theme for Glint DeskThing",
       value: "material",
       options: [
+        { label: "Classic Open", value: "classic" },
         { label: "Material You (M3)", value: "material" },
         { label: "Studio Glass", value: "glass" },
         { label: "Liquid Glass", value: "liquid" },
@@ -765,6 +768,7 @@ const start = async () => {
       description: "Choose the player widget layout",
       value: "split-karaoke",
       options: [
+        { label: "Classic Deck", value: "classic-deck" },
         { label: "Split Karaoke", value: "split-karaoke" },
         { label: "Pill Player", value: "pill-player" },
         { label: "Big Art", value: "big-art" },
@@ -852,6 +856,7 @@ const start = async () => {
       state.uiStyle = saved.ui_style.value;
     }
     if (
+      saved.widget_layout?.value === "classic-deck" ||
       saved.widget_layout?.value === "split-karaoke" ||
       saved.widget_layout?.value === "pill-player" ||
       saved.widget_layout?.value === "big-art" ||
@@ -953,6 +958,7 @@ DeskThing.on(DESKTHING_EVENTS.SETTINGS, (settings: any) => {
     state.uiStyle = payload.ui_style.value;
   }
   if (
+    payload.widget_layout?.value === "classic-deck" ||
     payload.widget_layout?.value === "split-karaoke" ||
     payload.widget_layout?.value === "pill-player" ||
     payload.widget_layout?.value === "big-art" ||
@@ -1037,6 +1043,7 @@ DeskThing.on("glint_cmd" as any, (data: any) => {
     case "set_pref":
       if (isValidUiStyle(payload.uiStyle)) state.uiStyle = payload.uiStyle;
       if (
+        payload.widgetLayout === "classic-deck" ||
         payload.widgetLayout === "split-karaoke" ||
         payload.widgetLayout === "pill-player" ||
         payload.widgetLayout === "big-art" ||
@@ -1078,7 +1085,7 @@ DeskThing.on("glint_cmd" as any, (data: any) => {
 
 DeskThing.on(DESKTHING_EVENTS.ACTION, (data: any) => {
   const actionId = data?.payload?.id ?? data?.id;
-  const layouts: WidgetLayout[] = ["split-karaoke", "pill-player", "big-art", "vinyl-card"];
+  const layouts: WidgetLayout[] = ["classic-deck", "split-karaoke", "pill-player", "big-art", "vinyl-card"];
   const themes: UiStyle[] = Array.from(VALID_UI_STYLES);
   switch (actionId) {
     case "toggle_play":

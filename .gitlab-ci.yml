@@ -1,0 +1,120 @@
+stages:
+  - test
+  - build
+  - release
+
+variables:
+  CARGO_TERM_COLOR: always
+  PACKAGE_NAME: glint
+
+# Run unit tests & frontend build on every push / MR
+test:frontend:
+  stage: test
+  image: oven/bun:1.2
+  script:
+    - bun install --frozen-lockfile || bun install
+    - bun test
+    - bun run build
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+
+# Build Windows NSIS/MSI installers + signed Tauri updater artifacts + DeskThing package on version tags (v*)
+build:windows:
+  stage: build
+  tags:
+    - saas-windows-medium-amd64
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+  script:
+    - powershell -NoProfile -Command "irm https://bun.sh/install.ps1 | iex"
+    - $env:Path = "$env:USERPROFILE\.bun\bin;$env:USERPROFILE\.cargo\bin;$env:Path"
+    - if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { curl.exe -fsSL https://win.rustup.rs/x86_64 -o rustup-init.exe; .\rustup-init.exe -y --default-toolchain stable }
+    - bun install
+    - bun install --cwd deskthing-app
+    - bun run build:deskthing
+    - bun run tauri build
+    - New-Item -ItemType Directory -Force -Path release-artifacts/windows | Out-Null
+    - Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Include "*.exe","*.sig" -Recurse | Copy-Item -Destination release-artifacts/windows/
+    - Get-ChildItem -Path "src-tauri/target/release/bundle/msi" -Include "*.msi","*.sig" -Recurse | Copy-Item -Destination release-artifacts/windows/
+    - Copy-Item "glint-deskthing.zip" -Destination release-artifacts/
+  artifacts:
+    expire_in: 7 days
+    paths:
+      - release-artifacts/
+
+# Build Linux AppImage/DEB + signed Tauri updater artifacts on version tags (v*)
+build:linux:
+  stage: build
+  image: rust:1-bookworm
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends curl unzip libwebkit2gtk-4.1-dev build-essential libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+    - curl -fsSL https://bun.sh/install | bash
+    - export PATH="$HOME/.bun/bin:$PATH"
+  script:
+    - export PATH="$HOME/.bun/bin:$PATH"
+    - bun install
+    - bun run tauri build
+    - mkdir -p release-artifacts/linux
+    - find src-tauri/target/release/bundle/appimage -type f \( -name "*.AppImage" -o -name "*.sig" \) -exec cp {} release-artifacts/linux/ \;
+    - find src-tauri/target/release/bundle/deb -type f -name "*.deb" -exec cp {} release-artifacts/linux/ \;
+  artifacts:
+    expire_in: 7 days
+    paths:
+      - release-artifacts/
+
+# Publish artifacts to GitLab Generic Package Registry, upload Tauri latest.json, and create a GitLab Release
+release:publish:
+  stage: release
+  image: oven/bun:1.2
+  needs:
+    - job: build:windows
+      artifacts: true
+      optional: true
+    - job: build:linux
+      artifacts: true
+      optional: true
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends curl
+    - curl --location --output /usr/local/bin/release-cli "https://gitlab.com/api/v4/projects/gitlab-org%2Frelease-cli/packages/generic/release-cli/latest/release-cli-linux-amd64"
+    - chmod +x /usr/local/bin/release-cli
+  script:
+    - |
+      PKG_BASE="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${PACKAGE_NAME}/${CI_COMMIT_TAG}"
+      LATEST_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${PACKAGE_NAME}/latest/latest.json"
+
+      # Upload every built artifact to GitLab Generic Package Registry
+      for file in $(find release-artifacts -type f); do
+        fname=$(basename "$file")
+        echo "Uploading ${fname}..."
+        curl --fail --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "$file" "${PKG_BASE}/${fname}"
+      done
+
+      # Generate Tauri v2 updater manifest (latest.json)
+      bun run scripts/generate-latest-json.ts \
+        --version "${CI_COMMIT_TAG#v}" \
+        --base-url "${PKG_BASE}" \
+        --artifacts-dir "release-artifacts" \
+        --out "latest.json"
+
+      # Publish latest.json to both the versioned package and the permanent /latest/ updater endpoint
+      curl --fail --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "latest.json" "${PKG_BASE}/latest.json"
+      curl --fail --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "latest.json" "${LATEST_URL}"
+
+      # Create the GitLab Release with downloadable asset links
+      ASSETS=""
+      for file in $(find release-artifacts -type f ! -name "*.sig"); do
+        fname=$(basename "$file")
+        ASSETS="${ASSETS} --assets-link={\"name\":\"${fname}\",\"url\":\"${PKG_BASE}/${fname}\"}"
+      done
+
+      release-cli create \
+        --name "Glint ${CI_COMMIT_TAG}" \
+        --tag-name "${CI_COMMIT_TAG}" \
+        --description "Automated Glint release ${CI_COMMIT_TAG} with signed Tauri auto-updater artifacts and DeskThing package." \
+        $ASSETS

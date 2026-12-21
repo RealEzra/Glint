@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { check } from "@tauri-apps/plugin-updater";
+import { relaunch } from "@tauri-apps/plugin-process";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -13,8 +15,6 @@ import { MiniPlayerView } from "@/components/player/MiniPlayerView";
 import { ObsWidgetRenderer } from "@/components/obs/ObsWidgetRenderer";
 import { DeskThingPlayer } from "@/components/deskthing/DeskThingPlayer";
 import { HomeView } from "@/components/views/HomeView";
-import { ObsStudioView } from "@/components/views/ObsStudioView";
-import { DeskThingView } from "@/components/views/DeskThingView";
 import { LyricsView } from "@/components/views/LyricsView";
 import { StatsView } from "@/components/views/StatsView";
 import { SettingsView } from "@/components/views/SettingsView";
@@ -49,6 +49,7 @@ const queryClient = new QueryClient({
 attachQueryCachePersistence(queryClient);
 
 function MainShell() {
+  const isWebCompanion = !isTauriRuntime();
   const route = useAppStore((s) => s.route);
   const miniMode = useAppStore((s) => s.miniMode);
   const setMiniMode = useAppStore((s) => s.setMiniMode);
@@ -71,6 +72,32 @@ function MainShell() {
   const tickProgress = usePlayerStore((s) => s.tickProgress);
   const connectSoloist = usePlayerStore((s) => s.connectSoloist);
   const disconnectSoloist = usePlayerStore((s) => s.disconnectSoloist);
+
+  // Auto-start managed Spotify Soloist binary on desktop launch when configured
+  const autoStartAttemptedRef = useRef(false);
+  useEffect(() => {
+    if (!isTauriRuntime() || autoStartAttemptedRef.current) return;
+    const s = useAppStore.getState();
+    if (!s.soloistAutoStart || !s.soloistRememberKey || !s.soloistApiKey.trim()) return;
+    autoStartAttemptedRef.current = true;
+    invoke<{ installed: boolean; running: boolean; expired: boolean }>("get_soloist_status")
+      .then((status) => {
+        if (status.installed && !status.running && !status.expired) {
+          return invoke("start_soloist", {
+            apiKey: s.soloistApiKey.trim(),
+            deviceName: s.soloistDeviceName || "Glint",
+            wsAddr: s.soloistWsUrl || "ws://127.0.0.1:9090",
+          }).then(() => {
+            if (s.soloistEnabled) {
+              window.setTimeout(() => usePlayerStore.getState().connectSoloist(s.soloistWsUrl), 700);
+            }
+          });
+        }
+      })
+      .catch(() => {
+        // ignore if Soloist is not installed or unavailable
+      });
+  }, []);
 
   // Connect to official Spotify Soloist local WebSocket when enabled
   useEffect(() => {
@@ -230,11 +257,11 @@ function MainShell() {
       if (e.key === " ") {
         e.preventDefault();
         usePlayerStore.getState().togglePlay();
-      } else if (e.key.toLowerCase() === "l") {
+      } else if (!isWebCompanion && e.key.toLowerCase() === "l") {
         const s = useAppStore.getState();
         if (s.route.type === "lyrics") s.goBack();
         else s.navigate({ type: "lyrics" });
-      } else if (e.key.toLowerCase() === "f") {
+      } else if (!isWebCompanion && e.key.toLowerCase() === "f") {
         const s = useAppStore.getState();
         s.setAmbientOpen(!s.ambientOpen);
       } else if (e.key.toLowerCase() === "m") {
@@ -243,7 +270,47 @@ function MainShell() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isWebCompanion]);
+
+  const [availableUpdate, setAvailableUpdate] = useState<{ version: string; installing: boolean } | null>(null);
+
+  // Silent background auto-updater check on desktop launch
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      check()
+        .then((update) => {
+          if (!cancelled && update) {
+            setAvailableUpdate({ version: update.version, installing: false });
+          }
+        })
+        .catch(() => {
+          // ignore offline or unsigned local dev builds
+        });
+    }, 3500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, []);
+
+  const installAvailableUpdate = async () => {
+    setAvailableUpdate((prev) => (prev ? { ...prev, installing: true } : null));
+    try {
+      const update = await check();
+      if (update) {
+        await update.downloadAndInstall();
+        await relaunch();
+      }
+    } catch {
+      setAvailableUpdate(null);
+    }
+  };
+
+  if (isWebCompanion) {
+    return <AmbientNowPlaying locked />;
+  }
 
   if (miniMode) {
     return <MiniPlayerView onExit={() => setMiniMode(false)} />;
@@ -252,15 +319,15 @@ function MainShell() {
   const renderView = () => {
     switch (route.type) {
       case "obs":
-        return <ObsStudioView />;
+        return <SettingsView initialTab="obs" />;
       case "deskthing":
-        return <DeskThingView />;
+        return <SettingsView initialTab="deskthing" />;
       case "lyrics":
         return <LyricsView />;
       case "stats":
         return <StatsView />;
       case "settings":
-        return <SettingsView />;
+        return <SettingsView initialTab={route.tab ?? "general"} />;
       default:
         return <HomeView />;
     }
@@ -281,6 +348,29 @@ function MainShell() {
       <PlayerBar />
       <MobileNav />
       <AmbientNowPlaying />
+
+      {availableUpdate && (
+        <div className="fixed right-4 bottom-24 z-40 flex items-center gap-3 rounded-2xl border border-primary/40 bg-card/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-xl">
+          <span>
+            Glint <strong>v{availableUpdate.version}</strong> is available
+          </span>
+          <button
+            type="button"
+            disabled={availableUpdate.installing}
+            onClick={() => void installAvailableUpdate()}
+            className="rounded-full bg-primary px-3 py-1 font-semibold text-primary-foreground cursor-pointer disabled:opacity-60"
+          >
+            {availableUpdate.installing ? "Installing..." : "Update & Restart"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setAvailableUpdate(null)}
+            className="text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -300,7 +390,7 @@ function StandaloneObsMode() {
   const showCover = params.get("cover") !== "0";
   const flip = params.get("flip") === "1";
   const glow = params.get("glow") !== "0";
-  const scale = Math.max(0.7, Math.min(1.5, Number(params.get("scale") || "1") || 1));
+  const scale = Math.max(0.7, Math.min(2.0, Number(params.get("scale") || "1") || 1));
   const opacity = Math.max(0, Math.min(1, Number(params.get("opacity") ?? "0.84")));
   const radius = Math.max(0, Math.min(36, Number(params.get("radius") ?? "20")));
   const accentOverride = params.get("accent") || "";
@@ -351,6 +441,7 @@ function StandaloneDeskThingMode() {
   const track = usePlayerStore((s) => s.track);
   const connectSoloist = usePlayerStore((s) => s.connectSoloist);
   const disconnectSoloist = usePlayerStore((s) => s.disconnectSoloist);
+  const startNativeWatcher = usePlayerStore((s) => s.startNativeWatcher);
   const tickProgress = usePlayerStore((s) => s.tickProgress);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
   const nextTrack = usePlayerStore((s) => s.nextTrack);
@@ -363,9 +454,13 @@ function StandaloneDeskThingMode() {
   }, [soloistEnabled, soloistWsUrl, connectSoloist, disconnectSoloist]);
 
   useEffect(() => {
+    const stopWatcher = startNativeWatcher();
     const id = window.setInterval(() => tickProgress(), 1000);
-    return () => window.clearInterval(id);
-  }, [tickProgress]);
+    return () => {
+      stopWatcher();
+      window.clearInterval(id);
+    };
+  }, [startNativeWatcher, tickProgress]);
 
   // Dynamic OKLCH album-art color extraction in standalone DeskThing mode
   useEffect(() => {
@@ -426,17 +521,20 @@ function StandaloneDeskThingMode() {
   return <DeskThingPlayer />;
 }
 
-function isCarThingViewport(): boolean {
-  return window.innerWidth === 800 && window.innerHeight === 480;
+function isMobileOrCarThingViewport(): boolean {
+  if (window.innerWidth === 800 && window.innerHeight === 480) return true;
+  if (isTauriRuntime()) return false;
+  const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  return isMobileUa || window.innerWidth <= 900;
 }
 
 export default function App() {
   const [ready, setReady] = useState(false);
   const modeParam = new URLSearchParams(window.location.search).get("mode");
-  const [autoDeskThing, setAutoDeskThing] = useState(() => isCarThingViewport());
+  const [autoDeskThing, setAutoDeskThing] = useState(() => isMobileOrCarThingViewport());
 
   useEffect(() => {
-    const onResize = () => setAutoDeskThing(isCarThingViewport());
+    const onResize = () => setAutoDeskThing(isMobileOrCarThingViewport());
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -448,7 +546,7 @@ export default function App() {
   if (!ready) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-background text-sm text-muted-foreground">
-        Loading Glint Companion...
+        Loading Glint...
       </div>
     );
   }

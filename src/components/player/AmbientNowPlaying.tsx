@@ -40,13 +40,15 @@ import { cn, formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
-export function AmbientNowPlaying() {
+export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   const open = useAppStore((s) => s.ambientOpen);
   const setOpen = useAppStore((s) => s.setAmbientOpen);
   const coverShape = useAppStore((s) => s.coverShape);
   const widgetLayout = useAppStore((s) => s.widgetLayout);
   const pillSingleLyric = useAppStore((s) => s.pillSingleLyric);
   const animateWidgetLyrics = useAppStore((s) => s.animateWidgetLyrics);
+  const lyricsOffsetMs = useAppStore((s) => s.lyricsOffsetMs);
+  const setLyricsOffsetMs = useAppStore((s) => s.setLyricsOffsetMs);
 
   const track = usePlayerStore((s) => s.track);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
@@ -81,20 +83,41 @@ export function AmbientNowPlaying() {
   const [queueInput, setQueueInput] = useState("");
   const [queueFeedback, setQueueFeedback] = useState<string | null>(null);
 
+  const isOpen = locked || open;
+
   useEffect(() => {
-    if (!open) return;
+    if (!isOpen || locked) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, setOpen]);
+  }, [isOpen, locked, setOpen]);
 
-  if (!open) return null;
+  if (!isOpen) return null;
 
   const effectiveShape = widgetLayout === "vinyl-card" ? "vinyl" : coverShape;
   const progressRatio =
     track && track.durationMs > 0 ? Math.min(1, Math.max(0, progressMs / track.durationMs)) : 0;
+
+  const renderVolumeControl = (widthClass = "w-32") => (
+    <div className={cn("flex items-center gap-2", widthClass)}>
+      <Button variant="ghost" size="icon-sm" onClick={toggleMute} title={volumePercent === 0 ? "Unmute" : "Mute"}>
+        {volumePercent === 0 ? (
+          <VolumeX className="h-4 w-4 text-muted-foreground" />
+        ) : (
+          <Volume2 className="h-4 w-4 text-muted-foreground" />
+        )}
+      </Button>
+      <Slider
+        value={[volumePercent]}
+        max={100}
+        step={1}
+        onValueChange={([v]) => setVolumePreview(v)}
+        onValueCommit={([v]) => setVolume(v)}
+      />
+    </div>
+  );
 
   const renderTransport = (compactBtns = false) => (
     <div className="flex items-center justify-center gap-3">
@@ -351,17 +374,48 @@ export function AmbientNowPlaying() {
         </div>
 
         <div className="glass-panel flex items-center gap-1 rounded-full p-1">
-          {widgetLayout === "split-karaoke" && (
-            <Button
-              variant={lyricsOpen ? "secondary" : "ghost"}
-              size="sm"
-              className="rounded-full h-7 px-3 text-xs"
-              onClick={() => setLyricsOpen((v) => !v)}
-            >
-              <Mic2 className="h-3.5 w-3.5" />
-              Lyrics
-            </Button>
-          )}
+          <div className="flex items-center gap-1">
+            {widgetLayout === "split-karaoke" && (
+              <Button
+                variant={lyricsOpen ? "secondary" : "ghost"}
+                size="sm"
+                className="rounded-full h-7 px-3 text-xs"
+                onClick={() => setLyricsOpen((v) => !v)}
+              >
+                <Mic2 className="h-3.5 w-3.5" />
+                Lyrics
+              </Button>
+            )}
+            <div className="hidden sm:flex items-center gap-0.5 rounded-full bg-white/5 px-1.5 py-0.5 text-[11px] tabular-nums">
+              <button
+                type="button"
+                title="Shift lyrics 200ms earlier"
+                className="rounded-full px-1.5 py-0.5 text-foreground/75 hover:bg-white/10 hover:text-foreground cursor-pointer"
+                onClick={() => setLyricsOffsetMs(lyricsOffsetMs - 200)}
+              >
+                −0.2s
+              </button>
+              <button
+                type="button"
+                title="Reset lyrics sync offset"
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 font-semibold cursor-pointer",
+                  lyricsOffsetMs !== 0 ? "text-primary" : "text-muted-foreground"
+                )}
+                onClick={() => setLyricsOffsetMs(0)}
+              >
+                {lyricsOffsetMs >= 0 ? `+${(lyricsOffsetMs / 1000).toFixed(1)}s` : `${(lyricsOffsetMs / 1000).toFixed(1)}s`}
+              </button>
+              <button
+                type="button"
+                title="Shift lyrics 200ms later"
+                className="rounded-full px-1.5 py-0.5 text-foreground/75 hover:bg-white/10 hover:text-foreground cursor-pointer"
+                onClick={() => setLyricsOffsetMs(lyricsOffsetMs + 200)}
+              >
+                +0.2s
+              </button>
+            </div>
+          </div>
           <Button
             variant={queueOpen ? "secondary" : "ghost"}
             size="sm"
@@ -387,9 +441,11 @@ export function AmbientNowPlaying() {
             <Palette className="h-3.5 w-3.5" />
             Theme
           </Button>
-          <Button variant="ghost" size="icon-sm" className="rounded-full h-7 w-7" onClick={() => setOpen(false)}>
-            <Minimize2 className="h-3.5 w-3.5" />
-          </Button>
+          {!locked && (
+            <Button variant="ghost" size="icon-sm" className="rounded-full h-7 w-7" onClick={() => setOpen(false)}>
+              <Minimize2 className="h-3.5 w-3.5" />
+            </Button>
+          )}
         </div>
 
         <PlayerThemePanel
@@ -399,7 +455,104 @@ export function AmbientNowPlaying() {
         />
       </div>
 
-      {widgetLayout === "pill-player" ? (
+      {widgetLayout === "classic-deck" ? (
+        <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-4 sm:px-8 pb-8">
+          <div className="glass-panel grid w-full max-w-[880px] grid-cols-1 md:grid-cols-[290px_1fr] items-center gap-7 rounded-[26px] p-5 sm:p-7">
+            <div className="flex justify-center">
+              {effectiveShape === "vinyl" ? (
+                <VinylRecord
+                  coverUrl={track?.coverUrl}
+                  isPlaying={isPlaying}
+                  progressRatio={progressRatio}
+                  discClassName="h-[260px] w-[260px] sm:h-[290px] sm:w-[290px]"
+                />
+              ) : (
+                <div
+                  className={cn(
+                    "relative h-[260px] w-[260px] sm:h-[290px] sm:w-[290px] overflow-hidden bg-white/[0.08] ring-1 ring-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.6)] transition-all duration-500",
+                    effectiveShape === "rounded"
+                      ? "rounded-[26px]"
+                      : getCoverShapeClass(effectiveShape, isPlaying)
+                  )}
+                >
+                  {track?.coverUrl ? (
+                    <img src={track.coverUrl} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-6xl text-muted-foreground">♪</div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="flex min-w-0 flex-col gap-3.5 text-center md:text-left">
+              <div className="text-xs font-bold uppercase tracking-[0.08em] text-primary">
+                {sourceLabel}
+              </div>
+              <div className="space-y-1">
+                <h2 className="truncate text-3xl sm:text-[34px] font-extrabold leading-[1.1] tracking-tight">
+                  {track?.title ?? "Waiting for media..."}
+                </h2>
+                <p className="truncate text-lg sm:text-[20px] text-foreground/75">
+                  {track?.artist ?? "Play a track on your PC"}
+                </p>
+              </div>
+
+              {pillSingleLyric && (
+                <div className="rounded-2xl border border-white/15 bg-white/[0.08] px-4 py-2.5 min-h-[44px] flex items-center justify-center md:justify-start">
+                  <SingleLineKaraoke
+                    animate={animateWidgetLyrics}
+                    className="text-base sm:text-[18px] font-semibold text-foreground justify-center md:justify-start"
+                  />
+                </div>
+              )}
+
+              <div className="space-y-1.5 pt-1">
+                <Slider
+                  wavy={isPlaying}
+                  value={[progressMs]}
+                  max={track?.durationMs || 100}
+                  step={1000}
+                  onValueChange={([v]) => setProgressPreview(v)}
+                  onValueCommit={([v]) => seek(v)}
+                />
+                <div className="flex justify-between text-[11px] tabular-nums text-foreground/60">
+                  <span>{formatDuration(progressMs)}</span>
+                  <span>{formatDuration(track?.durationMs)}</span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center md:justify-between gap-4 pt-1">
+                <div className="flex items-center gap-4">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="m3-tonal-btn h-[58px] w-[58px] rounded-full border border-white/15 bg-white/10 hover:bg-white/20"
+                    onClick={previousTrack}
+                  >
+                    <SkipBack className="h-5 w-5" />
+                  </Button>
+                  <PlayPauseButton
+                    isPlaying={isPlaying}
+                    onClick={togglePlay}
+                    size="lg"
+                    className="h-[72px] w-[72px] shadow-xl"
+                  />
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="m3-tonal-btn h-[58px] w-[58px] rounded-full border border-white/15 bg-white/10 hover:bg-white/20"
+                    onClick={nextTrack}
+                  >
+                    <SkipForward className="h-5 w-5" />
+                  </Button>
+                </div>
+                {renderVolumeControl("w-32")}
+              </div>
+            </div>
+          </div>
+          {renderQueuePanel()}
+        </div>
+      ) : widgetLayout === "pill-player" ? (
         <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-4 sm:px-8 pb-8">
           <div className="flex min-w-0 flex-1 max-w-3xl flex-col items-center justify-center gap-5">
             <div className="glass-panel flex w-full flex-col sm:flex-row items-center gap-5 rounded-3xl sm:rounded-full px-6 py-5 shadow-2xl">
@@ -429,7 +582,7 @@ export function AmbientNowPlaying() {
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
                 <div className="min-w-0">
                   <h2 className="truncate text-xl font-bold tracking-tight">
-                    {track?.title ?? "Waiting for Spotify..."}
+                    {track?.title ?? "Waiting for media..."}
                   </h2>
                   <p className="truncate text-sm text-foreground/75">
                     {track?.artist ?? "Play any song to begin"}
@@ -439,8 +592,9 @@ export function AmbientNowPlaying() {
               </div>
               <div className="space-y-1">
                 <Slider wavy={isPlaying} value={[progressMs]} max={track?.durationMs || 100} step={1000} onValueChange={([v]) => setProgressPreview(v)} onValueCommit={([v]) => seek(v)} />
-                <div className="flex justify-between text-[11px] tabular-nums text-foreground/70">
+                <div className="flex items-center justify-between gap-3 text-[11px] tabular-nums text-foreground/70">
                   <span>{formatDuration(progressMs)}</span>
+                  {renderVolumeControl("w-28 sm:w-32")}
                   <span>{formatDuration(track?.durationMs)}</span>
                 </div>
               </div>
@@ -499,7 +653,7 @@ export function AmbientNowPlaying() {
             <div className="flex min-w-0 flex-col gap-5 text-center md:text-left">
               <div className="space-y-1">
                 <h2 className="truncate text-3xl font-extrabold tracking-tight">
-                  {track?.title ?? "Waiting for Spotify..."}
+                  {track?.title ?? "Waiting for media..."}
                 </h2>
                 <p className="truncate text-base text-foreground/75">
                   {track?.artist ?? "Play any song to begin"}
@@ -525,6 +679,15 @@ export function AmbientNowPlaying() {
               </div>
 
               {renderTransport(false)}
+
+              <div className="flex w-full items-center justify-between gap-4 border-t border-white/10 pt-3">
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="icon-sm" onClick={() => setToolsOpen(true)}><Timer className="h-4 w-4" /></Button>
+                  {track && <Button variant="ghost" size="icon-sm" onClick={() => setNotesOpen(true)}><StickyNote className="h-4 w-4" /></Button>}
+                  {track && <Button variant="ghost" size="icon-sm" onClick={() => openExternalUrl(track.spotifySearchUrl)}><ExternalLink className="h-4 w-4" /></Button>}
+                </div>
+                {renderVolumeControl("w-36")}
+              </div>
             </div>
           </div>
           {renderQueuePanel()}
@@ -590,7 +753,7 @@ export function AmbientNowPlaying() {
           )}
 
           <div className="w-full space-y-1 text-center">
-            <h2 className="truncate text-2xl font-bold tracking-tight">{track?.title ?? "Waiting for Spotify..."}</h2>
+            <h2 className="truncate text-2xl font-bold tracking-tight">{track?.title ?? "Waiting for media..."}</h2>
             <p className="truncate text-sm text-foreground/75">{track?.artist ?? "Play any song to begin"}</p>
             {track?.album && <p className="truncate text-xs text-muted-foreground">{track.album}</p>}
           </div>

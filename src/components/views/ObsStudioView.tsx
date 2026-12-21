@@ -20,14 +20,14 @@ import {
 import { usePlayerStore } from "@/store/playerStore";
 
 const LAYOUTS: { id: ObsLayout; label: string; size: string }[] = [
-  { id: "glass-pill", label: "Glass Pill", size: "540 × 130" },
-  { id: "material-card", label: "Material Card", size: "540 × 130" },
-  { id: "vinyl", label: "Spinning Vinyl", size: "540 × 140" },
-  { id: "compact", label: "Compact Badge", size: "400 × 90" },
-  { id: "lyrics-bar", label: "Karaoke Lyrics", size: "700 × 170" },
-  { id: "ticker", label: "Stream Ticker", size: "660 × 76" },
-  { id: "poster", label: "Album Poster", size: "280 × 380" },
-  { id: "minimal", label: "Minimal Text", size: "540 × 120" },
+  { id: "glass-pill", label: "Glass Pill", size: "580 × 150" },
+  { id: "material-card", label: "Material Card", size: "580 × 150" },
+  { id: "vinyl", label: "Spinning Vinyl", size: "580 × 155" },
+  { id: "compact", label: "Compact Badge", size: "420 × 100" },
+  { id: "lyrics-bar", label: "Karaoke Lyrics", size: "740 × 180" },
+  { id: "ticker", label: "Stream Ticker", size: "680 × 84" },
+  { id: "poster", label: "Album Poster", size: "320 × 410" },
+  { id: "minimal", label: "Minimal Text", size: "580 × 140" },
 ];
 
 const OBS_THEMES: { id: ObsTheme; label: string }[] = [
@@ -57,7 +57,7 @@ const OBS_ANIMS: { id: ObsAnimation; label: string }[] = [
 
 type PreviewBg = "checker" | "dark" | "light" | "chroma";
 
-export function ObsStudioView() {
+export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
   const obsLayout = useAppStore((s) => s.obsLayout);
   const obsTheme = useAppStore((s) => s.obsTheme);
   const obsFont = useAppStore((s) => s.obsFont);
@@ -126,11 +126,15 @@ export function ObsStudioView() {
       : "obs-checkerboard bg-zinc-950/90";
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
+    <div className={embedded ? "space-y-6" : "mx-auto max-w-4xl space-y-6 p-4 sm:p-6"}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">OBS Widget Studio</h1>
+            {embedded ? (
+              <h2 className="text-lg font-bold tracking-tight">OBS Widget Studio</h2>
+            ) : (
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">OBS Widget Studio</h1>
+            )}
             <Badge variant="secondary">Transparent Browser Source</Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -374,7 +378,7 @@ export function ObsStudioView() {
               <Slider
                 value={[Math.round(obsScale * 100)]}
                 min={75}
-                max={140}
+                max={200}
                 step={5}
                 onValueChange={([v]) => setObsConfig({ obsScale: v / 100 })}
               />

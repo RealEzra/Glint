@@ -14,9 +14,117 @@ pub struct NativeMediaState {
     pub duration_ms: u64,
 }
 
+pub fn format_source_app(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return "System Media".to_string();
+    }
+    let lower = trimmed.to_lowercase();
+    if lower.contains("spotify") {
+        return "Spotify".to_string();
+    }
+    if lower.contains("tidal") {
+        return "TIDAL".to_string();
+    }
+    if lower.contains("vlc") {
+        return "VLC".to_string();
+    }
+    if lower.contains("zunemusic")
+        || lower.contains("windowsmediaplayer")
+        || lower.contains("wmplayer")
+        || lower.contains("microsoft.mediaplayer")
+    {
+        return "Media Player".to_string();
+    }
+    if lower.contains("applemusic") || lower.contains("itunes") {
+        return "Apple Music".to_string();
+    }
+    if lower.contains("youtubemusic") || lower.contains("ytmusic") {
+        return "YouTube Music".to_string();
+    }
+    if lower.contains("foobar2000") {
+        return "foobar2000".to_string();
+    }
+    if lower.contains("musicbee") {
+        return "MusicBee".to_string();
+    }
+    if lower.contains("aimp") {
+        return "AIMP".to_string();
+    }
+    if lower.contains("winamp") {
+        return "Winamp".to_string();
+    }
+    if lower.contains("qobuz") {
+        return "Qobuz".to_string();
+    }
+    if lower.contains("deezer") {
+        return "Deezer".to_string();
+    }
+    if lower.contains("amazonmusic") || lower.contains("amazon music") {
+        return "Amazon Music".to_string();
+    }
+    if lower.contains("soundcloud") {
+        return "SoundCloud".to_string();
+    }
+    if lower.contains("plexamp") {
+        return "Plexamp".to_string();
+    }
+    if lower.contains("cider") {
+        return "Cider".to_string();
+    }
+    if lower.contains("msedge") || lower == "edge" {
+        return "Edge".to_string();
+    }
+    if lower.contains("chrome") || lower.contains("chromium") {
+        return "Chrome".to_string();
+    }
+    if lower.contains("firefox") {
+        return "Firefox".to_string();
+    }
+    if lower.contains("brave") {
+        return "Brave".to_string();
+    }
+    if lower.contains("opera") {
+        return "Opera".to_string();
+    }
+    if lower.contains("vivaldi") {
+        return "Vivaldi".to_string();
+    }
+    if lower.contains("arc.exe") || lower == "arc" {
+        return "Arc".to_string();
+    }
+
+    // Strip path, UWP AppUserModelId suffix, and .exe extension
+    let base = trimmed
+        .rsplit(|c| c == '\\' || c == '/' || c == '!')
+        .next()
+        .unwrap_or(trimmed);
+    let no_uwp = base.split('_').next().unwrap_or(base);
+    let no_ext = if no_uwp.to_lowercase().ends_with(".exe") {
+        &no_uwp[..no_uwp.len() - 4]
+    } else {
+        no_uwp
+    };
+    let cleaned = no_ext.replace(['.', '_', '-'], " ").trim().to_string();
+    if cleaned.is_empty() {
+        return "System Media".to_string();
+    }
+    cleaned
+        .split_whitespace()
+        .map(|w| {
+            let mut chars = w.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 #[cfg(target_os = "windows")]
 mod platform {
-    use super::NativeMediaState;
+    use super::{format_source_app, NativeMediaState};
     use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
     use windows::Media::Control::{
         GlobalSystemMediaTransportControlsSession,
@@ -25,23 +133,39 @@ mod platform {
     };
     use windows::Storage::Streams::{Buffer, InputStreamOptions};
 
+    fn is_session_playing(session: &GlobalSystemMediaTransportControlsSession) -> bool {
+        session
+            .GetPlaybackInfo()
+            .and_then(|info| info.PlaybackStatus())
+            .map(|s| s == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
+            .unwrap_or(false)
+    }
+
     fn pick_session() -> Option<GlobalSystemMediaTransportControlsSession> {
         let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
             .ok()?
             .get()
             .ok()?;
 
+        // 1. Prefer the OS current session if it is actively playing
+        if let Ok(current) = manager.GetCurrentSession() {
+            if is_session_playing(&current) {
+                return Some(current);
+            }
+        }
+
+        // 2. Otherwise pick whichever active media session is currently playing (TIDAL, VLC, Media Player, Spotify, etc.)
         if let Ok(sessions) = manager.GetSessions() {
             for i in 0..sessions.Size().unwrap_or(0) {
                 if let Ok(session) = sessions.GetAt(i) {
-                    if let Ok(app_id) = session.SourceAppUserModelId() {
-                        if app_id.to_string().to_lowercase().contains("spotify") {
-                            return Some(session);
-                        }
+                    if is_session_playing(&session) {
+                        return Some(session);
                     }
                 }
             }
         }
+
+        // 3. Fall back to the most recently active OS media session
         manager.GetCurrentSession().ok()
     }
 
@@ -86,10 +210,11 @@ mod platform {
             return NativeMediaState::default();
         };
 
-        let source_app = session
+        let raw_source = session
             .SourceAppUserModelId()
             .map(|s| s.to_string())
-            .unwrap_or_else(|_| "Windows Media".to_string());
+            .unwrap_or_default();
+        let source_app = format_source_app(&raw_source);
 
         let props = match session.TryGetMediaPropertiesAsync().and_then(|op| op.get()) {
             Ok(p) => p,
@@ -166,7 +291,7 @@ mod platform {
 
 #[cfg(target_os = "linux")]
 mod platform {
-    use super::NativeMediaState;
+    use super::{format_source_app, NativeMediaState};
     use std::process::Command;
 
     fn run_playerctl(args: &[&str]) -> Option<String> {
@@ -211,7 +336,7 @@ mod platform {
 
         NativeMediaState {
             active: true,
-            source_app: parts[0].to_string(),
+            source_app: format_source_app(parts[0]),
             title: parts[1].to_string(),
             artist: parts[2].to_string(),
             album: parts[3].to_string(),

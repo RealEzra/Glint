@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
+  ChevronDown,
+  ChevronUp,
   Palette,
   Repeat,
   Repeat1,
@@ -71,8 +73,24 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
   const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
 
-  const [showVolume, setShowVolume] = useState(false);
+  const [trayOpen, setTrayOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const swipeStartYRef = useRef<number | null>(null);
+  const swipeFromTopRef = useRef(false);
+
+  const handleSwipeStart = (clientY: number) => {
+    swipeStartYRef.current = clientY;
+    swipeFromTopRef.current = clientY <= 96 || trayOpen;
+  };
+
+  const handleSwipeEnd = (clientY: number) => {
+    const startY = swipeStartYRef.current;
+    swipeStartYRef.current = null;
+    if (startY === null || !swipeFromTopRef.current) return;
+    const dy = clientY - startY;
+    if (!trayOpen && dy >= 36) setTrayOpen(true);
+    else if (trayOpen && dy <= -32) setTrayOpen(false);
+  };
 
   const effectiveShape: CoverShape = widgetLayout === "vinyl-card" ? "vinyl" : coverShape;
   const coverClass = getCoverShapeClass(effectiveShape, isPlaying);
@@ -188,9 +206,15 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
   return (
     <div
       onWheel={(e) => {
-        if (customizeOpen) return;
+        if (customizeOpen || trayOpen) return;
         if (e.deltaY > 0) nextTrack();
         else if (e.deltaY < 0) previousTrack();
+      }}
+      onTouchStart={(e) => {
+        if (e.touches[0]) handleSwipeStart(e.touches[0].clientY);
+      }}
+      onTouchEnd={(e) => {
+        if (e.changedTouches[0]) handleSwipeEnd(e.changedTouches[0].clientY);
       }}
       className={cn(
         "relative h-full w-full overflow-hidden bg-background text-foreground select-none",
@@ -199,66 +223,140 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
     >
       <AmbientBackdrop coverUrl={track?.coverUrl} isPlaying={isPlaying} />
 
-      <div className="relative z-10 flex h-full w-full flex-col p-4">
-        {/* Top Bar */}
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="glass-panel flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary">
-            <EqualizerBars playing={isPlaying} bars={3} className="h-2.5" />
-            <span className="truncate max-w-[180px]">{sourceLabel}</span>
-          </div>
+      {/* Subtle Top-Edge Pull Handle (tap or swipe down from top) */}
+      <button
+        type="button"
+        aria-label={trayOpen ? "Hide controls" : "Show controls"}
+        onClick={() => setTrayOpen((v) => !v)}
+        className={cn(
+          "absolute top-0 left-1/2 -translate-x-1/2 z-30 flex h-5 w-14 items-center justify-center rounded-b-xl bg-white/15 text-foreground/75 transition-opacity cursor-pointer hover:bg-white/25 hover:opacity-100",
+          trayOpen ? "opacity-100 bg-white/25" : "opacity-55"
+        )}
+      >
+        {trayOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+      </button>
 
-          <div className="flex items-center gap-1.5">
-            {showDeskThingControls && showVolume && (
-              <div className="glass-panel flex w-32 items-center gap-2 rounded-full px-3 py-1">
-                <button
-                  type="button"
-                  onClick={toggleMute}
-                  className="text-foreground/80 hover:text-foreground cursor-pointer"
-                >
-                  {volumePercent === 0 ? (
-                    <VolumeX className="h-3.5 w-3.5" />
-                  ) : (
-                    <Volume2 className="h-3.5 w-3.5" />
-                  )}
-                </button>
-                <Slider
-                  value={[volumePercent]}
-                  max={100}
-                  step={1}
-                  onValueChange={([v]) => setVolumePreview(v)}
-                  onValueCommit={([v]) => setVolume(v)}
-                />
-              </div>
-            )}
-            {showDeskThingControls && (
-              <Button
-                variant={showVolume ? "secondary" : "ghost"}
-                size="icon-sm"
-                className="glass-panel h-7 w-7 rounded-full"
-                onClick={() => setShowVolume((v) => !v)}
-                title="Volume"
-              >
-                {volumePercent === 0 ? (
-                  <VolumeX className="h-3.5 w-3.5" />
-                ) : (
-                  <Volume2 className="h-3.5 w-3.5" />
-                )}
-              </Button>
-            )}
-            <Button
-              variant={customizeOpen ? "secondary" : "ghost"}
-              size="sm"
-              className="glass-panel h-7 rounded-full px-3 text-[11px]"
-              onClick={() => setCustomizeOpen((v) => !v)}
-            >
-              <Palette className="h-3 w-3" />
-              Theme
-            </Button>
-          </div>
+      {trayOpen && (
+        <div
+          className="absolute inset-0 z-20 bg-black/35"
+          onClick={() => setTrayOpen(false)}
+        />
+      )}
+
+      <div
+        className={cn(
+          "glass-panel absolute top-6 left-1/2 z-30 flex w-[min(720px,calc(100%-2rem))] -translate-x-1/2 flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2.5 shadow-2xl transition-all duration-200",
+          trayOpen
+            ? "translate-y-0 opacity-100 pointer-events-auto"
+            : "-translate-y-6 opacity-0 pointer-events-none"
+        )}
+      >
+        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-primary">
+          <EqualizerBars playing={isPlaying} bars={3} className="h-2.5" />
+          <span className="truncate max-w-[160px]">{sourceLabel}</span>
         </div>
 
+        <div className="flex flex-1 min-w-[160px] max-w-[260px] items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleMute}
+            className="text-foreground/80 hover:text-foreground cursor-pointer"
+          >
+            {volumePercent === 0 ? (
+              <VolumeX className="h-4 w-4" />
+            ) : (
+              <Volume2 className="h-4 w-4" />
+            )}
+          </button>
+          <Slider
+            value={[volumePercent]}
+            max={100}
+            step={1}
+            onValueChange={([v]) => setVolumePreview(v)}
+            onValueCommit={([v]) => setVolume(v)}
+          />
+          <span className="w-8 text-right text-[11px] font-semibold tabular-nums text-foreground/80">
+            {volumePercent}%
+          </span>
+        </div>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          className="h-7 rounded-full px-3 text-[11px]"
+          onClick={() => {
+            setTrayOpen(false);
+            setCustomizeOpen(true);
+          }}
+        >
+          <Palette className="h-3 w-3" />
+          Theme &amp; Widget
+        </Button>
+      </div>
+
+      <div className="relative z-10 flex h-full w-full flex-col p-4">
+
         {/* Main Responsive DeskThing Widget Content (800x480 Car Thing + Mobile/Tablet Portrait & Landscape) */}
-        {widgetLayout === "pill-player" ? (
+        {widgetLayout === "classic-deck" ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center px-1 sm:px-3">
+            <div className="glass-panel grid w-full max-w-[840px] grid-cols-1 sm:grid-cols-[240px_1fr] items-center gap-5 sm:gap-7 rounded-[26px] p-4 sm:p-5">
+              <div className="flex justify-center">
+                {renderArtwork("h-48 w-48 sm:h-[240px] sm:w-[240px]")}
+              </div>
+              <div className="flex min-w-0 flex-col gap-2.5 text-center sm:text-left">
+                <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-primary">
+                  {sourceLabel}
+                </div>
+                <div className="min-w-0">
+                  <h1 className="truncate text-2xl sm:text-[30px] font-extrabold leading-[1.12] tracking-tight">
+                    {track?.title ?? "Waiting for media..."}
+                  </h1>
+                  <p className="truncate text-base sm:text-lg text-foreground/75 mt-0.5">
+                    {track?.artist ?? "Play a song on your PC"}
+                  </p>
+                </div>
+
+                {pillSingleLyric && (
+                  <div className="rounded-2xl border border-white/15 bg-white/[0.08] px-3.5 py-2 min-h-[40px] flex items-center justify-center sm:justify-start">
+                    <SingleLineKaraoke
+                      animate={animateWidgetLyrics}
+                      className="text-sm font-semibold text-foreground justify-center sm:justify-start"
+                    />
+                  </div>
+                )}
+
+                {renderTimeline()}
+
+                {showDeskThingControls && (
+                  <div className="flex items-center justify-center sm:justify-start gap-4 pt-0.5">
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      className="m3-tonal-btn h-13 w-13 rounded-full border border-white/15 bg-white/10"
+                      onClick={previousTrack}
+                    >
+                      <SkipBack className="h-5 w-5" />
+                    </Button>
+                    <PlayPauseButton
+                      isPlaying={isPlaying}
+                      onClick={togglePlay}
+                      size="lg"
+                      className="h-16 w-16 shadow-lg"
+                    />
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      className="m3-tonal-btn h-13 w-13 rounded-full border border-white/15 bg-white/10"
+                      onClick={nextTrack}
+                    >
+                      <SkipForward className="h-5 w-5" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : widgetLayout === "pill-player" ? (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-1 sm:px-4">
             <div className="glass-panel flex w-full max-w-[700px] flex-col sm:flex-row items-center gap-3 sm:gap-4 rounded-3xl sm:rounded-full px-4 sm:px-5 py-3.5 shadow-2xl">
               {renderArtwork("h-20 w-20")}
@@ -266,7 +364,7 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
                 <div className="flex flex-col sm:flex-row items-center sm:justify-between gap-2 sm:gap-3 text-center sm:text-left">
                   <div className="min-w-0 w-full">
                     <h1 className="truncate text-lg font-extrabold tracking-tight leading-tight">
-                      {track?.title ?? "Waiting for Spotify..."}
+                      {track?.title ?? "Waiting for media..."}
                     </h1>
                     <p className="truncate text-xs text-foreground/75">
                       {track?.artist ?? "Play a song on your PC"}
@@ -294,7 +392,7 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
               <div className="flex h-full min-w-0 flex-col justify-between gap-3 py-1 text-center sm:text-left">
                 <div className="min-w-0">
                   <h1 className="truncate text-xl sm:text-2xl font-extrabold tracking-tight">
-                    {track?.title ?? "Waiting for Spotify..."}
+                    {track?.title ?? "Waiting for media..."}
                   </h1>
                   <p className="truncate text-sm sm:text-base text-foreground/75 mt-0.5">
                     {track?.artist ?? "Play a song on your PC"}
@@ -328,7 +426,7 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
                 {renderArtwork("h-16 w-16 sm:h-24 sm:w-24")}
                 <div className="min-w-0 flex-1">
                   <h1 className="truncate text-base sm:text-lg font-extrabold tracking-tight leading-tight">
-                    {track?.title ?? "Waiting for Spotify..."}
+                    {track?.title ?? "Waiting for media..."}
                   </h1>
                   <p className="truncate text-xs sm:text-sm text-foreground/75 mt-0.5">
                     {track?.artist ?? "Play a song on your PC"}
@@ -418,9 +516,10 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
 
             <div className="space-y-1.5 text-xs">
               <p className="font-semibold text-muted-foreground">Widget Style</p>
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-5 gap-1.5">
                 {(
                   [
+                    { id: "classic-deck", label: "Classic Deck" },
                     { id: "split-karaoke", label: "Split Karaoke" },
                     { id: "pill-player", label: "Pill Player" },
                     { id: "big-art", label: "Big Art" },

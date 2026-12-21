@@ -1,36 +1,30 @@
-import { useState } from "react";
-import { Check, Copy, ExternalLink, Radio, RefreshCw, Tablet, Terminal } from "lucide-react";
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { Check, Copy, ExternalLink, Globe, Tablet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
-import { Switch } from "@/components/ui/switch";
 import { DeskThingPlayer } from "@/components/deskthing/DeskThingPlayer";
 import { isTauriRuntime, openExternalUrl } from "@/lib/runtime";
-import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
-export function DeskThingView() {
+export function DeskThingView({ embedded = false }: { embedded?: boolean }) {
   const serverPort = usePlayerStore((s) => s.serverPort);
-  const soloistStatus = usePlayerStore((s) => s.soloistStatus);
-  const soloistError = usePlayerStore((s) => s.soloistError);
-  const connectSoloist = usePlayerStore((s) => s.connectSoloist);
-
-  const soloistEnabled = useAppStore((s) => s.soloistEnabled);
-  const setSoloistEnabled = useAppStore((s) => s.setSoloistEnabled);
-  const soloistWsUrl = useAppStore((s) => s.soloistWsUrl);
-  const setSoloistWsUrl = useAppStore((s) => s.setSoloistWsUrl);
-
-  const [wsDraft, setWsDraft] = useState(soloistWsUrl);
+  const [lanIp, setLanIp] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const deskThingUrl = isTauriRuntime()
-    ? `http://127.0.0.1:${serverPort}/deskthing`
-    : `${window.location.origin}/?mode=deskthing`;
-  const stateApiUrl = `http://127.0.0.1:${serverPort}/api/state`;
-  const controlApiUrl = `http://127.0.0.1:${serverPort}/api/control`;
-  const soloistLaunchCmd = `.\\soloist.exe --device-name "Glint" --api-key "YOUR_SOLOIST_API_KEY" --ws 127.0.0.1:9090`;
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    invoke<string | null>("get_lan_ip")
+      .then((ip) => setLanIp(ip))
+      .catch(() => {});
+  }, []);
+
+  const hostForLan = lanIp || window.location.hostname || "127.0.0.1";
+  const webPlayerUrl = `http://${hostForLan}:${serverPort}/`;
+  const companionLanUrl = `http://${hostForLan}:${serverPort}/deskthing`;
+  const stateApiUrl = `http://${hostForLan}:${serverPort}/api/state`;
+  const controlApiUrl = `http://${hostForLan}:${serverPort}/api/control`;
 
   const copy = async (key: string, val: string) => {
     await navigator.clipboard.writeText(val);
@@ -38,108 +32,81 @@ export function DeskThingView() {
     window.setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const applySoloistUrl = () => {
-    const cleaned = wsDraft.trim() || "ws://127.0.0.1:9090";
-    setWsDraft(cleaned);
-    setSoloistWsUrl(cleaned);
-    if (soloistEnabled) connectSoloist(cleaned);
-  };
-
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
+    <div className={embedded ? "space-y-6" : "mx-auto max-w-4xl space-y-6 p-4 sm:p-6"}>
       <div>
         <div className="flex items-center gap-2">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-            DeskThing &amp; Soloist Bridge
-          </h1>
-          <Badge variant="secondary">800 × 480 Touch + Dial</Badge>
+          {embedded ? (
+            <h2 className="text-lg font-bold tracking-tight">DeskThing &amp; Network Display</h2>
+          ) : (
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+              DeskThing &amp; Network Display
+            </h1>
+          )}
+          <Badge variant="secondary">800 × 480 + Mobile LAN</Badge>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          Built for Spotify Car Thing running DeskThing v0.11+ with live Spotify Soloist sync,
-          automatic Glint Companion fallback, and mappable hardware buttons.
+          Open the standalone mobile/LAN web interface on any device on your Wi-Fi, or import{" "}
+          <code>glint-deskthing.zip</code> into DeskThing Server v0.11+ for Spotify Car Thing.
         </p>
       </div>
 
-      {/* Live Spotify Soloist + DeskThing Bridge Status */}
+      {/* Standalone LAN Web Mode (Mobile & Network Devices) */}
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-base">
-              <Radio className="h-4 w-4 text-primary" />
-              Spotify Soloist &amp; Companion Bridge
+              <Globe className="h-4 w-4 text-primary" />
+              Standalone Network Web Mode
             </CardTitle>
-            <div className="flex items-center gap-2">
-              <Badge
-                variant={soloistStatus === "connected" ? "default" : "secondary"}
-                className="capitalize"
-              >
-                Soloist: {soloistStatus}
-              </Badge>
-              <Badge variant="outline">Companion :{serverPort}</Badge>
-            </div>
+            <Badge variant={lanIp ? "default" : "secondary"} className="font-mono">
+              {lanIp ? `LAN IP: ${lanIp}` : "Localhost"}
+            </Badge>
           </div>
           <CardDescription>
-            DeskThing connects directly to Spotify Soloist for instant queue, volume, shuffle, and
-            repeat—and automatically falls back to Glint Desktop ({`127.0.0.1:${serverPort}`}) if
-            Soloist is offline.
+            Open this URL on phones, tablets, or another PC on the same network. Mobile devices
+            automatically launch in the touch-friendly DeskThing view.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-medium">Enable Spotify Soloist WebSocket</p>
-              <p className="text-xs text-muted-foreground">
-                Zero Spotify Web API rate limits using official local Soloist playback events.
-              </p>
-            </div>
-            <Switch checked={soloistEnabled} onCheckedChange={setSoloistEnabled} />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Input
-              value={wsDraft}
-              onChange={(e) => setWsDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") applySoloistUrl();
-              }}
-              placeholder="ws://127.0.0.1:9090"
-              className="font-mono text-xs"
-            />
-            <Button size="sm" variant="secondary" onClick={applySoloistUrl}>
-              <RefreshCw className="h-3.5 w-3.5" />
-              Connect
-            </Button>
-          </div>
-
-          {soloistError && <p className="text-xs text-amber-500">{soloistError}</p>}
-
-          <Separator />
-
-          <div className="space-y-1.5">
-            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Terminal className="h-3.5 w-3.5" />
-              Launch Soloist Locally (Windows)
+        <CardContent className="space-y-3">
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground">
+              Ambient Web Player (Auto Desktop Ambient ↔ Mobile View)
             </p>
             <div className="flex items-center gap-2 rounded-xl border bg-muted/40 px-3 py-1.5">
-              <code className="flex-1 truncate text-xs font-mono">{soloistLaunchCmd}</code>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => copy("soloist", soloistLaunchCmd)}
-                title="Copy Soloist command"
-              >
-                {copiedKey === "soloist" ? (
+              <code className="flex-1 truncate text-xs font-mono">{webPlayerUrl}</code>
+              <Button variant="ghost" size="icon-sm" onClick={() => copy("web-lan", webPlayerUrl)} title="Copy URL">
+                {copiedKey === "web-lan" ? (
                   <Check className="h-3.5 w-3.5 text-primary" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
               </Button>
+              <Button size="sm" variant="secondary" onClick={() => openExternalUrl(webPlayerUrl)}>
+                <ExternalLink className="h-3.5 w-3.5" />
+                Open Web Player
+              </Button>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              Select <strong>Glint</strong> once in Spotify’s Device Picker to pair. In DeskThing
-              Server v0.11+, import <code>glint-deskthing.zip</code> and select{" "}
-              <strong>Glint Karaoke</strong> as your Audio Source.
+          </div>
+
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground">
+              DeskThing-Optimized Widget (Lightweight 800×480 + All Themes)
             </p>
+            <div className="flex items-center gap-2 rounded-xl border bg-muted/40 px-3 py-1.5">
+              <code className="flex-1 truncate text-xs font-mono">{companionLanUrl}</code>
+              <Button variant="ghost" size="icon-sm" onClick={() => copy("comp-lan", companionLanUrl)} title="Copy URL">
+                {copiedKey === "comp-lan" ? (
+                  <Check className="h-3.5 w-3.5 text-primary" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => openExternalUrl(companionLanUrl)}>
+                <ExternalLink className="h-3.5 w-3.5" />
+                Open DeskThing
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -152,7 +119,7 @@ export function DeskThingView() {
               <Tablet className="h-4 w-4 text-primary" />
               Live 800 × 480 DeskThing Preview
             </CardTitle>
-            <Button variant="outline" size="sm" onClick={() => openExternalUrl(deskThingUrl)}>
+            <Button variant="outline" size="sm" onClick={() => openExternalUrl(companionLanUrl)}>
               <ExternalLink className="h-3.5 w-3.5" />
               Open Standalone
             </Button>
@@ -174,13 +141,12 @@ export function DeskThingView() {
         <CardHeader>
           <CardTitle className="text-base">Local Companion API Endpoints</CardTitle>
           <CardDescription>
-            Used automatically as DeskThing’s fallback bridge when Soloist is offline (CORS
+            Used automatically as DeskThing’s fallback bridge when Spotify Soloist is offline (CORS
             enabled, zero rate limits).
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {[
-            { key: "ui", label: "DeskThing 800×480 Web View", url: deskThingUrl },
             { key: "state", label: "Live Media + Lyrics JSON (GET)", url: stateApiUrl },
             { key: "control", label: "Playback Control Endpoint (POST)", url: controlApiUrl },
           ].map((ep) => (

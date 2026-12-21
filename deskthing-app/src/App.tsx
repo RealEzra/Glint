@@ -1,10 +1,14 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { DeskThing } from "@deskthing/client";
 import {
+  ChevronDown,
+  ChevronUp,
   Mic2,
+  Minus,
   Palette,
   Pause,
   Play,
+  Plus,
   Repeat,
   Repeat1,
   Shuffle,
@@ -16,6 +20,7 @@ import {
 } from "lucide-react";
 
 type UiStyle =
+  | "classic"
   | "glass"
   | "material"
   | "liquid"
@@ -25,7 +30,7 @@ type UiStyle =
   | "hifi"
   | "swiss"
   | "fluent";
-type WidgetLayout = "split-karaoke" | "pill-player" | "big-art" | "vinyl-card";
+type WidgetLayout = "classic-deck" | "split-karaoke" | "pill-player" | "big-art" | "vinyl-card";
 type CoverShape = "rounded" | "square" | "squircle" | "circle" | "vinyl";
 type AnimationPreset = "expressive" | "smooth" | "minimal";
 type IdleIndicator = "ellipsis" | "eq";
@@ -98,12 +103,144 @@ function formatTime(ms: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+const LOCAL_PREFS_KEY = "glint_deskthing_local_prefs_v1";
+const LRC_REGEX = /^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$/;
+const browserLyricsCache = new Map<string, LyricLine[]>();
+
+function parseLrcText(lrc: string): LyricLine[] {
+  const lines: LyricLine[] = [];
+  for (const raw of lrc.split(/\r?\n/)) {
+    const m = raw.trim().match(LRC_REGEX);
+    if (!m) continue;
+    const min = Number(m[1]);
+    const sec = Number(m[2]);
+    const frac = m[3] ?? "0";
+    const ms =
+      frac.length === 1 ? Number(frac) * 100 : frac.length === 2 ? Number(frac) * 10 : Number(frac.slice(0, 3));
+    lines.push({ timeMs: min * 60_000 + sec * 1000 + ms, text: m[4].trim() || "♪" });
+  }
+  return lines.sort((a, b) => a.timeMs - b.timeMs);
+}
+
+async function fetchBrowserLyrics(title: string, artist: string, album: string, durationMs: number): Promise<LyricLine[]> {
+  const key = `${title.toLowerCase()}::${artist.toLowerCase()}`;
+  const cached = browserLyricsCache.get(key);
+  if (cached) return cached;
+  try {
+    const params = new URLSearchParams({ track_name: title, artist_name: artist });
+    if (album) params.set("album_name", album);
+    if (durationMs > 0) params.set("duration", String(Math.round(durationMs / 1000)));
+    const res = await fetch(`https://lrclib.net/api/get?${params.toString()}`);
+    if (res.ok) {
+      const data = (await res.json()) as { syncedLyrics?: string };
+      if (data?.syncedLyrics) {
+        const parsed = parseLrcText(data.syncedLyrics);
+        browserLyricsCache.set(key, parsed);
+        return parsed;
+      }
+    }
+    const searchRes = await fetch(
+      `https://lrclib.net/api/search?q=${encodeURIComponent(`${title} ${artist}`)}`
+    );
+    if (searchRes.ok) {
+      const list = (await searchRes.json()) as Array<{ syncedLyrics?: string }>;
+      const match = list.find((item) => Boolean(item.syncedLyrics));
+      if (match?.syncedLyrics) {
+        const parsed = parseLrcText(match.syncedLyrics);
+        browserLyricsCache.set(key, parsed);
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore offline/network errors
+  }
+  browserLyricsCache.set(key, []);
+  return [];
+}
+
+function isStandaloneHttpMode(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.location.pathname.startsWith("/deskthing")
+  );
+}
+
+function loadLocalPrefs(): Partial<GlintDeskThingState> {
+  try {
+    const raw = localStorage.getItem(LOCAL_PREFS_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as Partial<GlintDeskThingState>;
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalPrefs(patch: Partial<GlintDeskThingState>) {
+  try {
+    const merged = { ...loadLocalPrefs(), ...patch };
+    localStorage.setItem(LOCAL_PREFS_KEY, JSON.stringify(merged));
+  } catch {
+    // ignore
+  }
+}
+
+function sendHttpControl(request: string, payload?: Record<string, unknown>) {
+  const map: Record<string, string> = {
+    toggle_play: "toggle_play",
+    play: "toggle_play",
+    pause: "toggle_play",
+    skip_next: "next",
+    skip_prev: "previous",
+    seek: "seek",
+  };
+  const action = map[request];
+  if (!action) return;
+  const body =
+    action === "seek" && typeof payload?.position_ms === "number"
+      ? { action, positionMs: Math.max(0, Math.floor(payload.position_ms)) }
+      : { action };
+  void fetch("/api/control", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => {});
+}
+
 function sendCmd(request: string, payload?: Record<string, unknown>) {
+  if (isStandaloneHttpMode()) {
+    sendHttpControl(request, payload);
+    return;
+  }
   DeskThing.send({
     type: "glint_cmd",
     request,
     payload: payload ?? {},
   } as any);
+}
+
+/** Route volume changes through DeskThing's active music/Spotify source */
+function sendDeskThingVolume(volume: number) {
+  const clamped = Math.max(0, Math.min(100, Math.round(volume)));
+  if (isStandaloneHttpMode()) {
+    sendHttpControl("set_volume", { volume: clamped });
+    return;
+  }
+  DeskThing.send({
+    app: "music",
+    type: "set",
+    request: "volume",
+    payload: clamped,
+  } as any);
+}
+
+/** Trigger DeskThing's built-in volume shortcut action (volup / voldown) */
+function triggerDeskThingVolumeStep(delta: number) {
+  if (isStandaloneHttpMode()) return;
+  void DeskThing.triggerAction({
+    id: delta >= 0 ? "volup" : "voldown",
+    value: String(Math.abs(delta)),
+    source: "server",
+  });
 }
 
 function extractAccentRgb(
@@ -154,11 +291,16 @@ function extractAccentRgb(
 }
 
 export default function App() {
-  const [state, setState] = useState<GlintDeskThingState>(INITIAL_STATE);
+  const [state, setState] = useState<GlintDeskThingState>(() => ({
+    ...INITIAL_STATE,
+    ...(isStandaloneHttpMode() ? { showOnScreenControls: true, ...loadLocalPrefs() } : {}),
+  }));
   const [visualMs, setVisualMs] = useState(0);
-  const [showVolume, setShowVolume] = useState(false);
+  const [trayOpen, setTrayOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
+  const swipeStartYRef = useRef<number | null>(null);
+  const swipeFromTopRef = useRef(false);
 
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
   const prevTrackIdRef = useRef<string | null>(null);
@@ -172,7 +314,101 @@ export default function App() {
   }, [state.isPlaying]);
 
   useEffect(() => {
-    const off = DeskThing.on("glint_state" as any, (msg: any) => {
+    if (isStandaloneHttpMode()) {
+      let cancelled = false;
+      let lastTrackKey = "";
+      let lastRawPos = -1;
+      let wasPlaying = false;
+
+      const pollHttp = async () => {
+        try {
+          const res = await fetch("/api/state");
+          if (!res.ok || cancelled) return;
+          const data = (await res.json()) as {
+            media?: {
+              active?: boolean;
+              sourceApp?: string;
+              title?: string;
+              artist?: string;
+              album?: string;
+              coverDataUrl?: string | null;
+              isPlaying?: boolean;
+              positionMs?: number;
+              durationMs?: number;
+            };
+          };
+          const m = data.media;
+          if (!m || !m.active || !m.title) {
+            setState((prev) => ({
+              ...prev,
+              connected: true,
+              statusText: "Waiting for playback...",
+              track: null,
+              isPlaying: false,
+            }));
+            return;
+          }
+
+          const trackKey = `${m.title}::${m.artist ?? ""}::${m.album ?? ""}`;
+          const trackChanged = trackKey !== lastTrackKey;
+          const rawPos = Number(m.positionMs ?? 0);
+          const playing = Boolean(m.isPlaying);
+          const rawPosUnchanged = !trackChanged && rawPos === lastRawPos;
+          lastTrackKey = trackKey;
+          lastRawPos = rawPos;
+
+          const nextTrack: DeskThingTrack = {
+            id: trackKey,
+            uri: "",
+            title: m.title,
+            artist: m.artist || "Unknown Artist",
+            album: m.album || "",
+            coverUrl: m.coverDataUrl ?? null,
+            durationMs: Number(m.durationMs ?? 180_000),
+          };
+
+          setState((prev) => ({
+            ...prev,
+            connected: true,
+            statusText: m.sourceApp || "System Media",
+            track: nextTrack,
+            isPlaying: playing,
+            ...(trackChanged || !rawPosUnchanged || !playing || !wasPlaying
+              ? { positionMs: rawPos, positionUpdatedAt: Date.now() }
+              : {}),
+            ...(trackChanged ? { lyrics: [] } : {}),
+          }));
+
+          if (trackChanged || !rawPosUnchanged || !playing || !wasPlaying) {
+            setVisualMs(rawPos);
+          }
+          wasPlaying = playing;
+
+          if (trackChanged) {
+            const fetched = await fetchBrowserLyrics(
+              nextTrack.title,
+              nextTrack.artist,
+              nextTrack.album,
+              nextTrack.durationMs
+            );
+            if (!cancelled && lastTrackKey === trackKey) {
+              setState((prev) => ({ ...prev, lyrics: fetched }));
+            }
+          }
+        } catch {
+          // retry next tick
+        }
+      };
+
+      void pollHttp();
+      const id = window.setInterval(() => void pollHttp(), 550);
+      return () => {
+        cancelled = true;
+        window.clearInterval(id);
+      };
+    }
+
+    const offState = DeskThing.on("glint_state" as any, (msg: any) => {
       const payload = (msg?.payload ?? msg) as Partial<GlintDeskThingState> | undefined;
       if (!payload || typeof payload !== "object") return;
       setState((prev) => ({ ...prev, ...payload }));
@@ -183,9 +419,16 @@ export default function App() {
         Math.min(payload.track?.durationMs ?? 600_000, (payload.positionMs ?? 0) + elapsed)
       );
     });
+    const offMusic = DeskThing.on("music" as any, (msg: any) => {
+      const song = msg?.payload ?? msg;
+      if (typeof song?.volume === "number" && Number.isFinite(song.volume)) {
+        setState((prev) => ({ ...prev, volume: Math.max(0, Math.min(100, Math.round(song.volume))) }));
+      }
+    });
     sendCmd("sync");
     return () => {
-      if (typeof off === "function") off();
+      if (typeof offState === "function") offState();
+      if (typeof offMusic === "function") offMusic();
     };
   }, []);
 
@@ -315,6 +558,10 @@ export default function App() {
 
   const setPref = (patch: Partial<GlintDeskThingState>) => {
     setState((prev) => ({ ...prev, ...patch }));
+    if (isStandaloneHttpMode()) {
+      saveLocalPrefs(patch);
+      return;
+    }
     sendCmd("set_pref", patch as Record<string, unknown>);
   };
 
@@ -418,12 +665,51 @@ export default function App() {
     </div>
   );
 
+  const handleSwipeStart = (clientY: number) => {
+    swipeStartYRef.current = clientY;
+    swipeFromTopRef.current = clientY <= 96 || trayOpen;
+  };
+
+  const handleSwipeEnd = (clientY: number) => {
+    const startY = swipeStartYRef.current;
+    swipeStartYRef.current = null;
+    if (startY === null || !swipeFromTopRef.current) return;
+    const dy = clientY - startY;
+    if (!trayOpen && dy >= 36) {
+      setTrayOpen(true);
+    } else if (trayOpen && dy <= -32) {
+      setTrayOpen(false);
+    }
+  };
+
+  const adjustVolumeBy = (delta: number) => {
+    const next = Math.max(0, Math.min(100, state.volume + delta));
+    setState((s) => ({ ...s, volume: next }));
+    if (!isStandaloneHttpMode()) {
+      triggerDeskThingVolumeStep(delta);
+    } else {
+      sendDeskThingVolume(next);
+    }
+  };
+
   return (
     <div
       className="dt-root"
       data-style={state.uiStyle}
       data-low-gpu={state.lowGpuMode ? "true" : "false"}
       data-motion={state.animationPreset}
+      onTouchStart={(e) => {
+        if (e.touches[0]) handleSwipeStart(e.touches[0].clientY);
+      }}
+      onTouchEnd={(e) => {
+        if (e.changedTouches[0]) handleSwipeEnd(e.changedTouches[0].clientY);
+      }}
+      onPointerDown={(e) => {
+        if (e.pointerType === "mouse") handleSwipeStart(e.clientY);
+      }}
+      onPointerUp={(e) => {
+        if (e.pointerType === "mouse") handleSwipeEnd(e.clientY);
+      }}
     >
       {/* Ambient Background */}
       <div
@@ -444,62 +730,155 @@ export default function App() {
         <div className="dt-bg-vignette" />
       </div>
 
-      {/* Top Bar */}
-      <div className="dt-topbar">
-        <div className="dt-pill">
+      {/* Subtle Edge Handle (tap or swipe down from top to reveal quick controls) */}
+      <button
+        type="button"
+        aria-label={trayOpen ? "Hide controls" : "Show controls"}
+        className={`dt-edge-handle ${trayOpen ? "open" : ""}`}
+        onClick={() => setTrayOpen((v) => !v)}
+      >
+        {trayOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+      </button>
+
+      {/* Native-style Pull-Down Quick Controls Tray */}
+      {trayOpen && (
+        <div className="dt-tray-backdrop" onClick={() => setTrayOpen(false)} />
+      )}
+      <div className={`dt-panel dt-tray ${trayOpen ? "open" : ""}`}>
+        <div className="dt-tray-status">
           <span className="dt-dot" />
           <span>{state.statusText}</span>
         </div>
 
-        <div className="dt-top-actions">
-          {state.showOnScreenControls && showVolume && (
-            <div className="dt-vol-pill">
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={state.volume}
-                className="dt-range"
-                style={{ "--pct": `${state.volume}%` } as CSSProperties}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setState((s) => ({ ...s, volume: v }));
-                  sendCmd("set_volume", { volume: v });
-                }}
-              />
-            </div>
-          )}
-          {state.showOnScreenControls && (
-            <button
-              type="button"
-              className={`dt-pill ${showVolume ? "dt-pill-active" : ""}`}
-              onClick={() => setShowVolume((v) => !v)}
-            >
-              {state.volume === 0 ? <VolumeX size={13} /> : <Volume2 size={13} />}
-              <span>{state.volume}%</span>
-            </button>
-          )}
+        <div className="dt-tray-volume">
           <button
             type="button"
-            className={`dt-pill ${customizeOpen ? "dt-pill-active" : ""}`}
-            onClick={() => setCustomizeOpen((v) => !v)}
+            className="dt-btn dt-btn-sm"
+            aria-label="Mute or unmute"
+            onClick={() => {
+              const next = state.volume === 0 ? 50 : 0;
+              setState((s) => ({ ...s, volume: next }));
+              sendDeskThingVolume(next);
+            }}
+          >
+            {state.volume === 0 ? <VolumeX size={15} /> : <Volume2 size={15} />}
+          </button>
+          <button
+            type="button"
+            className="dt-btn dt-btn-sm"
+            aria-label="Volume down"
+            onClick={() => adjustVolumeBy(-5)}
+          >
+            <Minus size={14} />
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={state.volume}
+            className="dt-range dt-tray-slider"
+            style={{ "--pct": `${state.volume}%` } as CSSProperties}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              setState((s) => ({ ...s, volume: v }));
+              sendDeskThingVolume(v);
+            }}
+          />
+          <button
+            type="button"
+            className="dt-btn dt-btn-sm"
+            aria-label="Volume up"
+            onClick={() => adjustVolumeBy(5)}
+          >
+            <Plus size={14} />
+          </button>
+          <span className="dt-tray-vol-pct">{state.volume}%</span>
+        </div>
+
+        <div className="dt-tray-actions">
+          <button
+            type="button"
+            className="dt-chip active"
+            onClick={() => {
+              setTrayOpen(false);
+              setCustomizeOpen(true);
+            }}
           >
             <Palette size={13} />
-            <span>Theme</span>
+            <span>Theme &amp; Widget</span>
           </button>
         </div>
       </div>
 
       {/* Widget Layouts */}
-      {state.widgetLayout === "pill-player" ? (
+      {state.widgetLayout === "classic-deck" ? (
+        <div className="dt-main-center">
+          <div className="dt-panel dt-classic-deck">
+            {renderArtwork("dt-art-classic")}
+            <div className="dt-classic-right">
+              <div className="dt-classic-badge">{state.statusText}</div>
+              <div className="dt-titles">
+                <div className="dt-title dt-title-classic">
+                  {state.track?.title ?? "Waiting for media..."}
+                </div>
+                <div className="dt-artist dt-artist-classic">
+                  {state.track?.artist ?? "Play a track on your PC"}
+                </div>
+              </div>
+
+              {state.pillSingleLyric && (
+                <div className="dt-classic-lyric">
+                  {renderSingleLyricContent(true)}
+                </div>
+              )}
+
+              {renderTimeline()}
+
+              {state.showOnScreenControls && (
+                <div className="dt-classic-controls">
+                  <button
+                    type="button"
+                    className="dt-btn dt-btn-classic"
+                    onClick={() => sendCmd("skip_prev")}
+                  >
+                    <SkipBack size={20} />
+                  </button>
+                  <div className="dt-play-wrap">
+                    {burstKey > 0 && state.isPlaying && <span key={burstKey} className="dt-burst-ring" />}
+                    <button
+                      type="button"
+                      className="dt-btn dt-btn-play dt-btn-play-classic"
+                      data-playing={state.isPlaying ? "true" : "false"}
+                      onClick={() => sendCmd("toggle_play")}
+                    >
+                      {state.isPlaying ? (
+                        <Pause size={26} fill="currentColor" />
+                      ) : (
+                        <Play size={26} fill="currentColor" />
+                      )}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    className="dt-btn dt-btn-classic"
+                    onClick={() => sendCmd("skip_next")}
+                  >
+                    <SkipForward size={20} />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : state.widgetLayout === "pill-player" ? (
         <div className="dt-main-center">
           <div className="dt-panel dt-pill-widget">
             {renderArtwork("dt-art-pill")}
             <div className="dt-pill-body">
               <div className="dt-pill-top">
                 <div className="dt-titles">
-                  <div className="dt-title">{state.track?.title ?? "Waiting for Soloist..."}</div>
-                  <div className="dt-artist">{state.track?.artist ?? "Play Spotify on your PC"}</div>
+                  <div className="dt-title">{state.track?.title ?? "Waiting for media..."}</div>
+                  <div className="dt-artist">{state.track?.artist ?? "Play any track on your PC"}</div>
                 </div>
                 {state.showOnScreenControls && renderControls(true)}
               </div>
@@ -520,9 +899,9 @@ export default function App() {
             <div className="dt-big-right">
               <div className="dt-titles">
                 <div className="dt-title dt-title-lg">
-                  {state.track?.title ?? "Waiting for Soloist..."}
+                  {state.track?.title ?? "Waiting for media..."}
                 </div>
-                <div className="dt-artist">{state.track?.artist ?? "Play Spotify on your PC"}</div>
+                <div className="dt-artist">{state.track?.artist ?? "Play any track on your PC"}</div>
                 {state.track?.album && <div className="dt-album">{state.track.album}</div>}
               </div>
 
@@ -553,8 +932,8 @@ export default function App() {
             <div className="dt-meta-row">
               {renderArtwork()}
               <div className="dt-titles">
-                <div className="dt-title">{state.track?.title ?? "Waiting for Soloist..."}</div>
-                <div className="dt-artist">{state.track?.artist ?? "Play Spotify on your PC"}</div>
+                <div className="dt-title">{state.track?.title ?? "Waiting for media..."}</div>
+                <div className="dt-artist">{state.track?.artist ?? "Play any track on your PC"}</div>
                 {state.track?.album && <div className="dt-album">{state.track.album}</div>}
               </div>
             </div>
@@ -654,6 +1033,7 @@ export default function App() {
               <div className="dt-opt-row">
                 {(
                   [
+                    { id: "classic", label: "Classic" },
                     { id: "material", label: "Material" },
                     { id: "glass", label: "Glass" },
                     { id: "liquid", label: "Liquid" },
@@ -682,6 +1062,7 @@ export default function App() {
               <div className="dt-opt-row">
                 {(
                   [
+                    { id: "classic-deck", label: "Classic Deck" },
                     { id: "split-karaoke", label: "Split Karaoke" },
                     { id: "pill-player", label: "Pill Player" },
                     { id: "big-art", label: "Big Art" },

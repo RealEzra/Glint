@@ -11,7 +11,6 @@ import {
   Play,
   Plus,
   Radio,
-  Sparkles,
   Tablet,
   Trash2,
   Tv,
@@ -103,13 +102,9 @@ export function HomeView() {
 
       <div className="relative z-10 space-y-7 p-4 sm:p-6">
         <div className="pt-1">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/15 px-2.5 py-0.5 text-[11px] font-medium text-primary mb-2 backdrop-blur-md">
-            <Sparkles className="h-3 w-3" />
-            DeskThing &amp; OBS Companion · {isGlass ? "Studio Glass" : "Material You"}
-          </div>
           <h1 className="text-2xl sm:text-4xl font-bold tracking-tight">{getGreeting()}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Zero-quota desktop companion for Spotify, DeskThing (800×480), and OBS Browser Sources.
+            Ambient player, live lyrics, and widgets for whatever&apos;s playing.
           </p>
         </div>
 
@@ -121,12 +116,12 @@ export function HomeView() {
               </div>
               <div className="space-y-1">
                 <h2 className="text-lg font-semibold">
-                  {isNativeBridge ? "Play any song in Spotify Desktop" : "Browser Preview Mode"}
+                  {isNativeBridge ? "Play any song in your media player" : "Browser Preview Mode"}
                 </h2>
                 <p className="text-sm text-muted-foreground">
                   {isNativeBridge
-                    ? "Glint automatically reads live playback via Windows SMTC / Linux MPRIS and serves it to OBS and DeskThing on port 4190."
-                    : "In the native Windows Tauri app, Glint hooks straight into Spotify Desktop automatically. Load a preview track below to test OBS, DeskThing, and karaoke lyrics right here:"}
+                    ? "Glint automatically reads live playback from Spotify, TIDAL, VLC, Windows Media Player, browsers, and more via Windows SMTC / Linux MPRIS and serves it to OBS and DeskThing on port 4190."
+                    : "In the desktop app, Glint detects active playback from Spotify, TIDAL, VLC, Windows Media Player, and more automatically. Load a preview track below to test OBS, DeskThing, and karaoke lyrics right here:"}
                 </p>
               </div>
             </div>
@@ -185,71 +180,86 @@ export function HomeView() {
               No pinned playlists or albums yet. Copy a share link from Spotify and paste it above!
             </p>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {pinnedCollections.map((item) => (
                 <div
                   key={item.uri}
-                  className="group relative flex flex-col gap-2.5 rounded-2xl border border-border/60 bg-background/40 p-3 hover:border-primary/40 transition-colors"
+                  className="group relative flex items-center gap-3 rounded-2xl border border-border/60 bg-background/40 p-2.5 hover:border-primary/40 transition-colors"
                 >
-                  <div className="relative aspect-square w-full overflow-hidden bg-muted/50">
+                  <div className="relative h-14 w-14 shrink-0 overflow-hidden bg-muted/50 rounded-xl">
                     <div className={cn("h-full w-full overflow-hidden", getCoverShapeClass(coverShape, false))}>
                       {item.coverUrl ? (
-                        <img src={item.coverUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                        <img
+                          src={item.coverUrl}
+                          alt=""
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center text-3xl text-muted-foreground">♪</div>
+                        <div className="flex h-full w-full items-center justify-center text-lg text-muted-foreground">♪</div>
                       )}
                     </div>
-                    <Button
-                      size="icon"
-                      className="m3-play-fab absolute right-2 bottom-2 h-10 w-10 rounded-full shadow-lg opacity-95 group-hover:scale-105 transition-transform"
-                      title={soloistStatus === "connected" ? "Play on Soloist" : "Open in Spotify"}
+                    <button
+                      type="button"
+                      className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                      title={soloistStatus === "connected" ? "Play on Soloist" : "Open link"}
                       onClick={() => {
                         if (soloistStatus === "connected") playTrackUri(item.uri);
                         else openExternalUrl(item.spotifyUrl);
                       }}
                     >
-                      <Play className="h-4 w-4 fill-current ml-0.5" />
-                    </Button>
+                      <Play className="h-5 w-5 fill-white text-white ml-0.5" />
+                    </button>
                   </div>
 
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold leading-tight">{item.title}</p>
-                    <div className="mt-1 flex items-center justify-between gap-1">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        {item.kind}
-                      </span>
-                      <div className="flex items-center gap-0.5">
-                        {item.kind === "track" && soloistStatus === "connected" && (
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            className="h-6 w-6 rounded-full"
-                            title="Add to queue"
-                            onClick={() => addToQueue(item.uri)}
-                          >
-                            <Plus className="h-3 w-3" />
-                          </Button>
-                        )}
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="h-6 w-6 rounded-full"
-                          title="Open in Spotify"
-                          onClick={() => openExternalUrl(item.spotifyUrl)}
-                        >
-                          <ExternalLink className="h-3 w-3" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="h-6 w-6 rounded-full text-muted-foreground hover:text-destructive"
-                          title="Unpin"
-                          onClick={() => unpinCollection(item.uri)}
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    </div>
+                    <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {item.kind}
+                    </span>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="h-7 w-7 rounded-full text-primary hover:bg-primary/15"
+                      title={soloistStatus === "connected" ? "Play on Soloist" : "Open link"}
+                      onClick={() => {
+                        if (soloistStatus === "connected") playTrackUri(item.uri);
+                        else openExternalUrl(item.spotifyUrl);
+                      }}
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
+                    </Button>
+                    {item.kind === "track" && soloistStatus === "connected" && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="h-7 w-7 rounded-full"
+                        title="Add to queue"
+                        onClick={() => addToQueue(item.uri)}
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="h-7 w-7 rounded-full"
+                      title="Open link"
+                      onClick={() => openExternalUrl(item.spotifyUrl)}
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="h-7 w-7 rounded-full text-muted-foreground hover:text-destructive"
+                      title="Unpin"
+                      onClick={() => unpinCollection(item.uri)}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -301,7 +311,7 @@ export function HomeView() {
               onClick: () => setMiniMode(true),
             },
             {
-              title: "Wrapped Anytime",
+              title: "Stats",
               desc: "100% local listening stats",
               icon: BarChart3,
               grad: "from-pink-500 to-rose-600",
