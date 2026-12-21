@@ -32,8 +32,10 @@ jobs:
             args: "--target x86_64-apple-darwin"
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256)
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "${{ inputs.tag || github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -78,8 +80,10 @@ jobs:
     runs-on: ubuntu-latest
     needs: [publish-tauri]
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256)
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "${{ inputs.tag || github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -103,8 +107,10 @@ jobs:
     runs-on: ubuntu-latest
     needs: [publish-tauri]
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256)
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "${{ inputs.tag || github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
