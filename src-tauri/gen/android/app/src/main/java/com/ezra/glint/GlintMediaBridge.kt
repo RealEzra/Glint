@@ -1,0 +1,259 @@
+package com.ezra.glint
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.os.SystemClock
+import android.provider.Settings
+import android.util.Base64
+import android.webkit.JavascriptInterface
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+
+class GlintMediaBridge(private val context: Context) {
+  private var lastTrackKey: String = ""
+  private var lastCoverDataUrl: String? = null
+
+  private fun componentName(): ComponentName =
+    ComponentName(context, GlintNotificationListener::class.java)
+
+  @JavascriptInterface
+  fun isAndroidNative(): Boolean = true
+
+  @JavascriptInterface
+  fun hasNotificationAccess(): Boolean {
+    return try {
+      val enabled = Settings.Secure.getString(
+        context.contentResolver,
+        "enabled_notification_listeners"
+      ) ?: return false
+      enabled.contains(context.packageName)
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
+  @JavascriptInterface
+  fun openNotificationAccessSettings() {
+    try {
+      val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      context.startActivity(intent)
+    } catch (_: Throwable) {
+      // ignore if settings activity cannot be opened
+    }
+  }
+
+  private fun pickActiveController(): MediaController? {
+    if (!hasNotificationAccess()) return null
+    return try {
+      val mgr = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
+        ?: return null
+      val controllers = mgr.getActiveSessions(componentName())
+      if (controllers.isEmpty()) return null
+
+      // 1. Prefer whichever session is actively playing
+      controllers.firstOrNull {
+        it.playbackState?.state == PlaybackState.STATE_PLAYING
+      }
+        // 2. Otherwise pick the first session with a track title
+        ?: controllers.firstOrNull {
+          !it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank()
+        }
+        ?: controllers.firstOrNull()
+    } catch (_: Throwable) {
+      null
+    }
+  }
+
+  private fun appLabelForPackage(pkg: String?): String {
+    if (pkg.isNullOrBlank()) return "Android Media"
+    return try {
+      val pm = context.packageManager
+      val info = pm.getApplicationInfo(pkg, 0)
+      pm.getApplicationLabel(info)?.toString()?.takeIf { it.isNotBlank() } ?: pkg
+    } catch (_: Throwable) {
+      pkg.substringAfterLast('.')
+    }
+  }
+
+  private fun encodeBitmapDataUrl(bmp: Bitmap): String? {
+    return try {
+      val maxDim = 384
+      val scaled = if (bmp.width > maxDim || bmp.height > maxDim) {
+        val ratio = maxDim.toFloat() / maxOf(bmp.width, bmp.height).toFloat()
+        Bitmap.createScaledBitmap(
+          bmp,
+          (bmp.width * ratio).toInt().coerceAtLeast(1),
+          (bmp.height * ratio).toInt().coerceAtLeast(1),
+          true
+        )
+      } else {
+        bmp
+      }
+      val baos = ByteArrayOutputStream()
+      scaled.compress(Bitmap.CompressFormat.JPEG, 82, baos)
+      val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+      "data:image/jpeg;base64,$b64"
+    } catch (_: Throwable) {
+      null
+    }
+  }
+
+  private fun readCoverDataUrl(meta: MediaMetadata): String? {
+    val bmp = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+      ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
+      ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+    if (bmp != null) {
+      return encodeBitmapDataUrl(bmp)
+    }
+    val uri = meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
+      ?: meta.getString(MediaMetadata.METADATA_KEY_ART_URI)
+      ?: meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
+    if (!uri.isNullOrBlank() && (uri.startsWith("http://") || uri.startsWith("https://"))) {
+      return uri
+    }
+    return null
+  }
+
+  private fun readVolumePercent(): Int {
+    return try {
+      val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return 80
+      val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+      val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+      ((cur.toFloat() / max.toFloat()) * 100f).toInt().coerceIn(0, 100)
+    } catch (_: Throwable) {
+      80
+    }
+  }
+
+  @JavascriptInterface
+  fun getMediaSessionJson(): String {
+    val hasPerm = hasNotificationAccess()
+    val vol = readVolumePercent()
+    val json = JSONObject()
+    json.put("hasPermission", hasPerm)
+    json.put("volumePercent", vol)
+
+    val controller = pickActiveController()
+    val meta = controller?.metadata
+    val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
+      ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+      ?: ""
+
+    if (controller == null || meta == null || title.isBlank()) {
+      json.put("active", false)
+      json.put("sourceApp", "")
+      json.put("title", "")
+      json.put("artist", "")
+      json.put("album", "")
+      json.put("coverDataUrl", JSONObject.NULL)
+      json.put("isPlaying", false)
+      json.put("positionMs", 0)
+      json.put("durationMs", 0)
+      return json.toString()
+    }
+
+    val artist = meta.getString(MediaMetadata.METADATA_KEY_ARTIST)
+      ?: meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+      ?: meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
+      ?: "Unknown Artist"
+    val album = meta.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
+    val durationMs = meta.getLong(MediaMetadata.METADATA_KEY_DURATION).coerceAtLeast(0L)
+
+    val pb = controller.playbackState
+    val isPlaying = pb?.state == PlaybackState.STATE_PLAYING
+    var positionMs = pb?.position?.coerceAtLeast(0L) ?: 0L
+    if (isPlaying && pb != null && pb.lastPositionUpdateTime > 0L) {
+      val elapsed = (SystemClock.elapsedRealtime() - pb.lastPositionUpdateTime).coerceAtLeast(0L)
+      val speed = if (pb.playbackSpeed > 0f) pb.playbackSpeed else 1f
+      positionMs = (positionMs + (elapsed * speed).toLong()).coerceAtLeast(0L)
+      if (durationMs > 0L) positionMs = positionMs.coerceAtMost(durationMs)
+    }
+
+    val trackKey = "$title::$artist::$album"
+    if (trackKey != lastTrackKey) {
+      lastTrackKey = trackKey
+      lastCoverDataUrl = readCoverDataUrl(meta)
+    }
+
+    json.put("active", true)
+    json.put("sourceApp", appLabelForPackage(controller.packageName))
+    json.put("title", title)
+    json.put("artist", artist)
+    json.put("album", album)
+    json.put("coverDataUrl", lastCoverDataUrl ?: JSONObject.NULL)
+    json.put("isPlaying", isPlaying)
+    json.put("positionMs", positionMs)
+    json.put("durationMs", durationMs)
+    return json.toString()
+  }
+
+  @JavascriptInterface
+  fun togglePlay(): Boolean {
+    val c = pickActiveController() ?: return false
+    return try {
+      if (c.playbackState?.state == PlaybackState.STATE_PLAYING) {
+        c.transportControls.pause()
+      } else {
+        c.transportControls.play()
+      }
+      true
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
+  @JavascriptInterface
+  fun nextTrack(): Boolean {
+    val c = pickActiveController() ?: return false
+    return try {
+      c.transportControls.skipToNext()
+      true
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
+  @JavascriptInterface
+  fun previousTrack(): Boolean {
+    val c = pickActiveController() ?: return false
+    return try {
+      c.transportControls.skipToPrevious()
+      true
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
+  @JavascriptInterface
+  fun seekMs(positionMs: Long): Boolean {
+    val c = pickActiveController() ?: return false
+    return try {
+      c.transportControls.seekTo(positionMs.coerceAtLeast(0L))
+      true
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
+  @JavascriptInterface
+  fun setVolume(percent: Int): Boolean {
+    return try {
+      val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+      val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+      val target = ((percent.coerceIn(0, 100) / 100f) * max).toInt().coerceIn(0, max)
+      am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+      true
+    } catch (_: Throwable) {
+      false
+    }
+  }
+}

@@ -1,0 +1,41 @@
+name: Deploy Website (Cloudflare Workers)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "site/**"
+      - "worker/**"
+      - "wrangler.toml"
+      - "src/**"
+      - "scripts/build-site.ts"
+      - "package.json"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Build & Deploy glintmedia.app + demo.glintmedia.app
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (SHA-256)
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build landing page & web demo
+        run: bun run build:site
+
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

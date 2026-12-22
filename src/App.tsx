@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -14,15 +15,18 @@ import { AmbientNowPlaying } from "@/components/player/AmbientNowPlaying";
 import { MiniPlayerView } from "@/components/player/MiniPlayerView";
 import { ObsWidgetRenderer } from "@/components/obs/ObsWidgetRenderer";
 import { DeskThingPlayer } from "@/components/deskthing/DeskThingPlayer";
+import { DemoDeviceStage, DemoSwitcher, type DemoSurface } from "@/components/demo/DemoSwitcher";
 import { HomeView } from "@/components/views/HomeView";
 import { LyricsView } from "@/components/views/LyricsView";
 import { StatsView } from "@/components/views/StatsView";
 import { SettingsView } from "@/components/views/SettingsView";
+import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import {
   attachQueryCachePersistence,
   hydrateQueryCache,
 } from "@/lib/cache/queryCachePersistence";
-import { isTauriRuntime } from "@/lib/runtime";
+import { buildDemoListeningHistory } from "@/lib/demo/demoData";
+import { isAndroidRuntime, isDemoMode, isTauriRuntime } from "@/lib/runtime";
 import { applyDynamicAlbumColor, extractDominantColor } from "@/lib/theme/dynamicColor";
 import {
   ACCENT_PRESETS,
@@ -49,10 +53,14 @@ const queryClient = new QueryClient({
 attachQueryCachePersistence(queryClient);
 
 function MainShell() {
-  const isWebCompanion = !isTauriRuntime();
+  const demoMode = isDemoMode();
+  const isWebCompanion = !isTauriRuntime() && !demoMode;
   const route = useAppStore((s) => s.route);
+  const ambientOpen = useAppStore((s) => s.ambientOpen);
+  const setAmbientOpen = useAppStore((s) => s.setAmbientOpen);
   const miniMode = useAppStore((s) => s.miniMode);
   const setMiniMode = useAppStore((s) => s.setMiniMode);
+  const [demoSurface, setDemoSurface] = useState<DemoSurface>("desktop");
   const uiStyle = useAppStore((s) => s.uiStyle);
   const dynamicColors = useAppStore((s) => s.dynamicColors);
   const adaptiveControls = useAppStore((s) => s.adaptiveControls);
@@ -76,7 +84,7 @@ function MainShell() {
   // Auto-start managed Spotify Soloist binary on desktop launch when configured
   const autoStartAttemptedRef = useRef(false);
   useEffect(() => {
-    if (!isTauriRuntime() || autoStartAttemptedRef.current) return;
+    if (!isTauriRuntime() || isAndroidRuntime() || autoStartAttemptedRef.current) return;
     const s = useAppStore.getState();
     if (!s.soloistAutoStart || !s.soloistRememberKey || !s.soloistApiKey.trim()) return;
     autoStartAttemptedRef.current = true;
@@ -99,8 +107,22 @@ function MainShell() {
       });
   }, []);
 
+  // Initialize Web Demo Mode (seed realistic stats history + start simulated audio FFT)
+  useEffect(() => {
+    if (!demoMode) return;
+    if (useExtrasStore.getState().listeningHistory.length === 0) {
+      const seed = buildDemoListeningHistory();
+      useExtrasStore.setState({ listeningHistory: seed });
+    }
+    if (useAppStore.getState().backgroundEffect === "aurora") {
+      useAppStore.getState().setBackgroundEffect("spectrum");
+    }
+    void useAudioVisualizerStore.getState().start();
+  }, [demoMode]);
+
   // Connect to official Spotify Soloist local WebSocket when enabled
   useEffect(() => {
+    if (demoMode || isAndroidRuntime()) return;
     if (!soloistEnabled) {
       disconnectSoloist();
       return;
@@ -109,7 +131,7 @@ function MainShell() {
     return () => {
       disconnectSoloist();
     };
-  }, [soloistEnabled, soloistWsUrl, connectSoloist, disconnectSoloist]);
+  }, [demoMode, soloistEnabled, soloistWsUrl, connectSoloist, disconnectSoloist]);
 
   // Dynamic OKLCH album-art color extraction
   useEffect(() => {
@@ -276,7 +298,7 @@ function MainShell() {
 
   // Silent background auto-updater check on desktop launch
   useEffect(() => {
-    if (!isTauriRuntime()) return;
+    if (!isTauriRuntime() || isAndroidRuntime()) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
       check()
@@ -348,6 +370,25 @@ function MainShell() {
       <PlayerBar />
       <MobileNav />
       <AmbientNowPlaying />
+
+      {demoMode && (demoSurface === "deskthing" || demoSurface === "mobile" || demoSurface === "obs") && (
+        <DemoDeviceStage surface={demoSurface} />
+      )}
+
+      {demoMode && (
+        <DemoSwitcher
+          surface={ambientOpen ? "ambient" : demoSurface}
+          onSelectSurface={(next) => {
+            if (next === "ambient") {
+              setDemoSurface("desktop");
+              setAmbientOpen(true);
+            } else {
+              setAmbientOpen(false);
+              setDemoSurface(next);
+            }
+          }}
+        />
+      )}
 
       {availableUpdate && (
         <div className="fixed right-4 bottom-24 z-40 flex items-center gap-3 rounded-2xl border border-primary/40 bg-card/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-xl">
@@ -521,7 +562,83 @@ function StandaloneDeskThingMode() {
   return <DeskThingPlayer />;
 }
 
+function StandaloneMiniMode() {
+  const uiStyle = useAppStore((s) => s.uiStyle);
+  const dynamicColors = useAppStore((s) => s.dynamicColors);
+  const adaptiveControls = useAppStore((s) => s.adaptiveControls);
+  const theme = useAppStore((s) => s.theme);
+  const accent = useAppStore((s) => s.accent);
+  const customTheme = useAppStore((s) => s.customTheme);
+  const setActiveAccentHex = useAppStore((s) => s.setActiveAccentHex);
+
+  const track = usePlayerStore((s) => s.track);
+  const startNativeWatcher = usePlayerStore((s) => s.startNativeWatcher);
+  const tickProgress = usePlayerStore((s) => s.tickProgress);
+
+  useEffect(() => {
+    const stopWatcher = startNativeWatcher();
+    const id = window.setInterval(() => tickProgress(), 1000);
+    return () => {
+      stopWatcher();
+      window.clearInterval(id);
+    };
+  }, [startNativeWatcher, tickProgress]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const isDark = theme === "dark";
+    const restorePreset = () => {
+      const preset = ACCENT_PRESETS.find((p) => p.id === accent) ?? ACCENT_PRESETS[0];
+      const root = document.documentElement;
+      root.style.setProperty("--accent-hue", String(preset.hue));
+      root.style.setProperty("--primary", isDark ? preset.darkPrimary : preset.lightPrimary);
+      root.style.setProperty("--primary-foreground", isDark ? preset.darkForeground : preset.lightForeground);
+      root.style.setProperty("--ring", isDark ? preset.darkPrimary : preset.lightPrimary);
+      setActiveAccentHex(preset.swatch);
+    };
+
+    if (customTheme.enabled && /^#[0-9a-fA-F]{6}$/.test(customTheme.accentHex)) {
+      setActiveAccentHex(customTheme.accentHex);
+      return;
+    }
+
+    const shouldExtract =
+      Boolean(track?.coverUrl) &&
+      ((uiStyle === "material" && dynamicColors) || (uiStyle !== "material" && adaptiveControls));
+
+    if (shouldExtract && track?.coverUrl) {
+      extractDominantColor(track.coverUrl).then((color) => {
+        if (cancelled) return;
+        if (color !== null) {
+          applyDynamicAlbumColor(color, isDark);
+          setActiveAccentHex(color.hex);
+        } else {
+          restorePreset();
+        }
+      });
+    } else {
+      restorePreset();
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [uiStyle, dynamicColors, adaptiveControls, customTheme.enabled, customTheme.accentHex, track?.coverUrl, theme, accent, setActiveAccentHex]);
+
+  return (
+    <MiniPlayerView
+      onExit={() => {
+        if (isTauriRuntime()) {
+          invoke("set_mini_mode", { enabled: false }).catch(() => {});
+        } else {
+          window.close();
+        }
+      }}
+    />
+  );
+}
+
 function isMobileOrCarThingViewport(): boolean {
+  if (isDemoMode()) return false;
   if (window.innerWidth === 800 && window.innerHeight === 480) return true;
   if (isTauriRuntime()) return false;
   const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -551,14 +668,26 @@ export default function App() {
     );
   }
 
-  const effectiveMode =
-    modeParam ?? (autoDeskThing ? "deskthing" : null);
+  const isMiniWindow = (() => {
+    if (!isTauriRuntime()) return false;
+    try {
+      return getCurrentWindow().label === "mini";
+    } catch {
+      return false;
+    }
+  })();
+
+  const effectiveMode = isMiniWindow
+    ? "mini"
+    : modeParam ?? (autoDeskThing ? "deskthing" : null);
 
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={300}>
         {effectiveMode === "obs" ? (
           <StandaloneObsMode />
+        ) : effectiveMode === "mini" ? (
+          <StandaloneMiniMode />
         ) : effectiveMode === "deskthing" ? (
           <StandaloneDeskThingMode />
         ) : (

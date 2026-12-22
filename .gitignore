@@ -1,6 +1,9 @@
 node_modules
 dist
+dist-demo
+dist-site
 dist-ssr
+.wrangler
 src-tauri/target
 *.zip
 *.local

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  AudioWaveform,
   ExternalLink,
   ListMusic,
   Mic2,
@@ -10,6 +11,7 @@ import {
   RefreshCw,
   Repeat,
   Repeat1,
+  RotateCcw,
   Share2,
   Shuffle,
   SkipBack,
@@ -25,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Slider } from "@/components/ui/slider";
 import { AmbientBackdrop } from "@/components/shared/AmbientBackdrop";
+import { CustomVisualizerStudio } from "@/components/shared/CustomVisualizerStudio";
 import { EqualizerBars } from "@/components/shared/EqualizerBars";
 import { LyricCardDialog } from "@/components/shared/LyricCardDialog";
 import { SingleLineKaraoke } from "@/components/shared/SingleLineKaraoke";
@@ -34,10 +37,15 @@ import { VinylRecord } from "@/components/shared/VinylRecord";
 import { PlaybackToolsDialog } from "@/components/player/PlaybackToolsDialog";
 import { PlayPauseButton } from "@/components/player/PlayPauseButton";
 import { PlayerThemePanel } from "@/components/player/PlayerThemePanel";
+import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import { getCoverShapeClass } from "@/lib/coverShape";
-import { openExternalUrl } from "@/lib/runtime";
+import { getAndroidBridge, openExternalUrl } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
-import { useAppStore } from "@/store/appStore";
+import {
+  BACKGROUND_EFFECT_OPTIONS,
+  type VisualizerColorMode,
+  useAppStore,
+} from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
@@ -49,12 +57,21 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   const animateWidgetLyrics = useAppStore((s) => s.animateWidgetLyrics);
   const lyricsOffsetMs = useAppStore((s) => s.lyricsOffsetMs);
   const setLyricsOffsetMs = useAppStore((s) => s.setLyricsOffsetMs);
+  const backgroundEffect = useAppStore((s) => s.backgroundEffect);
+  const setBackgroundEffect = useAppStore((s) => s.setBackgroundEffect);
+  const visualizerOptions = useAppStore((s) => s.visualizerOptions);
+  const setVisualizerOptions = useAppStore((s) => s.setVisualizerOptions);
+  const resetVisualizerOptions = useAppStore((s) => s.resetVisualizerOptions);
+  const visualizerActive = useAudioVisualizerStore((s) => s.active);
+  const startVisualizer = useAudioVisualizerStore((s) => s.start);
+  const stopVisualizer = useAudioVisualizerStore((s) => s.stop);
 
   const track = usePlayerStore((s) => s.track);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const progressMs = usePlayerStore((s) => s.progressMs);
   const volumePercent = usePlayerStore((s) => s.volumePercent);
   const sourceLabel = usePlayerStore((s) => s.sourceLabel);
+  const androidNeedsPermission = usePlayerStore((s) => s.androidNeedsPermission);
   const shuffle = usePlayerStore((s) => s.shuffle);
   const repeat = usePlayerStore((s) => s.repeat);
   const queue = usePlayerStore((s) => s.queue);
@@ -80,6 +97,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   const [notesOpen, setNotesOpen] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
+  const [vizStudioOpen, setVizStudioOpen] = useState(false);
   const [queueInput, setQueueInput] = useState("");
   const [queueFeedback, setQueueFeedback] = useState<string | null>(null);
 
@@ -370,7 +388,16 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
       <div className="relative z-20 flex items-center justify-between px-4 sm:px-6 pt-4 pb-2">
         <div className="glass-panel flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-foreground/90">
           <EqualizerBars bars={3} className="h-3" />
-          <span>{sourceLabel}</span>
+          <span className="max-w-[140px] truncate">{sourceLabel}</span>
+          {androidNeedsPermission && (
+            <button
+              type="button"
+              onClick={() => getAndroidBridge()?.openNotificationAccessSettings()}
+              className="ml-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground cursor-pointer"
+            >
+              Grant Access
+            </button>
+          )}
         </div>
 
         <div className="glass-panel flex items-center gap-1 rounded-full p-1">
@@ -379,14 +406,14 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
               <Button
                 variant={lyricsOpen ? "secondary" : "ghost"}
                 size="sm"
-                className="rounded-full h-7 px-3 text-xs"
+                className="rounded-full h-7 px-2.5 sm:px-3 text-xs"
                 onClick={() => setLyricsOpen((v) => !v)}
               >
                 <Mic2 className="h-3.5 w-3.5" />
-                Lyrics
+                <span className="hidden sm:inline">Lyrics</span>
               </Button>
             )}
-            <div className="hidden sm:flex items-center gap-0.5 rounded-full bg-white/5 px-1.5 py-0.5 text-[11px] tabular-nums">
+            <div className="hidden md:flex items-center gap-0.5 rounded-full bg-white/5 px-1.5 py-0.5 text-[11px] tabular-nums">
               <button
                 type="button"
                 title="Shift lyrics 200ms earlier"
@@ -419,27 +446,45 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           <Button
             variant={queueOpen ? "secondary" : "ghost"}
             size="sm"
-            className="rounded-full h-7 px-3 text-xs"
+            className="rounded-full h-7 px-2.5 sm:px-3 text-xs"
             onClick={() => setQueueOpen((v) => !v)}
           >
             <ListMusic className="h-3.5 w-3.5" />
-            Up Next{queue.length > 0 ? ` (${queue.length})` : ""}
+            <span className="hidden sm:inline">
+              Up Next{queue.length > 0 ? ` (${queue.length})` : ""}
+            </span>
           </Button>
           {track && (
-            <Button variant="ghost" size="sm" className="rounded-full h-7 px-3 text-xs" onClick={() => setCardOpen(true)}>
+            <Button variant="ghost" size="sm" className="rounded-full h-7 px-2.5 sm:px-3 text-xs" onClick={() => setCardOpen(true)}>
               <Share2 className="h-3.5 w-3.5" />
-              Card
+              <span className="hidden sm:inline">Card</span>
             </Button>
           )}
+          <Button
+            variant={vizStudioOpen ? "secondary" : "ghost"}
+            size="sm"
+            className={cn("rounded-full h-7 px-2.5 sm:px-3 text-xs", vizStudioOpen && "text-primary")}
+            onClick={() => {
+              setThemeOpen(false);
+              setVizStudioOpen((v) => !v);
+            }}
+            title="Live Visualizer Studio"
+          >
+            <AudioWaveform className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Visualizer</span>
+          </Button>
           <Button
             variant={themeOpen ? "secondary" : "ghost"}
             size="sm"
             data-theme-morph-trigger="true"
-            className={cn("rounded-full h-7 px-3 text-xs", themeOpen && "text-primary")}
-            onClick={() => setThemeOpen((v) => !v)}
+            className={cn("rounded-full h-7 px-2.5 sm:px-3 text-xs", themeOpen && "text-primary")}
+            onClick={() => {
+              setVizStudioOpen(false);
+              setThemeOpen((v) => !v);
+            }}
           >
             <Palette className="h-3.5 w-3.5" />
-            Theme
+            <span className="hidden sm:inline">Theme</span>
           </Button>
           {!locked && (
             <Button variant="ghost" size="icon-sm" className="rounded-full h-7 w-7" onClick={() => setOpen(false)}>
@@ -453,10 +498,166 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           onClose={() => setThemeOpen(false)}
           placement="top-right"
         />
+
+        {/* Realtime Popout Visualizer Studio (floating translucent panel so edits preview live behind it) */}
+        {vizStudioOpen && (
+          <div className="glass-panel absolute top-[calc(100%+10px)] right-4 z-40 flex w-[440px] max-w-[calc(100vw-2rem)] max-h-[82vh] flex-col overflow-hidden rounded-3xl shadow-2xl">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+              <div className="flex items-center gap-2 text-sm font-bold">
+                <AudioWaveform className="h-4 w-4 text-primary" />
+                <span>Live Visualizer Studio</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => (visualizerActive ? stopVisualizer() : void startVisualizer())}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold cursor-pointer",
+                    visualizerActive
+                      ? "border-primary bg-primary/15 text-primary"
+                      : "border-border/70 text-muted-foreground hover:bg-accent/50"
+                  )}
+                >
+                  {visualizerActive ? "Live Audio On" : "Enable Audio"}
+                </button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="h-7 w-7 rounded-full"
+                  onClick={() => setVizStudioOpen(false)}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="space-y-3.5 p-4">
+
+            <div className="grid grid-cols-5 gap-1">
+              {BACKGROUND_EFFECT_OPTIONS.map((fx) => (
+                <button
+                  key={fx.id}
+                  type="button"
+                  title={fx.desc}
+                  onClick={() => setBackgroundEffect(fx.id)}
+                  className={cn(
+                    "rounded-lg border py-1.5 px-1 text-[10px] font-medium cursor-pointer transition-colors truncate",
+                    backgroundEffect === fx.id
+                      ? "border-primary bg-primary/15 text-foreground"
+                      : "border-border/70 text-muted-foreground hover:bg-accent/50"
+                  )}
+                >
+                  {fx.label}
+                </button>
+              ))}
+            </div>
+
+            {backgroundEffect !== "aurora" && (
+              <div className="space-y-2 rounded-2xl border border-border/60 bg-background/30 p-3 text-[11px]">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold uppercase tracking-wider text-muted-foreground text-[10px]">
+                    Realtime Tuning
+                  </span>
+                  <button
+                    type="button"
+                    onClick={resetVisualizerOptions}
+                    className="inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    Reset
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Speed</span>
+                      <span className="tabular-nums">{visualizerOptions.speed.toFixed(1)}×</span>
+                    </div>
+                    <Slider
+                      value={[visualizerOptions.speed]}
+                      min={0.3}
+                      max={2.4}
+                      step={0.1}
+                      onValueChange={([v]) => setVisualizerOptions({ speed: v })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Intensity</span>
+                      <span className="tabular-nums">{visualizerOptions.intensity.toFixed(1)}×</span>
+                    </div>
+                    <Slider
+                      value={[visualizerOptions.intensity]}
+                      min={0.3}
+                      max={2.4}
+                      step={0.1}
+                      onValueChange={([v]) => setVisualizerOptions({ intensity: v })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Density</span>
+                      <span className="tabular-nums">{visualizerOptions.density.toFixed(1)}×</span>
+                    </div>
+                    <Slider
+                      value={[visualizerOptions.density]}
+                      min={0.4}
+                      max={2.0}
+                      step={0.1}
+                      onValueChange={([v]) => setVisualizerOptions({ density: v })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Glow</span>
+                      <span className="tabular-nums">{Math.round(visualizerOptions.glow * 100)}%</span>
+                    </div>
+                    <Slider
+                      value={[visualizerOptions.glow]}
+                      min={0.3}
+                      max={1.5}
+                      step={0.05}
+                      onValueChange={([v]) => setVisualizerOptions({ glow: v })}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-4 gap-1 pt-1">
+                  {(
+                    [
+                      { id: "album", label: "Album" },
+                      { id: "accent", label: "Accent" },
+                      { id: "rainbow", label: "Rainbow" },
+                      { id: "custom", label: "Custom" },
+                    ] as { id: VisualizerColorMode; label: string }[]
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setVisualizerOptions({ colorMode: m.id })}
+                      className={cn(
+                        "rounded-md border py-1 text-[10px] font-medium cursor-pointer",
+                        visualizerOptions.colorMode === m.id
+                          ? "border-primary bg-primary/15 text-foreground"
+                          : "border-border/70 text-muted-foreground"
+                      )}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <CustomVisualizerStudio />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {widgetLayout === "classic-deck" ? (
-        <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-4 sm:px-8 pb-8">
+        <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 sm:px-8 pb-8">
           <div className="glass-panel grid w-full max-w-[880px] grid-cols-1 md:grid-cols-[290px_1fr] items-center gap-7 rounded-[26px] p-5 sm:p-7">
             <div className="flex justify-center">
               {effectiveShape === "vinyl" ? (
@@ -493,7 +694,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                   {track?.title ?? "Waiting for media..."}
                 </h2>
                 <p className="truncate text-lg sm:text-[20px] text-foreground/75">
-                  {track?.artist ?? "Play a track on your PC"}
+                  {track?.artist ?? "Play any song to begin"}
                 </p>
               </div>
 
@@ -553,7 +754,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           {renderQueuePanel()}
         </div>
       ) : widgetLayout === "pill-player" ? (
-        <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-4 sm:px-8 pb-8">
+        <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 sm:px-8 pb-8">
           <div className="flex min-w-0 flex-1 max-w-3xl flex-col items-center justify-center gap-5">
             <div className="glass-panel flex w-full flex-col sm:flex-row items-center gap-5 rounded-3xl sm:rounded-full px-6 py-5 shadow-2xl">
             {effectiveShape === "vinyl" ? (
@@ -613,7 +814,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           {renderQueuePanel()}
         </div>
       ) : widgetLayout === "big-art" || widgetLayout === "vinyl-card" ? (
-        <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-4 sm:px-8 pb-8">
+        <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 sm:px-8 pb-8">
           <div className="glass-panel grid w-full max-w-4xl grid-cols-1 md:grid-cols-[auto_1fr] items-center gap-8 rounded-3xl p-6 sm:p-8 shadow-2xl">
             {effectiveShape === "vinyl" ? (
               <VinylRecord
@@ -693,7 +894,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           {renderQueuePanel()}
         </div>
       ) : (
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col lg:flex-row items-center justify-center px-4 sm:px-6 pb-6 lg:px-8">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col lg:flex-row items-center justify-start lg:justify-center overflow-y-auto px-4 sm:px-6 pb-6 pt-2 lg:pt-0 lg:px-8">
         <div
           className={cn(
             "glass-panel flex w-full flex-col items-center justify-center gap-5 rounded-3xl p-6 sm:p-8 transition-all duration-300",
@@ -787,18 +988,18 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
         <div
           aria-hidden={!lyricsOpen}
           className={cn(
-            "relative hidden lg:flex h-full max-h-[68vh] shrink-0 overflow-hidden rounded-3xl transition-[width,margin,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width,opacity,transform]",
+            "relative flex shrink-0 overflow-hidden rounded-3xl transition-[width,height,margin,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width,opacity,transform]",
             lyricsOpen
               ? queueOpen
-                ? "w-[340px] xl:w-[390px] ml-4 xl:ml-5 opacity-100 translate-x-0 scale-100 pointer-events-auto"
-                : "w-[380px] xl:w-[420px] ml-5 opacity-100 translate-x-0 scale-100 pointer-events-auto"
-              : "w-0 ml-0 opacity-0 translate-x-3 scale-[0.97] pointer-events-none"
+                ? "mt-4 lg:mt-0 h-[36vh] min-h-[210px] w-full max-w-lg lg:h-full lg:max-h-[68vh] lg:w-[340px] xl:w-[390px] lg:ml-4 xl:ml-5 opacity-100 translate-x-0 scale-100 pointer-events-auto"
+                : "mt-4 lg:mt-0 h-[36vh] min-h-[210px] w-full max-w-lg lg:h-full lg:max-h-[68vh] lg:w-[380px] xl:w-[420px] lg:ml-5 opacity-100 translate-x-0 scale-100 pointer-events-auto"
+              : "h-0 lg:h-full w-0 ml-0 opacity-0 translate-x-3 scale-[0.97] pointer-events-none"
           )}
         >
           <div
             className={cn(
-              "relative flex h-full shrink-0 flex-col overflow-hidden rounded-3xl",
-              queueOpen ? "w-[340px] xl:w-[390px]" : "w-[380px] xl:w-[420px]"
+              "relative flex h-full w-full shrink-0 flex-col overflow-hidden rounded-3xl",
+              queueOpen ? "lg:w-[340px] xl:w-[390px]" : "lg:w-[380px] xl:w-[420px]"
             )}
           >
             <div aria-hidden className="glass-panel pointer-events-none absolute inset-0 rounded-3xl" />
@@ -812,6 +1013,76 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
 
         {renderQueuePanel()}
       </div>
+      )}
+
+      {queueOpen && (
+        <div
+          className="fixed inset-0 z-40 flex items-end bg-black/55 backdrop-blur-sm lg:hidden"
+          onClick={() => setQueueOpen(false)}
+        >
+          <div
+            className="glass-panel flex max-h-[75vh] w-full flex-col rounded-t-3xl p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-foreground/80">
+                Up Next
+              </h3>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="h-7 w-7 rounded-full"
+                onClick={() => setQueueOpen(false)}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            <ScrollArea className="flex-1 min-h-0">
+              {queue.length === 0 ? (
+                <p className="py-10 text-center text-xs text-muted-foreground">
+                  No upcoming tracks in queue.
+                </p>
+              ) : (
+                <div className="space-y-1.5 pb-4">
+                  {queue.map((item, idx) => (
+                    <div
+                      key={`mob-${item.id}-${idx}`}
+                      className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-2"
+                    >
+                      <span className="w-5 text-center text-xs tabular-nums text-muted-foreground">
+                        {idx + 1}
+                      </span>
+                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted/40">
+                        {item.coverUrl ? (
+                          <img src={item.coverUrl} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">♪</div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{item.title}</p>
+                        <p className="truncate text-xs text-foreground/70">{item.artist}</p>
+                      </div>
+                      {item.uri && (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="h-8 w-8 rounded-full"
+                          onClick={() => {
+                            playTrackUri(item.uri!);
+                            setQueueOpen(false);
+                          }}
+                        >
+                          <Play className="h-3.5 w-3.5 fill-current" />
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </ScrollArea>
+          </div>
+        </div>
       )}
 
       <PlaybackToolsDialog open={toolsOpen} onOpenChange={setToolsOpen} />

@@ -17,7 +17,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    LogicalSize, Size, WebviewWindow,
+    PhysicalPosition, Position, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
 struct SharedOverlay(Arc<RwLock<OverlayState>>);
@@ -161,19 +161,144 @@ async fn media_seek(position_ms: u64) -> Result<(), String> {
         .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+async fn media_get_volume() -> Result<u8, String> {
+    tauri::async_runtime::spawn_blocking(media::get_volume)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn media_set_volume(volume_percent: u8) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || media::set_volume(volume_percent))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[cfg(desktop)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy)]
+struct MiniWindowBounds {
+    x: i32,
+    y: i32,
+    #[serde(default)]
+    width: Option<u32>,
+    #[serde(default)]
+    height: Option<u32>,
+}
+
+#[cfg(desktop)]
+fn mini_pos_file(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_local_data_dir()
+        .ok()
+        .map(|d| d.join("mini_window_pos.json"))
+}
+
+#[cfg(desktop)]
+fn load_mini_bounds(app: &AppHandle) -> Option<MiniWindowBounds> {
+    let path = mini_pos_file(app)?;
+    let raw = std::fs::read_to_string(path).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+#[cfg(desktop)]
+fn save_mini_bounds(app: &AppHandle, bounds: MiniWindowBounds) {
+    if let Some(path) = mini_pos_file(app) {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(json) = serde_json::to_string(&bounds) {
+            let _ = std::fs::write(path, json);
+        }
+    }
+}
+
 #[cfg(desktop)]
 #[tauri::command]
-fn set_mini_mode(window: WebviewWindow, enabled: bool) -> Result<(), String> {
-    window.set_always_on_top(enabled).map_err(|e| e.to_string())?;
-    if enabled {
-        window
-            .set_size(Size::Logical(LogicalSize { width: 400.0, height: 168.0 }))
-            .map_err(|e| e.to_string())?;
-    } else {
-        window
-            .set_size(Size::Logical(LogicalSize { width: 1220.0, height: 800.0 }))
-            .map_err(|e| e.to_string())?;
+async fn set_mini_mode(app: AppHandle, enabled: bool) -> Result<(), String> {
+    if !enabled {
+        if let Some(existing) = app.get_webview_window("mini") {
+            let _ = existing.close();
+        }
+        return Ok(());
     }
+
+    if let Some(existing) = app.get_webview_window("mini") {
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+
+    let saved = load_mini_bounds(&app);
+    let init_w = saved
+        .and_then(|b| b.width)
+        .map(|w| (w as f64).clamp(320.0, 760.0))
+        .unwrap_or(430.0);
+    let init_h = saved
+        .and_then(|b| b.height)
+        .map(|h| (h as f64).clamp(136.0, 320.0))
+        .unwrap_or(168.0);
+
+    let builder = WebviewWindowBuilder::new(
+        &app,
+        "mini",
+        WebviewUrl::App("index.html".into()),
+    )
+    .title("Glint Mini")
+    .inner_size(init_w, init_h)
+    .min_inner_size(320.0, 136.0)
+    .max_inner_size(760.0, 320.0)
+    .resizable(true)
+    .decorations(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .background_color(tauri::window::Color(11, 12, 16, 255));
+
+    let win = builder.build().map_err(|e| e.to_string())?;
+    if let Some(b) = saved {
+        if b.x > -10000 && b.y > -10000 {
+            let _ = win.set_position(Position::Physical(PhysicalPosition { x: b.x, y: b.y }));
+        }
+    }
+
+    let app_handle = app.clone();
+    let win_for_events = win.clone();
+    win.on_window_event(move |event| match event {
+        WindowEvent::Moved(pos) => {
+            if pos.x > -10000 && pos.y > -10000 {
+                let size = win_for_events.inner_size().ok();
+                let scale = win_for_events.scale_factor().unwrap_or(1.0);
+                save_mini_bounds(
+                    &app_handle,
+                    MiniWindowBounds {
+                        x: pos.x,
+                        y: pos.y,
+                        width: size.map(|s| (s.width as f64 / scale).round() as u32),
+                        height: size.map(|s| (s.height as f64 / scale).round() as u32),
+                    },
+                );
+            }
+        }
+        WindowEvent::Resized(size) => {
+            if size.width > 100 && size.height > 80 {
+                let pos = win_for_events.outer_position().ok();
+                let scale = win_for_events.scale_factor().unwrap_or(1.0);
+                let prev = load_mini_bounds(&app_handle);
+                save_mini_bounds(
+                    &app_handle,
+                    MiniWindowBounds {
+                        x: pos.map(|p| p.x).or_else(|| prev.map(|p| p.x)).unwrap_or(100),
+                        y: pos.map(|p| p.y).or_else(|| prev.map(|p| p.y)).unwrap_or(100),
+                        width: Some((size.width as f64 / scale).round() as u32),
+                        height: Some((size.height as f64 / scale).round() as u32),
+                    },
+                );
+            }
+        }
+        _ => {}
+    });
+
     Ok(())
 }
 
@@ -234,6 +359,8 @@ pub fn run() {
                 media_next,
                 media_previous,
                 media_seek,
+                media_get_volume,
+                media_set_volume,
                 set_mini_mode,
                 start_audio_visualizer,
                 stop_audio_visualizer,
@@ -355,6 +482,8 @@ pub fn run() {
         media_next,
         media_previous,
         media_seek,
+        media_get_volume,
+        media_set_volume,
         set_mini_mode,
         start_audio_visualizer,
         stop_audio_visualizer

@@ -15,8 +15,31 @@ permissions:
   contents: write
 
 jobs:
+  create-release:
+    name: Prepare GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ensure GitHub Release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          IS_PRERELEASE: ${{ contains(inputs.tag || github.ref_name, '-') }}
+        run: |
+          if ! gh release view "$RELEASE_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            EXTRA_ARGS=""
+            if [ "$IS_PRERELEASE" = "true" ]; then
+              EXTRA_ARGS="--prerelease"
+            fi
+            gh release create "$RELEASE_TAG" \
+              --repo "${{ github.repository }}" \
+              --title "Glint $RELEASE_TAG" \
+              --notes "Glint Media Companion release $RELEASE_TAG." \
+              $EXTRA_ARGS
+          fi
+
   publish-tauri:
     name: Build Desktop (${{ matrix.platform }})
+    needs: [create-release]
     runs-on: ${{ matrix.platform }}
     strategy:
       fail-fast: false
@@ -78,7 +101,8 @@ jobs:
   build-deskthing:
     name: Build DeskThing Package
     runs-on: ubuntu-latest
-    needs: [publish-tauri]
+    needs: [create-release]
+    if: always() && needs.create-release.result == 'success'
     steps:
       - name: Checkout repository (SHA-256)
         shell: bash
@@ -105,7 +129,8 @@ jobs:
   build-android:
     name: Build Android APK
     runs-on: ubuntu-latest
-    needs: [publish-tauri]
+    needs: [create-release]
+    if: always() && needs.create-release.result == 'success'
     steps:
       - name: Checkout repository (SHA-256)
         shell: bash

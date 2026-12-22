@@ -585,7 +585,7 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
                     {copiedCmd ? "Copied" : "Copy"}
                   </Button>
                 </div>
-                <pre className="overflow-x-auto text-[11px] font-mono text-foreground/90">{soloistLaunchCmd}</pre>
+                <pre className="whitespace-pre-wrap break-all leading-relaxed text-[11px] font-mono text-foreground/90">{soloistLaunchCmd}</pre>
               </div>
             </CardContent>
           </Card>

@@ -24,6 +24,7 @@ pub struct OverlayState {
 struct ControlRequest {
     action: String,
     position_ms: Option<u64>,
+    volume: Option<u8>,
 }
 
 const OBS_HTML: &str = r##"<!doctype html>
@@ -707,6 +708,7 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle, shared: Arc<RwLock<O
                     "next" => media::next_track(),
                     "previous" => media::previous_track(),
                     "seek" => media::seek_ms(cmd.position_ms.unwrap_or(0)),
+                    "set_volume" => media::set_volume(cmd.volume.unwrap_or(80)),
                     _ => Err("Unknown action".into()),
                 });
             match result {

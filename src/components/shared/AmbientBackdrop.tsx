@@ -100,8 +100,34 @@ function extractAlbumVisuals(url: string): Promise<AlbumVisuals> {
   });
 }
 
+interface RgbaColor {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+}
+
+function parseRgbaStr(str: string): RgbaColor {
+  const m = str.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/);
+  if (!m) return { r: 29, g: 185, b: 84, a: 0.5 };
+  return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] !== undefined ? Number(m[4]) : 1 };
+}
+
+function formatRgba(c: RgbaColor): string {
+  return `rgba(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)}, ${c.a.toFixed(3)})`;
+}
+
 export function AmbientBackdrop({ coverUrl, isPlaying = true, className }: AmbientBackdropProps) {
   const [visuals, setVisuals] = useState<AlbumVisuals>(DEFAULT_VISUALS);
+  const [smoothPalette, setSmoothPalette] = useState<Palette>(DEFAULT_PALETTE);
+  const [prevBlurredUrl, setPrevBlurredUrl] = useState<string | null>(null);
+  const [blurFadingIn, setBlurFadingIn] = useState(false);
+  const currentPaletteRef = useRef<[RgbaColor, RgbaColor, RgbaColor]>([
+    parseRgbaStr(DEFAULT_PALETTE[0]),
+    parseRgbaStr(DEFAULT_PALETTE[1]),
+    parseRgbaStr(DEFAULT_PALETTE[2]),
+  ]);
+  const lastBlurRef = useRef<string | null>(null);
   const pulseOrbRef = useRef<HTMLDivElement | null>(null);
   const reactiveStageRef = useRef<HTMLDivElement | null>(null);
   const ambientMotion = useAppStore((s) => s.ambientMotion);
@@ -159,6 +185,60 @@ export function AmbientBackdrop({ coverUrl, isPlaying = true, className }: Ambie
     };
   }, [coverUrl, dynamicColors]);
 
+  // Smoothly crossfade blurred album backdrop between songs
+  useEffect(() => {
+    const nextUrl = visuals.blurredUrl;
+    if (nextUrl === lastBlurRef.current) return;
+    setPrevBlurredUrl(lastBlurRef.current);
+    lastBlurRef.current = nextUrl;
+    setBlurFadingIn(true);
+    const raf = window.requestAnimationFrame(() => {
+      setBlurFadingIn(false);
+    });
+    const clearTimer = window.setTimeout(() => {
+      setPrevBlurredUrl(null);
+    }, 950);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(clearTimer);
+    };
+  }, [visuals.blurredUrl]);
+
+  // Smoothly interpolate the 3 ambient aurora colors over 900ms on track changes
+  useEffect(() => {
+    const target: [RgbaColor, RgbaColor, RgbaColor] = [
+      parseRgbaStr(visuals.palette[0]),
+      parseRgbaStr(visuals.palette[1]),
+      parseRgbaStr(visuals.palette[2]),
+    ];
+    const start: [RgbaColor, RgbaColor, RgbaColor] = [
+      { ...currentPaletteRef.current[0] },
+      { ...currentPaletteRef.current[1] },
+      { ...currentPaletteRef.current[2] },
+    ];
+    const startAt = performance.now();
+    const durationMs = 900;
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const raw = Math.min(1, (now - startAt) / durationMs);
+      const t = 1 - Math.pow(1 - raw, 3);
+      const next: [RgbaColor, RgbaColor, RgbaColor] = [0, 1, 2].map((i) => ({
+        r: start[i].r + (target[i].r - start[i].r) * t,
+        g: start[i].g + (target[i].g - start[i].g) * t,
+        b: start[i].b + (target[i].b - start[i].b) * t,
+        a: start[i].a + (target[i].a - start[i].a) * t,
+      })) as [RgbaColor, RgbaColor, RgbaColor];
+      currentPaletteRef.current = next;
+      setSmoothPalette([formatRgba(next[0]), formatRgba(next[1]), formatRgba(next[2])]);
+      if (raw < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [visuals.palette]);
+
   useEffect(() => {
     if (!isPlaying || !ambientMotion) return;
     let resetTimer = 0;
@@ -194,7 +274,8 @@ export function AmbientBackdrop({ coverUrl, isPlaying = true, className }: Ambie
   const energyOpacity = (isPlaying ? 0.42 + volNorm * 0.58 : 0.28 + volNorm * 0.26).toFixed(3);
   const energyScale = (isPlaying ? 0.92 + volNorm * 0.16 : 0.9 + volNorm * 0.05).toFixed(3);
 
-  const { palette, blurredUrl } = visuals;
+  const { blurredUrl } = visuals;
+  const palette = smoothPalette;
 
   return (
     <div
@@ -209,11 +290,21 @@ export function AmbientBackdrop({ coverUrl, isPlaying = true, className }: Ambie
         }}
       >
         <div ref={reactiveStageRef} className="absolute inset-0 will-change-transform">
-          {blurredUrl && (
+          {prevBlurredUrl && (
             <div
               className="absolute -inset-24 bg-cover bg-center opacity-60 animate-ambient-a"
               style={{
+                backgroundImage: `url(${prevBlurredUrl})`,
+                animationPlayState: playState,
+              }}
+            />
+          )}
+          {blurredUrl && (
+            <div
+              className="absolute -inset-24 bg-cover bg-center animate-ambient-a transition-opacity duration-[900ms] ease-in-out"
+              style={{
                 backgroundImage: `url(${blurredUrl})`,
+                opacity: blurFadingIn ? 0 : 0.6,
                 animationPlayState: playState,
               }}
             />

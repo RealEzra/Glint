@@ -287,6 +287,64 @@ mod platform {
         session.TryChangePlaybackPositionAsync(ticks).map_err(|e| e.to_string())?.get().map_err(|e| e.to_string())?;
         Ok(())
     }
+
+    fn with_endpoint_volume<T, F>(f: F) -> Result<T, String>
+    where
+        F: FnOnce(&windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume) -> Result<T, String>,
+    {
+        use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+        use windows::Win32::Media::Audio::{eConsole, eRender, IMMDeviceEnumerator, MMDeviceEnumerator};
+        use windows::Win32::System::Com::{
+            CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED,
+        };
+
+        unsafe {
+            let hr = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let should_uninit = hr.is_ok();
+            let res = (|| {
+                let enumerator: IMMDeviceEnumerator =
+                    CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
+                        .map_err(|e| format!("MMDeviceEnumerator failed: {e}"))?;
+                let device = enumerator
+                    .GetDefaultAudioEndpoint(eRender, eConsole)
+                    .map_err(|e| format!("Default render endpoint failed: {e}"))?;
+                let endpoint: IAudioEndpointVolume = device
+                    .Activate(CLSCTX_ALL, None)
+                    .map_err(|e| format!("IAudioEndpointVolume failed: {e}"))?;
+                f(&endpoint)
+            })();
+            if should_uninit {
+                CoUninitialize();
+            }
+            res
+        }
+    }
+
+    pub fn get_volume() -> Result<u8, String> {
+        with_endpoint_volume(|ep| unsafe {
+            let muted = ep.GetMute().map(|m| m.as_bool()).unwrap_or(false);
+            if muted {
+                return Ok(0);
+            }
+            let scalar = ep
+                .GetMasterVolumeLevelScalar()
+                .map_err(|e| format!("GetMasterVolumeLevelScalar failed: {e}"))?;
+            Ok((scalar * 100.0).round().clamp(0.0, 100.0) as u8)
+        })
+    }
+
+    pub fn set_volume(percent: u8) -> Result<(), String> {
+        let clamped = percent.min(100);
+        with_endpoint_volume(|ep| unsafe {
+            let scalar = (clamped as f32) / 100.0;
+            if clamped > 0 {
+                let _ = ep.SetMute(false, std::ptr::null());
+            }
+            ep.SetMasterVolumeLevelScalar(scalar, std::ptr::null())
+                .map_err(|e| format!("SetMasterVolumeLevelScalar failed: {e}"))?;
+            Ok(())
+        })
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -367,6 +425,42 @@ mod platform {
         run_playerctl(&["position", &secs]).ok_or("playerctl not available")?;
         Ok(())
     }
+
+    pub fn get_volume() -> Result<u8, String> {
+        if let Ok(out) = Command::new("wpctl").args(["get-volume", "@DEFAULT_AUDIO_SINK@"]).output() {
+            if out.status.success() {
+                let txt = String::from_utf8_lossy(&out.stdout);
+                if txt.contains("[MUTED]") {
+                    return Ok(0);
+                }
+                if let Some(num) = txt.split_whitespace().nth(1).and_then(|s| s.parse::<f32>().ok()) {
+                    return Ok((num * 100.0).round().clamp(0.0, 100.0) as u8);
+                }
+            }
+        }
+        Err("Unable to read system volume".into())
+    }
+
+    pub fn set_volume(percent: u8) -> Result<(), String> {
+        let pct = format!("{}%", percent.min(100));
+        if Command::new("wpctl")
+            .args(["set-volume", "@DEFAULT_AUDIO_SINK@", &pct])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+        {
+            return Ok(());
+        }
+        if Command::new("pactl")
+            .args(["set-sink-volume", "@DEFAULT_SINK@", &pct])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+        {
+            return Ok(());
+        }
+        Err("Neither wpctl nor pactl available".into())
+    }
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "linux")))]
@@ -387,6 +481,12 @@ mod platform {
     pub fn seek_ms(_position_ms: u64) -> Result<(), String> {
         Err("Unsupported platform".into())
     }
+    pub fn get_volume() -> Result<u8, String> {
+        Err("Unsupported platform".into())
+    }
+    pub fn set_volume(_percent: u8) -> Result<(), String> {
+        Err("Unsupported platform".into())
+    }
 }
 
 pub fn read_media_state(k: &mut String, c: &mut Option<String>) -> NativeMediaState {
@@ -403,4 +503,10 @@ pub fn previous_track() -> Result<(), String> {
 }
 pub fn seek_ms(ms: u64) -> Result<(), String> {
     platform::seek_ms(ms)
+}
+pub fn get_volume() -> Result<u8, String> {
+    platform::get_volume()
+}
+pub fn set_volume(percent: u8) -> Result<(), String> {
+    platform::set_volume(percent)
 }

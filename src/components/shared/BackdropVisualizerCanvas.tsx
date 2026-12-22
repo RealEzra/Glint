@@ -108,16 +108,21 @@ export function BackdropVisualizerCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const visualizerActive = useAudioVisualizerStore((s) => s.active);
 
-  const paletteRef = useRef<[Rgb, Rgb, Rgb]>([
+  const targetPaletteRef = useRef<[Rgb, Rgb, Rgb]>([
     parseRgba(palette[0]),
     parseRgba(palette[1]),
     parseRgba(palette[2]),
   ]);
-  paletteRef.current = [
+  targetPaletteRef.current = [
     parseRgba(palette[0]),
     parseRgba(palette[1]),
     parseRgba(palette[2]),
   ];
+  const paletteRef = useRef<[Rgb, Rgb, Rgb]>([
+    [...targetPaletteRef.current[0]] as Rgb,
+    [...targetPaletteRef.current[1]] as Rgb,
+    [...targetPaletteRef.current[2]] as Rgb,
+  ]);
 
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
@@ -942,6 +947,15 @@ export function BackdropVisualizerCanvas({
       const store = useAppStore.getState();
       const opts = store.visualizerOptions;
       t += dt * opts.speed;
+
+      // Smoothly lerp visualizer album colors toward the new track's palette
+      const colorStep = Math.min(1, dt * 3.0);
+      for (let ci = 0; ci < 3; ci++) {
+        for (let ch = 0; ch < 3; ch++) {
+          paletteRef.current[ci][ch] +=
+            (targetPaletteRef.current[ci][ch] - paletteRef.current[ci][ch]) * colorStep;
+        }
+      }
 
       const w = canvas.width;
       const h = canvas.height;

@@ -135,19 +135,64 @@ export function extractDominantColor(url: string): Promise<ExtractedOklch | null
   });
 }
 
+let activeColorRaf = 0;
+let currentAppliedOklch: { l: number; c: number; h: number } | null = null;
+
+function lerpHue(from: number, to: number, t: number): number {
+  const diff = ((((to - from) % 360) + 540) % 360) - 180;
+  return (((from + diff * t) % 360) + 360) % 360;
+}
+
 export function applyDynamicAlbumColor(color: ExtractedOklch, isDark: boolean) {
   const root = document.documentElement;
-  const h = color.h.toFixed(1);
+  const targetH = color.h;
   const isNeutral = color.c < 0.025;
-  const c = isNeutral ? 0.015 : Math.max(0.09, Math.min(isDark ? 0.25 : 0.22, color.c * 1.12));
-  const l = isDark
+  const targetC = isNeutral ? 0.015 : Math.max(0.09, Math.min(isDark ? 0.25 : 0.22, color.c * 1.12));
+  const targetL = isDark
     ? Math.max(0.62, Math.min(0.82, color.l < 0.55 ? color.l + 0.22 : color.l))
     : Math.max(0.42, Math.min(0.58, color.l > 0.6 ? color.l - 0.2 : color.l));
 
-  const fg = l > 0.67 ? `oklch(0.14 0.03 ${h})` : `oklch(0.985 0.008 ${h})`;
+  const writeVars = (l: number, c: number, h: number) => {
+    const hStr = h.toFixed(1);
+    const fg = l > 0.67 ? `oklch(0.14 0.03 ${hStr})` : `oklch(0.985 0.008 ${hStr})`;
+    root.style.setProperty("--accent-hue", hStr);
+    root.style.setProperty("--primary", `oklch(${l.toFixed(3)} ${c.toFixed(3)} ${hStr})`);
+    root.style.setProperty("--primary-foreground", fg);
+    root.style.setProperty("--ring", `oklch(${l.toFixed(3)} ${c.toFixed(3)} ${hStr})`);
+  };
 
-  root.style.setProperty("--accent-hue", h);
-  root.style.setProperty("--primary", `oklch(${l.toFixed(3)} ${c.toFixed(3)} ${h})`);
-  root.style.setProperty("--primary-foreground", fg);
-  root.style.setProperty("--ring", `oklch(${l.toFixed(3)} ${c.toFixed(3)} ${h})`);
+  if (activeColorRaf) {
+    window.cancelAnimationFrame(activeColorRaf);
+    activeColorRaf = 0;
+  }
+
+  if (!currentAppliedOklch || typeof window === "undefined") {
+    currentAppliedOklch = { l: targetL, c: targetC, h: targetH };
+    writeVars(targetL, targetC, targetH);
+    return;
+  }
+
+  const start = { ...currentAppliedOklch };
+  const startTime = performance.now();
+  const durationMs = 850;
+
+  const step = (now: number) => {
+    const rawT = Math.min(1, (now - startTime) / durationMs);
+    // Smooth cubic ease-out
+    const eased = 1 - Math.pow(1 - rawT, 3);
+    const l = start.l + (targetL - start.l) * eased;
+    const c = start.c + (targetC - start.c) * eased;
+    const h = lerpHue(start.h, targetH, eased);
+
+    currentAppliedOklch = { l, c, h };
+    writeVars(l, c, h);
+
+    if (rawT < 1) {
+      activeColorRaf = window.requestAnimationFrame(step);
+    } else {
+      activeColorRaf = 0;
+    }
+  };
+
+  activeColorRaf = window.requestAnimationFrame(step);
 }

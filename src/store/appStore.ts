@@ -971,11 +971,24 @@ export const useAppStore = create<AppStore>((set, get) => {
 
     setAmbientOpen: (ambientOpen) => set({ ambientOpen }),
     setMiniMode: (miniMode) => {
-      set({ miniMode, ...(miniMode ? { ambientOpen: false } : {}) });
       if (isTauriRuntime()) {
+        // Desktop: open/close standalone frameless always-on-top mini window without shrinking main Glint
         invoke("set_mini_mode", { enabled: miniMode }).catch(() => {});
+        return;
       }
+      set({ miniMode, ...(miniMode ? { ambientOpen: false } : {}) });
     },
     setActiveAccentHex: (activeAccentHex) => set({ activeAccentHex }),
   };
 });
+
+// Keep customizations (themes, accents, cover shape, visualizers) synced in real time across main & mini windows
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === STORAGE_KEY_PREFS) {
+      const fresh = loadPrefs();
+      applyAppearanceToDocument(fresh);
+      useAppStore.setState(fresh);
+    }
+  });
+}

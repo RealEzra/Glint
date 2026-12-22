@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AmbientBackdrop } from "@/components/shared/AmbientBackdrop";
 import { getCoverShapeClass } from "@/lib/coverShape";
-import { openExternalUrl } from "@/lib/runtime";
+import { getAndroidBridge, isAndroidRuntime, openExternalUrl } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
@@ -43,7 +43,9 @@ export function HomeView() {
   const track = usePlayerStore((s) => s.track);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const isNativeBridge = usePlayerStore((s) => s.isNativeBridge);
+  const androidNeedsPermission = usePlayerStore((s) => s.androidNeedsPermission);
   const soloistStatus = usePlayerStore((s) => s.soloistStatus);
+  const isAndroid = isAndroidRuntime();
   const loadPreviewTrack = usePlayerStore((s) => s.loadPreviewTrack);
   const playTrackUri = usePlayerStore((s) => s.playTrackUri);
   const addToQueue = usePlayerStore((s) => s.addToQueue);
@@ -108,6 +110,26 @@ export function HomeView() {
           </p>
         </div>
 
+        {isAndroid && androidNeedsPermission && (
+          <section className={cn("rounded-3xl border border-primary/40 p-5 space-y-3", isGlass ? "glass-panel" : "bg-primary/10")}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <h2 className="text-base font-semibold">Enable Android Media Access</h2>
+                <p className="text-xs text-muted-foreground">
+                  Allow Glint Notification Access so it can read live playback, cover art, and controls from Spotify, YouTube Music, TIDAL, VLC, and other apps on this device.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                className="rounded-full"
+                onClick={() => getAndroidBridge()?.openNotificationAccessSettings()}
+              >
+                Grant Media Access
+              </Button>
+            </div>
+          </section>
+        )}
+
         {!track && (
           <section className={cn("rounded-3xl p-5 sm:p-6 space-y-4", isGlass ? "glass-panel" : "border bg-card shadow-sm")}>
             <div className="flex items-start gap-3.5">
@@ -116,10 +138,16 @@ export function HomeView() {
               </div>
               <div className="space-y-1">
                 <h2 className="text-lg font-semibold">
-                  {isNativeBridge ? "Play any song in your media player" : "Browser Preview Mode"}
+                  {isAndroid
+                    ? "Play any music on this device"
+                    : isNativeBridge
+                    ? "Play any song in your media player"
+                    : "Browser Preview Mode"}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  {isNativeBridge
+                  {isAndroid
+                    ? "Glint reads live playback directly from Android media apps (Spotify, YouTube Music, TIDAL, VLC, Apple Music, and more)."
+                    : isNativeBridge
                     ? "Glint automatically reads live playback from Spotify, TIDAL, VLC, Windows Media Player, browsers, and more via Windows SMTC / Linux MPRIS and serves it to OBS and DeskThing on port 4190."
                     : "In the desktop app, Glint detects active playback from Spotify, TIDAL, VLC, Windows Media Player, and more automatically. Load a preview track below to test OBS, DeskThing, and karaoke lyrics right here:"}
                 </p>

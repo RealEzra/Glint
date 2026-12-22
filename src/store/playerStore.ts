@@ -1,7 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
-import { isTauriRuntime } from "@/lib/runtime";
+import { DEMO_TRACKS, type DemoTrack } from "@/lib/demo/demoData";
+import { getAndroidBridge, isDemoMode, isTauriRuntime } from "@/lib/runtime";
 import {
   SoloistClient,
   type SoloistConnectionStatus,
@@ -151,6 +152,7 @@ interface PlayerStore {
   currentLyric: string;
   nextLyric: string;
   actionError: string | null;
+  androidNeedsPermission: boolean;
 
   clearActionError: () => void;
   startNativeWatcher: () => () => void;
@@ -279,6 +281,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     currentLyric: "",
     nextLyric: "",
     actionError: null,
+    androidNeedsPermission: false,
 
     clearActionError: () => set({ actionError: null }),
 
@@ -394,6 +397,88 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     },
 
     startNativeWatcher: () => {
+      if (isDemoMode()) {
+        const toDemoCompanion = (d: DemoTrack): CompanionTrack => ({
+          id: d.id,
+          uri: d.uri,
+          title: d.title,
+          artist: d.artist,
+          album: d.album,
+          coverUrl: d.coverUrl,
+          durationMs: d.durationMs,
+          spotifySearchUrl: `https://open.spotify.com/search/${encodeURIComponent(`${d.title} ${d.artist}`)}`,
+        });
+
+        const loadDemoAt = (index: number) => {
+          const safeIdx = ((index % DEMO_TRACKS.length) + DEMO_TRACKS.length) % DEMO_TRACKS.length;
+          const cur = DEMO_TRACKS[safeIdx];
+          const upcoming = Array.from({ length: DEMO_TRACKS.length - 1 }, (_, k) =>
+            toDemoCompanion(DEMO_TRACKS[(safeIdx + 1 + k) % DEMO_TRACKS.length])
+          );
+          const prev = [toDemoCompanion(DEMO_TRACKS[(safeIdx - 1 + DEMO_TRACKS.length) % DEMO_TRACKS.length])];
+          set({
+            track: toDemoCompanion(cur),
+            isPlaying: true,
+            progressMs: 0,
+            progressUpdatedAt: Date.now(),
+            sourceLabel: cur.sourceApp,
+            soloistStatus: "connected",
+            queue: upcoming,
+            previousTracks: prev,
+            actionError: null,
+          });
+        };
+
+        if (!get().track) {
+          loadDemoAt(0);
+        }
+        return () => {};
+      }
+
+      // Standalone Android app: poll native Android MediaSessionManager bridge directly
+      const androidBridge = getAndroidBridge();
+      if (androidBridge) {
+        let cancelled = false;
+        const pollAndroid = () => {
+          if (cancelled) return;
+          try {
+            const raw = androidBridge.getMediaSessionJson();
+            const parsed = JSON.parse(raw) as NativeMediaState & {
+              hasPermission?: boolean;
+              volumePercent?: number;
+            };
+            const needsPerm = parsed.hasPermission === false;
+            if (get().androidNeedsPermission !== needsPerm) {
+              set({ androidNeedsPermission: needsPerm });
+            }
+            if (
+              typeof parsed.volumePercent === "number" &&
+              Date.now() > volumeIgnoreEchoUntil &&
+              parsed.volumePercent !== get().volumePercent
+            ) {
+              set({ volumePercent: parsed.volumePercent });
+            }
+            if (needsPerm) {
+              set({
+                track: null,
+                isPlaying: false,
+                sourceLabel: "Media Access Needed",
+              });
+              return;
+            }
+            applyNativeState(parsed);
+          } catch {
+            // ignore transient bridge errors
+          }
+        };
+        pollAndroid();
+        const id = window.setInterval(pollAndroid, 600);
+        return () => {
+          cancelled = true;
+          window.clearInterval(id);
+        };
+      }
+
       if (!isTauriRuntime()) {
         // Standalone webview / LAN mode: bridge live state from Glint Desktop's local HTTP server
         const host = typeof window !== "undefined" ? window.location.hostname || "127.0.0.1" : "127.0.0.1";
@@ -435,6 +520,14 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         .then((port) => set({ serverPort: port }))
         .catch(() => {});
 
+      invoke<number>("media_get_volume")
+        .then((vol) => {
+          if (typeof vol === "number" && Number.isFinite(vol)) {
+            set({ volumePercent: Math.max(0, Math.min(100, Math.round(vol))) });
+          }
+        })
+        .catch(() => {});
+
       void get().syncNativeSession();
       let unlisten: (() => void) | null = null;
       listen<NativeMediaState>("media-session-update", (event) => {
@@ -468,13 +561,22 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     },
 
     tickProgress: () => {
-      const { track, isPlaying, progressMs, progressUpdatedAt } = get();
+      const { track, isPlaying, progressMs, progressUpdatedAt, repeat } = get();
       if (!isPlaying || !track) return;
       const now = Date.now();
       const elapsed = Math.max(0, Math.min(2000, now - progressUpdatedAt));
       if (elapsed === 0) return;
+      const nextPos = progressMs + elapsed;
+      if (isDemoMode() && nextPos >= track.durationMs) {
+        if (repeat === "track") {
+          set({ progressMs: 0, progressUpdatedAt: now });
+        } else {
+          void get().nextTrack();
+        }
+        return;
+      }
       set({
-        progressMs: Math.min(progressMs + elapsed, track.durationMs),
+        progressMs: Math.min(nextPos, track.durationMs),
         progressUpdatedAt: now,
       });
     },
@@ -485,18 +587,39 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       const now = Date.now();
       volumeIgnoreEchoUntil = now + 450;
       set({ volumePercent: clamped });
-      if (activeSoloist?.isConnected()) {
-        if (now - lastVolumeSentAt >= 100) {
-          lastVolumeSentAt = now;
-          window.clearTimeout(volumePendingTimer);
-          activeSoloist.sendCommand("set_volume", { volume: clamped });
-        } else {
-          window.clearTimeout(volumePendingTimer);
-          volumePendingTimer = window.setTimeout(() => {
-            lastVolumeSentAt = Date.now();
-            activeSoloist?.sendCommand("set_volume", { volume: get().volumePercent });
-          }, 100);
+      const pushVolume = (v: number) => {
+        if (isDemoMode()) return;
+        const androidBridge = getAndroidBridge();
+        if (androidBridge) {
+          androidBridge.setVolume(v);
+          return;
         }
+        if (activeSoloist?.isConnected()) {
+          activeSoloist.sendCommand("set_volume", { volume: v });
+          return;
+        }
+        if (isTauriRuntime()) {
+          invoke("media_set_volume", { volumePercent: v }).catch(() => {});
+        } else {
+          const host = window.location.hostname || "127.0.0.1";
+          void fetch(`http://${host}:${get().serverPort || 4190}/api/control`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "set_volume", volume: v }),
+          }).catch(() => {});
+        }
+      };
+
+      if (now - lastVolumeSentAt >= 90) {
+        lastVolumeSentAt = now;
+        window.clearTimeout(volumePendingTimer);
+        pushVolume(clamped);
+      } else {
+        window.clearTimeout(volumePendingTimer);
+        volumePendingTimer = window.setTimeout(() => {
+          lastVolumeSentAt = Date.now();
+          pushVolume(get().volumePercent);
+        }, 90);
       }
     },
 
@@ -513,7 +636,15 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
 
     togglePlay: async () => {
       const nextPlaying = !get().isPlaying;
-      set({ isPlaying: nextPlaying });
+      set({ isPlaying: nextPlaying, progressUpdatedAt: Date.now() });
+
+      if (isDemoMode()) return;
+
+      const androidBridge = getAndroidBridge();
+      if (androidBridge) {
+        androidBridge.togglePlay();
+        return;
+      }
 
       if (activeSoloist?.isConnected()) {
         activeSoloist.sendCommand(nextPlaying ? "play" : "pause");
@@ -538,6 +669,40 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     },
 
     nextTrack: async () => {
+      if (isDemoMode()) {
+        const curIdx = Math.max(0, DEMO_TRACKS.findIndex((d) => d.id === get().track?.id));
+        const nextIdx = get().shuffle
+          ? (curIdx + 1 + Math.floor(Math.random() * (DEMO_TRACKS.length - 1))) % DEMO_TRACKS.length
+          : (curIdx + 1) % DEMO_TRACKS.length;
+        const cur = DEMO_TRACKS[nextIdx];
+        const toComp = (d: DemoTrack): CompanionTrack => ({
+          id: d.id,
+          uri: d.uri,
+          title: d.title,
+          artist: d.artist,
+          album: d.album,
+          coverUrl: d.coverUrl,
+          durationMs: d.durationMs,
+          spotifySearchUrl: `https://open.spotify.com/search/${encodeURIComponent(`${d.title} ${d.artist}`)}`,
+        });
+        set({
+          track: toComp(cur),
+          isPlaying: true,
+          progressMs: 0,
+          progressUpdatedAt: Date.now(),
+          sourceLabel: cur.sourceApp,
+          queue: Array.from({ length: DEMO_TRACKS.length - 1 }, (_, k) =>
+            toComp(DEMO_TRACKS[(nextIdx + 1 + k) % DEMO_TRACKS.length])
+          ),
+          previousTracks: [toComp(DEMO_TRACKS[curIdx]), ...get().previousTracks.slice(0, 5)],
+        });
+        return;
+      }
+      const androidBridge = getAndroidBridge();
+      if (androidBridge) {
+        androidBridge.nextTrack();
+        return;
+      }
       if (activeSoloist?.isConnected()) {
         activeSoloist.sendCommand("skip_next");
         return;
@@ -560,6 +725,41 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     },
 
     previousTrack: async () => {
+      if (isDemoMode()) {
+        if (get().progressMs > 4000) {
+          set({ progressMs: 0, progressUpdatedAt: Date.now() });
+          return;
+        }
+        const curIdx = Math.max(0, DEMO_TRACKS.findIndex((d) => d.id === get().track?.id));
+        const prevIdx = (curIdx - 1 + DEMO_TRACKS.length) % DEMO_TRACKS.length;
+        const cur = DEMO_TRACKS[prevIdx];
+        const toComp = (d: DemoTrack): CompanionTrack => ({
+          id: d.id,
+          uri: d.uri,
+          title: d.title,
+          artist: d.artist,
+          album: d.album,
+          coverUrl: d.coverUrl,
+          durationMs: d.durationMs,
+          spotifySearchUrl: `https://open.spotify.com/search/${encodeURIComponent(`${d.title} ${d.artist}`)}`,
+        });
+        set({
+          track: toComp(cur),
+          isPlaying: true,
+          progressMs: 0,
+          progressUpdatedAt: Date.now(),
+          sourceLabel: cur.sourceApp,
+          queue: Array.from({ length: DEMO_TRACKS.length - 1 }, (_, k) =>
+            toComp(DEMO_TRACKS[(prevIdx + 1 + k) % DEMO_TRACKS.length])
+          ),
+        });
+        return;
+      }
+      const androidBridge = getAndroidBridge();
+      if (androidBridge) {
+        androidBridge.previousTrack();
+        return;
+      }
       if (activeSoloist?.isConnected()) {
         activeSoloist.sendCommand("skip_prev");
         return;
@@ -585,6 +785,12 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       const clamped = Math.max(0, Math.floor(positionMs));
       const now = Date.now();
       set({ progressMs: clamped, progressUpdatedAt: now, authoritativeSyncAt: now });
+      if (isDemoMode()) return;
+      const androidBridge = getAndroidBridge();
+      if (androidBridge) {
+        androidBridge.seekMs(clamped);
+        return;
+      }
       if (activeSoloist?.isConnected()) {
         activeSoloist.sendCommand("seek", { position_ms: clamped });
         return;
@@ -613,8 +819,25 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       lastVolumeSentAt = now;
       window.clearTimeout(volumePendingTimer);
       set({ volumePercent: clamped, ...(clamped > 0 ? { previousVolume: clamped } : {}) });
+      if (isDemoMode()) return;
+      const androidBridge = getAndroidBridge();
+      if (androidBridge) {
+        androidBridge.setVolume(clamped);
+        return;
+      }
       if (activeSoloist?.isConnected()) {
         activeSoloist.sendCommand("set_volume", { volume: clamped });
+        return;
+      }
+      if (isTauriRuntime()) {
+        invoke("media_set_volume", { volumePercent: clamped }).catch(() => {});
+      } else {
+        const host = window.location.hostname || "127.0.0.1";
+        void fetch(`http://${host}:${get().serverPort || 4190}/api/control`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "set_volume", volume: clamped }),
+        }).catch(() => {});
       }
     },
 
@@ -656,6 +879,33 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     },
 
     playTrackUri: (uri) => {
+      if (isDemoMode()) {
+        const idx = DEMO_TRACKS.findIndex((d) => d.uri === uri);
+        if (idx >= 0) {
+          const cur = DEMO_TRACKS[idx];
+          const toComp = (d: DemoTrack): CompanionTrack => ({
+            id: d.id,
+            uri: d.uri,
+            title: d.title,
+            artist: d.artist,
+            album: d.album,
+            coverUrl: d.coverUrl,
+            durationMs: d.durationMs,
+            spotifySearchUrl: `https://open.spotify.com/search/${encodeURIComponent(`${d.title} ${d.artist}`)}`,
+          });
+          set({
+            track: toComp(cur),
+            isPlaying: true,
+            progressMs: 0,
+            progressUpdatedAt: Date.now(),
+            sourceLabel: cur.sourceApp,
+            queue: Array.from({ length: DEMO_TRACKS.length - 1 }, (_, k) =>
+              toComp(DEMO_TRACKS[(idx + 1 + k) % DEMO_TRACKS.length])
+            ),
+          });
+        }
+        return;
+      }
       if (!uri || !activeSoloist?.isConnected()) return;
       activeSoloist.sendCommand("play", { uri });
     },

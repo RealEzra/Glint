@@ -6,13 +6,15 @@ import process from "node:process";
 
 const host = process.env.TAURI_DEV_HOST;
 
-export default defineConfig(() => ({
+export default defineConfig(({ mode }) => ({
+  base: mode === "demo" ? "./" : "/",
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
       "@": new URL("./src", import.meta.url).pathname,
     },
   },
+  build: mode === "demo" ? { outDir: "dist-demo" } : undefined,
   clearScreen: false,
   server: {
     port: 1420,

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -35,9 +35,10 @@ import { usePlayerStore } from "@/store/playerStore";
 
 interface DeskThingPlayerProps {
   className?: string;
+  forcePortrait?: boolean;
 }
 
-export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
+export function DeskThingPlayer({ className, forcePortrait = false }: DeskThingPlayerProps) {
   const uiStyle = useAppStore((s) => s.uiStyle);
   const setUiStyle = useAppStore((s) => s.setUiStyle);
   const coverShape = useAppStore((s) => s.coverShape);
@@ -75,8 +76,31 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
 
   const [trayOpen, setTrayOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [containerPortrait, setContainerPortrait] = useState(forcePortrait);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const swipeStartYRef = useRef<number | null>(null);
   const swipeFromTopRef = useRef(false);
+
+  useEffect(() => {
+    if (forcePortrait) {
+      setContainerPortrait(true);
+      return;
+    }
+    const el = rootRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      setContainerPortrait(w > 0 && h > 0 && h > w && w < 620);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [forcePortrait]);
+
+  const isPortrait = forcePortrait || containerPortrait;
+  const showControls = isPortrait || showDeskThingControls;
 
   const handleSwipeStart = (clientY: number) => {
     swipeStartYRef.current = clientY;
@@ -205,6 +229,7 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
 
   return (
     <div
+      ref={rootRef}
       onWheel={(e) => {
         if (customizeOpen || trayOpen) return;
         if (e.deltaY > 0) nextTrack();
@@ -294,10 +319,171 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
         </Button>
       </div>
 
-      <div className="relative z-10 flex h-full w-full flex-col p-4">
+      <div className={cn("relative z-10 flex h-full w-full flex-col", isPortrait ? "px-5 pt-7 pb-5" : "p-4")}>
 
-        {/* Main Responsive DeskThing Widget Content (800x480 Car Thing + Mobile/Tablet Portrait & Landscape) */}
-        {widgetLayout === "classic-deck" ? (
+        {/* Dedicated Portrait Mobile Layouts (Android / Mobile Web Companion / Mobile Demo Simulator) */}
+        {isPortrait ? (
+          widgetLayout === "split-karaoke" ? (
+            <div className="flex min-h-0 flex-1 flex-col gap-3">
+              {/* Compact Now Playing header */}
+              <div className="glass-panel flex items-center gap-3 rounded-2xl p-3">
+                {renderArtwork("h-14 w-14")}
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-primary truncate">
+                    {sourceLabel}
+                  </div>
+                  <h1 className="truncate text-base font-extrabold leading-tight">
+                    {track?.title ?? "Waiting for media..."}
+                  </h1>
+                  <p className="truncate text-xs text-foreground/75">
+                    {track?.artist ?? "Play any song to begin"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Tall full-width Synced Karaoke Lyrics */}
+              <div className="glass-panel relative min-h-0 flex-1 overflow-hidden rounded-3xl">
+                <ScrollArea className="h-full px-5">
+                  <SyncedLyrics compact className="py-8" />
+                </ScrollArea>
+              </div>
+
+              {/* Pinned bottom timeline & touch controls */}
+              <div className="glass-panel space-y-2.5 rounded-3xl px-4 py-3.5">
+                {renderTimeline()}
+                {renderTransport(false)}
+              </div>
+            </div>
+          ) : widgetLayout === "pill-player" ? (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-between gap-4 py-2">
+              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+                {sourceLabel}
+              </div>
+
+              <div className="flex flex-col items-center gap-5 w-full">
+                {renderArtwork("h-48 w-48")}
+
+                <div className="glass-panel w-full rounded-3xl p-4 space-y-3 shadow-2xl">
+                  <div className="text-center min-w-0">
+                    <h1 className="truncate text-xl font-extrabold tracking-tight">
+                      {track?.title ?? "Waiting for media..."}
+                    </h1>
+                    <p className="truncate text-sm text-foreground/75 mt-0.5">
+                      {track?.artist ?? "Play any song to begin"}
+                    </p>
+                  </div>
+                  {renderTimeline()}
+                  {renderTransport(true)}
+                </div>
+
+                {pillSingleLyric && (
+                  <div className="glass-panel flex w-full min-h-[48px] items-center justify-center rounded-full px-5 py-2.5 text-center shadow-lg">
+                    <SingleLineKaraoke
+                      animate={animateWidgetLyrics}
+                      className="text-sm font-bold text-foreground/95 justify-center"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="h-1" />
+            </div>
+          ) : widgetLayout === "big-art" || widgetLayout === "vinyl-card" ? (
+            <div className="flex min-h-0 flex-1 flex-col justify-between gap-4 py-1 overflow-y-auto">
+              <div className="text-center text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+                {sourceLabel}
+              </div>
+
+              <div className="flex items-center justify-center py-1">
+                {renderArtwork("h-56 w-56")}
+              </div>
+
+              <div className="glass-panel w-full space-y-3.5 rounded-3xl p-4 shadow-2xl">
+                <div className="min-w-0 text-center">
+                  <h1 className="truncate text-2xl font-extrabold tracking-tight leading-tight">
+                    {track?.title ?? "Waiting for media..."}
+                  </h1>
+                  <p className="truncate text-sm text-foreground/75 mt-0.5">
+                    {track?.artist ?? "Play any song to begin"}
+                  </p>
+                  {track?.album && (
+                    <p className="truncate text-xs text-muted-foreground mt-0.5">{track.album}</p>
+                  )}
+                </div>
+
+                {pillSingleLyric && (
+                  <div className="rounded-2xl bg-white/5 px-3.5 py-2 text-center">
+                    <SingleLineKaraoke
+                      animate={animateWidgetLyrics}
+                      className="text-xs font-bold text-foreground/95 justify-center"
+                    />
+                  </div>
+                )}
+
+                {renderTimeline()}
+                {renderTransport(false)}
+              </div>
+            </div>
+          ) : (
+            /* Portrait Classic Deck — sleek full-bleed mobile Now Playing */
+            <div className="flex min-h-0 flex-1 flex-col justify-between gap-4 py-1">
+              <div className="text-center text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+                {sourceLabel}
+              </div>
+
+              <div className="flex items-center justify-center">
+                {renderArtwork("h-60 w-60")}
+              </div>
+
+              <div className="flex flex-col gap-3.5">
+                <div className="min-w-0 text-left px-1">
+                  <h1 className="truncate text-2xl font-extrabold tracking-tight leading-tight">
+                    {track?.title ?? "Waiting for media..."}
+                  </h1>
+                  <p className="truncate text-base text-foreground/75 mt-0.5">
+                    {track?.artist ?? "Play any song to begin"}
+                  </p>
+                </div>
+
+                {pillSingleLyric && (
+                  <div className="rounded-2xl border border-white/15 bg-white/[0.08] px-4 py-2.5 min-h-[44px] flex items-center">
+                    <SingleLineKaraoke
+                      animate={animateWidgetLyrics}
+                      className="text-sm font-semibold text-foreground justify-start"
+                    />
+                  </div>
+                )}
+
+                {renderTimeline()}
+
+                <div className="flex items-center justify-center gap-6 pt-1">
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="m3-tonal-btn h-13 w-13 rounded-full border border-white/15 bg-white/10"
+                    onClick={previousTrack}
+                  >
+                    <SkipBack className="h-5 w-5" />
+                  </Button>
+                  <PlayPauseButton
+                    isPlaying={isPlaying}
+                    onClick={togglePlay}
+                    size="lg"
+                    className="h-16 w-16 shadow-xl"
+                  />
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="m3-tonal-btn h-13 w-13 rounded-full border border-white/15 bg-white/10"
+                    onClick={nextTrack}
+                  >
+                    <SkipForward className="h-5 w-5" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )
+        ) : widgetLayout === "classic-deck" ? (
           <div className="flex min-h-0 flex-1 items-center justify-center px-1 sm:px-3">
             <div className="glass-panel grid w-full max-w-[840px] grid-cols-1 sm:grid-cols-[240px_1fr] items-center gap-5 sm:gap-7 rounded-[26px] p-4 sm:p-5">
               <div className="flex justify-center">
@@ -312,7 +498,7 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
                     {track?.title ?? "Waiting for media..."}
                   </h1>
                   <p className="truncate text-base sm:text-lg text-foreground/75 mt-0.5">
-                    {track?.artist ?? "Play a song on your PC"}
+                    {track?.artist ?? "Play any song to begin"}
                   </p>
                 </div>
 
@@ -327,7 +513,7 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
 
                 {renderTimeline()}
 
-                {showDeskThingControls && (
+                {showControls && (
                   <div className="flex items-center justify-center sm:justify-start gap-4 pt-0.5">
                     <Button
                       variant="secondary"
@@ -456,8 +642,8 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
 
       {/* On-Screen Quick Theme & Widget Customizer Drawer */}
       {customizeOpen && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
-          <div className="glass-panel w-full max-w-[600px] space-y-3.5 rounded-2xl p-4 shadow-2xl">
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm">
+          <div className="glass-panel w-full max-w-[600px] max-h-[90%] overflow-y-auto space-y-3.5 rounded-2xl p-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold">Customize Theme &amp; Widget</span>
               <Button
@@ -470,7 +656,7 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
               </Button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className={cn("grid gap-3 text-xs", isPortrait ? "grid-cols-1" : "grid-cols-2")}>
               <div className="space-y-1.5">
                 <p className="font-semibold text-muted-foreground">Theme</p>
                 <div className="grid grid-cols-3 gap-1">
@@ -516,7 +702,7 @@ export function DeskThingPlayer({ className }: DeskThingPlayerProps) {
 
             <div className="space-y-1.5 text-xs">
               <p className="font-semibold text-muted-foreground">Widget Style</p>
-              <div className="grid grid-cols-5 gap-1.5">
+              <div className={cn("grid gap-1.5", isPortrait ? "grid-cols-2" : "grid-cols-5")}>
                 {(
                   [
                     { id: "classic-deck", label: "Classic Deck" },

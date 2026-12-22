@@ -8,6 +8,7 @@ import {
   Tv,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { isAndroidRuntime } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -40,24 +41,28 @@ export function TopBar() {
           <span className="max-w-[160px] truncate">{sourceLabel}</span>
         </div>
 
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => navigate({ type: "obs" })}
-          title="OBS Widget Studio"
-        >
-          <Tv className="h-4 w-4" />
-        </Button>
+        {!isAndroidRuntime() && (
+          <>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => navigate({ type: "obs" })}
+              title="OBS Widget Studio"
+            >
+              <Tv className="h-4 w-4" />
+            </Button>
 
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => setMiniMode(true)}
-          title="Mini Glass Widget"
-          className="hidden sm:inline-flex"
-        >
-          <PictureInPicture2 className="h-4 w-4" />
-        </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setMiniMode(true)}
+              title="Mini Glass Widget"
+              className="hidden sm:inline-flex"
+            >
+              <PictureInPicture2 className="h-4 w-4" />
+            </Button>
+          </>
+        )}
 
         <Button
           variant="ghost"

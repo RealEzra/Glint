@@ -25,7 +25,7 @@ import { PlayPauseButton } from "@/components/player/PlayPauseButton";
 import { PlayerThemePanel } from "@/components/player/PlayerThemePanel";
 import { TrackNotesDialog } from "@/components/shared/TrackNotesDialog";
 import { getCompactCoverShapeClass } from "@/lib/coverShape";
-import { openExternalUrl } from "@/lib/runtime";
+import { isAndroidRuntime, openExternalUrl } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
@@ -101,7 +101,9 @@ export function PlayerBar() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{track?.title ?? "Waiting for music..."}</p>
-            <p className="truncate text-xs text-muted-foreground">{track?.artist ?? "Play any media on your PC"}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {track?.artist ?? (isAndroidRuntime() ? "Play any media on this device" : "Play any media on your PC")}
+            </p>
           </div>
         </button>
 

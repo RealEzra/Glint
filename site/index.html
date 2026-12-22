@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Glint — Media Companion</title>
+    <meta
+      name="description"
+      content="Ambient player, synced karaoke lyrics, audio-reactive visualizers, DeskThing v0.11+ plugin, and OBS overlays for whatever's playing."
+    />
+    <meta property="og:title" content="Glint — Media Companion" />
+    <meta
+      property="og:description"
+      content="Ambient player, synced karaoke lyrics, 10 themes, 10 audio visualizers, DeskThing, Android, and OBS overlays."
+    />
+    <meta property="og:url" content="https://glintmedia.app" />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="ambient-bg" aria-hidden="true">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+      <div class="grid-mask"></div>
+    </div>
+
+    <header class="nav">
+      <div class="container nav-inner">
+        <a href="#" class="brand">
+          <img src="./icon.png" alt="" class="brand-icon" />
+          <div class="brand-text">
+            <span class="brand-name">Glint</span>
+            <span class="brand-sub">Media Companion</span>
+          </div>
+        </a>
+
+        <nav class="nav-links">
+          <a href="#features">Features</a>
+          <a href="#platforms">Every Screen</a>
+          <a href="#downloads">Download</a>
+          <a href="https://github.com/RealEzra/Glint" target="_blank" rel="noreferrer">GitHub</a>
+        </nav>
+
+        <div class="nav-cta">
+          <a href="https://demo.glintmedia.app" class="btn btn-primary btn-sm">
+            Launch Demo
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- Hero -->
+      <section class="hero container">
+        <div class="hero-copy">
+          <h1>
+            Your music,<br />
+            <span class="gradient-text">beautifully displayed.</span>
+          </h1>
+          <p class="hero-lead">
+            A fast, universal desktop media companion built with Tauri &amp; React. Live synced
+            karaoke lyrics, 10 design themes, 10 audio-reactive visualizers, DeskThing v0.11+
+            integration, and crisp OBS overlays — for Spotify, TIDAL, VLC, Windows Media Player,
+            Apple Music, and more.
+          </p>
+
+          <div class="hero-actions">
+            <a id="heroDownloadBtn" href="#downloads" class="btn btn-primary btn-lg">
+              Download Glint
+            </a>
+            <a href="https://demo.glintmedia.app" class="btn btn-glass btn-lg">
+              Try Interactive Web Demo ↗
+            </a>
+          </div>
+
+          <div class="hero-meta">
+            <span id="releaseBadge" class="meta-pill">Open Source · Tauri v2</span>
+            <span class="meta-dot">•</span>
+            <span>Windows · Linux · macOS · Android · DeskThing</span>
+          </div>
+        </div>
+
+        <!-- Interactive Mini Preview Card -->
+        <div class="hero-stage">
+          <div class="preview-shell glass-card" id="previewCard" data-theme="glass">
+            <div class="preview-top">
+              <div class="preview-source">
+                <span class="eq-mini" aria-hidden="true">
+                  <span></span><span></span><span></span>
+                </span>
+                <span>Live Preview</span>
+              </div>
+              <div class="theme-dots" role="group" aria-label="Preview accent color">
+                <button type="button" class="swatch active" data-accent="#1db954" style="--c:#1db954" aria-label="Emerald"></button>
+                <button type="button" class="swatch" data-accent="#8b5cf6" style="--c:#8b5cf6" aria-label="Violet"></button>
+                <button type="button" class="swatch" data-accent="#f43f5e" style="--c:#f43f5e" aria-label="Rose"></button>
+                <button type="button" class="swatch" data-accent="#0ea5e9" style="--c:#0ea5e9" aria-label="Sky"></button>
+                <button type="button" class="swatch" data-accent="#f59e0b" style="--c:#f59e0b" aria-label="Amber"></button>
+              </div>
+            </div>
+
+            <div class="preview-body">
+              <div class="vinyl-disc" aria-hidden="true">
+                <div class="vinyl-grooves"></div>
+                <div class="vinyl-label">
+                  <span>♪</span>
+                </div>
+                <div class="vinyl-hole"></div>
+              </div>
+
+              <div class="preview-info">
+                <div class="preview-badge">TIDAL · LIVE AUDIO</div>
+                <h2 class="preview-title">Midnight Telemetry</h2>
+                <p class="preview-artist">Neon Arcade — Afterhours Synth</p>
+                <div class="preview-lyric">
+                  <span>Every bassline paints the horizon violet</span>
+                </div>
+                <div class="preview-progress">
+                  <div class="preview-progress-fill"></div>
+                </div>
+                <div class="preview-times">
+                  <span>1:24</span>
+                  <span>3:34</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="preview-bars" aria-hidden="true" id="previewBars"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features Grid -->
+      <section id="features" class="section container">
+        <div class="section-head">
+          <h2>Everything your media player is missing</h2>
+          <p>Lightweight native Rust backend paired with an expressive, customizable UI.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card glass-card">
+            <div class="feature-icon">🎨</div>
+            <h3>10 Design Themes + Custom Studio</h3>
+            <p>
+              Switch live between Classic Open, Studio Glass, Material You (M3), Liquid Glass,
+              Tactile Hardware, Neubrutalism, Neumorphism, Retro Hi-Fi, Swiss, and Fluent — with
+              smooth OKLCH album-art color transitions.
+            </p>
+          </article>
+
+          <article class="feature-card glass-card">
+            <div class="feature-icon">🌊</div>
+            <h3>10 Audio Visualizers &amp; Builder</h3>
+            <p>
+              Native Windows WASAPI &amp; Linux PipeWire FFT loopback driving Spectrum EQ, Wave,
+              Rings, Embers, Radial, Starfield, Neon Grid, Plasma Orb, and a multi-layer Custom
+              Visualizer Studio with JSON import/export.
+            </p>
+          </article>
+
+          <article class="feature-card glass-card">
+            <div class="feature-icon">🎤</div>
+            <h3>Word-by-Word Karaoke Lyrics</h3>
+            <p>
+              Automatic synced lyrics via LRCLIB with smooth word-level sweep, instrumental
+              interludes, single-line widget karaoke, and inline ±0.2s offset adjustment inside the
+              Ambient player.
+            </p>
+          </article>
+
+          <article class="feature-card glass-card">
+            <div class="feature-icon">💿</div>
+            <h3>5 Widget Layouts &amp; Vinyl Scrubbing</h3>
+            <p>
+              Choose Classic Deck, Split Karaoke, Pill Player, Big Art, or Vinyl Card with a
+              draggable turntable tonearm needle that scrubs your track in real time.
+            </p>
+          </article>
+
+          <article class="feature-card glass-card">
+            <div class="feature-icon">📊</div>
+            <h3>100% Local Listening Stats</h3>
+            <p>
+              Track listening minutes, day streaks, peak hours, 14-day trend curves, day-of-week
+              distribution, Top Tracks, and Top Artists locally — zero accounts or API limits.
+            </p>
+          </article>
+
+          <article class="feature-card glass-card">
+            <div class="feature-icon">⚡</div>
+            <h3>Works With Any Media Player</h3>
+            <p>
+              Hooks straight into Windows SMTC &amp; Linux MPRIS for Spotify, TIDAL, VLC, Windows
+              Media Player, Apple Music, and browsers — plus optional built-in Spotify Soloist
+              management for live queues and instant seek.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Multi-screen showcase -->
+      <section id="platforms" class="section container">
+        <div class="section-head">
+          <h2>Built for every screen on your desk</h2>
+          <p>One desktop app powers your second monitor, phone, Car Thing, and stream overlay.</p>
+        </div>
+
+        <div class="platform-grid">
+          <div class="platform-card glass-card">
+            <span class="tag">Desktop &amp; LAN</span>
+            <h3>Ambient Fullscreen &amp; Web Companion</h3>
+            <p>
+              Open <code>http://&lt;LAN_IP&gt;:4190/</code> on any tablet, laptop, or phone on your
+              network for a full-bleed ambient player with zero extra installs.
+            </p>
+            <a href="https://demo.glintmedia.app" class="link-arrow">Try Ambient in Demo →</a>
+          </div>
+
+          <div class="platform-card glass-card">
+            <span class="tag">800×480 Car Thing</span>
+            <h3>DeskThing v0.11+ Native Plugin</h3>
+            <p>
+              Ships as <code>glint-deskthing.zip</code> with all 10 themes, 5 widget layouts,
+              swipe-down quick controls, native DeskThing volume integration, and scroll-wheel
+              track skipping.
+            </p>
+            <a href="https://demo.glintmedia.app" class="link-arrow">Try DeskThing Simulator →</a>
+          </div>
+
+          <div class="platform-card glass-card">
+            <span class="tag">Streaming</span>
+            <h3>OBS Browser Source Studio</h3>
+            <p>
+              Transparent <code>/obs</code> overlay with 8 layouts, 8 surface themes, 4 fonts,
+              entrance animations, fixed non-jumping lyric sizing, and crisp zoom scaling.
+            </p>
+            <a href="https://demo.glintmedia.app" class="link-arrow">Try OBS Preview →</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Downloads -->
+      <section id="downloads" class="section container">
+        <div class="download-box glass-card">
+          <div class="download-head">
+            <div>
+              <h2>Download Glint</h2>
+              <p id="releaseSubtitle">
+                Fetching latest release artifacts from GitHub Releases...
+              </p>
+            </div>
+            <a
+              id="allReleasesLink"
+              href="https://github.com/RealEzra/Glint/releases"
+              target="_blank"
+              rel="noreferrer"
+              class="btn btn-glass btn-sm"
+            >
+              All Releases on GitHub ↗
+            </a>
+          </div>
+
+          <div class="download-grid" id="downloadGrid">
+            <a
+              data-platform="windows"
+              href="https://github.com/RealEzra/Glint/releases"
+              target="_blank"
+              rel="noreferrer"
+              class="dl-card"
+            >
+              <span class="dl-os">Windows</span>
+              <span class="dl-format">NSIS Installer (.exe) / MSI</span>
+              <span class="dl-cta">Download →</span>
+            </a>
+            <a
+              data-platform="macos"
+              href="https://github.com/RealEzra/Glint/releases"
+              target="_blank"
+              rel="noreferrer"
+              class="dl-card"
+            >
+              <span class="dl-os">macOS</span>
+              <span class="dl-format">Apple Silicon &amp; Intel (.dmg)</span>
+              <span class="dl-cta">Download →</span>
+            </a>
+            <a
+              data-platform="linux"
+              href="https://github.com/RealEzra/Glint/releases"
+              target="_blank"
+              rel="noreferrer"
+              class="dl-card"
+            >
+              <span class="dl-os">Linux</span>
+              <span class="dl-format">AppImage / DEB</span>
+              <span class="dl-cta">Download →</span>
+            </a>
+            <a
+              data-platform="android"
+              href="https://github.com/RealEzra/Glint/releases"
+              target="_blank"
+              rel="noreferrer"
+              class="dl-card"
+            >
+              <span class="dl-os">Android</span>
+              <span class="dl-format">APK Package</span>
+              <span class="dl-cta">Download →</span>
+            </a>
+            <a
+              data-platform="deskthing"
+              href="https://github.com/RealEzra/Glint/releases"
+              target="_blank"
+              rel="noreferrer"
+              class="dl-card"
+            >
+              <span class="dl-os">DeskThing v0.11+</span>
+              <span class="dl-format">glint-deskthing.zip</span>
+              <span class="dl-cta">Download →</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer container">
+      <div class="footer-inner">
+        <span>© <span id="year"></span> Glint · Media Companion</span>
+        <div class="footer-links">
+          <a href="https://demo.glintmedia.app">Web Demo</a>
+          <a href="https://github.com/RealEzra/Glint" target="_blank" rel="noreferrer">GitHub</a>
+          <a href="https://github.com/RealEzra/Glint/releases" target="_blank" rel="noreferrer">Releases</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="./main.js"></script>
+  </body>
+</html>
