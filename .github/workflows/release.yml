@@ -116,7 +116,7 @@ jobs:
           releaseBody: "Glint Media Companion release ${{ inputs.tag || github.ref_name }}."
           releaseDraft: false
           prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}
-          args: ${{ matrix.args }}
+          args: ${{ matrix.platform == 'windows-latest' && contains(inputs.tag || github.ref_name, '-') && '--bundles nsis' || matrix.args }}
 
   build-deskthing:
     name: Build DeskThing Package
