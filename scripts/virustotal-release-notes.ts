@@ -233,6 +233,9 @@ async function main() {
   const lines: string[] = [
     `## Glint ${tag}`,
     "",
+    "> [!NOTE]",
+    "> Glint is still in early development. Some platform builds or features may not work as expected — please report any issues you run into on GitHub.",
+    "",
     "Universal desktop & mobile media companion — [glintmedia.app](https://glintmedia.app) · [Live Web Demo](https://demo.glintmedia.app)",
     "",
     "### Security Scans & SHA-256 Checksums",

@@ -1,5 +1,33 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 
+export interface ShizukuStatus {
+  installed: boolean;
+  binderReady: boolean;
+  granted: boolean;
+  uid: number;
+  version: number;
+  mode: "root" | "adb" | "other" | "none";
+  userServiceBound: boolean;
+  canDrawOverlays: boolean;
+}
+
+export interface ShizukuExecResult {
+  ok: boolean;
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}
+
+export interface AndroidAudioHud {
+  outputDevice: string;
+  deviceType: "bluetooth" | "usb" | "wired" | "speaker";
+  btCodec: string;
+  sampleRateHz: number;
+  bitDepth: number;
+  privileged: boolean;
+  badge: string;
+}
+
 export interface AndroidMediaBridge {
   isAndroidNative: () => boolean;
   hasNotificationAccess: () => boolean;
@@ -11,6 +39,46 @@ export interface AndroidMediaBridge {
   seekMs: (positionMs: number) => boolean;
   setVolume: (percent: number) => boolean;
   setAppIcon?: (iconId: string) => boolean;
+  getShizukuStatusJson?: () => string;
+  requestShizukuPermission?: () => boolean;
+  shizukuGrantNotificationAccess?: () => string;
+  shizukuWhitelistBattery?: () => string;
+  shizukuGrantOverlayPermission?: () => string;
+  shizukuSetDoNotDisturb?: (enabled: boolean) => string;
+  shizukuGetAudioHudJson?: () => string;
+  shizukuExecJson?: (command: string) => string;
+  setImmersiveDockMode?: (enabled: boolean, toggleDnd: boolean) => boolean;
+}
+
+export function getShizukuStatus(): ShizukuStatus | null {
+  const bridge = getAndroidBridge();
+  if (!bridge?.getShizukuStatusJson) return null;
+  try {
+    return JSON.parse(bridge.getShizukuStatusJson()) as ShizukuStatus;
+  } catch {
+    return null;
+  }
+}
+
+export function getAndroidAudioHud(): AndroidAudioHud | null {
+  const bridge = getAndroidBridge();
+  if (!bridge?.shizukuGetAudioHudJson) return null;
+  try {
+    return JSON.parse(bridge.shizukuGetAudioHudJson()) as AndroidAudioHud;
+  } catch {
+    return null;
+  }
+}
+
+export function parseShizukuExec(raw?: string): ShizukuExecResult {
+  if (!raw) {
+    return { ok: false, exitCode: -1, stdout: "", stderr: "Shizuku bridge unavailable" };
+  }
+  try {
+    return JSON.parse(raw) as ShizukuExecResult;
+  } catch {
+    return { ok: false, exitCode: -1, stdout: "", stderr: "Invalid Shizuku response" };
+  }
 }
 
 declare global {

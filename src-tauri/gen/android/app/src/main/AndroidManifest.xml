@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Allow detecting Shizuku manager on Android 11+ -->
+    <queries>
+        <package android:name="moe.shizuku.privileged.api" />
+    </queries>
 
     <!-- AndroidTV support -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -102,6 +109,14 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <provider
+          android:name="rikka.shizuku.ShizukuProvider"
+          android:authorities="${applicationId}.shizuku"
+          android:multiprocess="false"
+          android:enabled="true"
+          android:exported="true"
+          android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <provider
           android:name="androidx.core.content.FileProvider"

@@ -10,12 +10,17 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
+  private lateinit var shizukuManager: ShizukuManager
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge(
       statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
       navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
     )
     super.onCreate(savedInstanceState)
+
+    shizukuManager = ShizukuManager(this)
+    shizukuManager.init()
 
     val rootView = findViewById<View>(android.R.id.content)
     rootView?.setBackgroundColor(Color.parseColor("#0b0c10"))
@@ -31,8 +36,19 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  override fun onDestroy() {
+    if (::shizukuManager.isInitialized) {
+      shizukuManager.destroy()
+    }
+    super.onDestroy()
+  }
+
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
-    webView.addJavascriptInterface(GlintMediaBridge(this), "__GLINT_ANDROID__")
+    if (!::shizukuManager.isInitialized) {
+      shizukuManager = ShizukuManager(this)
+      shizukuManager.init()
+    }
+    webView.addJavascriptInterface(GlintMediaBridge(this, shizukuManager), "__GLINT_ANDROID__")
   }
 }

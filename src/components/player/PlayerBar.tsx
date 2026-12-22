@@ -284,14 +284,16 @@ export function PlayerBar() {
             <TooltipContent>Theme &amp; Player Style</TooltipContent>
           </Tooltip>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon-sm" onClick={() => setMiniMode(true)}>
-                <PictureInPicture2 className="h-4 w-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Mini Glass Widget</TooltipContent>
-          </Tooltip>
+          {!isAndroidRuntime() && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon-sm" onClick={() => setMiniMode(true)}>
+                  <PictureInPicture2 className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Mini Glass Widget</TooltipContent>
+            </Tooltip>
+          )}
 
           <Tooltip>
             <TooltipTrigger asChild>

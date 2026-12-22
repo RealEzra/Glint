@@ -445,6 +445,8 @@ interface PersistedPrefs {
   appIcon: AppIconId;
   appIconUseThemeColor: boolean;
   appIconColor: string;
+  shizukuDockMode: boolean;
+  shizukuDockDnd: boolean;
 }
 
 const STORAGE_KEY_PREFS = "glint_companion_prefs_v1";
@@ -506,6 +508,8 @@ const DEFAULT_PREFS: PersistedPrefs = {
   appIcon: "radial-halo",
   appIconUseThemeColor: true,
   appIconColor: "#1db954",
+  shizukuDockMode: false,
+  shizukuDockDnd: false,
 };
 
 function loadPrefs(): PersistedPrefs {
@@ -712,6 +716,8 @@ interface AppStore extends PersistedPrefs {
   setAppIcon: (icon: AppIconId) => void;
   setAppIconUseThemeColor: (useTheme: boolean) => void;
   setAppIconColor: (hex: string) => void;
+  setShizukuDockMode: (enabled: boolean) => void;
+  setShizukuDockDnd: (enabled: boolean) => void;
   setVisualizerOptions: (patch: Partial<VisualizerOptions>) => void;
   resetVisualizerOptions: () => void;
   setActiveCustomVisualizerId: (id: string) => void;
@@ -791,6 +797,8 @@ export const useAppStore = create<AppStore>((set, get) => {
       appIcon: patch.appIcon ?? state.appIcon,
       appIconUseThemeColor: patch.appIconUseThemeColor ?? state.appIconUseThemeColor,
       appIconColor: patch.appIconColor ?? state.appIconColor,
+      shizukuDockMode: patch.shizukuDockMode ?? state.shizukuDockMode,
+      shizukuDockDnd: patch.shizukuDockDnd ?? state.shizukuDockDnd,
     };
     savePrefs(next);
     applyAppearanceToDocument(next);
@@ -907,6 +915,8 @@ export const useAppStore = create<AppStore>((set, get) => {
     setAppIcon: (appIcon) => updatePrefs({ appIcon }),
     setAppIconUseThemeColor: (appIconUseThemeColor) => updatePrefs({ appIconUseThemeColor }),
     setAppIconColor: (appIconColor) => updatePrefs({ appIconColor }),
+    setShizukuDockMode: (shizukuDockMode) => updatePrefs({ shizukuDockMode }),
+    setShizukuDockDnd: (shizukuDockDnd) => updatePrefs({ shizukuDockDnd }),
     setVisualizerOptions: (patch) => {
       const current = get().visualizerOptions;
       updatePrefs({ visualizerOptions: { ...current, ...patch } });

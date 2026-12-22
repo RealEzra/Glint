@@ -43,7 +43,16 @@ import { PlayPauseButton } from "@/components/player/PlayPauseButton";
 import { PlayerThemePanel } from "@/components/player/PlayerThemePanel";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import { getCoverShapeClass } from "@/lib/coverShape";
-import { getAndroidBridge, isAndroidRuntime, isTauriRuntime, openExternalUrl } from "@/lib/runtime";
+import {
+  getAndroidAudioHud,
+  getAndroidBridge,
+  getShizukuStatus,
+  isAndroidRuntime,
+  isTauriRuntime,
+  openExternalUrl,
+  parseShizukuExec,
+  type AndroidAudioHud,
+} from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import {
   BACKGROUND_EFFECT_OPTIONS,
@@ -79,6 +88,8 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   const setEqMirrored = useAppStore((s) => s.setEqMirrored);
   const eqPeakCaps = useAppStore((s) => s.eqPeakCaps);
   const setEqPeakCaps = useAppStore((s) => s.setEqPeakCaps);
+  const shizukuDockMode = useAppStore((s) => s.shizukuDockMode);
+  const shizukuDockDnd = useAppStore((s) => s.shizukuDockDnd);
   const visualizerActive = useAudioVisualizerStore((s) => s.active);
   const startVisualizer = useAudioVisualizerStore((s) => s.start);
   const stopVisualizer = useAudioVisualizerStore((s) => s.stop);
@@ -116,9 +127,11 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [vizStudioOpen, setVizStudioOpen] = useState(false);
+  const [audioHud, setAudioHud] = useState<AndroidAudioHud | null>(null);
   const menuTriggerRef = useRef<HTMLDivElement | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<{ top: number; right: number }>({ top: 64, right: 24 });
   const isDesktopTauri = isTauriRuntime() && !isAndroidRuntime();
+  const isAndroid = isAndroidRuntime();
   const [queueInput, setQueueInput] = useState("");
   const [queueFeedback, setQueueFeedback] = useState<string | null>(null);
 
@@ -140,6 +153,27 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   }, [menuOpen, themeOpen, vizStudioOpen]);
 
   const isOpen = locked || open;
+
+  useEffect(() => {
+    if (!isOpen || !isAndroid) return;
+    const pollHud = () => setAudioHud(getAndroidAudioHud());
+    pollHud();
+    const id = window.setInterval(pollHud, 8000);
+    return () => window.clearInterval(id);
+  }, [isOpen, isAndroid]);
+
+  useEffect(() => {
+    if (!isAndroid) return;
+    const bridge = getAndroidBridge();
+    if (!bridge?.setImmersiveDockMode) return;
+    if (isOpen && shizukuDockMode) {
+      bridge.setImmersiveDockMode(true, shizukuDockDnd);
+      return () => {
+        bridge.setImmersiveDockMode?.(false, shizukuDockDnd);
+      };
+    }
+    bridge.setImmersiveDockMode(false, false);
+  }, [isOpen, isAndroid, shizukuDockMode, shizukuDockDnd]);
 
   useEffect(() => {
     if (!isOpen || locked) return;
@@ -311,6 +345,8 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                   <p>
                     {soloistStatus === "connected"
                       ? "No upcoming tracks in the Soloist queue."
+                      : isAndroid
+                      ? "Your playback queue is managed by your active Android media app."
                       : "Start Spotify Soloist locally to manage your live Up Next queue."}
                   </p>
                 </div>
@@ -439,20 +475,39 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
         onMouseDown={handleHeaderDrag}
         className="relative z-20 flex items-center justify-between px-4 sm:px-6 pt-3.5 pb-2 select-none"
       >
-        <div
-          data-tauri-drag-region
-          className="glass-panel flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-foreground/85 opacity-80 hover:opacity-100 transition-opacity"
-        >
-          <EqualizerBars bars={3} className="h-3" />
-          <span className="max-w-[140px] truncate">{sourceLabel}</span>
-          {androidNeedsPermission && (
-            <button
-              type="button"
-              onClick={() => getAndroidBridge()?.openNotificationAccessSettings()}
-              className="ml-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground cursor-pointer"
+        <div className="flex items-center gap-2 min-w-0">
+          <div
+            data-tauri-drag-region
+            className="glass-panel flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-foreground/85 opacity-80 hover:opacity-100 transition-opacity"
+          >
+            <EqualizerBars bars={3} className="h-3" />
+            <span className="max-w-[140px] truncate">{sourceLabel}</span>
+            {androidNeedsPermission && (
+              <button
+                type="button"
+                onClick={() => {
+                  const status = getShizukuStatus();
+                  if (status?.granted) {
+                    const res = parseShizukuExec(
+                      getAndroidBridge()?.shizukuGrantNotificationAccess?.()
+                    );
+                    if (res.ok) return;
+                  }
+                  getAndroidBridge()?.openNotificationAccessSettings();
+                }}
+                className="ml-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground cursor-pointer"
+              >
+                Grant Access
+              </button>
+            )}
+          </div>
+          {isAndroid && audioHud?.badge && (
+            <div
+              title={audioHud.privileged ? "Shizuku Hardware Audio Signal" : "Audio Output"}
+              className="glass-panel hidden sm:flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[10px] font-semibold text-primary/95 opacity-85"
             >
-              Grant Access
-            </button>
+              <span>{audioHud.badge}</span>
+            </div>
           )}
         </div>
 
@@ -585,27 +640,29 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setQueueOpen((v) => !v);
-                  setMenuOpen(false);
-                }}
-                className={cn(
-                  "flex w-full items-center justify-between rounded-xl px-3 py-2 font-medium cursor-pointer transition-colors",
-                  queueOpen ? "bg-primary/15 text-foreground" : "text-foreground/80 hover:bg-white/10"
-                )}
-              >
-                <span className="flex items-center gap-2.5">
-                  <ListMusic className="h-3.5 w-3.5 text-primary" />
-                  Up Next Queue
-                </span>
-                {queue.length > 0 && (
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold tabular-nums">
-                    {queue.length}
+              {!isAndroid && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQueueOpen((v) => !v);
+                    setMenuOpen(false);
+                  }}
+                  className={cn(
+                    "flex w-full items-center justify-between rounded-xl px-3 py-2 font-medium cursor-pointer transition-colors",
+                    queueOpen ? "bg-primary/15 text-foreground" : "text-foreground/80 hover:bg-white/10"
+                  )}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <ListMusic className="h-3.5 w-3.5 text-primary" />
+                    Up Next Queue
                   </span>
-                )}
-              </button>
+                  {queue.length > 0 && (
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold tabular-nums">
+                      {queue.length}
+                    </span>
+                  )}
+                </button>
+              )}
 
               <button
                 type="button"

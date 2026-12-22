@@ -1,5 +1,6 @@
 package com.ezra.glint
 
+import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -13,11 +14,19 @@ import android.media.session.PlaybackState
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Base64
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
-class GlintMediaBridge(private val context: Context) {
+class GlintMediaBridge(
+  private val activity: Activity,
+  private val shizuku: ShizukuManager
+) {
+  private val context: Context = activity.applicationContext
   private var lastTrackKey: String = ""
   private var lastCoverDataUrl: String? = null
 
@@ -289,6 +298,57 @@ class GlintMediaBridge(private val context: Context) {
             PackageManager.DONT_KILL_APP
           )
         }
+      }
+      true
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
+  // ---- Shizuku Privileged Execution Bridge ----
+
+  @JavascriptInterface
+  fun getShizukuStatusJson(): String = shizuku.getStatusJson()
+
+  @JavascriptInterface
+  fun requestShizukuPermission(): Boolean = shizuku.requestPermission()
+
+  @JavascriptInterface
+  fun shizukuGrantNotificationAccess(): String = shizuku.grantNotificationAccess().toString()
+
+  @JavascriptInterface
+  fun shizukuWhitelistBattery(): String = shizuku.whitelistBatteryOptimization().toString()
+
+  @JavascriptInterface
+  fun shizukuGrantOverlayPermission(): String = shizuku.grantOverlayPermission().toString()
+
+  @JavascriptInterface
+  fun shizukuSetDoNotDisturb(enabled: Boolean): String = shizuku.setDoNotDisturb(enabled).toString()
+
+  @JavascriptInterface
+  fun shizukuGetAudioHudJson(): String = shizuku.getAudioHudJson()
+
+  @JavascriptInterface
+  fun shizukuExecJson(command: String): String = shizuku.exec(command).toString()
+
+  @JavascriptInterface
+  fun setImmersiveDockMode(enabled: Boolean, toggleDnd: Boolean): Boolean {
+    return try {
+      activity.runOnUiThread {
+        val window = activity.window
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (enabled) {
+          window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+          controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+          controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+          window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+          controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+      }
+      if (toggleDnd && shizuku.hasPermission()) {
+        shizuku.setDoNotDisturb(enabled)
       }
       true
     } catch (_: Throwable) {

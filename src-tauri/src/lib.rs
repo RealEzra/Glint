@@ -217,21 +217,49 @@ fn save_mini_bounds(app: &AppHandle, bounds: MiniWindowBounds) {
 }
 
 #[cfg(desktop)]
-#[tauri::command]
-async fn check_for_update(app: AppHandle, channel: String) -> Result<Option<String>, String> {
+fn build_updater(
+    app: &AppHandle,
+    channel: &str,
+) -> Result<tauri_plugin_updater::Updater, String> {
     use tauri_plugin_updater::UpdaterExt;
-    let endpoint = if channel == "dev" {
+    let is_dev = channel == "dev";
+    let endpoint = if is_dev {
         "https://glintmedia.app/updates/dev.json"
     } else {
         "https://glintmedia.app/updates/stable.json"
     };
-    let parsed: tauri::Url = endpoint.parse().map_err(|e| format!("Invalid updater URL: {e}"))?;
-    let updater = app
-        .updater_builder()
+    let parsed: tauri::Url = endpoint
+        .parse()
+        .map_err(|e| format!("Invalid updater URL: {e}"))?;
+    app.updater_builder()
         .endpoints(vec![parsed])
         .map_err(|e| e.to_string())?
+        .version_comparator(move |current, remote| {
+            if remote.version > current {
+                return true;
+            }
+            // On the dev channel, allow switching from a base build (e.g. 0.1.0)
+            // to a same-base prerelease (e.g. 0.1.0-dev.4)
+            if is_dev
+                && !remote.version.pre.is_empty()
+                && remote.version != current
+                && current.pre.is_empty()
+                && remote.version.major == current.major
+                && remote.version.minor == current.minor
+                && remote.version.patch == current.patch
+            {
+                return true;
+            }
+            false
+        })
         .build()
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+async fn check_for_update(app: AppHandle, channel: String) -> Result<Option<String>, String> {
+    let updater = build_updater(&app, &channel)?;
     let update = updater.check().await.map_err(|e| e.to_string())?;
     Ok(update.map(|u| u.version))
 }
@@ -239,19 +267,7 @@ async fn check_for_update(app: AppHandle, channel: String) -> Result<Option<Stri
 #[cfg(desktop)]
 #[tauri::command]
 async fn install_update(app: AppHandle, channel: String) -> Result<bool, String> {
-    use tauri_plugin_updater::UpdaterExt;
-    let endpoint = if channel == "dev" {
-        "https://glintmedia.app/updates/dev.json"
-    } else {
-        "https://glintmedia.app/updates/stable.json"
-    };
-    let parsed: tauri::Url = endpoint.parse().map_err(|e| format!("Invalid updater URL: {e}"))?;
-    let updater = app
-        .updater_builder()
-        .endpoints(vec![parsed])
-        .map_err(|e| e.to_string())?
-        .build()
-        .map_err(|e| e.to_string())?;
+    let updater = build_updater(&app, &channel)?;
     if let Some(update) = updater.check().await.map_err(|e| e.to_string())? {
         update
             .download_and_install(|_, _| {}, || {})

@@ -33,7 +33,7 @@ jobs:
             gh release create "$RELEASE_TAG" \
               --repo "${{ github.repository }}" \
               --title "Glint $RELEASE_TAG" \
-              --notes "Glint Media Companion release $RELEASE_TAG." \
+              --notes "Glint Media Companion $RELEASE_TAG. Note: This project is still in early development and some builds may not work as expected." \
               $EXTRA_ARGS
           fi
 
@@ -83,6 +83,26 @@ jobs:
 
       - name: Install frontend dependencies
         run: bun install
+
+      - name: Sync release tag version into Tauri & package manifests
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          bun -e '
+            const fs = require("fs");
+            const ver = (process.env.RELEASE_TAG || "").replace(/^v/i, "").trim();
+            if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(ver)) process.exit(0);
+            const tauriConf = JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json", "utf8"));
+            tauriConf.version = ver;
+            fs.writeFileSync("src-tauri/tauri.conf.json", JSON.stringify(tauriConf, null, 2) + "\n");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            pkg.version = ver;
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+            const cargo = fs.readFileSync("src-tauri/Cargo.toml", "utf8").replace(/^version\s*=\s*"[^"]+"/m, `version = "${ver}"`);
+            fs.writeFileSync("src-tauri/Cargo.toml", cargo);
+            console.log("Synced version to", ver);
+          '
 
       - name: Build and publish Tauri bundles
         uses: tauri-apps/tauri-action@v0
@@ -143,15 +163,19 @@ jobs:
           bun-version: latest
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: "platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018"
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
 
       - name: Setup Rust with Android targets
         uses: dtolnay/rust-toolchain@stable

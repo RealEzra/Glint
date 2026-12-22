@@ -19,7 +19,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AmbientBackdrop } from "@/components/shared/AmbientBackdrop";
 import { getCoverShapeClass } from "@/lib/coverShape";
-import { getAndroidBridge, isAndroidRuntime, openExternalUrl } from "@/lib/runtime";
+import {
+  getAndroidBridge,
+  getShizukuStatus,
+  isAndroidRuntime,
+  openExternalUrl,
+  parseShizukuExec,
+} from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
@@ -122,7 +128,16 @@ export function HomeView() {
               <Button
                 size="sm"
                 className="rounded-full"
-                onClick={() => getAndroidBridge()?.openNotificationAccessSettings()}
+                onClick={() => {
+                  const status = getShizukuStatus();
+                  if (status?.granted) {
+                    const res = parseShizukuExec(
+                      getAndroidBridge()?.shizukuGrantNotificationAccess?.()
+                    );
+                    if (res.ok) return;
+                  }
+                  getAndroidBridge()?.openNotificationAccessSettings();
+                }}
               >
                 Grant Media Access
               </Button>
@@ -184,7 +199,9 @@ export function HomeView() {
                 Pinned Playlists &amp; Albums
               </h2>
               <p className="text-xs text-muted-foreground">
-                Paste any Spotify playlist, album, artist, or track link to launch in 1 click on Soloist (zero API quota).
+                {isAndroid
+                  ? "Paste any Spotify playlist, album, artist, or track link to open it in 1 tap."
+                  : "Paste any Spotify playlist, album, artist, or track link to launch in 1 click on Soloist (zero API quota)."}
               </p>
             </div>
             <form onSubmit={handlePinSubmit} className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[320px]">
@@ -298,22 +315,26 @@ export function HomeView() {
         {/* Feature Launch Strip */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {[
-            {
-              title: "OBS Widget Studio",
-              desc: "5 transparent Browser Source layouts",
-              icon: Tv,
-              grad: "from-emerald-500 to-teal-600",
-              border: "hover:border-emerald-400/50",
-              onClick: () => navigate({ type: "obs" }),
-            },
-            {
-              title: "DeskThing (800×480)",
-              desc: "Car Thing touch UI & local API",
-              icon: Tablet,
-              grad: "from-sky-500 to-indigo-600",
-              border: "hover:border-sky-400/50",
-              onClick: () => navigate({ type: "deskthing" }),
-            },
+            ...(!isAndroid
+              ? [
+                  {
+                    title: "OBS Widget Studio",
+                    desc: "5 transparent Browser Source layouts",
+                    icon: Tv,
+                    grad: "from-emerald-500 to-teal-600",
+                    border: "hover:border-emerald-400/50",
+                    onClick: () => navigate({ type: "obs" }),
+                  },
+                  {
+                    title: "DeskThing (800×480)",
+                    desc: "Car Thing touch UI & local API",
+                    icon: Tablet,
+                    grad: "from-sky-500 to-indigo-600",
+                    border: "hover:border-sky-400/50",
+                    onClick: () => navigate({ type: "deskthing" }),
+                  },
+                ]
+              : []),
             {
               title: "Karaoke Lyrics",
               desc: "Word-by-word sweep & lyric cards",
@@ -330,14 +351,18 @@ export function HomeView() {
               border: "hover:border-rose-400/50",
               onClick: () => setAmbientOpen(true),
             },
-            {
-              title: "Mini Glass Widget",
-              desc: "Always-on-top floating lyric bar",
-              icon: PictureInPicture2,
-              grad: "from-amber-500 to-yellow-600",
-              border: "hover:border-amber-400/50",
-              onClick: () => setMiniMode(true),
-            },
+            ...(!isAndroid
+              ? [
+                  {
+                    title: "Mini Glass Widget",
+                    desc: "Always-on-top floating lyric bar",
+                    icon: PictureInPicture2,
+                    grad: "from-amber-500 to-yellow-600",
+                    border: "hover:border-amber-400/50",
+                    onClick: () => setMiniMode(true),
+                  },
+                ]
+              : []),
             {
               title: "Stats",
               desc: "100% local listening stats",

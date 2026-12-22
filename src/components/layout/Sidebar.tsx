@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { GlintLogo } from "@/components/shared/GlintLogo";
 import { Separator } from "@/components/ui/separator";
+import { isAndroidRuntime } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -78,14 +79,16 @@ export function Sidebar() {
           <Maximize2 className="h-4 w-4 text-primary" />
           Ambient Fullscreen
         </button>
-        <button
-          type="button"
-          onClick={() => setMiniMode(true)}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground transition-colors cursor-pointer"
-        >
-          <PictureInPicture2 className="h-4 w-4 text-primary" />
-          Mini Glass Widget
-        </button>
+        {!isAndroidRuntime() && (
+          <button
+            type="button"
+            onClick={() => setMiniMode(true)}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground transition-colors cursor-pointer"
+          >
+            <PictureInPicture2 className="h-4 w-4 text-primary" />
+            Mini Glass Widget
+          </button>
+        )}
       </div>
 
       <div className="border-t px-4 py-2.5">

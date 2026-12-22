@@ -53,6 +53,7 @@ export default {
           return new Response("Release manifest unavailable", { status: 502 });
         }
         const releases = (await apiRes.json()) as Array<{
+          tag_name?: string;
           draft?: boolean;
           prerelease?: boolean;
           assets?: Array<{ name?: string; browser_download_url?: string }>;
@@ -74,7 +75,21 @@ export default {
         if (!jsonRes.ok) {
           return new Response("Failed to fetch latest.json", { status: 502 });
         }
-        return new Response(await jsonRes.text(), {
+        let bodyText = await jsonRes.text();
+        // Ensure manifest.version carries the full release SemVer tag (e.g. 0.1.0-dev.4)
+        const tagVersion = picked?.tag_name?.replace(/^v/i, "").trim();
+        if (tagVersion) {
+          try {
+            const parsed = JSON.parse(bodyText) as Record<string, unknown>;
+            if (typeof parsed.version === "string" && parsed.version !== tagVersion) {
+              parsed.version = tagVersion;
+              bodyText = JSON.stringify(parsed);
+            }
+          } catch {
+            // keep original bodyText if JSON parse fails
+          }
+        }
+        return new Response(bodyText, {
           status: 200,
           headers: {
             "Content-Type": "application/json; charset=utf-8",
