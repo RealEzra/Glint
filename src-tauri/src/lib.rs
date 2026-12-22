@@ -370,20 +370,29 @@ async fn set_mini_mode(app: AppHandle, enabled: bool) -> Result<(), String> {
 
 #[cfg(desktop)]
 #[tauri::command]
-fn set_app_icon(app: AppHandle, rgba: Vec<u8>, width: u32, height: u32) -> Result<(), String> {
+async fn set_app_icon(
+    app: AppHandle,
+    rgba: Vec<u8>,
+    width: u32,
+    height: u32,
+) -> Result<(), String> {
     if width == 0 || height == 0 || rgba.len() != (width as usize) * (height as usize) * 4 {
         return Err("Invalid icon RGBA buffer".into());
     }
-    let img = tauri::image::Image::new_owned(rgba, width, height);
-    if let Some(win) = app.get_webview_window("main") {
-        let _ = win.set_icon(img.clone());
-    }
-    if let Some(mini) = app.get_webview_window("mini") {
-        let _ = mini.set_icon(img.clone());
-    }
-    if let Some(tray) = app.tray_by_id("glint-tray") {
-        let _ = tray.set_icon(Some(img));
-    }
+    let app_handle = app.clone();
+    app.run_on_main_thread(move || {
+        let img = tauri::image::Image::new_owned(rgba, width, height);
+        if let Some(win) = app_handle.get_webview_window("main") {
+            let _ = win.set_icon(img.clone());
+        }
+        if let Some(mini) = app_handle.get_webview_window("mini") {
+            let _ = mini.set_icon(img.clone());
+        }
+        if let Some(tray) = app_handle.tray_by_id("glint-tray") {
+            let _ = tray.set_icon(Some(img));
+        }
+    })
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 

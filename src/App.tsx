@@ -99,20 +99,24 @@ function MainShell() {
       return;
     }
 
-    // Desktop (Windows / Linux / macOS): rasterize live colored SVG to 128x128 RGBA and update taskbar + tray icon
+    // Desktop (Windows / Linux / macOS): rasterize live colored SVG to 64x64 RGBA and update taskbar + tray icon
     if (!isTauriRuntime() || isAndroidRuntime()) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
+      const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+      const blobUrl = URL.createObjectURL(blob);
       const img = new Image();
       img.onload = () => {
+        URL.revokeObjectURL(blobUrl);
         if (cancelled) return;
         try {
-          const size = 128;
+          const size = 64;
           const canvas = document.createElement("canvas");
           canvas.width = size;
           canvas.height = size;
           const ctx = canvas.getContext("2d");
           if (!ctx) return;
+          ctx.clearRect(0, 0, size, size);
           ctx.drawImage(img, 0, 0, size, size);
           const rgba = Array.from(ctx.getImageData(0, 0, size, size).data);
           invoke("set_app_icon", { rgba, width: size, height: size }).catch(() => {});
@@ -120,8 +124,9 @@ function MainShell() {
           // ignore canvas errors
         }
       };
-      img.src = dataUrl;
-    }, 220);
+      img.onerror = () => URL.revokeObjectURL(blobUrl);
+      img.src = blobUrl;
+    }, 150);
 
     return () => {
       cancelled = true;

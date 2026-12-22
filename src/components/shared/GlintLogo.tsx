@@ -24,7 +24,7 @@ export function buildGlintLogoSvgString(icon: AppIconId, primaryHex: string): st
 
   switch (icon) {
     case "vinyl-glint":
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 512 512">
         <defs>
           <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#171923"/><stop offset="100%" stop-color="#08090d"/></linearGradient>
           <linearGradient id="lbl" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${c1}"/><stop offset="50%" stop-color="${c2}"/><stop offset="100%" stop-color="${c3}"/></linearGradient>
@@ -40,7 +40,7 @@ export function buildGlintLogoSvgString(icon: AppIconId, primaryHex: string): st
         <path d="M374 96 C376 128 384 136 416 138 C384 140 376 148 374 180 C372 148 364 140 332 138 C364 136 372 128 374 96 Z" fill="#fff"/>
       </svg>`;
     case "sonic-prism":
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 512 512">
         <defs>
           <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#151226"/><stop offset="100%" stop-color="#09080f"/></linearGradient>
           <linearGradient id="eq" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="${c3}"/><stop offset="50%" stop-color="${c2}"/><stop offset="100%" stop-color="${c1}"/></linearGradient>
@@ -56,7 +56,7 @@ export function buildGlintLogoSvgString(icon: AppIconId, primaryHex: string): st
         </g>
       </svg>`;
     case "radial-halo":
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 512 512">
         <defs>
           <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#05070d"/></linearGradient>
           <linearGradient id="r" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${c1}"/><stop offset="55%" stop-color="${c2}"/><stop offset="100%" stop-color="${c3}"/></linearGradient>
@@ -70,7 +70,7 @@ export function buildGlintLogoSvgString(icon: AppIconId, primaryHex: string): st
         <path d="M138 110 C140 132 146 138 168 140 C146 142 140 148 138 170 C136 148 130 142 108 140 C130 138 136 132 138 110 Z" fill="#fff"/>
       </svg>`;
     case "tactile-deck":
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 512 512">
         <defs>
           <linearGradient id="bg" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#22252b"/><stop offset="100%" stop-color="#14161a"/></linearGradient>
         </defs>
@@ -85,7 +85,7 @@ export function buildGlintLogoSvgString(icon: AppIconId, primaryHex: string): st
       </svg>`;
     case "prism-play":
     default:
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 512 512">
         <defs>
           <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#141824"/><stop offset="100%" stop-color="#090b10"/></linearGradient>
           <linearGradient id="acc" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${c1}"/><stop offset="55%" stop-color="${c2}"/><stop offset="100%" stop-color="${c3}"/></linearGradient>

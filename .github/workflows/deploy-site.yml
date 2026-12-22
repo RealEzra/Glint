@@ -2,21 +2,16 @@ name: Deploy Website (Cloudflare Workers)
 
 on:
   push:
-    branches:
-      - main
-    paths:
-      - "site/**"
-      - "worker/**"
-      - "wrangler.toml"
-      - "src/**"
-      - "scripts/build-site.ts"
-      - "package.json"
+    tags:
+      - "v*"
   workflow_dispatch:
 
 jobs:
   deploy:
     name: Build & Deploy glintmedia.app + demo.glintmedia.app
     runs-on: ubuntu-latest
+    # Only auto-deploy on stable release tags (skip -dev.X / -alpha / -beta prereleases), or manual dispatch
+    if: github.event_name == 'workflow_dispatch' || !contains(github.ref_name, '-')
     steps:
       - name: Checkout repository (SHA-256)
         shell: bash
