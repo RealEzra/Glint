@@ -10,6 +10,7 @@ export interface AndroidMediaBridge {
   previousTrack: () => boolean;
   seekMs: (positionMs: number) => boolean;
   setVolume: (percent: number) => boolean;
+  setAppIcon?: (iconId: string) => boolean;
 }
 
 declare global {

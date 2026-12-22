@@ -1,14 +1,20 @@
+import { useEffect, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ChevronLeft,
   ChevronRight,
+  Copy,
   Maximize2,
+  Minus,
   PictureInPicture2,
   Radio,
   Settings,
+  Square,
   Tv,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { isAndroidRuntime } from "@/lib/runtime";
+import { isAndroidRuntime, isTauriRuntime } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -24,9 +30,45 @@ export function TopBar() {
   const sourceLabel = usePlayerStore((s) => s.sourceLabel);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
 
+  const isDesktopTauri = isTauriRuntime() && !isAndroidRuntime();
+  const [isMaximized, setIsMaximized] = useState(false);
+
+  useEffect(() => {
+    if (!isDesktopTauri) return;
+    const win = getCurrentWindow();
+    win.isMaximized().then(setIsMaximized).catch(() => {});
+    let unlisten: (() => void) | undefined;
+    win
+      .onResized(() => {
+        win.isMaximized().then(setIsMaximized).catch(() => {});
+      })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {});
+    return () => {
+      unlisten?.();
+    };
+  }, [isDesktopTauri]);
+
+  const handleBarMouseDown = (e: React.MouseEvent) => {
+    if (!isDesktopTauri || e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, input, a")) return;
+    if (e.detail === 2) {
+      getCurrentWindow().toggleMaximize().catch(() => {});
+    } else {
+      getCurrentWindow().startDragging().catch(() => {});
+    }
+  };
+
   return (
-    <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-background/55 px-4 backdrop-blur-2xl">
-      <div className="flex items-center gap-1.5">
+    <header
+      data-tauri-drag-region
+      onMouseDown={handleBarMouseDown}
+      className="relative z-20 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-background/60 px-3 sm:px-4 backdrop-blur-2xl select-none"
+    >
+      <div className="flex items-center gap-1">
         <Button variant="ghost" size="icon-sm" onClick={goBack} disabled={!canGoBack} aria-label="Back">
           <ChevronLeft className="h-4 w-4" />
         </Button>
@@ -35,10 +77,13 @@ export function TopBar() {
         </Button>
       </div>
 
-      <div className="flex items-center gap-2">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-muted/40 px-3 py-1 text-xs text-muted-foreground">
+      <div className="flex items-center gap-1.5">
+        <div
+          data-tauri-drag-region
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-muted/40 px-3 py-1 text-xs text-muted-foreground"
+        >
           <Radio className={`h-3.5 w-3.5 ${isPlaying ? "text-primary animate-pulse" : "text-muted-foreground"}`} />
-          <span className="max-w-[160px] truncate">{sourceLabel}</span>
+          <span className="max-w-[140px] truncate">{sourceLabel}</span>
         </div>
 
         {!isAndroidRuntime() && (
@@ -81,6 +126,39 @@ export function TopBar() {
         >
           <Settings className="h-4 w-4" />
         </Button>
+
+        {isDesktopTauri && (
+          <div className="ml-1 flex items-center gap-0.5 border-l border-white/10 pl-2">
+            <button
+              type="button"
+              aria-label="Minimize window"
+              onClick={() => getCurrentWindow().minimize().catch(() => {})}
+              className="flex h-7 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-white/10 hover:text-foreground transition-colors cursor-pointer"
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label={isMaximized ? "Restore window" : "Maximize window"}
+              onClick={() => getCurrentWindow().toggleMaximize().catch(() => {})}
+              className="flex h-7 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-white/10 hover:text-foreground transition-colors cursor-pointer"
+            >
+              {isMaximized ? (
+                <Copy className="h-3 w-3 rotate-90" />
+              ) : (
+                <Square className="h-3 w-3" />
+              )}
+            </button>
+            <button
+              type="button"
+              aria-label="Close window"
+              onClick={() => getCurrentWindow().close().catch(() => {})}
+              className="flex h-7 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-rose-500/85 hover:text-white transition-colors cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );

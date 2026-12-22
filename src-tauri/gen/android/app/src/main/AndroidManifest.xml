@@ -15,14 +15,83 @@
             android:launchMode="singleTask"
             android:label="@string/main_activity_title"
             android:name=".MainActivity"
+            android:exported="true" />
+
+        <!-- Switchable Android launcher icon aliases (Radial Halo enabled by default) -->
+        <activity-alias
+            android:name=".IconRadialHalo"
+            android:targetActivity=".MainActivity"
+            android:label="@string/main_activity_title"
+            android:icon="@drawable/ic_glint_radial_halo"
+            android:roundIcon="@drawable/ic_glint_radial_halo"
+            android:enabled="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-                <!-- AndroidTV support -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconPrismPlay"
+            android:targetActivity=".MainActivity"
+            android:label="@string/main_activity_title"
+            android:icon="@drawable/ic_glint_prism_play"
+            android:roundIcon="@drawable/ic_glint_prism_play"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconVinylGlint"
+            android:targetActivity=".MainActivity"
+            android:label="@string/main_activity_title"
+            android:icon="@drawable/ic_glint_vinyl_glint"
+            android:roundIcon="@drawable/ic_glint_vinyl_glint"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconSonicPrism"
+            android:targetActivity=".MainActivity"
+            android:label="@string/main_activity_title"
+            android:icon="@drawable/ic_glint_sonic_prism"
+            android:roundIcon="@drawable/ic_glint_sonic_prism"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconTactileDeck"
+            android:targetActivity=".MainActivity"
+            android:label="@string/main_activity_title"
+            android:icon="@drawable/ic_glint_tactile_deck"
+            android:roundIcon="@drawable/ic_glint_tactile_deck"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <service
             android:name=".GlintNotificationListener"

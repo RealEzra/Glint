@@ -12,6 +12,21 @@ export type RouteView =
   | { type: "stats" }
   | { type: "settings"; tab?: SettingsTab };
 
+export type AppIconId =
+  | "prism-play"
+  | "vinyl-glint"
+  | "sonic-prism"
+  | "radial-halo"
+  | "tactile-deck";
+
+export const APP_ICON_OPTIONS: { id: AppIconId; label: string }[] = [
+  { id: "prism-play", label: "Prism Play" },
+  { id: "vinyl-glint", label: "Vinyl Glint" },
+  { id: "sonic-prism", label: "Sonic Prism" },
+  { id: "radial-halo", label: "Radial Halo" },
+  { id: "tactile-deck", label: "Tactile Deck" },
+];
+
 export type AccentPreset = "emerald" | "violet" | "rose" | "sky" | "amber" | "crimson";
 export type UiStyle =
   | "classic"
@@ -427,6 +442,9 @@ interface PersistedPrefs {
   soloistAutoStart: boolean;
   soloistDeviceName: string;
   enableDevUpdates: boolean;
+  appIcon: AppIconId;
+  appIconUseThemeColor: boolean;
+  appIconColor: string;
 }
 
 const STORAGE_KEY_PREFS = "glint_companion_prefs_v1";
@@ -485,6 +503,9 @@ const DEFAULT_PREFS: PersistedPrefs = {
   soloistAutoStart: false,
   soloistDeviceName: "Glint",
   enableDevUpdates: false,
+  appIcon: "radial-halo",
+  appIconUseThemeColor: true,
+  appIconColor: "#1db954",
 };
 
 function loadPrefs(): PersistedPrefs {
@@ -688,6 +709,9 @@ interface AppStore extends PersistedPrefs {
   setSoloistAutoStart: (autoStart: boolean) => void;
   setSoloistDeviceName: (name: string) => void;
   setEnableDevUpdates: (enabled: boolean) => void;
+  setAppIcon: (icon: AppIconId) => void;
+  setAppIconUseThemeColor: (useTheme: boolean) => void;
+  setAppIconColor: (hex: string) => void;
   setVisualizerOptions: (patch: Partial<VisualizerOptions>) => void;
   resetVisualizerOptions: () => void;
   setActiveCustomVisualizerId: (id: string) => void;
@@ -764,6 +788,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       soloistAutoStart: patch.soloistAutoStart ?? state.soloistAutoStart,
       soloistDeviceName: patch.soloistDeviceName ?? state.soloistDeviceName,
       enableDevUpdates: patch.enableDevUpdates ?? state.enableDevUpdates,
+      appIcon: patch.appIcon ?? state.appIcon,
+      appIconUseThemeColor: patch.appIconUseThemeColor ?? state.appIconUseThemeColor,
+      appIconColor: patch.appIconColor ?? state.appIconColor,
     };
     savePrefs(next);
     applyAppearanceToDocument(next);
@@ -877,6 +904,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       }),
     setSoloistDeviceName: (soloistDeviceName) => updatePrefs({ soloistDeviceName }),
     setEnableDevUpdates: (enableDevUpdates) => updatePrefs({ enableDevUpdates }),
+    setAppIcon: (appIcon) => updatePrefs({ appIcon }),
+    setAppIconUseThemeColor: (appIconUseThemeColor) => updatePrefs({ appIconUseThemeColor }),
+    setAppIconColor: (appIconColor) => updatePrefs({ appIconColor }),
     setVisualizerOptions: (patch) => {
       const current = get().visualizerOptions;
       updatePrefs({ visualizerOptions: { ...current, ...patch } });

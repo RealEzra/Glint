@@ -3,6 +3,7 @@ package com.ezra.glint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.media.MediaMetadata
@@ -251,6 +252,44 @@ class GlintMediaBridge(private val context: Context) {
       val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
       val target = ((percent.coerceIn(0, 100) / 100f) * max).toInt().coerceIn(0, max)
       am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+      true
+    } catch (_: Throwable) {
+      false
+    }
+  }
+
+  @JavascriptInterface
+  fun setAppIcon(iconId: String): Boolean {
+    val aliasMap = mapOf(
+      "radial-halo" to "${context.packageName}.IconRadialHalo",
+      "prism-play" to "${context.packageName}.IconPrismPlay",
+      "vinyl-glint" to "${context.packageName}.IconVinylGlint",
+      "sonic-prism" to "${context.packageName}.IconSonicPrism",
+      "tactile-deck" to "${context.packageName}.IconTactileDeck"
+    )
+    val targetAlias = aliasMap[iconId] ?: aliasMap["radial-halo"]!!
+    return try {
+      val pm = context.packageManager
+      // Enable target alias first so Android never removes the launcher shortcut
+      val targetComp = ComponentName(context.packageName, targetAlias)
+      if (pm.getComponentEnabledSetting(targetComp) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+        pm.setComponentEnabledSetting(
+          targetComp,
+          PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+          PackageManager.DONT_KILL_APP
+        )
+      }
+      for ((_, aliasClass) in aliasMap) {
+        if (aliasClass == targetAlias) continue
+        val comp = ComponentName(context.packageName, aliasClass)
+        if (pm.getComponentEnabledSetting(comp) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+          pm.setComponentEnabledSetting(
+            comp,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP
+          )
+        }
+      }
       true
     } catch (_: Throwable) {
       false

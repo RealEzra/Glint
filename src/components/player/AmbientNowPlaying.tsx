@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   AudioWaveform,
   ExternalLink,
   ListMusic,
   Mic2,
   Minimize2,
+  Minus,
   Palette,
   Play,
   Plus,
@@ -16,6 +18,8 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
+  Square,
   StickyNote,
   Timer,
   Volume2,
@@ -39,10 +43,13 @@ import { PlayPauseButton } from "@/components/player/PlayPauseButton";
 import { PlayerThemePanel } from "@/components/player/PlayerThemePanel";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import { getCoverShapeClass } from "@/lib/coverShape";
-import { getAndroidBridge, openExternalUrl } from "@/lib/runtime";
+import { getAndroidBridge, isAndroidRuntime, isTauriRuntime, openExternalUrl } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import {
   BACKGROUND_EFFECT_OPTIONS,
+  EQ_PRESETS,
+  type EqPreset,
+  type EqStyle,
   type VisualizerColorMode,
   useAppStore,
 } from "@/store/appStore";
@@ -62,6 +69,16 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   const visualizerOptions = useAppStore((s) => s.visualizerOptions);
   const setVisualizerOptions = useAppStore((s) => s.setVisualizerOptions);
   const resetVisualizerOptions = useAppStore((s) => s.resetVisualizerOptions);
+  const eqStyle = useAppStore((s) => s.eqStyle);
+  const setEqStyle = useAppStore((s) => s.setEqStyle);
+  const eqPreset = useAppStore((s) => s.eqPreset);
+  const setEqPreset = useAppStore((s) => s.setEqPreset);
+  const eqBarCount = useAppStore((s) => s.eqBarCount);
+  const setEqBarCount = useAppStore((s) => s.setEqBarCount);
+  const eqMirrored = useAppStore((s) => s.eqMirrored);
+  const setEqMirrored = useAppStore((s) => s.setEqMirrored);
+  const eqPeakCaps = useAppStore((s) => s.eqPeakCaps);
+  const setEqPeakCaps = useAppStore((s) => s.setEqPeakCaps);
   const visualizerActive = useAudioVisualizerStore((s) => s.active);
   const startVisualizer = useAudioVisualizerStore((s) => s.start);
   const stopVisualizer = useAudioVisualizerStore((s) => s.stop);
@@ -96,10 +113,31 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [vizStudioOpen, setVizStudioOpen] = useState(false);
+  const menuTriggerRef = useRef<HTMLDivElement | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<{ top: number; right: number }>({ top: 64, right: 24 });
+  const isDesktopTauri = isTauriRuntime() && !isAndroidRuntime();
   const [queueInput, setQueueInput] = useState("");
   const [queueFeedback, setQueueFeedback] = useState<string | null>(null);
+
+  const updateMenuAnchor = () => {
+    const rect = menuTriggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setMenuAnchor({
+      top: Math.round(rect.bottom + 8),
+      right: Math.max(16, Math.round(window.innerWidth - rect.right)),
+    });
+  };
+
+  useEffect(() => {
+    if (!menuOpen && !themeOpen && !vizStudioOpen) return;
+    updateMenuAnchor();
+    const onResize = () => updateMenuAnchor();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [menuOpen, themeOpen, vizStudioOpen]);
 
   const isOpen = locked || open;
 
@@ -381,12 +419,30 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
     </aside>
   );
 
+  const handleHeaderDrag = (e: React.MouseEvent) => {
+    if (!isDesktopTauri || e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, input, a, [data-no-drag='true']")) return;
+    if (e.detail === 2) {
+      getCurrentWindow().toggleMaximize().catch(() => {});
+    } else {
+      getCurrentWindow().startDragging().catch(() => {});
+    }
+  };
+
   return (
     <div className="ambient-shell fixed inset-0 z-50 flex flex-col overflow-hidden bg-background text-foreground">
       <AmbientBackdrop coverUrl={track?.coverUrl} isPlaying={isPlaying} />
 
-      <div className="relative z-20 flex items-center justify-between px-4 sm:px-6 pt-4 pb-2">
-        <div className="glass-panel flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-foreground/90">
+      <div
+        data-tauri-drag-region
+        onMouseDown={handleHeaderDrag}
+        className="relative z-20 flex items-center justify-between px-4 sm:px-6 pt-3.5 pb-2 select-none"
+      >
+        <div
+          data-tauri-drag-region
+          className="glass-panel flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-foreground/85 opacity-80 hover:opacity-100 transition-opacity"
+        >
           <EqualizerBars bars={3} className="h-3" />
           <span className="max-w-[140px] truncate">{sourceLabel}</span>
           {androidNeedsPermission && (
@@ -400,108 +456,225 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           )}
         </div>
 
-        <div className="glass-panel flex items-center gap-1 rounded-full p-1">
-          <div className="flex items-center gap-1">
-            {widgetLayout === "split-karaoke" && (
+        <div className="flex items-center gap-1.5">
+          <div
+            ref={menuTriggerRef}
+            className="glass-panel flex items-center gap-0.5 rounded-full p-1 opacity-85 hover:opacity-100 transition-opacity"
+          >
+            <Button
+              variant={menuOpen || themeOpen || vizStudioOpen ? "secondary" : "ghost"}
+              size="icon-sm"
+              className={cn(
+                "rounded-full h-7 w-7",
+                (menuOpen || themeOpen || vizStudioOpen) && "text-primary"
+              )}
+              title="Player Controls & Studio"
+              onClick={() => {
+                updateMenuAnchor();
+                setThemeOpen(false);
+                setVizStudioOpen(false);
+                setMenuOpen((v) => !v);
+              }}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+            </Button>
+            {!locked && (
               <Button
-                variant={lyricsOpen ? "secondary" : "ghost"}
-                size="sm"
-                className="rounded-full h-7 px-2.5 sm:px-3 text-xs"
-                onClick={() => setLyricsOpen((v) => !v)}
+                variant="ghost"
+                size="icon-sm"
+                className="rounded-full h-7 w-7"
+                title="Exit Ambient"
+                onClick={() => setOpen(false)}
               >
-                <Mic2 className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Lyrics</span>
+                <Minimize2 className="h-3.5 w-3.5" />
               </Button>
             )}
-            <div className="hidden md:flex items-center gap-0.5 rounded-full bg-white/5 px-1.5 py-0.5 text-[11px] tabular-nums">
+          </div>
+
+          {isDesktopTauri && (
+            <div className="glass-panel flex items-center gap-0.5 rounded-full p-1 opacity-80 hover:opacity-100 transition-opacity">
               <button
                 type="button"
-                title="Shift lyrics 200ms earlier"
-                className="rounded-full px-1.5 py-0.5 text-foreground/75 hover:bg-white/10 hover:text-foreground cursor-pointer"
-                onClick={() => setLyricsOffsetMs(lyricsOffsetMs - 200)}
+                aria-label="Minimize window"
+                onClick={() => getCurrentWindow().minimize().catch(() => {})}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-foreground/75 hover:bg-white/10 hover:text-foreground cursor-pointer"
               >
-                −0.2s
+                <Minus className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
-                title="Reset lyrics sync offset"
-                className={cn(
-                  "rounded-full px-1.5 py-0.5 font-semibold cursor-pointer",
-                  lyricsOffsetMs !== 0 ? "text-primary" : "text-muted-foreground"
-                )}
-                onClick={() => setLyricsOffsetMs(0)}
+                aria-label="Maximize window"
+                onClick={() => getCurrentWindow().toggleMaximize().catch(() => {})}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-foreground/75 hover:bg-white/10 hover:text-foreground cursor-pointer"
               >
-                {lyricsOffsetMs >= 0 ? `+${(lyricsOffsetMs / 1000).toFixed(1)}s` : `${(lyricsOffsetMs / 1000).toFixed(1)}s`}
+                <Square className="h-3 w-3" />
               </button>
               <button
                 type="button"
-                title="Shift lyrics 200ms later"
-                className="rounded-full px-1.5 py-0.5 text-foreground/75 hover:bg-white/10 hover:text-foreground cursor-pointer"
-                onClick={() => setLyricsOffsetMs(lyricsOffsetMs + 200)}
+                aria-label="Close window"
+                onClick={() => getCurrentWindow().close().catch(() => {})}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-foreground/75 hover:bg-rose-500/85 hover:text-white cursor-pointer"
               >
-                +0.2s
+                <X className="h-3.5 w-3.5" />
               </button>
             </div>
-          </div>
-          <Button
-            variant={queueOpen ? "secondary" : "ghost"}
-            size="sm"
-            className="rounded-full h-7 px-2.5 sm:px-3 text-xs"
-            onClick={() => setQueueOpen((v) => !v)}
-          >
-            <ListMusic className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">
-              Up Next{queue.length > 0 ? ` (${queue.length})` : ""}
-            </span>
-          </Button>
-          {track && (
-            <Button variant="ghost" size="sm" className="rounded-full h-7 px-2.5 sm:px-3 text-xs" onClick={() => setCardOpen(true)}>
-              <Share2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Card</span>
-            </Button>
-          )}
-          <Button
-            variant={vizStudioOpen ? "secondary" : "ghost"}
-            size="sm"
-            className={cn("rounded-full h-7 px-2.5 sm:px-3 text-xs", vizStudioOpen && "text-primary")}
-            onClick={() => {
-              setThemeOpen(false);
-              setVizStudioOpen((v) => !v);
-            }}
-            title="Live Visualizer Studio"
-          >
-            <AudioWaveform className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Visualizer</span>
-          </Button>
-          <Button
-            variant={themeOpen ? "secondary" : "ghost"}
-            size="sm"
-            data-theme-morph-trigger="true"
-            className={cn("rounded-full h-7 px-2.5 sm:px-3 text-xs", themeOpen && "text-primary")}
-            onClick={() => {
-              setVizStudioOpen(false);
-              setThemeOpen((v) => !v);
-            }}
-          >
-            <Palette className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Theme</span>
-          </Button>
-          {!locked && (
-            <Button variant="ghost" size="icon-sm" className="rounded-full h-7 w-7" onClick={() => setOpen(false)}>
-              <Minimize2 className="h-3.5 w-3.5" />
-            </Button>
           )}
         </div>
+      </div>
 
+      {/* Clean Unified Ambient Quick Menu (outside drag-region & flex header) */}
+      {menuOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-30"
+            onClick={() => setMenuOpen(false)}
+          />
+          <div
+            style={{ top: menuAnchor.top, right: menuAnchor.right }}
+            className="glass-panel fixed z-40 w-[268px] rounded-2xl p-2 shadow-2xl space-y-1 text-xs"
+          >
+              {widgetLayout === "split-karaoke" && (
+                <button
+                  type="button"
+                  onClick={() => setLyricsOpen((v) => !v)}
+                  className={cn(
+                    "flex w-full items-center justify-between rounded-xl px-3 py-2 font-medium cursor-pointer transition-colors",
+                    lyricsOpen ? "bg-primary/15 text-foreground" : "text-foreground/80 hover:bg-white/10"
+                  )}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Mic2 className="h-3.5 w-3.5 text-primary" />
+                    Synced Lyrics
+                  </span>
+                  <span className="text-[10px] font-bold uppercase text-primary">
+                    {lyricsOpen ? "On" : "Off"}
+                  </span>
+                </button>
+              )}
+
+              <div className="flex items-center justify-between rounded-xl bg-white/[0.04] px-3 py-1.5">
+                <span className="text-[11px] text-muted-foreground">Lyrics Sync</span>
+                <div className="flex items-center gap-1 tabular-nums text-[11px]">
+                  <button
+                    type="button"
+                    className="rounded-md px-1.5 py-0.5 hover:bg-white/10 cursor-pointer"
+                    onClick={() => setLyricsOffsetMs(lyricsOffsetMs - 200)}
+                  >
+                    −0.2s
+                  </button>
+                  <button
+                    type="button"
+                    title="Reset sync offset"
+                    className={cn(
+                      "rounded-md px-1.5 py-0.5 font-semibold cursor-pointer",
+                      lyricsOffsetMs !== 0 ? "text-primary" : "text-muted-foreground"
+                    )}
+                    onClick={() => setLyricsOffsetMs(0)}
+                  >
+                    {lyricsOffsetMs >= 0
+                      ? `+${(lyricsOffsetMs / 1000).toFixed(1)}s`
+                      : `${(lyricsOffsetMs / 1000).toFixed(1)}s`}
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-md px-1.5 py-0.5 hover:bg-white/10 cursor-pointer"
+                    onClick={() => setLyricsOffsetMs(lyricsOffsetMs + 200)}
+                  >
+                    +0.2s
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setQueueOpen((v) => !v);
+                  setMenuOpen(false);
+                }}
+                className={cn(
+                  "flex w-full items-center justify-between rounded-xl px-3 py-2 font-medium cursor-pointer transition-colors",
+                  queueOpen ? "bg-primary/15 text-foreground" : "text-foreground/80 hover:bg-white/10"
+                )}
+              >
+                <span className="flex items-center gap-2.5">
+                  <ListMusic className="h-3.5 w-3.5 text-primary" />
+                  Up Next Queue
+                </span>
+                {queue.length > 0 && (
+                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold tabular-nums">
+                    {queue.length}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setThemeOpen(false);
+                  setVizStudioOpen(true);
+                }}
+                className="flex w-full items-center justify-between rounded-xl px-3 py-2 font-medium text-foreground/85 hover:bg-white/10 cursor-pointer transition-colors"
+              >
+                <span className="flex items-center gap-2.5">
+                  <AudioWaveform className="h-3.5 w-3.5 text-primary" />
+                  Visualizer Studio
+                </span>
+                <span className="text-[10px] capitalize text-muted-foreground">
+                  {backgroundEffect}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-theme-morph-trigger="true"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setVizStudioOpen(false);
+                  setThemeOpen(true);
+                }}
+                className="flex w-full items-center justify-between rounded-xl px-3 py-2 font-medium text-foreground/85 hover:bg-white/10 cursor-pointer transition-colors"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Palette className="h-3.5 w-3.5 text-primary" />
+                  Theme &amp; Layout
+                </span>
+              </button>
+
+              {track && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setCardOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 font-medium text-foreground/85 hover:bg-white/10 cursor-pointer transition-colors"
+                >
+                  <Share2 className="h-3.5 w-3.5 text-primary" />
+                  Share Lyric Card
+                </button>
+              )}
+          </div>
+        </>
+      )}
+
+      <div
+        style={{ top: Math.max(0, menuAnchor.top - 10) }}
+        className="pointer-events-none fixed inset-x-0 z-40"
+      >
         <PlayerThemePanel
           open={themeOpen}
           onClose={() => setThemeOpen(false)}
           placement="top-right"
         />
+      </div>
 
-        {/* Realtime Popout Visualizer Studio (floating translucent panel so edits preview live behind it) */}
-        {vizStudioOpen && (
-          <div className="glass-panel absolute top-[calc(100%+10px)] right-4 z-40 flex w-[440px] max-w-[calc(100vw-2rem)] max-h-[82vh] flex-col overflow-hidden rounded-3xl shadow-2xl">
+      {/* Realtime Popout Visualizer Studio (floating translucent panel so edits preview live behind it) */}
+      {vizStudioOpen && (
+        <div
+          style={{ top: menuAnchor.top }}
+          className="glass-panel fixed right-4 sm:right-6 z-40 flex w-[440px] max-w-[calc(100vw-2rem)] max-h-[82vh] flex-col overflow-hidden rounded-3xl shadow-2xl"
+        >
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
               <div className="flex items-center gap-2 text-sm font-bold">
                 <AudioWaveform className="h-4 w-4 text-primary" />
@@ -649,12 +822,103 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
               </div>
             )}
 
-            <CustomVisualizerStudio />
+            {backgroundEffect === "spectrum" && (
+              <div className="space-y-2 rounded-2xl border border-border/60 bg-background/30 p-3 text-[11px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold uppercase tracking-wider text-muted-foreground text-[10px]">
+                    Spectrum EQ Options
+                  </span>
+                  {eqPreset === "custom" && (
+                    <span className="text-[10px] font-semibold text-primary">Custom Curve</span>
+                  )}
+                </div>
+                <div className="grid grid-cols-5 gap-1">
+                  {(
+                    [
+                      { id: "bars", label: "Bars" },
+                      { id: "segmented", label: "LED" },
+                      { id: "mirror", label: "Mirror" },
+                      { id: "dots", label: "Dots" },
+                      { id: "wave", label: "Curve" },
+                    ] as { id: EqStyle; label: string }[]
+                  ).map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setEqStyle(s.id)}
+                      className={cn(
+                        "rounded-lg border py-1 text-[11px] font-medium cursor-pointer transition-colors",
+                        eqStyle === s.id
+                          ? "border-primary bg-primary/15 text-foreground"
+                          : "border-border/70 text-muted-foreground hover:bg-accent/50"
+                      )}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-5 gap-1">
+                  {(Object.keys(EQ_PRESETS) as Exclude<EqPreset, "custom">[]).map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setEqPreset(id)}
+                      className={cn(
+                        "rounded-lg border py-1 text-[10px] font-medium cursor-pointer transition-colors truncate px-1",
+                        eqPreset === id
+                          ? "border-primary bg-primary/15 text-foreground"
+                          : "border-border/70 text-muted-foreground hover:bg-accent/50"
+                      )}
+                    >
+                      {EQ_PRESETS[id].label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setEqMirrored(!eqMirrored)}
+                    className={cn(
+                      "rounded-full border px-2.5 py-0.5 text-[10px] font-medium cursor-pointer",
+                      eqMirrored
+                        ? "border-primary bg-primary/15 text-primary"
+                        : "border-border/70 text-muted-foreground"
+                    )}
+                  >
+                    Mirrored: {eqMirrored ? "On" : "Off"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEqPeakCaps(!eqPeakCaps)}
+                    className={cn(
+                      "rounded-full border px-2.5 py-0.5 text-[10px] font-medium cursor-pointer",
+                      eqPeakCaps
+                        ? "border-primary bg-primary/15 text-primary"
+                        : "border-border/70 text-muted-foreground"
+                    )}
+                  >
+                    Peak Caps: {eqPeakCaps ? "On" : "Off"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const sizes = [16, 24, 32, 48, 64];
+                      const next = sizes[(sizes.indexOf(eqBarCount) + 1) % sizes.length];
+                      setEqBarCount(next);
+                    }}
+                    className="rounded-full border border-border/70 px-2.5 py-0.5 text-[10px] font-medium text-foreground cursor-pointer"
+                  >
+                    Bars: {eqBarCount}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {backgroundEffect === "custom" && <CustomVisualizerStudio />}
               </div>
             </div>
           </div>
         )}
-      </div>
 
       {widgetLayout === "classic-deck" ? (
         <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 sm:px-8 pb-8">

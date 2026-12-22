@@ -1,20 +1,14 @@
 import { useEffect, useRef } from "react";
-import { AudioWaveform, Check, Moon, Palette, Sun, X } from "lucide-react";
+import { Check, Moon, Palette, Sun, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import { cn } from "@/lib/utils";
 import {
   ACCENT_PRESETS,
-  BACKGROUND_EFFECT_OPTIONS,
-  EQ_PRESETS,
   UI_STYLE_OPTIONS,
   type AnimationPreset,
   type CoverShape,
-  type EqPreset,
-  type EqStyle,
   type IdleIndicator,
-  type VisualizerColorMode,
   useAppStore,
 } from "@/store/appStore";
 
@@ -43,25 +37,8 @@ export function PlayerThemePanel({
   const setCoverShape = useAppStore((s) => s.setCoverShape);
   const widgetLayout = useAppStore((s) => s.widgetLayout);
   const setWidgetLayout = useAppStore((s) => s.setWidgetLayout);
-  const backgroundEffect = useAppStore((s) => s.backgroundEffect);
-  const setBackgroundEffect = useAppStore((s) => s.setBackgroundEffect);
-  const visualizerOptions = useAppStore((s) => s.visualizerOptions);
-  const setVisualizerOptions = useAppStore((s) => s.setVisualizerOptions);
-  const customVisualizers = useAppStore((s) => s.customVisualizers);
-  const activeCustomVisualizerId = useAppStore((s) => s.activeCustomVisualizerId);
-  const setActiveCustomVisualizerId = useAppStore((s) => s.setActiveCustomVisualizerId);
   const customTheme = useAppStore((s) => s.customTheme);
   const setCustomTheme = useAppStore((s) => s.setCustomTheme);
-  const eqStyle = useAppStore((s) => s.eqStyle);
-  const setEqStyle = useAppStore((s) => s.setEqStyle);
-  const eqPreset = useAppStore((s) => s.eqPreset);
-  const setEqPreset = useAppStore((s) => s.setEqPreset);
-  const eqBarCount = useAppStore((s) => s.eqBarCount);
-  const setEqBarCount = useAppStore((s) => s.setEqBarCount);
-  const eqMirrored = useAppStore((s) => s.eqMirrored);
-  const setEqMirrored = useAppStore((s) => s.setEqMirrored);
-  const eqPeakCaps = useAppStore((s) => s.eqPeakCaps);
-  const setEqPeakCaps = useAppStore((s) => s.setEqPeakCaps);
   const animationPreset = useAppStore((s) => s.animationPreset);
   const setAnimationPreset = useAppStore((s) => s.setAnimationPreset);
   const pillSingleLyric = useAppStore((s) => s.pillSingleLyric);
@@ -70,10 +47,6 @@ export function PlayerThemePanel({
   const setAnimateWidgetLyrics = useAppStore((s) => s.setAnimateWidgetLyrics);
   const idleIndicator = useAppStore((s) => s.idleIndicator);
   const setIdleIndicator = useAppStore((s) => s.setIdleIndicator);
-
-  const visualizerActive = useAudioVisualizerStore((s) => s.active);
-  const startVisualizer = useAudioVisualizerStore((s) => s.start);
-  const stopVisualizer = useAudioVisualizerStore((s) => s.stop);
 
   const panelRef = useRef<HTMLDivElement | null>(null);
 
@@ -113,7 +86,7 @@ export function PlayerThemePanel({
         placement === "top-right"
           ? "top-[calc(100%+10px)] origin-top-right"
           : "bottom-[calc(100%+12px)] origin-bottom-right",
-        !open && "pointer-events-none"
+        open ? "pointer-events-auto" : "pointer-events-none"
       )}
     >
       <div className="space-y-3.5 text-xs">
@@ -277,261 +250,6 @@ export function PlayerThemePanel({
                 {w.label}
               </button>
             ))}
-          </div>
-        </div>
-
-        {/* Background Effect & Live Audio */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Background Visualizer
-            </p>
-            <button
-              type="button"
-              onClick={() => (visualizerActive ? stopVisualizer() : void startVisualizer())}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold cursor-pointer transition-colors",
-                visualizerActive
-                  ? "border-primary bg-primary/15 text-primary"
-                  : "border-border/70 text-muted-foreground hover:bg-accent/50"
-              )}
-            >
-              <AudioWaveform className="h-3 w-3" />
-              {visualizerActive ? "Live Audio On" : "Enable Audio"}
-            </button>
-          </div>
-          <div className="grid grid-cols-5 gap-1">
-            {BACKGROUND_EFFECT_OPTIONS.map((fx) => (
-              <button
-                key={fx.id}
-                type="button"
-                title={fx.desc}
-                onClick={() => setBackgroundEffect(fx.id)}
-                className={cn(
-                  "rounded-lg border py-1.5 px-1 text-[10px] font-medium cursor-pointer transition-colors truncate",
-                  backgroundEffect === fx.id
-                    ? "border-primary bg-primary/15 text-foreground"
-                    : "border-border/70 text-muted-foreground hover:bg-accent/50"
-                )}
-              >
-                {fx.label}
-              </button>
-            ))}
-          </div>
-
-          {backgroundEffect === "custom" && (
-            <div className="flex flex-wrap gap-1 pt-1">
-              {customVisualizers.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => setActiveCustomVisualizerId(v.id)}
-                  className={cn(
-                    "rounded-full border px-2.5 py-0.5 text-[10px] font-medium cursor-pointer",
-                    activeCustomVisualizerId === v.id
-                      ? "border-primary bg-primary/15 text-foreground"
-                      : "border-border/70 text-muted-foreground"
-                  )}
-                >
-                  {v.name}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {backgroundEffect !== "aurora" && backgroundEffect !== "custom" && (
-            <div className="space-y-2 rounded-xl border border-border/60 bg-background/25 p-2.5 mt-1.5">
-              <div className="grid grid-cols-4 gap-1">
-                {(
-                  [
-                    { id: "album", label: "Album" },
-                    { id: "accent", label: "Accent" },
-                    { id: "rainbow", label: "Rainbow" },
-                    { id: "custom", label: "Custom" },
-                  ] as { id: VisualizerColorMode; label: string }[]
-                ).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setVisualizerOptions({ colorMode: m.id })}
-                    className={cn(
-                      "rounded-md border py-1 text-[10px] font-medium cursor-pointer",
-                      visualizerOptions.colorMode === m.id
-                        ? "border-primary bg-primary/15 text-foreground"
-                        : "border-border/70 text-muted-foreground"
-                    )}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-              <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[10px]">
-                <label className="space-y-0.5">
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Speed</span>
-                    <span className="tabular-nums">{visualizerOptions.speed.toFixed(1)}×</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.3}
-                    max={2.4}
-                    step={0.1}
-                    value={visualizerOptions.speed}
-                    onChange={(e) => setVisualizerOptions({ speed: Number(e.target.value) })}
-                    className="w-full accent-primary"
-                  />
-                </label>
-                <label className="space-y-0.5">
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Intensity</span>
-                    <span className="tabular-nums">{visualizerOptions.intensity.toFixed(1)}×</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.3}
-                    max={2.4}
-                    step={0.1}
-                    value={visualizerOptions.intensity}
-                    onChange={(e) => setVisualizerOptions({ intensity: Number(e.target.value) })}
-                    className="w-full accent-primary"
-                  />
-                </label>
-                <label className="space-y-0.5">
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Density</span>
-                    <span className="tabular-nums">{visualizerOptions.density.toFixed(1)}×</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.4}
-                    max={2.0}
-                    step={0.1}
-                    value={visualizerOptions.density}
-                    onChange={(e) => setVisualizerOptions({ density: Number(e.target.value) })}
-                    className="w-full accent-primary"
-                  />
-                </label>
-                <label className="space-y-0.5">
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Glow</span>
-                    <span className="tabular-nums">{Math.round(visualizerOptions.glow * 100)}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.3}
-                    max={1.5}
-                    step={0.05}
-                    value={visualizerOptions.glow}
-                    onChange={(e) => setVisualizerOptions({ glow: Number(e.target.value) })}
-                    className="w-full accent-primary"
-                  />
-                </label>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Background Spectrum EQ Options */}
-        <div className="space-y-1.5 rounded-xl border border-border/60 bg-background/25 p-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Spectrum EQ Options
-            </p>
-            {eqPreset === "custom" && (
-              <span className="text-[10px] font-semibold text-primary">Custom Curve</span>
-            )}
-          </div>
-          <div className="grid grid-cols-5 gap-1">
-            {(
-              [
-                { id: "bars", label: "Bars" },
-                { id: "segmented", label: "LED" },
-                { id: "mirror", label: "Mirror" },
-                { id: "dots", label: "Dots" },
-                { id: "wave", label: "Curve" },
-              ] as { id: EqStyle; label: string }[]
-            ).map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => {
-                  setBackgroundEffect("spectrum");
-                  setEqStyle(s.id);
-                }}
-                className={cn(
-                  "rounded-lg border py-1 text-[11px] font-medium cursor-pointer transition-colors",
-                  eqStyle === s.id
-                    ? "border-primary bg-primary/15 text-foreground"
-                    : "border-border/70 text-muted-foreground hover:bg-accent/50"
-                )}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-          <div className="grid grid-cols-5 gap-1">
-            {(Object.keys(EQ_PRESETS) as Exclude<EqPreset, "custom">[]).map((id) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => {
-                  setBackgroundEffect("spectrum");
-                  setEqPreset(id);
-                }}
-                className={cn(
-                  "rounded-lg border py-1 text-[10px] font-medium cursor-pointer transition-colors truncate px-1",
-                  eqPreset === id
-                    ? "border-primary bg-primary/15 text-foreground"
-                    : "border-border/70 text-muted-foreground hover:bg-accent/50"
-                )}
-              >
-                {EQ_PRESETS[id].label}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                setBackgroundEffect("spectrum");
-                setEqMirrored(!eqMirrored);
-              }}
-              className={cn(
-                "rounded-full border px-2 py-0.5 text-[10px] font-medium cursor-pointer",
-                eqMirrored
-                  ? "border-primary bg-primary/15 text-primary"
-                  : "border-border/70 text-muted-foreground"
-              )}
-            >
-              Mirrored: {eqMirrored ? "On" : "Off"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setBackgroundEffect("spectrum");
-                setEqPeakCaps(!eqPeakCaps);
-              }}
-              className={cn(
-                "rounded-full border px-2 py-0.5 text-[10px] font-medium cursor-pointer",
-                eqPeakCaps
-                  ? "border-primary bg-primary/15 text-primary"
-                  : "border-border/70 text-muted-foreground"
-              )}
-            >
-              Peak Caps: {eqPeakCaps ? "On" : "Off"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setBackgroundEffect("spectrum");
-                const sizes = [16, 24, 32, 48, 64];
-                const next = sizes[(sizes.indexOf(eqBarCount) + 1) % sizes.length];
-                setEqBarCount(next);
-              }}
-              className="rounded-full border border-border/70 px-2 py-0.5 text-[10px] font-medium text-foreground cursor-pointer"
-            >
-              Bars: {eqBarCount}
-            </button>
           </div>
         </div>
 

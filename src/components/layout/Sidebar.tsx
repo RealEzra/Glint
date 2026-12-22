@@ -1,12 +1,12 @@
 import {
   BarChart3,
-  Headphones,
   Home,
   Maximize2,
   Mic2,
   PictureInPicture2,
   Settings,
 } from "lucide-react";
+import { GlintLogo } from "@/components/shared/GlintLogo";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
@@ -34,10 +34,8 @@ export function Sidebar() {
 
   return (
     <aside className="relative z-20 hidden md:flex h-full w-60 shrink-0 flex-col border-r border-white/10 bg-card/55 backdrop-blur-2xl">
-      <div className="flex h-14 items-center gap-2.5 px-4">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
-          <Headphones className="h-4 w-4" />
-        </div>
+      <div data-tauri-drag-region className="flex h-12 items-center gap-2.5 px-4 select-none">
+        <GlintLogo size={32} className="shrink-0 rounded-lg shadow-sm" />
         <div className="min-w-0">
           <span className="font-semibold tracking-tight block leading-none">Glint</span>
           <span className="text-[10px] text-muted-foreground">Media Companion</span>

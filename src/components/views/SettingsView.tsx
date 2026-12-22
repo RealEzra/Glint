@@ -37,6 +37,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EqualizerBars } from "@/components/shared/EqualizerBars";
 import { CustomVisualizerStudio } from "@/components/shared/CustomVisualizerStudio";
+import { GlintLogo } from "@/components/shared/GlintLogo";
 import { DeskThingView } from "@/components/views/DeskThingView";
 import { ObsStudioView } from "@/components/views/ObsStudioView";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
@@ -45,6 +46,7 @@ import { isTauriRuntime, openExternalUrl } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import {
   ACCENT_PRESETS,
+  APP_ICON_OPTIONS,
   BACKGROUND_EFFECT_OPTIONS,
   EQ_BAND_LABELS,
   EQ_PRESETS,
@@ -130,6 +132,13 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
   const setSoloistDeviceName = useAppStore((s) => s.setSoloistDeviceName);
   const enableDevUpdates = useAppStore((s) => s.enableDevUpdates);
   const setEnableDevUpdates = useAppStore((s) => s.setEnableDevUpdates);
+  const appIcon = useAppStore((s) => s.appIcon);
+  const setAppIcon = useAppStore((s) => s.setAppIcon);
+  const appIconUseThemeColor = useAppStore((s) => s.appIconUseThemeColor);
+  const setAppIconUseThemeColor = useAppStore((s) => s.setAppIconUseThemeColor);
+  const appIconColor = useAppStore((s) => s.appIconColor);
+  const setAppIconColor = useAppStore((s) => s.setAppIconColor);
+  const activeAccentHex = useAppStore((s) => s.activeAccentHex);
   const customTheme = useAppStore((s) => s.customTheme);
   const setCustomTheme = useAppStore((s) => s.setCustomTheme);
   const resetCustomTheme = useAppStore((s) => s.resetCustomTheme);
@@ -854,17 +863,19 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
             </div>
           )}
 
-          {/* Custom Visualizer Studio (Multi-Layer Builder + Import / Export) */}
-          <CustomVisualizerStudio />
+          {/* Custom Visualizer Studio (Multi-Layer Builder + Import / Export) — shown only when Custom effect is selected */}
+          {backgroundEffect === "custom" && <CustomVisualizerStudio />}
 
-          <Separator />
+          {/* Background Spectrum Visualizer EQ Customizer — shown only when Spectrum is selected */}
+          {backgroundEffect === "spectrum" && (
+            <>
+              <Separator />
 
-          {/* Background Spectrum Visualizer EQ Customizer */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Background Spectrum EQ
-              </p>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Background Spectrum EQ
+                  </p>
               <Badge variant="secondary" className="text-[10px] capitalize">
                 {eqPreset === "custom" ? "Custom Curve" : EQ_PRESETS[eqPreset].label}
               </Badge>
@@ -956,7 +967,9 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
                 </div>
               ))}
             </div>
-          </div>
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
 
@@ -1138,6 +1151,60 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          <Separator />
+
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-medium">App Icon</p>
+                <p className="text-xs text-muted-foreground">
+                  Choose your Glint logo style and customize its accent color.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-muted-foreground">Match Theme</span>
+                <Switch
+                  checked={appIconUseThemeColor}
+                  onCheckedChange={setAppIconUseThemeColor}
+                />
+                {!appIconUseThemeColor && (
+                  <input
+                    type="color"
+                    aria-label="Custom app icon color"
+                    value={appIconColor}
+                    onChange={(e) => setAppIconColor(e.target.value)}
+                    className="h-6 w-7 cursor-pointer rounded border border-border bg-transparent p-0"
+                  />
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+              {APP_ICON_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setAppIcon(opt.id)}
+                  className={cn(
+                    "flex flex-col items-center gap-1.5 rounded-xl border p-2.5 cursor-pointer transition-colors",
+                    appIcon === opt.id
+                      ? "border-primary bg-primary/12 text-foreground"
+                      : "border-border/70 text-muted-foreground hover:bg-accent/60"
+                  )}
+                >
+                  <GlintLogo
+                    icon={opt.id}
+                    color={appIconUseThemeColor ? activeAccentHex : appIconColor}
+                    size={42}
+                    className="rounded-xl shadow-sm"
+                  />
+                  <span className="text-[11px] font-medium truncate w-full text-center">
+                    {opt.label}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
 

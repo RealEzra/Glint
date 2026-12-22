@@ -19,13 +19,14 @@ import { HomeView } from "@/components/views/HomeView";
 import { LyricsView } from "@/components/views/LyricsView";
 import { StatsView } from "@/components/views/StatsView";
 import { SettingsView } from "@/components/views/SettingsView";
+import { buildGlintLogoSvgString } from "@/components/shared/GlintLogo";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import {
   attachQueryCachePersistence,
   hydrateQueryCache,
 } from "@/lib/cache/queryCachePersistence";
 import { buildDemoListeningHistory } from "@/lib/demo/demoData";
-import { isAndroidRuntime, isDemoMode, isTauriRuntime } from "@/lib/runtime";
+import { getAndroidBridge, isAndroidRuntime, isDemoMode, isTauriRuntime } from "@/lib/runtime";
 import { applyDynamicAlbumColor, extractDominantColor } from "@/lib/theme/dynamicColor";
 import {
   ACCENT_PRESETS,
@@ -71,6 +72,62 @@ function MainShell() {
   const soloistEnabled = useAppStore((s) => s.soloistEnabled);
   const soloistWsUrl = useAppStore((s) => s.soloistWsUrl);
   const enableDevUpdates = useAppStore((s) => s.enableDevUpdates);
+  const appIcon = useAppStore((s) => s.appIcon);
+  const appIconUseThemeColor = useAppStore((s) => s.appIconUseThemeColor);
+  const appIconColor = useAppStore((s) => s.appIconColor);
+
+  // Keep browser favicon, desktop taskbar/tray icon, and Android launcher icon synced with chosen Glint logo & color
+  const lastAndroidIconRef = useRef<string | null>(null);
+  useEffect(() => {
+    const hex = appIconUseThemeColor ? activeAccentHex : appIconColor;
+    const svg = buildGlintLogoSvgString(appIcon, hex);
+    const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    let link = document.querySelector<HTMLLinkElement>("link[rel~='icon']");
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      document.head.appendChild(link);
+    }
+    link.type = "image/svg+xml";
+    link.href = dataUrl;
+
+    // Android: switch native launcher icon alias when icon style changes
+    const androidBridge = getAndroidBridge();
+    if (androidBridge && lastAndroidIconRef.current !== appIcon) {
+      lastAndroidIconRef.current = appIcon;
+      androidBridge.setAppIcon?.(appIcon);
+      return;
+    }
+
+    // Desktop (Windows / Linux / macOS): rasterize live colored SVG to 128x128 RGBA and update taskbar + tray icon
+    if (!isTauriRuntime() || isAndroidRuntime()) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const img = new Image();
+      img.onload = () => {
+        if (cancelled) return;
+        try {
+          const size = 128;
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          ctx.drawImage(img, 0, 0, size, size);
+          const rgba = Array.from(ctx.getImageData(0, 0, size, size).data);
+          invoke("set_app_icon", { rgba, width: size, height: size }).catch(() => {});
+        } catch {
+          // ignore canvas errors
+        }
+      };
+      img.src = dataUrl;
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [appIcon, appIconUseThemeColor, appIconColor, activeAccentHex]);
 
   const track = usePlayerStore((s) => s.track);
   const isPlaying = usePlayerStore((s) => s.isPlaying);

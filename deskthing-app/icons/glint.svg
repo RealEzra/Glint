@@ -1,7 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <rect width="128" height="128" rx="28" fill="#101318"/>
-  <circle cx="64" cy="64" r="42" stroke="#1db954" stroke-width="6" opacity="0.35"/>
-  <circle cx="64" cy="64" r="28" stroke="#1db954" stroke-width="5" opacity="0.65"/>
-  <circle cx="64" cy="64" r="12" fill="#1db954"/>
-  <circle cx="64" cy="64" r="4" fill="#101318"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg5" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#05070d"/>
+    </linearGradient>
+    <linearGradient id="ring5" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="50%" stop-color="#1db954"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <radialGradient id="halo5" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#1db954" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#1db954" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="120" fill="url(#bg5)"/>
+  <circle cx="256" cy="256" r="210" fill="url(#halo5)"/>
+  <!-- Split Radial Halo Rings -->
+  <circle cx="256" cy="256" r="158" fill="none" stroke="url(#ring5)" stroke-width="22" stroke-dasharray="380 80 180 60" stroke-linecap="round"/>
+  <circle cx="256" cy="256" r="112" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="8" stroke-dasharray="220 90" stroke-linecap="round"/>
+  <!-- Minimalist center play -->
+  <path d="M224 198 C224 186 238 179 248 186 L318 232 C327 238 327 252 318 258 L248 304 C238 311 224 304 224 292 Z"
+        fill="#ffffff" transform="translate(-4, 10)"/>
+  <!-- Specular glint on ring -->
+  <path d="M138 110 C140 132 146 138 168 140 C146 142 140 148 138 170 C136 148 130 142 108 140 C130 138 136 132 138 110 Z"
+        fill="#ffffff"/>
 </svg>

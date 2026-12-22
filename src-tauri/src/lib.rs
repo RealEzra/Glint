@@ -352,6 +352,31 @@ async fn set_mini_mode(app: AppHandle, enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(desktop)]
+#[tauri::command]
+fn set_app_icon(app: AppHandle, rgba: Vec<u8>, width: u32, height: u32) -> Result<(), String> {
+    if width == 0 || height == 0 || rgba.len() != (width as usize) * (height as usize) * 4 {
+        return Err("Invalid icon RGBA buffer".into());
+    }
+    let img = tauri::image::Image::new_owned(rgba, width, height);
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.set_icon(img.clone());
+    }
+    if let Some(mini) = app.get_webview_window("mini") {
+        let _ = mini.set_icon(img.clone());
+    }
+    if let Some(tray) = app.tray_by_id("glint-tray") {
+        let _ = tray.set_icon(Some(img));
+    }
+    Ok(())
+}
+
+#[cfg(not(desktop))]
+#[tauri::command]
+fn set_app_icon(_rgba: Vec<u8>, _width: u32, _height: u32) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(not(desktop))]
 #[tauri::command]
 fn set_mini_mode(_enabled: bool) -> Result<(), String> {
@@ -413,6 +438,7 @@ pub fn run() {
                 media_set_volume,
                 check_for_update,
                 install_update,
+                set_app_icon,
                 set_mini_mode,
                 start_audio_visualizer,
                 stop_audio_visualizer,
@@ -474,9 +500,9 @@ pub fn run() {
                 let quit_item = MenuItem::with_id(app, "quit", "Quit Glint", true, None::<&str>)?;
                 let menu = Menu::with_items(app, &[&show_item, &play_item, &next_item, &quit_item])?;
 
-                let mut tray_builder = TrayIconBuilder::new()
+                let mut tray_builder = TrayIconBuilder::with_id("glint-tray")
                     .menu(&menu)
-                    .tooltip("Glint Companion")
+                    .tooltip("Glint — Media Companion")
                     .on_menu_event(|app, event| match event.id.as_ref() {
                         "show" => {
                             if let Some(w) = app.get_webview_window("main") {
@@ -536,6 +562,7 @@ pub fn run() {
         media_seek,
         media_get_volume,
         media_set_volume,
+        set_app_icon,
         set_mini_mode,
         start_audio_visualizer,
         stop_audio_visualizer
