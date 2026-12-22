@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useQueryClient } from "@tanstack/react-query";
-import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import {
   AudioWaveform,
@@ -129,6 +128,8 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
   const setSoloistAutoStart = useAppStore((s) => s.setSoloistAutoStart);
   const soloistDeviceName = useAppStore((s) => s.soloistDeviceName);
   const setSoloistDeviceName = useAppStore((s) => s.setSoloistDeviceName);
+  const enableDevUpdates = useAppStore((s) => s.enableDevUpdates);
+  const setEnableDevUpdates = useAppStore((s) => s.setEnableDevUpdates);
   const customTheme = useAppStore((s) => s.customTheme);
   const setCustomTheme = useAppStore((s) => s.setCustomTheme);
   const resetCustomTheme = useAppStore((s) => s.resetCustomTheme);
@@ -219,20 +220,29 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
       setUpdateStatus("Automatic updates run inside the native Tauri desktop app.");
       return;
     }
+    const channel = enableDevUpdates ? "dev" : "stable";
     setCheckingUpdate(true);
-    setUpdateStatus("Checking for updates...");
+    setUpdateStatus(`Checking ${channel === "dev" ? "dev prerelease" : "stable"} channel...`);
     try {
-      const update = await check();
-      if (!update) {
-        setUpdateStatus("You are running the latest version (v0.1.0).");
+      const version = await invoke<string | null>("check_for_update", { channel });
+      if (!version) {
+        setUpdateStatus(`You are up to date on the ${channel} channel (v0.1.0).`);
       } else {
-        setUpdateStatus(`Downloading v${update.version}...`);
-        await update.downloadAndInstall();
-        setUpdateStatus(`Installed v${update.version}. Restarting...`);
-        await relaunch();
+        setUpdateStatus(`Downloading v${version} (${channel})...`);
+        const installed = await invoke<boolean>("install_update", { channel });
+        if (installed) {
+          setUpdateStatus(`Installed v${version}. Restarting...`);
+          await relaunch();
+        }
       }
     } catch (err) {
-      setUpdateStatus(err instanceof Error ? `Update check failed: ${err.message}` : "Update check failed.");
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === "string"
+          ? err
+          : "No published update manifest available yet.";
+      setUpdateStatus(`Update check failed: ${msg}`);
     } finally {
       setCheckingUpdate(false);
     }
@@ -1419,8 +1429,28 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
           <Separator />
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-medium">Automatic Updates</p>
-              <p className="text-xs text-muted-foreground">{updateStatus ?? "Check GitLab Releases for newer builds."}</p>
+              <p className="text-sm font-medium">Include Dev Prereleases</p>
+              <p className="text-xs text-muted-foreground">
+                Switch between the Stable channel and early Dev prerelease builds.
+              </p>
+            </div>
+            <Switch checked={enableDevUpdates} onCheckedChange={setEnableDevUpdates} />
+          </div>
+          <Separator />
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium">
+                Automatic Updates{" "}
+                <Badge variant="outline" className="ml-1.5 text-[10px] uppercase">
+                  {enableDevUpdates ? "Dev Channel" : "Stable Channel"}
+                </Badge>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {updateStatus ??
+                  (enableDevUpdates
+                    ? "Checks glintmedia.app/updates/dev.json for dev prereleases."
+                    : "Checks glintmedia.app/updates/stable.json for stable releases.")}
+              </p>
             </div>
             <Button variant="outline" size="sm" onClick={handleCheckForUpdates} disabled={checkingUpdate}>
               {checkingUpdate ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}

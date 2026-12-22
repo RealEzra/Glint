@@ -14,6 +14,7 @@ pub struct NativeMediaState {
     pub duration_ms: u64,
 }
 
+#[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
 pub fn format_source_app(raw: &str) -> String {
     let trimmed = raw.trim();
     if trimmed.is_empty() {

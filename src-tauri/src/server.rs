@@ -1,3 +1,5 @@
+#![cfg_attr(not(desktop), allow(dead_code))]
+
 use crate::media::{self, NativeMediaState};
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Read, Write};

@@ -1,3 +1,5 @@
+#![cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code, unused_imports))]
+
 use serde::Serialize;
 use std::f32::consts::PI;
 use std::sync::atomic::{AtomicBool, Ordering};

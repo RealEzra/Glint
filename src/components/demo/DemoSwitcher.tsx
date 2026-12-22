@@ -88,6 +88,7 @@ export function DemoSwitcher({ surface, onSelectSurface }: DemoSwitcherProps) {
 }
 
 export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" | "obs" }) {
+  const [obsBg, setObsBg] = useState<"stream" | "sunset" | "bright" | "checker">("stream");
   const obsLayout = useAppStore((s) => s.obsLayout);
   const obsTheme = useAppStore((s) => s.obsTheme);
   const obsFont = useAppStore((s) => s.obsFont);
@@ -165,9 +166,19 @@ export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" |
     { id: "hifi", label: "Hi-Fi" },
   ];
 
+  const bgStyles: Record<"stream" | "sunset" | "bright" | "checker", string> = {
+    stream:
+      "bg-[radial-gradient(circle_at_18%_22%,rgba(56,189,248,0.48),transparent_48%),radial-gradient(circle_at_82%_28%,rgba(168,85,247,0.52),transparent_50%),radial-gradient(circle_at_55%_82%,rgba(16,185,129,0.42),transparent_52%),linear-gradient(135deg,#0f172a_0%,#1e1b4b_50%,#090d16_100%)]",
+    sunset:
+      "bg-[radial-gradient(circle_at_25%_25%,rgba(251,146,60,0.6),transparent_52%),radial-gradient(circle_at_80%_75%,rgba(236,72,153,0.55),transparent_55%),linear-gradient(135deg,#2e1065_0%,#7c2d12_55%,#1f1235_100%)]",
+    bright:
+      "bg-[radial-gradient(circle_at_25%_20%,rgba(255,255,255,0.9),transparent_55%),linear-gradient(135deg,#cbd5e1_0%,#e2e8f0_50%,#94a3b8_100%)]",
+    checker: "obs-checkerboard bg-zinc-900",
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-[radial-gradient(circle_at_30%_25%,rgba(79,70,229,0.28),transparent_55%),radial-gradient(circle_at_75%_75%,rgba(16,185,129,0.22),transparent_55%),#09090d] p-6 pb-20">
-      <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/10 bg-zinc-950/75 px-4 py-2.5 backdrop-blur-xl">
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-between gap-4 bg-zinc-950 p-4 sm:p-6 pb-20 overflow-y-auto">
+      <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/10 bg-zinc-900/90 px-4 py-2.5 backdrop-blur-xl">
         <span className="text-[11px] font-bold uppercase tracking-wider text-primary mr-1">
           OBS Browser Source
         </span>
@@ -202,29 +213,78 @@ export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" |
             {t.label}
           </button>
         ))}
+        <span className="mx-1 h-4 w-px bg-white/15" />
+        {(
+          [
+            { id: "stream", label: "Stream Scene" },
+            { id: "sunset", label: "Sunset" },
+            { id: "bright", label: "Bright" },
+            { id: "checker", label: "Transparent" },
+          ] as const
+        ).map((bg) => (
+          <button
+            key={bg.id}
+            type="button"
+            onClick={() => setObsBg(bg.id)}
+            className={cn(
+              "rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer",
+              obsBg === bg.id
+                ? "border-primary bg-primary/20 text-white"
+                : "border-white/10 text-zinc-400 hover:text-white"
+            )}
+          >
+            {bg.label}
+          </button>
+        ))}
       </div>
 
-      <div className="flex flex-1 w-full max-w-4xl items-center justify-center">
-        <ObsWidgetRenderer
-          layout={obsLayout}
-          theme={obsTheme}
-          font={obsFont}
-          animation={obsAnimation}
-          autoHide={false}
-          showLyrics={obsShowLyrics}
-          showEq={obsShowEq}
-          showProgress={obsShowProgress}
-          showAlbum={obsShowAlbum}
-          showTimestamps={obsShowTimestamps}
-          showCover={obsShowCover}
-          flip={obsFlip}
-          glow={obsGlow}
-          scale={obsScale}
-          opacity={obsOpacity}
-          radius={obsRadius}
-          accentOverride={obsAccentOverride}
-          align={obsAlign}
-        />
+      {/* Simulated 16:9 OBS Stream Canvas */}
+      <div
+        className={cn(
+          "relative flex w-full max-w-4xl flex-1 min-h-[340px] items-center justify-center overflow-hidden rounded-3xl border border-white/15 shadow-[0_28px_80px_rgba(0,0,0,0.75)] p-6",
+          bgStyles[obsBg]
+        )}
+      >
+        {obsBg === "stream" && (
+          <>
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 opacity-20"
+              style={{
+                backgroundImage:
+                  "linear-gradient(rgba(255,255,255,0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.14) 1px, transparent 1px)",
+                backgroundSize: "40px 40px",
+              }}
+            />
+            <div className="pointer-events-none absolute top-4 left-4 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1 text-[11px] font-bold tracking-wider text-white/90 backdrop-blur-md">
+              <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
+              LIVE · 1080p 60fps
+            </div>
+          </>
+        )}
+
+        <div className="relative z-10 flex w-full items-center justify-center">
+          <ObsWidgetRenderer
+            layout={obsLayout}
+            theme={obsTheme}
+            font={obsFont}
+            animation={obsAnimation}
+            autoHide={false}
+            showLyrics={obsShowLyrics}
+            showEq={obsShowEq}
+            showProgress={obsShowProgress}
+            showAlbum={obsShowAlbum}
+            showTimestamps={obsShowTimestamps}
+            showCover={obsShowCover}
+            flip={obsFlip}
+            glow={obsGlow}
+            scale={obsScale}
+            opacity={obsOpacity}
+            radius={obsRadius}
+            accentOverride={obsAccentOverride}
+            align={obsAlign}
+          />
+        </div>
       </div>
 
       <p className="text-xs text-zinc-400">

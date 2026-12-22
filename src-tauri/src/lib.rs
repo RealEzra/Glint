@@ -10,8 +10,11 @@ use server::{OverlayState, COMPANION_SERVER_PORT};
 #[cfg(desktop)]
 use soloist::{SoloistManager, SoloistStatus};
 use std::sync::{Arc, RwLock};
+#[cfg(desktop)]
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, State};
+#[cfg(desktop)]
+use tauri::{Emitter, Manager};
 
 #[cfg(desktop)]
 use tauri::{
@@ -215,6 +218,53 @@ fn save_mini_bounds(app: &AppHandle, bounds: MiniWindowBounds) {
 
 #[cfg(desktop)]
 #[tauri::command]
+async fn check_for_update(app: AppHandle, channel: String) -> Result<Option<String>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let endpoint = if channel == "dev" {
+        "https://glintmedia.app/updates/dev.json"
+    } else {
+        "https://glintmedia.app/updates/stable.json"
+    };
+    let parsed: tauri::Url = endpoint.parse().map_err(|e| format!("Invalid updater URL: {e}"))?;
+    let updater = app
+        .updater_builder()
+        .endpoints(vec![parsed])
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())?;
+    let update = updater.check().await.map_err(|e| e.to_string())?;
+    Ok(update.map(|u| u.version))
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+async fn install_update(app: AppHandle, channel: String) -> Result<bool, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let endpoint = if channel == "dev" {
+        "https://glintmedia.app/updates/dev.json"
+    } else {
+        "https://glintmedia.app/updates/stable.json"
+    };
+    let parsed: tauri::Url = endpoint.parse().map_err(|e| format!("Invalid updater URL: {e}"))?;
+    let updater = app
+        .updater_builder()
+        .endpoints(vec![parsed])
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())?;
+    if let Some(update) = updater.check().await.map_err(|e| e.to_string())? {
+        update
+            .download_and_install(|_, _| {}, || {})
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
+#[cfg(desktop)]
+#[tauri::command]
 async fn set_mini_mode(app: AppHandle, enabled: bool) -> Result<(), String> {
     if !enabled {
         if let Some(existing) = app.get_webview_window("mini") {
@@ -361,6 +411,8 @@ pub fn run() {
                 media_seek,
                 media_get_volume,
                 media_set_volume,
+                check_for_update,
+                install_update,
                 set_mini_mode,
                 start_audio_visualizer,
                 stop_audio_visualizer,

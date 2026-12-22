@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -71,6 +70,7 @@ function MainShell() {
   const setActiveAccentHex = useAppStore((s) => s.setActiveAccentHex);
   const soloistEnabled = useAppStore((s) => s.soloistEnabled);
   const soloistWsUrl = useAppStore((s) => s.soloistWsUrl);
+  const enableDevUpdates = useAppStore((s) => s.enableDevUpdates);
 
   const track = usePlayerStore((s) => s.track);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
@@ -300,11 +300,12 @@ function MainShell() {
   useEffect(() => {
     if (!isTauriRuntime() || isAndroidRuntime()) return;
     let cancelled = false;
+    const channel = enableDevUpdates ? "dev" : "stable";
     const timer = window.setTimeout(() => {
-      check()
-        .then((update) => {
-          if (!cancelled && update) {
-            setAvailableUpdate({ version: update.version, installing: false });
+      invoke<string | null>("check_for_update", { channel })
+        .then((version) => {
+          if (!cancelled && version) {
+            setAvailableUpdate({ version, installing: false });
           }
         })
         .catch(() => {
@@ -315,14 +316,14 @@ function MainShell() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [enableDevUpdates]);
 
   const installAvailableUpdate = async () => {
     setAvailableUpdate((prev) => (prev ? { ...prev, installing: true } : null));
     try {
-      const update = await check();
-      if (update) {
-        await update.downloadAndInstall();
+      const channel = enableDevUpdates ? "dev" : "stable";
+      const installed = await invoke<boolean>("install_update", { channel });
+      if (installed) {
         await relaunch();
       }
     } catch {

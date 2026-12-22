@@ -30,6 +30,63 @@ export default {
       return Response.redirect(`https://glintmedia.app${url.pathname}${url.search}`, 301);
     }
 
+    // Dynamic Tauri updater manifest proxy with two channels:
+    //   - /latest.json or /updates/stable.json -> stable releases only
+    //   - /updates/dev.json                    -> latest release including dev prereleases
+    if (
+      url.pathname === "/latest.json" ||
+      url.pathname === "/updates/stable.json" ||
+      url.pathname === "/updates/dev.json"
+    ) {
+      const includePrereleases = url.pathname === "/updates/dev.json";
+      try {
+        const apiRes = await fetch(
+          "https://api.github.com/repos/RealEzra/Glint/releases?per_page=15",
+          {
+            headers: {
+              "User-Agent": "glintmedia-updater-proxy",
+              Accept: "application/vnd.github+json",
+            },
+          }
+        );
+        if (!apiRes.ok) {
+          return new Response("Release manifest unavailable", { status: 502 });
+        }
+        const releases = (await apiRes.json()) as Array<{
+          draft?: boolean;
+          prerelease?: boolean;
+          assets?: Array<{ name?: string; browser_download_url?: string }>;
+        }>;
+        const picked = releases.find(
+          (r) =>
+            !r.draft &&
+            (includePrereleases || !r.prerelease) &&
+            r.assets?.some((a) => a.name === "latest.json" && a.browser_download_url)
+        );
+        const manifestAsset = picked?.assets?.find((a) => a.name === "latest.json");
+        if (!manifestAsset?.browser_download_url) {
+          // Return 204 No Content so Tauri updater cleanly reports "already up to date" instead of erroring
+          return new Response(null, { status: 204 });
+        }
+        const jsonRes = await fetch(manifestAsset.browser_download_url, {
+          headers: { "User-Agent": "glintmedia-updater-proxy" },
+        });
+        if (!jsonRes.ok) {
+          return new Response("Failed to fetch latest.json", { status: 502 });
+        }
+        return new Response(await jsonRes.text(), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=180",
+            "Access-Control-Allow-Origin": "*",
+          },
+        });
+      } catch {
+        return new Response("Updater proxy error", { status: 502 });
+      }
+    }
+
     // Serve interactive Web Demo on demo.glintmedia.app (or any demo.* subdomain)
     if (host === "demo.glintmedia.app" || host.startsWith("demo.")) {
       const targetPath =

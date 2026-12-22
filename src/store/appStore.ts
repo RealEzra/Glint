@@ -426,6 +426,7 @@ interface PersistedPrefs {
   soloistRememberKey: boolean;
   soloistAutoStart: boolean;
   soloistDeviceName: string;
+  enableDevUpdates: boolean;
 }
 
 const STORAGE_KEY_PREFS = "glint_companion_prefs_v1";
@@ -483,6 +484,7 @@ const DEFAULT_PREFS: PersistedPrefs = {
   soloistRememberKey: true,
   soloistAutoStart: false,
   soloistDeviceName: "Glint",
+  enableDevUpdates: false,
 };
 
 function loadPrefs(): PersistedPrefs {
@@ -685,6 +687,7 @@ interface AppStore extends PersistedPrefs {
   setSoloistRememberKey: (remember: boolean) => void;
   setSoloistAutoStart: (autoStart: boolean) => void;
   setSoloistDeviceName: (name: string) => void;
+  setEnableDevUpdates: (enabled: boolean) => void;
   setVisualizerOptions: (patch: Partial<VisualizerOptions>) => void;
   resetVisualizerOptions: () => void;
   setActiveCustomVisualizerId: (id: string) => void;
@@ -760,6 +763,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       soloistRememberKey: patch.soloistRememberKey ?? state.soloistRememberKey,
       soloistAutoStart: patch.soloistAutoStart ?? state.soloistAutoStart,
       soloistDeviceName: patch.soloistDeviceName ?? state.soloistDeviceName,
+      enableDevUpdates: patch.enableDevUpdates ?? state.enableDevUpdates,
     };
     savePrefs(next);
     applyAppearanceToDocument(next);
@@ -872,6 +876,7 @@ export const useAppStore = create<AppStore>((set, get) => {
         ...(soloistAutoStart ? { soloistRememberKey: true, soloistEnabled: true } : {}),
       }),
     setSoloistDeviceName: (soloistDeviceName) => updatePrefs({ soloistDeviceName }),
+    setEnableDevUpdates: (enableDevUpdates) => updatePrefs({ enableDevUpdates }),
     setVisualizerOptions: (patch) => {
       const current = get().visualizerOptions;
       updatePrefs({ visualizerOptions: { ...current, ...patch } });
