@@ -61,55 +61,87 @@ if (recCard) recCard.classList.add("recommended");
 const yearEl = document.getElementById("year");
 if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
-// Fetch latest GitHub release (including dev prereleases) to wire direct download buttons
-async function loadLatestRelease() {
+// Downloads come from the newest stable release or the newest dev (prerelease) build
+const RELEASES_URL = "https://github.com/RealEzra/Glint/releases";
+const channelButtons = document.querySelectorAll(".channel-btn");
+const releases = { stable: null, dev: null };
+let channel = "stable";
+
+function pickAssets(rel) {
+  const assets = rel && Array.isArray(rel.assets) ? rel.assets : [];
+  const pick = (fn) => assets.find((a) => fn(String(a.name || "").toLowerCase()));
+  return {
+    windows: pick((n) => n.endsWith(".exe")) || pick((n) => n.endsWith(".msi")),
+    macos: pick((n) => n.endsWith(".dmg")),
+    linux: pick((n) => n.endsWith(".appimage")) || pick((n) => n.endsWith(".deb")),
+    android: pick((n) => n.endsWith(".apk")),
+    deskthing: pick((n) => n.includes("deskthing") && n.endsWith(".zip")),
+  };
+}
+
+function showChannel() {
+  const rel = releases[channel];
+  channelButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.channel === channel)));
+
   const subtitle = document.getElementById("releaseSubtitle");
-  const badge = document.getElementById("releaseBadge");
-  const heroBtn = document.getElementById("heroDownloadBtn");
-  try {
-    const res = await fetch("https://api.github.com/repos/RealEzra/Glint/releases?per_page=1");
-    if (!res.ok) throw new Error("GitHub API unavailable");
-    const releases = await res.json();
-    const rel = Array.isArray(releases) ? releases[0] : null;
-    if (!rel) {
-      if (subtitle) subtitle.textContent = "Check GitHub Releases for the latest builds.";
-      return;
-    }
+  if (subtitle) {
+    subtitle.textContent = rel
+      ? `Latest ${channel} release: ${rel.tag_name}`
+      : "Get the latest builds from GitHub Releases.";
+  }
 
-    const tag = rel.tag_name || "Latest";
-    if (badge) badge.textContent = `${tag}${rel.prerelease ? " · Dev Release" : ""}`;
-    if (subtitle) {
-      subtitle.textContent = `Latest release: ${tag} — direct downloads from GitHub Releases.`;
-    }
+  const note = document.getElementById("channelNote");
+  if (note) {
+    const { stable, dev } = releases;
+    const devIsOlder = stable && dev && new Date(dev.published_at) < new Date(stable.published_at);
+    note.textContent =
+      channel === "stable"
+        ? "Recommended for most people."
+        : `Early builds with new features. They may have more bugs.${
+            devIsOlder ? ` Stable ${stable.tag_name} is newer right now.` : ""
+          }`;
+  }
 
-    const assets = Array.isArray(rel.assets) ? rel.assets : [];
-    const pick = (fn) => assets.find((a) => fn(String(a.name || "").toLowerCase()));
-
-    const map = {
-      windows: pick((n) => n.endsWith("-setup.exe") || n.endsWith(".exe")) || pick((n) => n.endsWith(".msi")),
-      macos: pick((n) => n.endsWith(".dmg")),
-      linux: pick((n) => n.endsWith(".appimage")) || pick((n) => n.endsWith(".deb")),
-      android: pick((n) => n.endsWith(".apk")),
-      deskthing: pick((n) => n.includes("deskthing") && n.endsWith(".zip")),
-    };
-
-    for (const [platform, asset] of Object.entries(map)) {
-      const card = document.querySelector(`.dl-card[data-platform="${platform}"]`);
-      if (card && asset && asset.browser_download_url) {
-        card.setAttribute("href", asset.browser_download_url);
-        const cta = card.querySelector(".dl-cta");
-        if (cta) cta.textContent = `Download ${tag} →`;
-      }
-    }
-
-    const osAsset = map[currentOs];
-    if (heroBtn && osAsset && osAsset.browser_download_url) {
-      heroBtn.setAttribute("href", osAsset.browser_download_url);
-      heroBtn.textContent = `Download for ${currentOs[0].toUpperCase() + currentOs.slice(1)} (${tag})`;
-    }
-  } catch {
-    if (subtitle) subtitle.textContent = "Download the latest builds directly from GitHub Releases.";
+  // A release can be missing a file, for example while it's still building, so link to its page instead
+  for (const [platform, asset] of Object.entries(pickAssets(rel))) {
+    const card = document.querySelector(`.dl-card[data-platform="${platform}"]`);
+    if (!card) continue;
+    card.setAttribute("href", asset?.browser_download_url || rel?.html_url || RELEASES_URL);
+    const cta = card.querySelector(".dl-cta");
+    if (cta) cta.textContent = asset ? `Download ${rel.tag_name} →` : "View on GitHub →";
   }
 }
 
-loadLatestRelease();
+channelButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    channel = btn.dataset.channel;
+    showChannel();
+  });
+});
+
+async function loadReleases() {
+  try {
+    const res = await fetch("https://api.github.com/repos/RealEzra/Glint/releases?per_page=30");
+    if (!res.ok) throw new Error("GitHub API unavailable");
+    const list = await res.json();
+    releases.stable = list.find((r) => !r.draft && !r.prerelease) || null;
+    releases.dev = list.find((r) => !r.draft && r.prerelease) || null;
+  } catch {
+    // The cards still link to GitHub Releases
+  }
+  showChannel();
+
+  const stable = releases.stable;
+  if (!stable) return;
+  const badge = document.getElementById("releaseBadge");
+  if (badge) badge.textContent = stable.tag_name;
+  const heroBtn = document.getElementById("heroDownloadBtn");
+  const asset = pickAssets(stable)[currentOs];
+  if (heroBtn && asset) {
+    const osName = { windows: "Windows", macos: "macOS", linux: "Linux", android: "Android" }[currentOs];
+    heroBtn.setAttribute("href", asset.browser_download_url);
+    heroBtn.textContent = `Download for ${osName} (${stable.tag_name})`;
+  }
+}
+
+loadReleases();

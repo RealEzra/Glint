@@ -9,6 +9,7 @@
     "build:demo": "tsc && vite build --mode demo",
     "preview:demo": "vite preview --mode demo --outDir dist-demo",
     "build:site": "bun run scripts/build-site.ts",
+    "screenshots": "bun run build:demo && bun run scripts/capture-screenshots.ts",
     "deploy:site": "bun run build:site && bunx wrangler deploy",
     "build:deskthing": "bun run --cwd deskthing-app build",
     "preview": "vite preview",

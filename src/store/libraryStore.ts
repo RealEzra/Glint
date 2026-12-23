@@ -1,10 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
+import { DEMO_LIBRARY, DEMO_PLAYLISTS } from "@/lib/demo/demoLibrary";
 import { readAndroidLibrary } from "@/lib/local/androidLibrary";
 import { addRefs, moveItem, type Playlist, type PlaylistFile, type TrackRef } from "@/lib/local/playlists";
 import type { LocalTrack } from "@/lib/local/types";
-import { getAndroidBridge, isAndroidRuntime } from "@/lib/runtime";
+import { getAndroidBridge, isAndroidRuntime, isDemoMode } from "@/lib/runtime";
 
 export type LibraryStatus = "idle" | "loading" | "scanning" | "ready" | "needs-permission";
 
@@ -64,6 +65,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
       return;
     }
     set(change(get()));
+    if (isDemoMode()) return; // kept until the page is reloaded
     const { favorites, playlists } = get();
     saving = saving.then(() => invoke<void>("save_playlists", { data: { favorites, playlists } })).catch(fail);
   };
@@ -117,6 +119,11 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
     init: async () => {
       if (started) return;
       started = true;
+      if (isDemoMode()) {
+        set({ tracks: DEMO_LIBRARY, ...DEMO_PLAYLISTS, status: "ready" });
+        playlistsLoaded = true;
+        return;
+      }
       const playlists = loadPlaylists();
       if (isAndroidRuntime()) {
         // The user may grant access in Android's settings, or add music, while Glint is in the background

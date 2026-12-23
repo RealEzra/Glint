@@ -1,4 +1,5 @@
 import { getDemoLyrics } from "@/lib/demo/demoData";
+import { getDemoLibraryLyrics } from "@/lib/demo/demoLibrary";
 import { isDemoMode } from "@/lib/runtime";
 
 export interface LyricLine {
@@ -66,7 +67,9 @@ export async function fetchLyrics(params: {
   durationMs?: number;
 }): Promise<LyricsResult | null> {
   if (isDemoMode()) {
-    const demo = getDemoLyrics(params.trackName, params.artistName);
+    const demo =
+      getDemoLyrics(params.trackName, params.artistName) ??
+      getDemoLibraryLyrics(params.trackName, params.artistName);
     if (demo) return demo;
   }
 

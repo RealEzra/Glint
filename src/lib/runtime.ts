@@ -121,9 +121,9 @@ export function isMainWindow(): boolean {
   }
 }
 
-/** Whether this window can play music files itself: the desktop main window, or the Android app. */
+/** Whether this window has its own music library: the desktop main window, the Android app, or the web demo. */
 export function canPlayLocal(): boolean {
-  return isMainWindow() || Boolean(getAndroidBridge()?.startLocalPlayback);
+  return isMainWindow() || isDemoMode() || Boolean(getAndroidBridge()?.startLocalPlayback);
 }
 
 export function getAndroidBridge(): AndroidMediaBridge | null {

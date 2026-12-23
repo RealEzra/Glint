@@ -37,7 +37,14 @@ export function DemoSwitcher({ surface, onSelectSurface }: DemoSwitcherProps) {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
-    <div className="fixed bottom-3 left-1/2 z-[60] -translate-x-1/2">
+    <div
+      data-demo-switcher
+      className={cn(
+        "fixed left-1/2 z-[60] -translate-x-1/2",
+        // Sit above the player bar, and the navigation on phones, rather than covering them
+        surface === "desktop" ? "bottom-32 md:bottom-[100px]" : "bottom-3"
+      )}
+    >
       {collapsed ? (
         <button
           type="button"
@@ -120,7 +127,7 @@ export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" |
           </p>
         </div>
         <div className="relative rounded-[30px] border-[10px] border-zinc-800 bg-black shadow-[0_30px_90px_rgba(0,0,0,0.85)] ring-1 ring-white/15">
-          <div className="h-[480px] w-[800px] max-w-[calc(100vw-40px)] max-h-[calc(100vh-140px)] overflow-hidden rounded-[20px]">
+          <div data-deskthing-screen className="h-[480px] w-[800px] max-w-[calc(100vw-40px)] max-h-[calc(100vh-140px)] overflow-hidden rounded-[20px]">
             <DeskThingPlayer />
           </div>
         </div>
@@ -240,6 +247,7 @@ export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" |
 
       {/* Simulated 16:9 OBS Stream Canvas */}
       <div
+        data-obs-stage
         className={cn(
           "relative flex w-full max-w-4xl flex-1 min-h-[340px] items-center justify-center overflow-hidden rounded-3xl border border-white/15 shadow-[0_28px_80px_rgba(0,0,0,0.75)] p-6",
           bgStyles[obsBg]

@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
 import { DEMO_TRACKS, type DemoTrack } from "@/lib/demo/demoData";
+import { DemoPlayer } from "@/lib/demo/demoPlayer";
 import { AndroidPlayer, canPlayOnAndroid } from "@/lib/local/androidPlayer";
 import { loadLocalCover } from "@/lib/local/covers";
 import { LocalPlayer } from "@/lib/local/localPlayer";
@@ -325,7 +326,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   };
 
   const pushVolume = (v: number) => {
-    if (isDemoMode() || controlLocal({ action: "set_volume", volume: v })) return;
+    if (controlLocal({ action: "set_volume", volume: v }) || isDemoMode()) return;
     // While Spotify is silenced, a new volume is applied when the sound comes back
     if (volumeHold.setVolume(v)) return;
     if (mainHoldsVolume) {
@@ -978,7 +979,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       const elapsed = Math.max(0, Math.min(2000, now - progressUpdatedAt));
       if (elapsed === 0) return;
       const nextPos = progressMs + elapsed;
-      if (isDemoMode() && nextPos >= track.durationMs) {
+      if (isDemoMode() && !get().localActive && nextPos >= track.durationMs) {
         if (repeat === "track") {
           set({ progressMs: 0, progressUpdatedAt: now });
         } else {
@@ -1177,7 +1178,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       const clamped = Math.max(0, Math.floor(positionMs));
       const now = Date.now();
       set({ progressMs: clamped, progressUpdatedAt: now, authoritativeSyncAt: now });
-      if (isDemoMode() || controlLocal({ action: "seek", positionMs: clamped })) return;
+      if (controlLocal({ action: "seek", positionMs: clamped }) || isDemoMode()) return;
       const androidBridge = getAndroidBridge();
       if (androidBridge) {
         androidBridge.seekMs(clamped);
@@ -1303,7 +1304,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       }
       // Pause whatever else is playing first
       if (!get().localActive && get().isPlaying) await get().togglePlay();
-      localPlayer ??= new LocalPlayer({
+      localPlayer ??= isDemoMode() ? new DemoPlayer(applyLocalState) : new LocalPlayer({
         onChange: applyLocalState,
         onError: (actionError) => set({ actionError }),
       });

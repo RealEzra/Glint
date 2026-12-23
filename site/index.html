@@ -6,15 +6,17 @@
     <title>Glint — Media Companion</title>
     <meta
       name="description"
-      content="Ambient player, synced karaoke lyrics, audio-reactive visualizers, DeskThing v0.11+ plugin, and OBS overlays for whatever's playing."
+      content="Music library, ambient player, synced karaoke lyrics, audio-reactive visualizers, DeskThing v0.11+ plugin, and OBS overlays for whatever's playing."
     />
     <meta property="og:title" content="Glint — Media Companion" />
     <meta
       property="og:description"
-      content="Ambient player, synced karaoke lyrics, 10 themes, 10 audio visualizers, DeskThing, Android, and OBS overlays."
+      content="Music library, ambient player, synced karaoke lyrics, 10 themes, audio visualizers, DeskThing, Android, and OBS overlays."
     />
     <meta property="og:url" content="https://glintmedia.app" />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://glintmedia.app/screenshots/ambient.webp" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/png" href="./icon.png" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
@@ -38,6 +40,7 @@
 
         <nav class="nav-links">
           <a href="#features">Features</a>
+          <a href="#screenshots">Screenshots</a>
           <a href="#platforms">Every Screen</a>
           <a href="#downloads">Download</a>
           <a href="https://github.com/RealEzra/Glint" target="_blank" rel="noreferrer">GitHub</a>
@@ -61,10 +64,9 @@
             <span class="gradient-text">beautifully displayed.</span>
           </h1>
           <p class="hero-lead">
-            A fast, universal desktop media companion built with Tauri &amp; React. Live synced
-            karaoke lyrics, 10 design themes, 10 audio-reactive visualizers, DeskThing v0.11+
-            integration, and crisp OBS overlays — for Spotify, TIDAL, VLC, Windows Media Player,
-            Apple Music, and more.
+            Play your own music, or let Glint follow Spotify, TIDAL, VLC, Apple Music, and more.
+            Synced karaoke lyrics, 10 design themes, audio-reactive visualizers, a DeskThing
+            plugin, and OBS overlays.
           </p>
 
           <div class="hero-actions">
@@ -143,17 +145,18 @@
         <div class="feature-grid">
           <article class="feature-card glass-card">
             <div class="feature-icon">🎨</div>
-            <h3>10 Design Themes + Custom Studio</h3>
+            <h3>10 Themes, 5 Widget Layouts</h3>
             <p>
               Switch live between Classic Open, Studio Glass, Material You (M3), Liquid Glass,
-              Tactile Hardware, Neubrutalism, Neumorphism, Retro Hi-Fi, Swiss, and Fluent — with
-              smooth OKLCH album-art color transitions.
+              Tactile Hardware, Neubrutalism, Neumorphism, Retro Hi-Fi, Swiss, and Fluent, or make
+              your own. Colors follow your album art, and the vinyl layout has a tonearm you can
+              drag to scrub.
             </p>
           </article>
 
           <article class="feature-card glass-card">
             <div class="feature-icon">🌊</div>
-            <h3>10 Audio Visualizers &amp; Builder</h3>
+            <h3>Audio Visualizers &amp; Builder</h3>
             <p>
               Native Windows WASAPI &amp; Linux PipeWire FFT loopback driving Spectrum EQ, Wave,
               Rings, Embers, Radial, Starfield, Neon Grid, Plasma Orb, and a multi-layer Custom
@@ -173,10 +176,11 @@
 
           <article class="feature-card glass-card">
             <div class="feature-icon">💿</div>
-            <h3>5 Widget Layouts &amp; Vinyl Scrubbing</h3>
+            <h3>Your Own Music Library</h3>
             <p>
-              Choose Classic Deck, Split Karaoke, Pill Player, Big Art, or Vinyl Card with a
-              draggable turntable tonearm needle that scrubs your track in real time.
+              Add your music folders, then browse and search by song, album, or artist. Make
+              playlists, save favorites, and rearrange what's up next. On Android, your music keeps
+              playing with the screen off.
             </p>
           </article>
 
@@ -201,6 +205,47 @@
         </div>
       </section>
 
+      <!-- Screenshots -->
+      <section id="screenshots" class="section container">
+        <div class="section-head">
+          <h2>See it in action</h2>
+          <p>Real screenshots from the web demo, with sample music. Click one to try it yourself.</p>
+        </div>
+
+        <div class="shots">
+          <div class="shot-row">
+            <a href="https://demo.glintmedia.app/?view=library" class="shot ">
+              <img src="./screenshots/library.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="Glint library showing a grid of eight album covers, with the player bar below" />
+              <span class="shot-text"><strong>Your library.</strong> Browse and search the music on your computer.</span>
+            </a>
+            <a href="https://demo.glintmedia.app/?view=library" class="shot shot-phone">
+              <img src="./screenshots/phone-library.webp" width="780" height="1688" loading="lazy" decoding="async" alt="Glint library song list on a phone" />
+              <span class="shot-text"><strong>On your phone.</strong> The same library on Android.</span>
+            </a>
+          </div>
+          <div class="shot-row">
+            <a href="https://demo.glintmedia.app/?view=ambient" class="shot shot-phone">
+              <img src="./screenshots/phone-player.webp" width="780" height="1688" loading="lazy" decoding="async" alt="Glint player on a phone, with album art, controls and lyrics" />
+              <span class="shot-text"><strong>Now playing.</strong> Controls and lyrics together.</span>
+            </a>
+            <a href="https://demo.glintmedia.app/?view=lyrics" class="shot ">
+              <img src="./screenshots/lyrics.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="Karaoke lyrics with the current word lit up, in colors taken from the album cover" />
+              <span class="shot-text"><strong>Karaoke lyrics.</strong> Each word lights up in time, in your album’s colors.</span>
+            </a>
+          </div>
+          <div class="shot-row">
+            <a href="https://demo.glintmedia.app/?view=ambient" class="shot ">
+              <img src="./screenshots/visualizer.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="Full-screen player in the Liquid Glass theme over a neon grid visualizer" />
+              <span class="shot-text"><strong>Visualizers.</strong> Neon Grid behind the Liquid Glass theme.</span>
+            </a>
+            <a href="https://demo.glintmedia.app/?view=stats" class="shot ">
+              <img src="./screenshots/stats.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="Listening stats with total time, day streak and a 14-day chart" />
+              <span class="shot-text"><strong>Listening stats.</strong> Kept on your device.</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
       <!-- Multi-screen showcase -->
       <section id="platforms" class="section container">
         <div class="section-head">
@@ -210,16 +255,18 @@
 
         <div class="platform-grid">
           <div class="platform-card glass-card">
+            <img class="platform-shot" src="./screenshots/ambient.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="Full-screen ambient player with album art and synced lyrics" />
             <span class="tag">Desktop &amp; LAN</span>
             <h3>Ambient Fullscreen &amp; Web Companion</h3>
             <p>
               Open <code>http://&lt;LAN_IP&gt;:4190/</code> on any tablet, laptop, or phone on your
               network for a full-bleed ambient player with zero extra installs.
             </p>
-            <a href="https://demo.glintmedia.app" class="link-arrow">Try Ambient in Demo →</a>
+            <a href="https://demo.glintmedia.app/?view=ambient" class="link-arrow">Try Ambient in Demo →</a>
           </div>
 
           <div class="platform-card glass-card">
+            <img class="platform-shot" src="./screenshots/deskthing.webp" width="1200" height="720" loading="lazy" decoding="async" alt="Glint on an 800 by 480 Car Thing screen" />
             <span class="tag">800×480 Car Thing</span>
             <h3>DeskThing v0.11+ Native Plugin</h3>
             <p>
@@ -227,17 +274,18 @@
               swipe-down quick controls, native DeskThing volume integration, and scroll-wheel
               track skipping.
             </p>
-            <a href="https://demo.glintmedia.app" class="link-arrow">Try DeskThing Simulator →</a>
+            <a href="https://demo.glintmedia.app/?view=deskthing" class="link-arrow">Try DeskThing Simulator →</a>
           </div>
 
           <div class="platform-card glass-card">
+            <img class="platform-shot" src="./screenshots/obs.webp" width="1344" height="812" loading="lazy" decoding="async" alt="Now playing overlay on a stream preview" />
             <span class="tag">Streaming</span>
             <h3>OBS Browser Source Studio</h3>
             <p>
               Transparent <code>/obs</code> overlay with 8 layouts, 8 surface themes, 4 fonts,
               entrance animations, fixed non-jumping lyric sizing, and crisp zoom scaling.
             </p>
-            <a href="https://demo.glintmedia.app" class="link-arrow">Try OBS Preview →</a>
+            <a href="https://demo.glintmedia.app/?view=obs" class="link-arrow">Try OBS Preview →</a>
           </div>
         </div>
       </section>
@@ -261,6 +309,14 @@
             >
               All Releases on GitHub ↗
             </a>
+          </div>
+
+          <div class="channel-row">
+            <div class="channel-switch" role="group" aria-label="Release channel">
+              <button type="button" class="channel-btn" data-channel="stable" aria-pressed="true">Stable</button>
+              <button type="button" class="channel-btn" data-channel="dev" aria-pressed="false">Dev</button>
+            </div>
+            <p id="channelNote">Recommended for most people.</p>
           </div>
 
           <div class="download-grid" id="downloadGrid">

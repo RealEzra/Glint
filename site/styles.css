@@ -528,6 +528,64 @@ code {
   color: var(--muted);
 }
 
+/* Screenshots: each grows by its own shape, so every shot in a row ends up the same height */
+.shots {
+  display: flex;
+  flex-direction: column;
+  gap: 28px 18px;
+}
+
+.shot-row {
+  display: flex;
+  gap: 18px;
+}
+
+.shot {
+  flex: 1.6 1 0;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.shot-phone {
+  flex-grow: 0.462;
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
+  transition: border-color 180ms ease;
+}
+
+.shot:hover img,
+.shot:focus-visible img {
+  border-color: var(--accent);
+}
+
+.shot-text {
+  display: block;
+  margin-top: 10px;
+}
+
+.shot-text strong {
+  color: var(--fg);
+}
+
+.platform-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  margin-bottom: 6px;
+}
+
 .platform-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -594,6 +652,45 @@ code {
   font-size: 13.5px;
   color: var(--muted);
   margin-top: 4px;
+}
+
+.channel-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 18px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.channel-switch {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.channel-btn {
+  padding: 7px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.channel-btn:hover {
+  color: var(--fg);
+}
+
+.channel-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #08120c;
 }
 
 .download-grid {
@@ -677,6 +774,21 @@ code {
   }
   .nav-links {
     display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .shots {
+    flex-flow: row wrap;
+  }
+  .shot-row {
+    display: contents;
+  }
+  .shot {
+    flex-basis: 100%;
+  }
+  .shot-phone {
+    flex: 1 1 0;
   }
 }
 

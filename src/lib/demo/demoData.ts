@@ -14,12 +14,29 @@ export interface DemoTrack {
   lyrics: Array<{ timeMs: number; text: string }>;
 }
 
-function makeCoverSvg(
+export type CoverMotif = "rings" | "road" | "leaves" | "sun" | "waves" | "petals" | "orbit" | "peaks" | "bars";
+
+/** The picture on each cover, drawn in the accent color `a`. */
+const MOTIFS: Record<CoverMotif, (a: string) => string> = {
+  rings: (a) => `<circle cx="256" cy="230" r="138" fill="none" stroke="${a}" stroke-width="10"/><circle cx="256" cy="230" r="42" fill="${a}"/>`,
+  road: (a) => `<circle cx="256" cy="208" r="104" fill="${a}" fill-opacity="0.85"/><rect y="250" width="512" height="262" fill="#090b1c"/>
+    <g stroke="${a}" stroke-width="4" stroke-opacity="0.8">${[60, 160, 256, 352, 452].map((x) => `<path d="M256 250L${(x - 256) * 3 + 256} 512"/>`).join("")}${[250, 274, 312, 372].map((y) => `<path d="M0 ${y}H512"/>`).join("")}</g>`,
+  leaves: (a) => `<g fill="${a}">${[0, 1, 2, 3, 4].map((i) => `<path transform="rotate(${i * 34 - 68} 256 384)" d="M256 384C196 300 206 180 256 84C306 180 316 300 256 384Z" fill-opacity="${0.35 + (i % 2) * 0.3}"/>`).join("")}</g>`,
+  sun: (a) => `<circle cx="256" cy="226" r="136" fill="${a}"/><g fill="#7c1d1d" fill-opacity="0.55">${[0, 1, 2, 3, 4].map((i) => `<rect x="100" y="${232 + i * 28}" width="312" height="${6 + i * 3}"/>`).join("")}</g>`,
+  waves: (a) => `<g fill="none" stroke="${a}" stroke-width="12" stroke-linecap="round">${[0, 1, 2, 3, 4, 5].map((i) => `<path stroke-opacity="${1 - i * 0.14}" d="M-20 ${120 + i * 50}Q74 ${66 + i * 50} 168 ${120 + i * 50}T356 ${120 + i * 50}T544 ${120 + i * 50}"/>`).join("")}</g>`,
+  petals: (a) => `<g fill="${a}" fill-opacity="0.5">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<ellipse cx="256" cy="150" rx="42" ry="92" transform="rotate(${i * 45} 256 230)"/>`).join("")}</g><circle cx="256" cy="230" r="34" fill="#fff"/>`,
+  orbit: (a) => `<circle cx="256" cy="230" r="78" fill="${a}"/><g fill="none" stroke="#fff" stroke-width="6"><ellipse cx="256" cy="230" rx="176" ry="52" transform="rotate(-24 256 230)" stroke-opacity="0.8"/><ellipse cx="256" cy="230" rx="210" ry="82" transform="rotate(-24 256 230)" stroke-opacity="0.3"/></g><circle cx="416" cy="160" r="16" fill="#fff"/>`,
+  peaks: (a) => `<circle cx="372" cy="128" r="36" fill="${a}"/><path d="M-10 400L150 150L250 310L330 210L522 400V512H-10Z" fill="#0b1220"/><path d="M150 150L112 210L150 236L186 208ZM330 210L300 248L330 268L364 244Z" fill="${a}"/>`,
+  bars: (a) => `<g fill="${a}">${[120, 210, 290, 170, 250, 130, 200].map((h, i) => `<rect x="${72 + i * 54}" y="${380 - h}" width="36" height="${h}" rx="18" fill-opacity="${0.6 + (i % 3) * 0.2}"/>`).join("")}</g>`,
+};
+
+export function makeCoverSvg(
   c1: string,
   c2: string,
   c3: string,
   label: string,
-  accentRing: string
+  accentRing: string,
+  motif: CoverMotif = "rings"
 ): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
     <defs>
@@ -35,9 +52,7 @@ function makeCoverSvg(
     </defs>
     <rect width="512" height="512" fill="url(#bg)"/>
     <rect width="512" height="512" fill="url(#glow)"/>
-    <circle cx="256" cy="240" r="138" fill="none" stroke="${accentRing}" stroke-width="10" stroke-opacity="0.72"/>
-    <circle cx="256" cy="240" r="96" fill="none" stroke="#ffffff" stroke-width="3" stroke-opacity="0.35"/>
-    <circle cx="256" cy="240" r="42" fill="${accentRing}" fill-opacity="0.88"/>
+    ${MOTIFS[motif](accentRing)}
     <text x="256" y="446" text-anchor="middle" fill="#ffffff" fill-opacity="0.88" font-family="Segoe UI, system-ui, sans-serif" font-size="28" font-weight="800" letter-spacing="6">${label}</text>
   </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -53,7 +68,7 @@ export const DEMO_TRACKS: DemoTrack[] = [
     sourceApp: "Spotify",
     durationMs: 214_000,
     bpm: 118,
-    coverUrl: makeCoverSvg("#0b1026", "#6d28d9", "#ec4899", "AFTERHOURS", "#38bdf8"),
+    coverUrl: makeCoverSvg("#0b1026", "#6d28d9", "#ec4899", "AFTERHOURS", "#38bdf8", "road"),
     lyrics: [
       { timeMs: 1_500, text: "City lights blur past the dashboard glass" },
       { timeMs: 6_000, text: "Chasing frequencies through the midnight static" },
@@ -76,7 +91,7 @@ export const DEMO_TRACKS: DemoTrack[] = [
     sourceApp: "TIDAL",
     durationMs: 196_000,
     bpm: 104,
-    coverUrl: makeCoverSvg("#052e16", "#059669", "#0f766e", "CANOPY", "#34d399"),
+    coverUrl: makeCoverSvg("#052e16", "#059669", "#0f766e", "CANOPY", "#34d399", "leaves"),
     lyrics: [
       { timeMs: 1_500, text: "Raindrops tapping on a frosted windowpane" },
       { timeMs: 6_500, text: "Warm analog chords drifting through the room" },
@@ -97,7 +112,7 @@ export const DEMO_TRACKS: DemoTrack[] = [
     sourceApp: "Apple Music",
     durationMs: 228_000,
     bpm: 124,
-    coverUrl: makeCoverSvg("#451a03", "#d97706", "#e11d48", "SOLSTICE", "#fbbf24"),
+    coverUrl: makeCoverSvg("#451a03", "#d97706", "#e11d48", "SOLSTICE", "#fbbf24", "sun"),
     lyrics: [
       { timeMs: 1_500, text: "Sunlight melting down the coastal highway" },
       { timeMs: 6_000, text: "Amber sky reflecting off the ocean tide" },
@@ -117,7 +132,7 @@ export const DEMO_TRACKS: DemoTrack[] = [
     sourceApp: "VLC",
     durationMs: 205_000,
     bpm: 96,
-    coverUrl: makeCoverSvg("#082f49", "#0284c7", "#312e81", "PELAGIC", "#22d3ee"),
+    coverUrl: makeCoverSvg("#082f49", "#0284c7", "#312e81", "PELAGIC", "#22d3ee", "waves"),
     lyrics: [
       { timeMs: 1_500, text: "Beneath the surface where the static disappears" },
       { timeMs: 7_000, text: "Deep current pulling gently through the dark" },

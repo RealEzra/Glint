@@ -1,7 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { requestAndroidCover } from "@/lib/local/androidLibrary";
 import type { LocalTrack } from "@/lib/local/types";
-import { isAndroidRuntime } from "@/lib/runtime";
+import { demoCover } from "@/lib/demo/demoLibrary";
+import { isAndroidRuntime, isDemoMode } from "@/lib/runtime";
 
 const COVER_SIZE = 384;
 const CACHE_LIMIT = 400;
@@ -28,6 +29,7 @@ export function loadLocalCover(track: LocalTrack): Promise<string | null> {
 }
 
 async function readCover(track: LocalTrack): Promise<string | null> {
+  if (isDemoMode()) return demoCover(track);
   // Android shrinks its covers before sending them
   if (isAndroidRuntime()) return track.mediaId ? requestAndroidCover(track.mediaId) : null;
   const url = await invoke<string | null>("get_local_cover", { path: track.path });

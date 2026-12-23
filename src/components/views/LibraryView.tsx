@@ -19,7 +19,7 @@ import {
 } from "@/lib/local/libraryIndex";
 import type { TrackRef } from "@/lib/local/playlists";
 import type { LocalTrack } from "@/lib/local/types";
-import { isAndroidRuntime } from "@/lib/runtime";
+import { isAndroidRuntime, isDemoMode } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import { useAppStore, type LibraryPage } from "@/store/appStore";
 import { useLibraryStore } from "@/store/libraryStore";
@@ -56,6 +56,7 @@ export function LibraryView({ page }: { page: LibraryPage }) {
   const localHeld = usePlayerStore((s) => s.localHeld);
   const resumeLocal = usePlayerStore((s) => s.resumeLocal);
   const isAndroid = isAndroidRuntime();
+  const isDemo = isDemoMode();
 
   const [query, setQuery] = useState("");
   const search = useDeferredValue(query.trim());
@@ -125,14 +126,16 @@ export function LibraryView({ page }: { page: LibraryPage }) {
             </div>
             <div className="flex items-center gap-2">
               {busy && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
-              {!isAndroid && (
+              {!isAndroid && !isDemo && (
                 <Button size="sm" variant="secondary" className="rounded-full" disabled={busy} onClick={() => void addFolders()}>
                   <FolderPlus /> Add folder
                 </Button>
               )}
-              <Button size="sm" variant="ghost" className="rounded-full" onClick={() => setManageOpen(true)}>
-                <FolderCog /> Manage
-              </Button>
+              {!isDemo && (
+                <Button size="sm" variant="ghost" className="rounded-full" onClick={() => setManageOpen(true)}>
+                  <FolderCog /> Manage
+                </Button>
+              )}
             </div>
           </div>
 

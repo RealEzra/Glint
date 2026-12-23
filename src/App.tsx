@@ -54,6 +54,12 @@ const queryClient = new QueryClient({
 
 attachQueryCachePersistence(queryClient);
 
+/** Lets the website link to one part of the demo, such as ?view=library. */
+function demoViewParam(): string | null {
+  const params = new URLSearchParams(window.location.search);
+  return params.get("view") ?? params.get("mode");
+}
+
 function MainShell() {
   const demoMode = isDemoMode();
   const isWebCompanion = !isTauriRuntime() && !demoMode;
@@ -62,7 +68,10 @@ function MainShell() {
   const setAmbientOpen = useAppStore((s) => s.setAmbientOpen);
   const miniMode = useAppStore((s) => s.miniMode);
   const setMiniMode = useAppStore((s) => s.setMiniMode);
-  const [demoSurface, setDemoSurface] = useState<DemoSurface>("desktop");
+  const [demoSurface, setDemoSurface] = useState<DemoSurface>(() => {
+    const view = demoViewParam();
+    return view === "deskthing" || view === "mobile" || view === "obs" ? view : "desktop";
+  });
   const uiStyle = useAppStore((s) => s.uiStyle);
   const dynamicColors = useAppStore((s) => s.dynamicColors);
   const adaptiveControls = useAppStore((s) => s.adaptiveControls);
@@ -190,7 +199,10 @@ function MainShell() {
       useExtrasStore.setState({ listeningHistory: seed });
     }
     void useAudioVisualizerStore.getState().start();
-  }, [demoMode]);
+    const view = demoViewParam();
+    if (view === "ambient") setAmbientOpen(true);
+    else if (view === "library" || view === "lyrics" || view === "stats") useAppStore.getState().navigate({ type: view });
+  }, [demoMode, setAmbientOpen]);
 
   // Connect to official Spotify Soloist local WebSocket when enabled
   useEffect(() => {
@@ -762,7 +774,10 @@ export default function App() {
     }
   })();
 
-  const effectiveMode = isMiniWindow
+  // The standalone screens connect to players on this PC, so the demo shows its own versions instead
+  const effectiveMode = isDemoMode()
+    ? null
+    : isMiniWindow
     ? "mini"
     : modeParam ?? (autoDeskThing ? "deskthing" : null);
 
