@@ -25,7 +25,7 @@ Glint is a companion for the media apps you already use. It detects what's playi
 - **Listening stats:** play counts, trends, top tracks, and top artists, all stored on your device.
 - **OBS overlays:** transparent now-playing and lyrics widgets in 8 layouts and 8 themes.
 - **Other screens:** open Glint from a phone or tablet on your network, or run it on a Spotify Car Thing through DeskThing.
-- **Spotify Soloist (optional):** adds an Up Next queue you can edit, shuffle, repeat, and pinned playlists and albums.
+- **Spotify Soloist (optional, desktop only):** adds an Up Next queue you can edit, shuffle, repeat, and pinned playlists and albums.
 
 ## Install
 
@@ -93,7 +93,7 @@ To install Glint on a Car Thing, add `glint-deskthing.zip` to DeskThing Server 0
 
 ### Spotify Soloist
 
-Open the Soloist tab in **Settings**, download Soloist (it comes directly from Spotify's servers), and enter an API key from the [Spotify developer dashboard](https://developer.spotify.com/dashboard). You don't need Soloist for lyrics, themes, or basic playback controls.
+Open the Soloist tab in **Settings**, download Soloist (it comes directly from Spotify's servers), and enter an API key from the [Spotify developer dashboard](https://developer.spotify.com/dashboard). You don't need Soloist for lyrics, themes, or basic playback controls. It isn't available in the Android app.
 
 Spotify doesn't let apps move or remove queued songs, so Glint works around it: it re-adds songs in the new order and skips the ones you removed. Glint mutes Spotify for a moment while it skips. Other Spotify apps still show the original queue, and your changes are lost if you close Glint.
 

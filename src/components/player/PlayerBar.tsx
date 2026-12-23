@@ -160,20 +160,22 @@ export function PlayerBar() {
 
         <div className="flex flex-col items-center gap-1.5">
           <div className="flex items-center gap-2">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  data-active={shuffle ? "true" : "false"}
-                  className={cn("m3-toggle-btn", shuffle && "text-primary")}
-                  onClick={toggleShuffle}
-                >
-                  <Shuffle className="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{shuffle ? "Shuffle On" : "Shuffle Off"}</TooltipContent>
-            </Tooltip>
+            {!isAndroidRuntime() && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    data-active={shuffle ? "true" : "false"}
+                    className={cn("m3-toggle-btn", shuffle && "text-primary")}
+                    onClick={toggleShuffle}
+                  >
+                    <Shuffle className="h-3.5 w-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{shuffle ? "Shuffle On" : "Shuffle Off"}</TooltipContent>
+              </Tooltip>
+            )}
             <Button variant="ghost" size="icon-sm" className="m3-tonal-btn" onClick={previousTrack}>
               <SkipBack className="h-4 w-4" />
             </Button>
@@ -181,22 +183,24 @@ export function PlayerBar() {
             <Button variant="ghost" size="icon-sm" className="m3-tonal-btn" onClick={nextTrack}>
               <SkipForward className="h-4 w-4" />
             </Button>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  data-active={repeat !== "off" ? "true" : "false"}
-                  className={cn("m3-toggle-btn", repeat !== "off" && "text-primary")}
-                  onClick={cycleRepeat}
-                >
-                  {repeat === "track" ? <Repeat1 className="h-3.5 w-3.5" /> : <Repeat className="h-3.5 w-3.5" />}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                {repeat === "track" ? "Repeat One" : repeat === "context" ? "Repeat All" : "Repeat Off"}
-              </TooltipContent>
-            </Tooltip>
+            {!isAndroidRuntime() && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    data-active={repeat !== "off" ? "true" : "false"}
+                    className={cn("m3-toggle-btn", repeat !== "off" && "text-primary")}
+                    onClick={cycleRepeat}
+                  >
+                    {repeat === "track" ? <Repeat1 className="h-3.5 w-3.5" /> : <Repeat className="h-3.5 w-3.5" />}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {repeat === "track" ? "Repeat One" : repeat === "context" ? "Repeat All" : "Repeat Off"}
+                </TooltipContent>
+              </Tooltip>
+            )}
           </div>
           <div className="flex w-full max-w-md items-center gap-2">
             <span className="w-9 text-right text-[11px] tabular-nums text-muted-foreground">

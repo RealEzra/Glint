@@ -240,16 +240,18 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
 
   const renderTransport = (compactBtns = false) => (
     <div className="flex items-center justify-center gap-3">
-      <Button
-        variant="ghost"
-        size="icon"
-        data-active={shuffle ? "true" : "false"}
-        className={cn("m3-toggle-btn h-9 w-9 rounded-full", shuffle && "text-primary")}
-        onClick={toggleShuffle}
-        title={shuffle ? "Shuffle On" : "Shuffle Off"}
-      >
-        <Shuffle className="h-4 w-4" />
-      </Button>
+      {!isAndroid && (
+        <Button
+          variant="ghost"
+          size="icon"
+          data-active={shuffle ? "true" : "false"}
+          className={cn("m3-toggle-btn h-9 w-9 rounded-full", shuffle && "text-primary")}
+          onClick={toggleShuffle}
+          title={shuffle ? "Shuffle On" : "Shuffle Off"}
+        >
+          <Shuffle className="h-4 w-4" />
+        </Button>
+      )}
       <Button
         variant="ghost"
         size="icon"
@@ -272,16 +274,18 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
       >
         <SkipForward className={compactBtns ? "h-4 w-4" : "h-5 w-5"} />
       </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        data-active={repeat !== "off" ? "true" : "false"}
-        className={cn("m3-toggle-btn h-9 w-9 rounded-full", repeat !== "off" && "text-primary")}
-        onClick={cycleRepeat}
-        title={repeat === "track" ? "Repeat One" : repeat === "context" ? "Repeat All" : "Repeat Off"}
-      >
-        {repeat === "track" ? <Repeat1 className="h-4 w-4" /> : <Repeat className="h-4 w-4" />}
-      </Button>
+      {!isAndroid && (
+        <Button
+          variant="ghost"
+          size="icon"
+          data-active={repeat !== "off" ? "true" : "false"}
+          className={cn("m3-toggle-btn h-9 w-9 rounded-full", repeat !== "off" && "text-primary")}
+          onClick={cycleRepeat}
+          title={repeat === "track" ? "Repeat One" : repeat === "context" ? "Repeat All" : "Repeat Off"}
+        >
+          {repeat === "track" ? <Repeat1 className="h-4 w-4" /> : <Repeat className="h-4 w-4" />}
+        </Button>
+      )}
     </div>
   );
 
@@ -376,8 +380,6 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                       ? "Nothing up next. Add more files from Home."
                       : soloistStatus === "connected"
                       ? "No upcoming tracks in the Soloist queue."
-                      : isAndroid
-                      ? "Your playback queue is managed by your active Android media app."
                       : "Start Spotify Soloist locally to manage your live Up Next queue."}
                   </p>
                 </div>
@@ -1061,7 +1063,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
               </div>
             </div>
           </div>
-          {renderQueuePanel()}
+          {!isAndroid && renderQueuePanel()}
         </div>
       ) : widgetLayout === "pill-player" ? (
         <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 sm:px-8 pb-8">
@@ -1121,7 +1123,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
             </div>
           )}
           </div>
-          {renderQueuePanel()}
+          {!isAndroid && renderQueuePanel()}
         </div>
       ) : widgetLayout === "big-art" || widgetLayout === "vinyl-card" ? (
         <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 sm:px-8 pb-8">
@@ -1201,7 +1203,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
               </div>
             </div>
           </div>
-          {renderQueuePanel()}
+          {!isAndroid && renderQueuePanel()}
         </div>
       ) : (
       <div className="relative z-10 flex min-h-0 flex-1 flex-col lg:flex-row items-center justify-start lg:justify-center overflow-y-auto px-4 sm:px-6 pb-6 pt-2 lg:pt-0 lg:px-8">
@@ -1321,7 +1323,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           </div>
         </div>
 
-        {renderQueuePanel()}
+        {!isAndroid && renderQueuePanel()}
       </div>
       )}
 
