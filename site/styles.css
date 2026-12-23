@@ -735,6 +735,10 @@ code {
   color: var(--accent);
 }
 
+a.dl-cta:hover {
+  text-decoration: underline;
+}
+
 /* Footer */
 .footer {
   padding: 28px 0 44px;

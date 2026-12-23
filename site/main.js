@@ -72,7 +72,8 @@ function pickAssets(rel) {
   const pick = (fn) => assets.find((a) => fn(String(a.name || "").toLowerCase()));
   return {
     windows: pick((n) => n.endsWith(".exe")) || pick((n) => n.endsWith(".msi")),
-    macos: pick((n) => n.endsWith(".dmg")),
+    macArm: pick((n) => n.endsWith("aarch64.dmg")),
+    macIntel: pick((n) => n.endsWith("x64.dmg")),
     linux: pick((n) => n.endsWith(".appimage")) || pick((n) => n.endsWith(".deb")),
     android: pick((n) => n.endsWith(".apk")),
     deskthing: pick((n) => n.includes("deskthing") && n.endsWith(".zip")),
@@ -103,7 +104,13 @@ function showChannel() {
   }
 
   // A release can be missing a file, for example while it's still building, so link to its page instead
-  for (const [platform, asset] of Object.entries(pickAssets(rel))) {
+  const assets = pickAssets(rel);
+  document.querySelectorAll("[data-mac]").forEach((link) => {
+    const asset = assets[link.dataset.mac];
+    link.setAttribute("href", asset?.browser_download_url || rel?.html_url || RELEASES_URL);
+    link.textContent = asset ? `${link.dataset.label} ${rel.tag_name} →` : `${link.dataset.label}: see GitHub →`;
+  });
+  for (const [platform, asset] of Object.entries(assets)) {
     const card = document.querySelector(`.dl-card[data-platform="${platform}"]`);
     if (!card) continue;
     card.setAttribute("href", asset?.browser_download_url || rel?.html_url || RELEASES_URL);
@@ -136,9 +143,14 @@ async function loadReleases() {
   const badge = document.getElementById("releaseBadge");
   if (badge) badge.textContent = stable.tag_name;
   const heroBtn = document.getElementById("heroDownloadBtn");
+  // Browsers don't say which chip a Mac has, so Mac visitors choose in the download section
+  if (heroBtn && currentOs === "macos") {
+    heroBtn.textContent = `Download for macOS (${stable.tag_name})`;
+    return;
+  }
   const asset = pickAssets(stable)[currentOs];
   if (heroBtn && asset) {
-    const osName = { windows: "Windows", macos: "macOS", linux: "Linux", android: "Android" }[currentOs];
+    const osName = { windows: "Windows", linux: "Linux", android: "Android" }[currentOs];
     heroBtn.setAttribute("href", asset.browser_download_url);
     heroBtn.textContent = `Download for ${osName} (${stable.tag_name})`;
   }
