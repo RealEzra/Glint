@@ -105,7 +105,7 @@ export function TrackNotesDialog({ track, open, onOpenChange }: TrackNotesDialog
           <Separator />
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Personal Notes</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Personal notes</p>
             <textarea
               value={noteText}
               onChange={(e) => setNoteText(e.target.value)}

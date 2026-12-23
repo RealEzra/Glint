@@ -20,14 +20,14 @@ import {
 import { usePlayerStore } from "@/store/playerStore";
 
 const LAYOUTS: { id: ObsLayout; label: string; size: string }[] = [
-  { id: "glass-pill", label: "Glass Pill", size: "580 × 150" },
-  { id: "material-card", label: "Material Card", size: "580 × 150" },
-  { id: "vinyl", label: "Spinning Vinyl", size: "580 × 155" },
-  { id: "compact", label: "Compact Badge", size: "420 × 100" },
-  { id: "lyrics-bar", label: "Karaoke Lyrics", size: "740 × 180" },
-  { id: "ticker", label: "Stream Ticker", size: "680 × 84" },
-  { id: "poster", label: "Album Poster", size: "320 × 410" },
-  { id: "minimal", label: "Minimal Text", size: "580 × 140" },
+  { id: "glass-pill", label: "Glass pill", size: "580 × 150" },
+  { id: "material-card", label: "Material card", size: "580 × 150" },
+  { id: "vinyl", label: "Spinning vinyl", size: "580 × 155" },
+  { id: "compact", label: "Compact badge", size: "420 × 100" },
+  { id: "lyrics-bar", label: "Karaoke lyrics", size: "740 × 180" },
+  { id: "ticker", label: "Stream ticker", size: "680 × 84" },
+  { id: "poster", label: "Album poster", size: "320 × 410" },
+  { id: "minimal", label: "Minimal text", size: "580 × 140" },
 ];
 
 const OBS_THEMES: { id: ObsTheme; label: string }[] = [
@@ -49,8 +49,8 @@ const OBS_FONTS: { id: ObsFont; label: string }[] = [
 ];
 
 const OBS_ANIMS: { id: ObsAnimation; label: string }[] = [
-  { id: "slide-up", label: "Slide Up" },
-  { id: "slide-left", label: "Slide In" },
+  { id: "slide-up", label: "Slide up" },
+  { id: "slide-left", label: "Slide in" },
   { id: "fade", label: "Fade" },
   { id: "pop", label: "Pop" },
 ];
@@ -131,11 +131,11 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
         <div>
           <div className="flex items-center gap-2">
             {embedded ? (
-              <h2 className="text-lg font-bold tracking-tight">OBS Widget Studio</h2>
+              <h2 className="text-lg font-bold tracking-tight">Stream overlay</h2>
             ) : (
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">OBS Widget Studio</h1>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Stream overlay</h1>
             )}
-            <Badge variant="secondary">Transparent Browser Source</Badge>
+            <Badge variant="secondary">Transparent browser source</Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             Customize your stream overlay live and paste the URL straight into an OBS Browser Source.
@@ -143,7 +143,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
         </div>
         <Button variant="outline" size="sm" onClick={resetObsConfig}>
           <RotateCcw className="h-3.5 w-3.5" />
-          Reset OBS Defaults
+          Reset OBS defaults
         </Button>
       </div>
 
@@ -153,7 +153,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <Tv className="h-4 w-4 text-primary" />
-              Live OBS Preview
+              Live OBS preview
             </CardTitle>
             <div className="flex items-center gap-3">
               <div className="inline-flex rounded-lg bg-muted p-0.5 text-xs">
@@ -222,7 +222,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
       {/* OBS Browser Source URL */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">OBS Browser Source URL</CardTitle>
+          <CardTitle className="text-base">OBS browser source URL</CardTitle>
           <CardDescription>
             Served automatically by Glint’s local server on port {serverPort}.
           </CardDescription>
@@ -248,14 +248,14 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
       {/* Customization Controls */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Layout &amp; Visual Style</CardTitle>
+          <CardTitle className="text-base">Layout &amp; visual style</CardTitle>
           <CardDescription>All changes update the preview and Browser Source URL live.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           {/* Layout selector */}
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Widget Layout
+              Widget layout
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {LAYOUTS.map((l) => (
@@ -283,7 +283,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
           {/* Theme Style */}
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Surface Theme
+              Surface theme
             </p>
             <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
               {OBS_THEMES.map((t) => (
@@ -330,7 +330,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
             </div>
 
             <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground">Entrance Animation</p>
+              <p className="text-xs font-medium text-muted-foreground">Entrance animation</p>
               <div className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1">
                 {OBS_ANIMS.map((a) => (
                   <button
@@ -352,7 +352,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
             </div>
 
             <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground">Horizontal Alignment</p>
+              <p className="text-xs font-medium text-muted-foreground">Horizontal alignment</p>
               <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
                 {(["left", "center", "right"] as ObsAlign[]).map((a) => (
                   <button
@@ -392,10 +392,10 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
 
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs">
-                <span className="text-muted-foreground">Background Opacity</span>
+                <span className="text-muted-foreground">Background opacity</span>
                 <span className="font-mono">{Math.round(obsOpacity * 100)}%</span>
               </div>
-              <Slider aria-label="Background Opacity"
+              <Slider aria-label="Background opacity"
                 value={[Math.round(obsOpacity * 100)]}
                 min={0}
                 max={100}
@@ -406,10 +406,10 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
 
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs">
-                <span className="text-muted-foreground">Corner Radius</span>
+                <span className="text-muted-foreground">Corner radius</span>
                 <span className="font-mono">{obsRadius}px</span>
               </div>
-              <Slider aria-label="Corner Radius"
+              <Slider aria-label="Corner radius"
                 value={[obsRadius]}
                 min={0}
                 max={36}
@@ -420,7 +420,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
 
             <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/20 px-3 py-1.5">
               <div>
-                <p className="text-xs font-medium">Accent Color</p>
+                <p className="text-xs font-medium">Accent color</p>
                 <p className="font-mono text-xs text-muted-foreground">
                   {obsAccentOverride || "Auto (Album)"}
                 </p>
@@ -453,74 +453,74 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium">Auto-Hide When Paused</p>
+                <p className="text-sm font-medium">Auto-hide when paused</p>
                 <p className="text-xs text-muted-foreground">Fades out when playback stops.</p>
               </div>
-              <Switch aria-label="Auto-Hide When Paused" checked={obsAutoHide} onCheckedChange={(v) => setObsConfig({ obsAutoHide: v })} />
+              <Switch aria-label="Auto-hide when paused" checked={obsAutoHide} onCheckedChange={(v) => setObsConfig({ obsAutoHide: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium">Live Lyric Line</p>
+                <p className="text-sm font-medium">Live lyric line</p>
                 <p className="text-xs text-muted-foreground">Displays synced LRCLIB lyrics.</p>
               </div>
-              <Switch aria-label="Live Lyric Line" checked={obsShowLyrics} onCheckedChange={(v) => setObsConfig({ obsShowLyrics: v })} />
+              <Switch aria-label="Live lyric line" checked={obsShowLyrics} onCheckedChange={(v) => setObsConfig({ obsShowLyrics: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium">Animated EQ Bars</p>
+                <p className="text-sm font-medium">Animated EQ bars</p>
                 <p className="text-xs text-muted-foreground">Playing indicator next to title.</p>
               </div>
-              <Switch aria-label="Animated EQ Bars" checked={obsShowEq} onCheckedChange={(v) => setObsConfig({ obsShowEq: v })} />
+              <Switch aria-label="Animated EQ bars" checked={obsShowEq} onCheckedChange={(v) => setObsConfig({ obsShowEq: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium">Progress Bar</p>
+                <p className="text-sm font-medium">Progress bar</p>
                 <p className="text-xs text-muted-foreground">Live song timeline bar.</p>
               </div>
-              <Switch aria-label="Progress Bar" checked={obsShowProgress} onCheckedChange={(v) => setObsConfig({ obsShowProgress: v })} />
+              <Switch aria-label="Progress bar" checked={obsShowProgress} onCheckedChange={(v) => setObsConfig({ obsShowProgress: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium">Track Timestamps</p>
+                <p className="text-sm font-medium">Track timestamps</p>
                 <p className="text-xs text-muted-foreground">Elapsed &amp; total duration.</p>
               </div>
-              <Switch aria-label="Track Timestamps" checked={obsShowTimestamps} onCheckedChange={(v) => setObsConfig({ obsShowTimestamps: v })} />
+              <Switch aria-label="Track timestamps" checked={obsShowTimestamps} onCheckedChange={(v) => setObsConfig({ obsShowTimestamps: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium">Show Album Name</p>
+                <p className="text-sm font-medium">Show album name</p>
                 <p className="text-xs text-muted-foreground">Appends album next to artist.</p>
               </div>
-              <Switch aria-label="Show Album Name" checked={obsShowAlbum} onCheckedChange={(v) => setObsConfig({ obsShowAlbum: v })} />
+              <Switch aria-label="Show album name" checked={obsShowAlbum} onCheckedChange={(v) => setObsConfig({ obsShowAlbum: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium">Show Cover Art</p>
+                <p className="text-sm font-medium">Show cover art</p>
                 <p className="text-xs text-muted-foreground">Toggle album artwork visibility.</p>
               </div>
-              <Switch aria-label="Show Cover Art" checked={obsShowCover} onCheckedChange={(v) => setObsConfig({ obsShowCover: v })} />
+              <Switch aria-label="Show cover art" checked={obsShowCover} onCheckedChange={(v) => setObsConfig({ obsShowCover: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium">Flip Art to Right</p>
+                <p className="text-sm font-medium">Flip art to right</p>
                 <p className="text-xs text-muted-foreground">Mirrors cover &amp; text alignment.</p>
               </div>
-              <Switch aria-label="Flip Art to Right" checked={obsFlip} onCheckedChange={(v) => setObsConfig({ obsFlip: v })} />
+              <Switch aria-label="Flip art to right" checked={obsFlip} onCheckedChange={(v) => setObsConfig({ obsFlip: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium">Accent Glow</p>
+                <p className="text-sm font-medium">Accent glow</p>
                 <p className="text-xs text-muted-foreground">Subtle outer glow matching accent.</p>
               </div>
-              <Switch aria-label="Accent Glow" checked={obsGlow} onCheckedChange={(v) => setObsConfig({ obsGlow: v })} />
+              <Switch aria-label="Accent glow" checked={obsGlow} onCheckedChange={(v) => setObsConfig({ obsGlow: v })} />
             </div>
           </div>
         </CardContent>

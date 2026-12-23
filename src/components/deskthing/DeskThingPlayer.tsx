@@ -493,7 +493,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, surface = "d
                   {sourceLabel}
                 </div>
                 <div className="min-w-0">
-                  <h1 className="truncate text-2xl sm:text-[30px] font-extrabold leading-[1.12] tracking-tight">
+                  <h1 className="truncate text-2xl sm:text-[30px] font-extrabold leading-snug tracking-tight">
                     {track?.title ?? "Waiting for media..."}
                   </h1>
                   <p className="truncate text-base sm:text-lg text-foreground/75 mt-0.5">

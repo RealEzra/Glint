@@ -54,7 +54,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Volume of each app", keywords: "shizuku mixer sound output bluetooth codec", tab: "system", id: "setting-app-volume", only: "android" },
   { label: "Check for updates", keywords: "version upgrade", tab: "system", id: "setting-automatic-updates", only: "desktop" },
   { label: "Get test versions", keywords: "beta dev prerelease channel early updates", tab: "system", id: "setting-include-dev-prereleases", only: "desktop" },
-  { label: "Keyboard shortcuts", keywords: "hotkeys global keys", tab: "system", id: "setting-hotkeys", only: "desktop" },
+  { label: "Keyboard shortcuts", keywords: "hotkeys global keys change rebind turn off", tab: "system", id: "setting-hotkeys", only: "desktop" },
   { label: "Clear saved lyrics", keywords: "cached cache storage delete", tab: "system", id: "setting-clear-cached-lyrics" },
   { label: "Connection details", keywords: "media bridge port server source smtc mpris", tab: "system", id: "setting-media-bridge" },
   { label: "Spotify Soloist", keywords: "queue download connect", tab: "soloist", only: "desktop" },

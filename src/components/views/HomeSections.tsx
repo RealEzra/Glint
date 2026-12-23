@@ -55,14 +55,14 @@ export function NowPlayingSection({ className }: { className: string }) {
           </div>
           <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
             <Button variant="secondary" size="sm" className="rounded-full" onClick={() => navigate({ type: "lyrics" })}><Mic2 /> Lyrics</Button>
-            <Button variant="secondary" size="sm" className="rounded-full" onClick={() => setAmbientOpen(true)}><Maximize2 /> Full screen</Button>
+            <Button variant="secondary" size="sm" className="rounded-full" onClick={() => setAmbientOpen(true)}><Maximize2 /> Ambient player</Button>
           </div>
         </div>
       </section>
 
       {upNext.length > 0 && (
-        <section aria-label="Up Next" className={cn("min-w-0 rounded-3xl p-4", className)}>
-          <h2 className="px-2 pb-1.5 text-base font-bold tracking-tight">Up Next</h2>
+        <section aria-label="Up next" className={cn("min-w-0 rounded-3xl p-4", className)}>
+          <h2 className="px-2 pb-1.5 text-base font-bold tracking-tight">Up next</h2>
           {upNext.map((item, idx) => (
             <button
               key={`${item.queueUid ?? item.id}-${idx}`}

@@ -47,8 +47,8 @@ export function PlaybackToolsDialog({ open, onOpenChange }: PlaybackToolsDialogP
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Playback Tools</DialogTitle>
-          <DialogDescription>Sleep timer, A–B section looping, and Focus Pomodoro.</DialogDescription>
+          <DialogTitle>Playback tools</DialogTitle>
+          <DialogDescription>Stop the music later, repeat part of a song, or time your focus.</DialogDescription>
         </DialogHeader>
 
         <Tabs defaultValue="sleep" className="mt-2">
@@ -114,7 +114,7 @@ export function PlaybackToolsDialog({ open, onOpenChange }: PlaybackToolsDialogP
           <TabsContent value="focus" className="space-y-4 pt-2">
             <div className="flex flex-col items-center justify-center rounded-2xl border bg-muted/30 py-6 space-y-3">
               <span className="text-xs font-semibold uppercase tracking-wider text-primary">
-                {pomodoroMode === "focus" ? "Focus Session" : "Break Time"}
+                {pomodoroMode === "focus" ? "Focus session" : "Break time"}
               </span>
               <div className="text-4xl font-bold tabular-nums tracking-tight">
                 {pomoMin.toString().padStart(2, "0")}:{pomoSec.toString().padStart(2, "0")}

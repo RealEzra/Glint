@@ -1,5 +1,6 @@
 import * as React from "react";
 import * as MenuPrimitive from "@radix-ui/react-dropdown-menu";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const DropdownMenu = MenuPrimitive.Root;
@@ -27,6 +28,19 @@ const DropdownMenuItem = React.forwardRef<
 >(({ className, ...props }, ref) => <MenuPrimitive.Item ref={ref} className={cn(row, className)} {...props} />);
 DropdownMenuItem.displayName = "DropdownMenuItem";
 
+const DropdownMenuRadioGroup = MenuPrimitive.RadioGroup;
+
+const DropdownMenuRadioItem = React.forwardRef<
+  React.ComponentRef<typeof MenuPrimitive.RadioItem>,
+  React.ComponentPropsWithoutRef<typeof MenuPrimitive.RadioItem>
+>(({ className, children, ...props }, ref) => (
+  <MenuPrimitive.RadioItem ref={ref} className={cn(row, "justify-between", className)} {...props}>
+    {children}
+    <MenuPrimitive.ItemIndicator><Check className="text-primary" /></MenuPrimitive.ItemIndicator>
+  </MenuPrimitive.RadioItem>
+));
+DropdownMenuRadioItem.displayName = "DropdownMenuRadioItem";
+
 const DropdownMenuSubTrigger = React.forwardRef<
   React.ComponentRef<typeof MenuPrimitive.SubTrigger>,
   React.ComponentPropsWithoutRef<typeof MenuPrimitive.SubTrigger>
@@ -50,6 +64,8 @@ export {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubTrigger,

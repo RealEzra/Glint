@@ -57,7 +57,7 @@ export function LocalMusicSection({ className }: { className?: string }) {
           </h2>
           <p className="text-xs text-muted-foreground">
             {localActive
-              ? "Playing local files. Anything you add goes to the end of Up Next."
+              ? "Playing local files. Anything you add goes to the end of Up next."
               : "Play files or folders once without saving them, or drop them here. Add folders to your library to keep them."}
           </p>
         </div>

@@ -24,24 +24,24 @@ export function LyricsView() {
           <div className="relative z-10">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
               <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wider text-primary">Karaoke Lyrics</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-primary">Lyrics</p>
                 <h1 className="truncate text-xl sm:text-2xl font-bold tracking-tight">
-                  {track?.title ?? "Nothing Playing"}
+                  {track?.title ?? "Nothing playing"}
                 </h1>
                 {track && <p className="truncate text-sm text-foreground/75">{track.artist}</p>}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
                 <LyricsTiming />
 
                 <Button variant="secondary" size="sm" className="rounded-full" onClick={() => setCardOpen(true)} disabled={!track}>
                   <Share2 className="h-3.5 w-3.5" />
-                  Share Card
+                  Share card
                 </Button>
 
                 <Button variant="secondary" size="sm" className="rounded-full" onClick={() => setAmbientOpen(true)} disabled={!track}>
                   <Maximize2 className="h-3.5 w-3.5" />
-                  Ambient
+                  Ambient player
                 </Button>
               </div>
             </div>

@@ -4,6 +4,8 @@ mod library;
 mod media;
 mod playlists;
 mod server;
+#[cfg(desktop)]
+mod shortcuts;
 mod storage;
 #[cfg(target_os = "windows")]
 mod taskbar_icon;
@@ -418,6 +420,7 @@ pub fn run() {
         builder
             .manage(SharedSoloist(soloist_mgr))
             .manage(widget::WidgetState::default())
+            .manage(shortcuts::ActiveShortcuts::default())
             .on_window_event(widget::on_main_window_event)
             .manage(library::SharedLibrary(Arc::default()))
             .invoke_handler(tauri::generate_handler![
@@ -436,6 +439,7 @@ pub fn run() {
                 check_for_update,
                 install_update,
                 set_app_icon,
+                shortcuts::set_shortcuts,
                 widget::set_mini_mode,
                 widget::configure_widget,
                 widget::set_widget_size,
@@ -463,51 +467,18 @@ pub fn run() {
             .plugin(tauri_plugin_updater::Builder::new().build())
             .plugin(
                 tauri_plugin_global_shortcut::Builder::new()
-                    .with_handler(|app, shortcut, event| {
-                        use tauri_plugin_global_shortcut::{Code, Modifiers, ShortcutState};
-                        if event.state() != ShortcutState::Pressed {
-                            return;
-                        }
-                        if shortcut.mods.contains(Modifiers::CONTROL | Modifiers::ALT) {
-                            match shortcut.key {
-                                Code::KeyG => widget::toggle(app),
-                                Code::KeyK => widget::toggle_click_through(app),
-                                _ => {}
-                            }
-                        } else if shortcut.mods.contains(Modifiers::CONTROL | Modifiers::SHIFT) {
-                            let app_handle = app.clone();
-                            let action = match shortcut.key {
-                                Code::Space => "toggle_play",
-                                Code::ArrowRight => "next",
-                                Code::ArrowLeft => "previous",
-                                _ => return,
-                            };
-                            std::thread::spawn(move || {
-                                let _ = control_playback(&app_handle, ControlRequest::new(action));
-                                let _ = app_handle.emit("glint-global-hotkey", action);
-                            });
-                        }
-                    })
+                    .with_handler(shortcuts::on_shortcut)
                     .build(),
             )
             .setup(move |app| {
                 server::start_companion_server(app.handle().clone(), server_state);
                 start_media_watcher(app.handle().clone(), watcher_state);
 
-                {
-                    use tauri_plugin_global_shortcut::GlobalShortcutExt;
-                    let _ = app.global_shortcut().register("Ctrl+Shift+Space");
-                    let _ = app.global_shortcut().register("Ctrl+Shift+Right");
-                    let _ = app.global_shortcut().register("Ctrl+Shift+Left");
-                    let _ = app.global_shortcut().register("Ctrl+Alt+G");
-                    let _ = app.global_shortcut().register("Ctrl+Alt+K");
-                }
-
-                let show_item = MenuItem::with_id(app, "show", "Show / Hide Glint", true, None::<&str>)?;
-                let play_item = MenuItem::with_id(app, "toggle_play", "Play / Pause", true, None::<&str>)?;
-                let next_item = MenuItem::with_id(app, "next", "Next Track", true, None::<&str>)?;
-                let widget_item = CheckMenuItem::with_id(app, "widget", "Mini Widget", true, false, None::<&str>)?;
-                let click_item = CheckMenuItem::with_id(app, "click_through", "Click Through Widget", false, false, None::<&str>)?;
+                let show_item = MenuItem::with_id(app, "show", "Show or hide Glint", true, None::<&str>)?;
+                let play_item = MenuItem::with_id(app, "toggle_play", "Play or pause", true, None::<&str>)?;
+                let next_item = MenuItem::with_id(app, "next", "Next song", true, None::<&str>)?;
+                let widget_item = CheckMenuItem::with_id(app, "widget", "Mini widget", true, false, None::<&str>)?;
+                let click_item = CheckMenuItem::with_id(app, "click_through", "Click through widget", false, false, None::<&str>)?;
                 let separators = [PredefinedMenuItem::separator(app)?, PredefinedMenuItem::separator(app)?];
                 let quit_item = MenuItem::with_id(app, "quit", "Quit Glint", true, None::<&str>)?;
                 let menu = Menu::with_items(

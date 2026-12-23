@@ -4,13 +4,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
-  Maximize2,
   Minus,
-  PictureInPicture2,
   Radio,
-  Settings,
   Square,
-  Tv,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,13 +15,10 @@ import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 export function TopBar() {
-  const navigate = useAppStore((s) => s.navigate);
   const goBack = useAppStore((s) => s.goBack);
   const goForward = useAppStore((s) => s.goForward);
   const canGoBack = useAppStore((s) => s.canGoBack());
   const canGoForward = useAppStore((s) => s.canGoForward());
-  const setAmbientOpen = useAppStore((s) => s.setAmbientOpen);
-  const setMiniMode = useAppStore((s) => s.setMiniMode);
 
   const sourceLabel = usePlayerStore((s) => s.sourceLabel);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
@@ -85,47 +78,6 @@ export function TopBar() {
           <Radio className={`h-3.5 w-3.5 ${isPlaying ? "text-primary animate-pulse" : "text-muted-foreground"}`} />
           <span className="max-w-[140px] truncate">{sourceLabel}</span>
         </div>
-
-        {!isAndroidRuntime() && (
-          <>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => navigate({ type: "obs" })}
-              title="OBS Widget Studio"
-            >
-              <Tv className="h-4 w-4" />
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setMiniMode(true)}
-              title="Mini Widget"
-              className="hidden sm:inline-flex"
-            >
-              <PictureInPicture2 className="h-4 w-4" />
-            </Button>
-          </>
-        )}
-
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => setAmbientOpen(true)}
-          title="Ambient Fullscreen"
-        >
-          <Maximize2 className="h-4 w-4" />
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => navigate({ type: "settings" })}
-          title="Settings"
-        >
-          <Settings className="h-4 w-4" />
-        </Button>
 
         {isDesktopTauri && (
           <div className="ml-1 flex items-center gap-0.5 border-l border-white/10 pl-2">

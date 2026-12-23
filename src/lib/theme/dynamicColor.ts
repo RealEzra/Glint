@@ -1,3 +1,5 @@
+import { textOnOklch } from "@/lib/theme/contrast";
+
 export interface ExtractedOklch {
   l: number;
   c: number;
@@ -154,10 +156,9 @@ export function applyDynamicAlbumColor(color: ExtractedOklch, isDark: boolean) {
 
   const writeVars = (l: number, c: number, h: number) => {
     const hStr = h.toFixed(1);
-    const fg = l > 0.67 ? `oklch(0.14 0.03 ${hStr})` : `oklch(0.985 0.008 ${hStr})`;
     root.style.setProperty("--accent-hue", hStr);
     root.style.setProperty("--primary", `oklch(${l.toFixed(3)} ${c.toFixed(3)} ${hStr})`);
-    root.style.setProperty("--primary-foreground", fg);
+    root.style.setProperty("--primary-foreground", textOnOklch(l, c, h));
     root.style.setProperty("--ring", `oklch(${l.toFixed(3)} ${c.toFixed(3)} ${hStr})`);
   };
 

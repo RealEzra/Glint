@@ -41,14 +41,14 @@
         <nav class="nav-links" id="navLinks" aria-label="Main">
           <a href="#screenshots">Screenshots</a>
           <a href="#features">Features</a>
-          <a href="#platforms">Every Screen</a>
+          <a href="#platforms">Every screen</a>
           <a href="#downloads">Download</a>
           <a href="https://github.com/RealEzra/Glint" target="_blank" rel="noreferrer">GitHub</a>
         </nav>
 
         <div class="nav-cta">
           <a href="https://demo.glintmedia.app" class="btn btn-primary btn-sm">
-            Launch Demo
+            Open demo
             <span aria-hidden="true">↗</span>
           </a>
           <button type="button" id="menuButton" class="menu-button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">
@@ -203,7 +203,7 @@
       <section id="platforms" class="section container">
         <div class="section-head">
           <h2>Built for every screen on your desk</h2>
-          <p>One desktop app powers your second monitor, phone, Car Thing, and stream overlay.</p>
+          <p>One desktop app covers your second monitor, phone, Car Thing, stream and a small widget.</p>
         </div>
 
         <div class="platform-grid">
@@ -215,7 +215,7 @@
               Fill a spare screen with album art and lyrics. Any device on your network can show it
               in a browser, with nothing to install.
             </p>
-            <a href="https://demo.glintmedia.app/?view=ambient" class="link-arrow">Try Ambient in Demo →</a>
+            <a href="https://demo.glintmedia.app/?view=ambient" class="link-arrow">Try the Ambient player →</a>
           </div>
 
           <div class="platform-card glass-card">
@@ -226,7 +226,7 @@
               A plugin for DeskThing 0.11 or newer. Use every theme and layout, and skip songs or
               change the volume from the device.
             </p>
-            <a href="https://demo.glintmedia.app/?view=deskthing" class="link-arrow">Try DeskThing Simulator →</a>
+            <a href="https://demo.glintmedia.app/?view=deskthing" class="link-arrow">Try the Car Thing preview →</a>
           </div>
 
           <div class="platform-card glass-card">
@@ -237,7 +237,18 @@
               Show the current song and its lyrics in OBS. Choose from 8 layouts and 8 styles, then
               add it as a browser source.
             </p>
-            <a href="https://demo.glintmedia.app/?view=obs" class="link-arrow">Try OBS Preview →</a>
+            <a href="https://demo.glintmedia.app/?view=obs" class="link-arrow">Try the stream overlay →</a>
+          </div>
+
+          <div class="platform-card glass-card">
+            <img class="platform-shot" src="./screenshots/widget.webp" width="1280" height="800" loading="lazy" decoding="async" alt="Small see-through player with album art, controls and the current lyric line" />
+            <span class="tag">Mini widget</span>
+            <h3>A small player while you work</h3>
+            <p>
+              Floats over your other windows as a thin bar, a card or a larger view with lyrics. Make
+              it see-through, and let clicks pass right through it.
+            </p>
+            <a href="https://demo.glintmedia.app/?view=widget" class="link-arrow">Try the mini widget →</a>
           </div>
         </div>
       </section>
@@ -249,7 +260,7 @@
             <div>
               <h2>Download Glint</h2>
               <p id="releaseSubtitle">
-                Fetching latest release artifacts from GitHub Releases...
+                Finding the latest version...
               </p>
             </div>
             <a
@@ -259,7 +270,7 @@
               rel="noreferrer"
               class="btn btn-glass btn-sm"
             >
-              All Releases on GitHub ↗
+              All releases on GitHub ↗
             </a>
           </div>
 
@@ -286,12 +297,12 @@
               class="dl-card"
             >
               <span class="dl-os">Windows</span>
-              <span class="dl-format">NSIS Installer (.exe) / MSI</span>
+              <span class="dl-format">Windows 10 or 11</span>
               <span class="dl-cta">Download →</span>
             </a>
             <div data-platform="macos" class="dl-card">
               <span class="dl-os">macOS</span>
-              <span class="dl-format">Plays your own music. Can’t follow other apps yet. M1 or newer is Apple Silicon.</span>
+              <span class="dl-format">Plays your own music. Can’t follow other apps yet. Macs with an M1 chip or newer need Apple Silicon.</span>
               <a
                 data-mac="macArm"
                 data-label="Apple Silicon"
@@ -351,7 +362,7 @@
       <div class="footer-inner">
         <span>© <span id="year"></span> Glint · Media Player</span>
         <div class="footer-links">
-          <a href="https://demo.glintmedia.app">Web Demo</a>
+          <a href="https://demo.glintmedia.app">Web demo</a>
           <a href="https://github.com/RealEzra/Glint" target="_blank" rel="noreferrer">GitHub</a>
           <a href="https://github.com/RealEzra/Glint/releases" target="_blank" rel="noreferrer">Releases</a>
         </div>

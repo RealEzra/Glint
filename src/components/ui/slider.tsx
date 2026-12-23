@@ -35,7 +35,7 @@ const Slider = React.forwardRef<
     >
       <SliderPrimitive.Track
         data-slot="slider-track"
-        className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-secondary/80"
+        className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-foreground/20"
       >
         <SliderPrimitive.Range
           data-slot="slider-range"

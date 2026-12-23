@@ -23,12 +23,13 @@ export function MobileNav() {
   ];
 
   return (
-    <nav className="flex md:hidden shrink-0 items-center justify-around border-t bg-card/95 py-1.5 pb-[max(0.375rem,var(--safe-bottom))]">
+    <nav aria-label="Main" className="relative z-10 flex md:hidden shrink-0 items-center justify-around border-t bg-card/95 py-1.5 pb-[max(0.375rem,var(--safe-bottom))]">
       {items.map((item) => (
         <button
           key={item.label}
           type="button"
           onClick={item.onClick}
+          aria-current={item.active ? "page" : undefined}
           className={cn(
             "flex flex-col items-center gap-0.5 px-2.5 py-1 text-xs font-medium cursor-pointer",
             item.active ? "text-primary" : "text-muted-foreground"

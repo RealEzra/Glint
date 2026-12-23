@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import type { MiniLayout, MiniOpacity } from "@/lib/miniWidget";
 import { isMiniWindow, isTauriRuntime } from "@/lib/runtime";
+import { DEFAULT_SHORTCUTS, readShortcuts, type ShortcutAction, type Shortcuts } from "@/lib/shortcuts";
+import { hexLuminance, textOnCss, wantsDarkText } from "@/lib/theme/contrast";
 import { SECTION_PREFS, type SettingsSection } from "@/lib/settingsSections";
 
 export type SettingsTab = "appearance" | "player" | "lyrics" | "visualizer" | "system" | "soloist" | "obs" | "deskthing";
@@ -327,9 +329,7 @@ export interface AccentDefinition {
   swatch: string;
   hue: number;
   darkPrimary: string;
-  darkForeground: string;
   lightPrimary: string;
-  lightForeground: string;
 }
 
 export const ACCENT_PRESETS: AccentDefinition[] = [
@@ -339,9 +339,7 @@ export const ACCENT_PRESETS: AccentDefinition[] = [
     swatch: "#1db954",
     hue: 149,
     darkPrimary: "oklch(0.72 0.19 149)",
-    darkForeground: "oklch(0.12 0.02 149)",
     lightPrimary: "oklch(0.58 0.19 149)",
-    lightForeground: "oklch(0.985 0 0)",
   },
   {
     id: "violet",
@@ -349,9 +347,7 @@ export const ACCENT_PRESETS: AccentDefinition[] = [
     swatch: "#8b5cf6",
     hue: 290,
     darkPrimary: "oklch(0.68 0.21 290)",
-    darkForeground: "oklch(0.98 0 0)",
     lightPrimary: "oklch(0.55 0.22 290)",
-    lightForeground: "oklch(0.985 0 0)",
   },
   {
     id: "rose",
@@ -359,9 +355,7 @@ export const ACCENT_PRESETS: AccentDefinition[] = [
     swatch: "#f43f5e",
     hue: 15,
     darkPrimary: "oklch(0.68 0.21 15)",
-    darkForeground: "oklch(0.98 0 0)",
     lightPrimary: "oklch(0.58 0.22 15)",
-    lightForeground: "oklch(0.985 0 0)",
   },
   {
     id: "sky",
@@ -369,9 +363,7 @@ export const ACCENT_PRESETS: AccentDefinition[] = [
     swatch: "#0ea5e9",
     hue: 230,
     darkPrimary: "oklch(0.72 0.16 230)",
-    darkForeground: "oklch(0.13 0.02 230)",
     lightPrimary: "oklch(0.58 0.17 230)",
-    lightForeground: "oklch(0.985 0 0)",
   },
   {
     id: "amber",
@@ -379,9 +371,7 @@ export const ACCENT_PRESETS: AccentDefinition[] = [
     swatch: "#f59e0b",
     hue: 75,
     darkPrimary: "oklch(0.78 0.17 75)",
-    darkForeground: "oklch(0.15 0.02 75)",
     lightPrimary: "oklch(0.64 0.17 70)",
-    lightForeground: "oklch(0.985 0 0)",
   },
   {
     id: "crimson",
@@ -389,9 +379,7 @@ export const ACCENT_PRESETS: AccentDefinition[] = [
     swatch: "#ef4444",
     hue: 27,
     darkPrimary: "oklch(0.66 0.22 27)",
-    darkForeground: "oklch(0.98 0 0)",
     lightPrimary: "oklch(0.56 0.22 27)",
-    lightForeground: "oklch(0.985 0 0)",
   },
 ];
 
@@ -451,7 +439,7 @@ export interface AppPrefs {
   lyricsSize: LyricsSize;
   lyricsOffsetMs: number;
   showKaraokeInterludes: boolean;
-  // OBS Widget Studio settings
+  // Stream overlay settings
   obsLayout: ObsLayout;
   obsTheme: ObsTheme;
   obsFont: ObsFont;
@@ -478,6 +466,9 @@ export interface AppPrefs {
   soloistAutoStart: boolean;
   soloistDeviceName: string;
   enableDevUpdates: boolean;
+  /** Keyboard shortcuts that work while other apps are in front. */
+  shortcutsOn: boolean;
+  shortcuts: Shortcuts;
   appIcon: AppIconId;
   appIconUseThemeColor: boolean;
   appIconColor: string;
@@ -562,6 +553,8 @@ const DEFAULT_PREFS: AppPrefs = {
   soloistAutoStart: false,
   soloistDeviceName: "Glint",
   enableDevUpdates: false,
+  shortcutsOn: true,
+  shortcuts: DEFAULT_SHORTCUTS,
   appIcon: "radial-halo",
   appIconUseThemeColor: true,
   appIconColor: "#1db954",
@@ -605,6 +598,7 @@ function loadPrefs(): AppPrefs {
             ? (parsed.visualizerOptions.customColors as [string, string, string])
             : DEFAULT_VISUALIZER_OPTIONS.customColors,
       },
+      shortcuts: readShortcuts(parsed.shortcuts),
       customVisualizers,
       activeCustomVisualizerId,
       eqBands:
@@ -626,16 +620,6 @@ function savePrefs(prefs: AppPrefs) {
   } catch {
     // ignore
   }
-}
-
-function getContrastingForeground(hex: string): string {
-  const clean = hex.replace("#", "").trim();
-  if (clean.length !== 6) return "#ffffff";
-  const r = parseInt(clean.slice(0, 2), 16) / 255;
-  const g = parseInt(clean.slice(2, 4), 16) / 255;
-  const b = parseInt(clean.slice(4, 6), 16) / 255;
-  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return lum > 0.52 ? "#111116" : "#fafafa";
 }
 
 const systemMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -686,7 +670,7 @@ function applyAppearanceToDocument(
     if (ct.accentHex && /^#[0-9a-fA-F]{6}$/.test(ct.accentHex)) {
       root.style.setProperty("--primary", ct.accentHex);
       root.style.setProperty("--ring", ct.accentHex);
-      root.style.setProperty("--primary-foreground", getContrastingForeground(ct.accentHex));
+      root.style.setProperty("--primary-foreground", wantsDarkText(hexLuminance(ct.accentHex)) ? "#111116" : "#fafafa");
       return;
     }
   } else {
@@ -708,11 +692,9 @@ function applyAppearanceToDocument(
   const preset = ACCENT_PRESETS.find((p) => p.id === prefs.accent) ?? ACCENT_PRESETS[0];
   const isDark = prefs.theme === "dark";
   root.style.setProperty("--accent-hue", String(preset.hue));
-  root.style.setProperty("--primary", isDark ? preset.darkPrimary : preset.lightPrimary);
-  root.style.setProperty(
-    "--primary-foreground",
-    isDark ? preset.darkForeground : preset.lightForeground
-  );
+  const primary = isDark ? preset.darkPrimary : preset.lightPrimary;
+  root.style.setProperty("--primary", primary);
+  root.style.setProperty("--primary-foreground", textOnCss(primary));
   root.style.setProperty("--ring", isDark ? preset.darkPrimary : preset.lightPrimary);
 }
 
@@ -799,6 +781,8 @@ interface AppStore extends AppPrefs {
   setSoloistAutoStart: (autoStart: boolean) => void;
   setSoloistDeviceName: (name: string) => void;
   setEnableDevUpdates: (enabled: boolean) => void;
+  setShortcutsOn: (enabled: boolean) => void;
+  setShortcut: (action: ShortcutAction, keys: string) => void;
   setAppIcon: (icon: AppIconId) => void;
   setAppIconUseThemeColor: (useTheme: boolean) => void;
   setAppIconColor: (hex: string) => void;
@@ -898,6 +882,8 @@ export const useAppStore = create<AppStore>((set, get) => {
       soloistAutoStart: patch.soloistAutoStart ?? state.soloistAutoStart,
       soloistDeviceName: patch.soloistDeviceName ?? state.soloistDeviceName,
       enableDevUpdates: patch.enableDevUpdates ?? state.enableDevUpdates,
+      shortcutsOn: patch.shortcutsOn ?? state.shortcutsOn,
+      shortcuts: patch.shortcuts ?? state.shortcuts,
       appIcon: patch.appIcon ?? state.appIcon,
       appIconUseThemeColor: patch.appIconUseThemeColor ?? state.appIconUseThemeColor,
       appIconColor: patch.appIconColor ?? state.appIconColor,
@@ -1043,6 +1029,8 @@ export const useAppStore = create<AppStore>((set, get) => {
       }),
     setSoloistDeviceName: (soloistDeviceName) => updatePrefs({ soloistDeviceName }),
     setEnableDevUpdates: (enableDevUpdates) => updatePrefs({ enableDevUpdates }),
+    setShortcutsOn: (shortcutsOn) => updatePrefs({ shortcutsOn }),
+    setShortcut: (action, keys) => updatePrefs({ shortcuts: { ...get().shortcuts, [action]: keys } }),
     setAppIcon: (appIcon) => updatePrefs({ appIcon }),
     setAppIconUseThemeColor: (appIconUseThemeColor) => updatePrefs({ appIconUseThemeColor }),
     setAppIconColor: (appIconColor) => updatePrefs({ appIconColor }),

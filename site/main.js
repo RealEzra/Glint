@@ -83,9 +83,16 @@ function showChannel() {
   // A release can be missing a file, for example while it's still building, so link to its page instead
   const assets = pickAssets(rel);
   document.querySelectorAll("[data-mac]").forEach((link) => {
-    const asset = assets[link.dataset.mac];
+    const own = assets[link.dataset.mac];
+    // Without an Apple Silicon file, those Macs can still run the Intel version through Apple's Rosetta
+    const rosetta = !own && link.dataset.mac === "macArm" ? assets.macIntel : undefined;
+    const asset = own || rosetta;
     link.setAttribute("href", asset?.browser_download_url || rel?.html_url || RELEASES_URL);
-    link.textContent = asset ? `${link.dataset.label} ${rel.tag_name} →` : `${link.dataset.label}: see GitHub →`;
+    link.textContent = rosetta
+      ? `Apple Silicon ${rel.tag_name}, runs with Rosetta →`
+      : asset
+        ? `${link.dataset.label} ${rel.tag_name} →`
+        : `${link.dataset.label}: see GitHub →`;
   });
   for (const [platform, asset] of Object.entries(assets)) {
     const card = document.querySelector(`.dl-card[data-platform="${platform}"]`);

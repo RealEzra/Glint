@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AmbientBackdrop } from "@/components/shared/AmbientBackdrop";
+import { useReplay } from "@/components/library/useReplay";
 import { LibraryShortcuts, NowPlayingSection, WelcomeSection } from "@/components/views/HomeSections";
 import { LocalMusicSection } from "@/components/views/LocalMusicSection";
 import { allowOnPhone } from "@/lib/android/phone";
@@ -27,7 +28,7 @@ import {
 } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
-import { useExtrasStore } from "@/store/extrasStore";
+import { useExtrasStore, type ListeningRecord } from "@/store/extrasStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 function getGreeting(): string {
@@ -35,6 +36,32 @@ function getGreeting(): string {
   if (hour < 12) return "Good morning";
   if (hour < 18) return "Good afternoon";
   return "Good evening";
+}
+
+/** A song from the listening history. Shows whether pressing it plays the song or looks it up on Spotify. */
+function RecentRow({ item, plays, run }: { item: ListeningRecord; plays: boolean; run: () => void }) {
+  const Icon = plays ? Play : ExternalLink;
+  return (
+    <button
+      type="button"
+      onClick={run}
+      title={plays ? undefined : "Find this song on Spotify"}
+      aria-label={plays ? `Play ${item.name} by ${item.artist}` : `Find ${item.name} by ${item.artist} on Spotify`}
+      className="group flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-accent/50"
+    >
+      <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
+        {item.albumArt ? <img src={item.albumArt} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">♪</span>}
+        <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <Icon className={cn("h-4 w-4", plays && "fill-current")} />
+        </span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{item.name}</span>
+        <span className="block truncate text-xs text-muted-foreground">{item.artist}</span>
+      </span>
+      <span className="text-xs tabular-nums text-muted-foreground">{formatDuration(item.durationMs)}</span>
+    </button>
+  );
 }
 
 export function HomeView() {
@@ -54,6 +81,7 @@ export function HomeView() {
   const addToQueue = usePlayerStore((s) => s.addToQueue);
 
   const history = useExtrasStore((s) => s.listeningHistory);
+  const replay = useReplay();
   const pinnedCollections = useExtrasStore((s) => s.pinnedCollections);
   const pinSpotifyLink = useExtrasStore((s) => s.pinSpotifyLink);
   const unpinCollection = useExtrasStore((s) => s.unpinCollection);
@@ -115,7 +143,7 @@ export function HomeView() {
         </div>
       )}
 
-      <div className="relative z-10 space-y-7 p-4 sm:p-6">
+      <div className="relative z-10 mx-auto max-w-6xl space-y-7 p-4 sm:p-6">
         <div className="pt-1">
           <h1 className="text-2xl sm:text-4xl font-bold tracking-tight">{getGreeting()}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -159,14 +187,14 @@ export function HomeView() {
                     ? "Play any music on this device"
                     : isNativeBridge
                     ? "Play any song in your media player"
-                    : "Browser Preview Mode"}
+                    : "Try a song"}
                 </h2>
                 <p className="text-sm text-muted-foreground">
                   {isAndroid
-                    ? "Glint reads live playback directly from Android media apps (Spotify, YouTube Music, TIDAL, VLC, Apple Music, and more)."
+                    ? "Start a song in Spotify, YouTube Music, TIDAL, VLC or another app, and Glint shows it here."
                     : isNativeBridge
-                    ? "Glint automatically reads live playback from Spotify, TIDAL, VLC, Windows Media Player, browsers, and more via Windows SMTC / Linux MPRIS and serves it to OBS and DeskThing on port 4190."
-                    : "In the desktop app, Glint detects active playback from Spotify, TIDAL, VLC, Windows Media Player, and more automatically. Load a preview track below to test OBS, DeskThing, and karaoke lyrics right here:"}
+                    ? "Start a song in Spotify, TIDAL, VLC, your browser or another app, and Glint shows it here and on your other screens."
+                    : "The desktop app follows whatever you play. Here, type any song to see its lyrics and how it looks on other screens."}
                 </p>
               </div>
             </div>
@@ -185,7 +213,7 @@ export function HomeView() {
                 <Input value={demoArtist} onChange={(e) => setDemoArtist(e.target.value)} placeholder="Artist..." className="flex-1" />
                 <Button type="submit" className="rounded-full px-5">
                   <Play className="h-3.5 w-3.5 fill-current" />
-                  Preview Track
+                  Show song
                 </Button>
               </form>
             )}
@@ -214,16 +242,7 @@ export function HomeView() {
           ) : (
             <div className="space-y-1">
               {recentLocal.map((item, idx) => (
-                <div key={`${item.trackId}-${idx}`} className="flex items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-accent/50">
-                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
-                    {item.albumArt ? <img src={item.albumArt} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">♪</div>}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{item.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">{item.artist}</p>
-                  </div>
-                  <span className="text-xs tabular-nums text-muted-foreground">{formatDuration(item.durationMs)}</span>
-                </div>
+                <RecentRow key={`${item.trackId}-${idx}`} item={item} {...replay(item)} />
               ))}
             </div>
           )}
@@ -279,17 +298,6 @@ export function HomeView() {
                         <div className="flex h-full w-full items-center justify-center text-lg text-muted-foreground">♪</div>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                      title={soloistStatus === "connected" ? "Play on Soloist" : "Open link"}
-                      onClick={() => {
-                        if (soloistStatus === "connected") playTrackUri(item.uri);
-                        else openExternalUrl(item.spotifyUrl);
-                      }}
-                    >
-                      <Play className="h-5 w-5 fill-white text-white ml-0.5" />
-                    </button>
                   </div>
 
                   <div className="min-w-0 flex-1">
@@ -300,23 +308,24 @@ export function HomeView() {
                   </div>
 
                   <div className="flex shrink-0 items-center gap-0.5">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="h-7 w-7 rounded-full text-primary hover:bg-primary/15"
-                      title={soloistStatus === "connected" ? "Play on Soloist" : "Open link"}
-                      onClick={() => {
-                        if (soloistStatus === "connected") playTrackUri(item.uri);
-                        else openExternalUrl(item.spotifyUrl);
-                      }}
-                    >
-                      <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
-                    </Button>
+                    {soloistStatus === "connected" && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="rounded-full text-primary hover:bg-primary/15"
+                        aria-label={`Play ${item.title}`}
+                        title="Play"
+                        onClick={() => playTrackUri(item.uri)}
+                      >
+                        <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                      </Button>
+                    )}
                     {item.kind === "track" && soloistStatus === "connected" && (
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        className="h-7 w-7 rounded-full"
+                        className="rounded-full"
+                        aria-label={`Add ${item.title} to the queue`}
                         title="Add to queue"
                         onClick={() => addToQueue(item.uri)}
                       >
@@ -326,8 +335,9 @@ export function HomeView() {
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="h-7 w-7 rounded-full"
-                      title="Open link"
+                      className="rounded-full"
+                      aria-label={`Open ${item.title} in Spotify`}
+                      title="Open in Spotify"
                       onClick={() => openExternalUrl(item.spotifyUrl)}
                     >
                       <ExternalLink className="h-3 w-3" />
@@ -335,7 +345,8 @@ export function HomeView() {
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="h-7 w-7 rounded-full text-muted-foreground hover:text-destructive"
+                      className="rounded-full text-muted-foreground hover:text-destructive"
+                      aria-label={`Unpin ${item.title}`}
                       title="Unpin"
                       onClick={() => unpinCollection(item.uri)}
                     >

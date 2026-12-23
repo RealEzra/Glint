@@ -177,7 +177,7 @@ export function CustomVisualizerStudio() {
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4 text-primary" />
           <div>
-            <p className="text-sm font-semibold">Custom Visualizer Studio</p>
+            <p className="text-sm font-semibold">Custom visualizer studio</p>
             <p className="text-xs text-muted-foreground">
               Stack audio-reactive layers and import or export shareable JSON presets.
             </p>
@@ -204,7 +204,7 @@ export function CustomVisualizerStudio() {
             onClick={() => fileInputRef.current?.click()}
           >
             <Upload className="h-3.5 w-3.5" />
-            Import File
+            Import file
           </Button>
           <Button
             variant={pasteOpen ? "secondary" : "ghost"}
@@ -261,7 +261,7 @@ export function CustomVisualizerStudio() {
                 }
               }}
             >
-              Import Preset
+              Import preset
             </Button>
           </div>
         </div>
@@ -304,7 +304,7 @@ export function CustomVisualizerStudio() {
       {/* Global Preset Controls */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-border/60 bg-background/30 p-3">
         <div className="space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">Preset Name</p>
+          <p className="text-xs font-medium text-muted-foreground">Preset name</p>
           <Input
             aria-label="Preset name"
             value={activePreset.name}
@@ -315,10 +315,10 @@ export function CustomVisualizerStudio() {
 
         <div className="space-y-1.5">
           <div className="flex justify-between text-xs">
-            <span className="text-muted-foreground">Trail Fade</span>
+            <span className="text-muted-foreground">Trail fade</span>
             <span className="tabular-nums font-medium">{Math.round((1 - activePreset.backgroundFade) * 100)}% trails</span>
           </div>
-          <Slider aria-label="Trail Fade"
+          <Slider aria-label="Trail fade"
             value={[activePreset.backgroundFade]}
             min={0.1}
             max={1}
@@ -328,7 +328,7 @@ export function CustomVisualizerStudio() {
         </div>
 
         <div className="space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">Blend Mode</p>
+          <p className="text-xs font-medium text-muted-foreground">Blend mode</p>
           <div className="grid grid-cols-3 gap-1">
             {(
               [
@@ -363,7 +363,7 @@ export function CustomVisualizerStudio() {
             checked={activePreset.useAlbumColors}
             onCheckedChange={(v) => patchPreset({ useAlbumColors: v })}
           />
-          <span className="text-xs font-medium">Use Album Art Colors</span>
+          <span className="text-xs font-medium">Use album art colors</span>
         </div>
         {!activePreset.useAlbumColors && (
           <div className="flex items-center gap-2">
@@ -401,7 +401,7 @@ export function CustomVisualizerStudio() {
             onClick={handleAddLayer}
           >
             <Plus className="h-3.5 w-3.5" />
-            Add Layer
+            Add layer
           </Button>
         </div>
 

@@ -344,8 +344,7 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
             );
           }
 
-          const baseOpacity = isPast ? 0.42 : distance >= 3 ? 0.24 : 0.35;
-          const baseBlur = !isActive && distance >= 3 ? "0.75px" : "0px";
+          const baseOpacity = isPast ? 0.52 : distance >= 3 ? 0.55 : 0.65;
           const words = item.text.split(" ");
 
           return (
@@ -360,7 +359,6 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
               style={
                 {
                   "--lyric-opacity": baseOpacity,
-                  "--lyric-blur": baseBlur,
                 } as CSSProperties
               }
               onClick={(e) => {
@@ -431,7 +429,7 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
           );
         })}
         <p className="pt-10 text-xs text-muted-foreground/70">
-          Karaoke Lyrics via LRCLIB · Click any line to jump
+          Lyrics from LRCLIB · Click a line to jump to it
         </p>
       </div>
     );
@@ -440,7 +438,7 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
   if (lyrics.plainLyrics) {
     return (
       <div className={cn("space-y-4 py-6", className)}>
-        <p className="text-xs uppercase tracking-wider text-muted-foreground">Unsynced Lyrics · LRCLIB</p>
+        <p className="text-xs uppercase tracking-wider text-muted-foreground">Lyrics without timing · LRCLIB</p>
         <pre className={cn("whitespace-pre-wrap font-sans font-medium leading-relaxed text-foreground/85", compact ? "text-base" : "text-lg sm:text-xl")}>
           {lyrics.plainLyrics}
         </pre>

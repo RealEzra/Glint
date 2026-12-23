@@ -196,7 +196,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           data-active={shuffle ? "true" : "false"}
           className={cn("m3-toggle-btn h-9 w-9 rounded-full", shuffle && "text-primary")}
           onClick={toggleShuffle}
-          title={shuffle ? "Shuffle On" : "Shuffle Off"}
+          title={shuffle ? "Shuffle on" : "Shuffle off"}
         >
           <Shuffle className="h-4 w-4" />
         </Button>
@@ -230,7 +230,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           data-active={repeat !== "off" ? "true" : "false"}
           className={cn("m3-toggle-btn h-9 w-9 rounded-full", repeat !== "off" && "text-primary")}
           onClick={cycleRepeat}
-          title={repeat === "track" ? "Repeat One" : repeat === "context" ? "Repeat All" : "Repeat Off"}
+          title={repeat === "track" ? "Repeat one" : repeat === "context" ? "Repeat all" : "Repeat off"}
         >
           {repeat === "track" ? <Repeat1 className="h-4 w-4" /> : <Repeat className="h-4 w-4" />}
         </Button>
@@ -255,26 +255,28 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
     </div>
   );
 
-  const renderQueuePanel = () => (
+  /** `fit` makes the panel exactly as tall as the card beside it. */
+  const renderQueuePanel = (fit = false) => (
     <aside
       inert={!queueOpen}
       data-open={queueOpen ? "true" : "false"}
       className={cn(
-        "queue-morph-panel relative hidden lg:flex h-full max-h-[72vh] shrink-0 overflow-hidden rounded-3xl transition-[width,margin,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width,opacity,transform]",
+        "queue-morph-panel relative hidden lg:flex shrink-0 overflow-hidden rounded-3xl transition-[width,margin,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width,opacity,transform]",
+        !fit && "h-full max-h-[72vh]",
         queueOpen
           ? "w-[380px] xl:w-[430px] ml-4 xl:ml-5 opacity-100 translate-x-0 scale-100 pointer-events-auto"
           : "w-0 ml-0 opacity-0 translate-x-4 scale-[0.97] pointer-events-none"
       )}
     >
-      <div className="queue-morph-inner relative flex h-full w-[380px] xl:w-[430px] shrink-0 flex-col overflow-hidden rounded-[inherit]">
+      <div className={cn("queue-morph-inner flex w-[380px] xl:w-[430px] shrink-0 flex-col overflow-hidden rounded-[inherit]", fit ? "absolute inset-y-0 left-0" : "relative h-full")}>
         <div aria-hidden className="glass-panel pointer-events-none absolute inset-0 rounded-[inherit]" />
         <div className="queue-morph-content relative z-10 flex h-full min-h-0 flex-col">
           <ScrollArea className="h-full w-full p-5">
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold uppercase tracking-wider text-foreground/75">
-                    Up Next
+                  <h3 className="text-sm font-semibold text-foreground/75">
+                    Up next
                   </h3>
                   <span className="text-xs text-muted-foreground">
                     {localActive ? isAndroid ? "Music on this phone" : "Files on this computer" : soloistStatus === "connected" ? "Live via Spotify Soloist" : "Connect Soloist in Settings"}
@@ -297,7 +299,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                     size="icon-sm"
                     className="h-7 w-7 rounded-full"
                     onClick={() => setQueueOpen(false)}
-                    title="Close Up Next"
+                    title="Close up next"
                   >
                     <X className="h-3.5 w-3.5" />
                   </Button>
@@ -324,7 +326,8 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                     <Input
                       value={queueInput}
                       onChange={(e) => setQueueInput(e.target.value)}
-                      placeholder="Paste Spotify track link or spotify:track: URI..."
+                      aria-label="Spotify song link"
+                      placeholder="Paste a Spotify song link"
                       className="h-8 bg-white/5 text-xs border-white/15"
                     />
                     <Button type="submit" size="sm" className="h-8 rounded-full px-3 text-xs shrink-0">
@@ -345,8 +348,8 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                     {localActive
                       ? "Nothing up next. Add songs from your library."
                       : soloistStatus === "connected"
-                      ? "No upcoming tracks in the Soloist queue."
-                      : "Start Spotify Soloist locally to manage your live Up Next queue."}
+                      ? "Nothing up next on Spotify."
+                      : "Play music from your library to see what's next. For Spotify, connect Soloist in Settings."}
                   </p>
                 </div>
               ) : (
@@ -356,7 +359,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
               {previousTracks.length > 0 && (
                 <div className="space-y-2 pt-3 border-t border-white/10">
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Previously Played
+                    Recently played
                   </h4>
                   <div className="space-y-1.5">
                     {previousTracks.slice(0, 6).map((item, idx) => (
@@ -466,8 +469,8 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                 variant={queueOpen ? "secondary" : "ghost"}
                 size="sm"
                 className={cn("h-7 rounded-full px-2.5 text-xs tabular-nums", queueOpen && "text-primary")}
-                title="Up Next"
-                aria-label={queue.length > 0 ? `Up Next, ${queue.length} ${queue.length === 1 ? "song" : "songs"}` : "Up Next"}
+                title="Up next"
+                aria-label={queue.length > 0 ? `Up next, ${queue.length} ${queue.length === 1 ? "song" : "songs"}` : "Up next"}
                 aria-expanded={queueOpen}
                 onClick={() => {
                   setSettingsOpen(false);
@@ -497,7 +500,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                 variant="ghost"
                 size="icon-sm"
                 className="rounded-full h-7 w-7"
-                title="Exit Ambient"
+                title="Close the Ambient player"
                 onClick={() => setOpen(false)}
               >
                 <Minimize2 className="h-3.5 w-3.5" />
@@ -574,7 +577,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                 {sourceLabel}
               </div>
               <div className="space-y-1">
-                <h2 className="truncate text-3xl sm:text-[34px] font-extrabold leading-[1.1] tracking-tight">
+                <h2 className="truncate text-3xl sm:text-[34px] font-extrabold leading-snug tracking-tight">
                   {track?.title ?? "Waiting for media..."}
                 </h2>
                 <p className="truncate text-lg sm:text-[20px] text-foreground/75">
@@ -712,7 +715,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
 
             <div className="flex min-w-0 flex-col gap-5 text-center md:text-left">
               <div className="space-y-1">
-                <h2 className="truncate text-3xl font-extrabold tracking-tight">
+                <h2 className="truncate text-3xl font-extrabold leading-snug tracking-tight">
                   {track?.title ?? "Waiting for media..."}
                 </h2>
                 <p className="truncate text-base text-foreground/75">
@@ -746,7 +749,8 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           {canReorder && renderQueuePanel()}
         </div>
       ) : (
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col lg:flex-row items-center justify-start lg:justify-center overflow-y-auto px-4 sm:px-6 pb-6 pt-2 lg:pt-0 lg:px-8">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 sm:px-6 pb-6 pt-2 lg:pt-0 lg:px-8">
+        <div className="flex w-full shrink-0 flex-col items-center lg:my-auto lg:flex-row lg:items-stretch lg:justify-center">
         <div
           className={cn(
             "glass-panel flex w-full flex-col items-center justify-center gap-5 rounded-3xl p-6 sm:p-8 transition-all duration-300",
@@ -830,14 +834,14 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
             "relative flex shrink-0 overflow-hidden rounded-3xl transition-[width,height,margin,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width,opacity,transform]",
             lyricsOpen
               ? queueOpen
-                ? "mt-4 lg:mt-0 h-[36vh] min-h-[210px] w-full max-w-lg lg:h-full lg:max-h-[68vh] lg:w-[340px] xl:w-[390px] lg:ml-4 xl:ml-5 opacity-100 translate-x-0 scale-100 pointer-events-auto"
-                : "mt-4 lg:mt-0 h-[36vh] min-h-[210px] w-full max-w-lg lg:h-full lg:max-h-[68vh] lg:w-[380px] xl:w-[420px] lg:ml-5 opacity-100 translate-x-0 scale-100 pointer-events-auto"
-              : "h-0 lg:h-full w-0 ml-0 opacity-0 translate-x-3 scale-[0.97] pointer-events-none"
+                ? "mt-4 lg:mt-0 h-[36vh] min-h-[210px] w-full max-w-lg lg:h-auto lg:w-[340px] xl:w-[390px] lg:ml-4 xl:ml-5 opacity-100 translate-x-0 scale-100 pointer-events-auto"
+                : "mt-4 lg:mt-0 h-[36vh] min-h-[210px] w-full max-w-lg lg:h-auto lg:w-[380px] xl:w-[420px] lg:ml-5 opacity-100 translate-x-0 scale-100 pointer-events-auto"
+              : "h-0 lg:h-auto w-0 ml-0 opacity-0 translate-x-3 scale-[0.97] pointer-events-none"
           )}
         >
           <div
             className={cn(
-              "relative flex h-full w-full shrink-0 flex-col overflow-hidden rounded-3xl",
+              "relative flex h-full w-full shrink-0 flex-col overflow-hidden rounded-3xl lg:absolute lg:inset-y-0 lg:left-0",
               queueOpen ? "lg:w-[340px] xl:w-[390px]" : "lg:w-[380px] xl:w-[420px]"
             )}
           >
@@ -850,7 +854,8 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           </div>
         </div>
 
-        {canReorder && renderQueuePanel()}
+        {canReorder && renderQueuePanel(true)}
+        </div>
       </div>
       )}
 
@@ -864,10 +869,10 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-foreground/80">
-                Up Next
+              <h3 className="text-sm font-semibold text-foreground/80">
+                Up next
               </h3>
-              <Button aria-label="Close Up Next"
+              <Button aria-label="Close up next"
                 variant="ghost"
                 size="icon-sm"
                 className="h-7 w-7 rounded-full"
@@ -879,7 +884,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
             <ScrollArea className="flex-1 min-h-0">
               {queue.length === 0 ? (
                 <p className="py-10 text-center text-xs text-muted-foreground">
-                  No upcoming tracks in queue.
+                  Nothing up next.
                 </p>
               ) : (
                 <QueueList editable={queueEditable} onPlay={() => setQueueOpen(false)} className="pb-4" />

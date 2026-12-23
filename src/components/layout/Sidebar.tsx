@@ -6,6 +6,7 @@ import {
   Mic2,
   PictureInPicture2,
   Settings,
+  Tv,
 } from "lucide-react";
 import { GlintLogo } from "@/components/shared/GlintLogo";
 import { Separator } from "@/components/ui/separator";
@@ -24,7 +25,7 @@ export function Sidebar() {
 
   const navItems = [
     { label: "Home", icon: Home, active: route.type === "home", onClick: () => navigate({ type: "home" }) },
-    { label: "Karaoke Lyrics", icon: Mic2, active: route.type === "lyrics", onClick: () => navigate({ type: "lyrics" }) },
+    { label: "Lyrics", icon: Mic2, active: route.type === "lyrics", onClick: () => navigate({ type: "lyrics" }) },
     ...(canPlayLocal()
       ? [{ label: "Library", icon: Library, active: route.type === "library", onClick: () => navigate({ type: "library" }) }]
       : []),
@@ -47,12 +48,13 @@ export function Sidebar() {
         </div>
       </div>
 
-      <nav className="space-y-1 px-2.5 pb-3">
+      <nav aria-label="Main" className="space-y-1 px-2.5 pt-2 pb-3">
         {navItems.map((item) => (
           <button
             key={item.label}
             type="button"
             onClick={item.onClick}
+            aria-current={item.active ? "page" : undefined}
             className={cn(
               "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors cursor-pointer",
               item.active
@@ -70,7 +72,7 @@ export function Sidebar() {
 
       <div className="px-4 pt-3 pb-1.5">
         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Display Modes
+          Display modes
         </span>
       </div>
 
@@ -81,7 +83,7 @@ export function Sidebar() {
           className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground transition-colors cursor-pointer"
         >
           <Maximize2 className="h-4 w-4 text-primary" />
-          Ambient Fullscreen
+          Ambient player
         </button>
         {!isAndroidRuntime() && (
           <button
@@ -90,7 +92,17 @@ export function Sidebar() {
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground transition-colors cursor-pointer"
           >
             <PictureInPicture2 className="h-4 w-4 text-primary" />
-            Mini Widget
+            Mini widget
+          </button>
+        )}
+        {!isAndroidRuntime() && (
+          <button
+            type="button"
+            onClick={() => navigate({ type: "obs" })}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground transition-colors cursor-pointer"
+          >
+            <Tv className="h-4 w-4 text-primary" />
+            Stream overlay
           </button>
         )}
       </div>

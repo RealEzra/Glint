@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertCircle,
   ExternalLink,
+  ListMusic,
   Maximize2,
   Mic2,
+  MoreHorizontal,
   Palette,
   PictureInPicture2,
   Repeat,
@@ -18,12 +20,14 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PlaybackToolsDialog } from "@/components/player/PlaybackToolsDialog";
 import { FavoriteButton } from "@/components/library/FavoriteButton";
 import { PlayPauseButton } from "@/components/player/PlayPauseButton";
 import { PlayerThemePanel } from "@/components/player/PlayerThemePanel";
+import { UpNextPanel } from "@/components/player/UpNextPanel";
 import { TrackNotesDialog } from "@/components/shared/TrackNotesDialog";
 import { getCompactCoverShapeClass } from "@/lib/coverShape";
 import { canPlayLocal, isAndroidRuntime, openExternalUrl } from "@/lib/runtime";
@@ -43,6 +47,8 @@ export function PlayerBar() {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
+  const [queueOpen, setQueueOpen] = useState(false);
+  const afterMenu = useRef<(() => void) | null>(null);
   const hasActiveTool = useExtrasStore((s) =>
     Boolean(s.sleepEndsAt || s.sleepEndOfTrack || (s.loopA !== null && s.loopB !== null) || s.pomodoroRunning)
   );
@@ -93,6 +99,7 @@ export function PlayerBar() {
       <div className="flex md:hidden items-center justify-between gap-3 px-3 py-2">
         <button
           type="button"
+          aria-label={track ? `Open the Ambient player: ${track.title} by ${track.artist}` : "Open the Ambient player"}
           onClick={() => setAmbientOpen(true)}
           className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
         >
@@ -113,6 +120,9 @@ export function PlayerBar() {
 
         {canPlayLocal() && <FavoriteButton />}
         <PlayPauseButton isPlaying={isPlaying} onClick={togglePlay} size="sm" />
+        <Button aria-label="Next" variant="ghost" size="icon" className="-ml-1 shrink-0 rounded-full" onClick={nextTrack}>
+          <SkipForward className="h-5 w-5" />
+        </Button>
       </div>
 
       {/* Desktop 3-column player bar */}
@@ -122,7 +132,7 @@ export function PlayerBar() {
             <TooltipTrigger asChild>
               <button
                 type="button"
-                aria-label="Open Ambient Mode"
+                aria-label="Open the Ambient player"
                 onClick={() => track && setAmbientOpen(true)}
                 className={cn(
                   "group relative h-12 w-12 shrink-0 overflow-hidden bg-muted shadow-sm cursor-pointer",
@@ -140,22 +150,12 @@ export function PlayerBar() {
                 )}
               </button>
             </TooltipTrigger>
-            <TooltipContent>Open Ambient Mode</TooltipContent>
+            <TooltipContent>Open the Ambient player</TooltipContent>
           </Tooltip>
           <div className="min-w-0 flex-1">
             {track ? (
               <>
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate text-sm font-medium">{track.title}</span>
-                  <button
-                    type="button"
-                    onClick={() => openExternalUrl(track.spotifySearchUrl)}
-                    className="shrink-0 text-muted-foreground hover:text-primary cursor-pointer"
-                    title="Search track"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+                <p className="truncate text-sm font-medium">{track.title}</p>
                 <p className="truncate text-xs text-muted-foreground">{track.artist}</p>
               </>
             ) : (
@@ -179,7 +179,7 @@ export function PlayerBar() {
                     <Shuffle className="h-3.5 w-3.5" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>{shuffle ? "Shuffle On" : "Shuffle Off"}</TooltipContent>
+                <TooltipContent>{shuffle ? "Shuffle on" : "Shuffle off"}</TooltipContent>
               </Tooltip>
             )}
             <Button title="Previous" variant="ghost" size="icon-sm" className="m3-tonal-btn" onClick={previousTrack}>
@@ -203,7 +203,7 @@ export function PlayerBar() {
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
-                  {repeat === "track" ? "Repeat One" : repeat === "context" ? "Repeat All" : "Repeat Off"}
+                  {repeat === "track" ? "Repeat one" : repeat === "context" ? "Repeat all" : "Repeat off"}
                 </TooltipContent>
               </Tooltip>
             )}
@@ -231,27 +231,8 @@ export function PlayerBar() {
           {canPlayLocal() && <FavoriteButton />}
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button aria-label="Sleep timer, A–B loop and focus" variant="ghost" size="icon-sm" onClick={() => setToolsOpen(true)} className={cn(hasActiveTool && "text-primary")}>
-                <Timer className="h-4 w-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Sleep Timer, A–B Loop &amp; Focus</TooltipContent>
-          </Tooltip>
-
-          {track && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button aria-label="Notes and bookmarks" variant="ghost" size="icon-sm" onClick={() => setNotesOpen(true)}>
-                  <StickyNote className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Notes &amp; Bookmarks</TooltipContent>
-            </Tooltip>
-          )}
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button aria-label="Karaoke lyrics"
+              <Button aria-label="Lyrics"
+                aria-pressed={route.type === "lyrics"}
                 variant="ghost"
                 size="icon-sm"
                 onClick={() => (route.type === "lyrics" ? goBack() : navigate({ type: "lyrics" }))}
@@ -260,11 +241,32 @@ export function PlayerBar() {
                 <Mic2 className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Karaoke Lyrics</TooltipContent>
+            <TooltipContent>Lyrics</TooltipContent>
           </Tooltip>
 
-          <div className="flex w-24 items-center gap-1.5">
-            <Button title={volumePercent === 0 ? "Unmute" : "Mute"} variant="ghost" size="icon-sm" onClick={toggleMute}>
+          {canReorder && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button aria-label="Up next"
+                  aria-expanded={queueOpen}
+                  variant="ghost"
+                  size="icon-sm"
+                  data-theme-morph-trigger="true"
+                  onClick={() => {
+                    setThemeOpen(false);
+                    setQueueOpen((v) => !v);
+                  }}
+                  className={cn(queueOpen && "text-primary")}
+                >
+                  <ListMusic className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Up next</TooltipContent>
+            </Tooltip>
+          )}
+
+          <div className="flex items-center gap-1.5 lg:w-28">
+            <Button title={volumePercent === 0 ? "Unmute" : "Mute"} variant="ghost" size="icon-sm" className="shrink-0" onClick={toggleMute}>
               {volumePercent === 0 ? <VolumeX className="h-4 w-4 text-muted-foreground" /> : <Volume2 className="h-4 w-4 text-muted-foreground" />}
             </Button>
             <Slider aria-label="Volume"
@@ -273,36 +275,47 @@ export function PlayerBar() {
               step={1}
               onValueChange={([val]) => setVolumePreview(val)}
               onValueCommit={([val]) => setVolume(val)}
+              className="hidden lg:flex"
             />
           </div>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button aria-label="Theme and player style"
-                variant="ghost"
-                size="icon-sm"
-                data-theme-morph-trigger="true"
-                onClick={() => setThemeOpen((v) => !v)}
-                className={cn(
-                  "m3-toggle-btn transition-transform duration-200",
-                  themeOpen && "text-primary scale-105"
-                )}
-                data-active={themeOpen ? "true" : "false"}
-              >
-                <Palette className="h-4 w-4" />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button aria-label="More" title="More" variant="ghost" size="icon-sm" className={cn(hasActiveTool && "text-primary")}>
+                <MoreHorizontal className="h-4 w-4" />
               </Button>
-            </TooltipTrigger>
-            <TooltipContent>Theme &amp; Player Style</TooltipContent>
-          </Tooltip>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              side="top"
+              onCloseAutoFocus={() => {
+                // Wait until the menu has given focus back, so what opens next can take it
+                const run = afterMenu.current;
+                afterMenu.current = null;
+                if (run) window.setTimeout(run);
+              }}
+            >
+              <DropdownMenuItem onSelect={() => (afterMenu.current = () => setThemeOpen(true))}><Palette /> Theme and layout</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => (afterMenu.current = () => setToolsOpen(true))} className={cn(hasActiveTool && "text-primary")}>
+                <Timer /> Sleep timer, A–B loop and focus
+              </DropdownMenuItem>
+              {track && (
+                <>
+                  <DropdownMenuItem onSelect={() => (afterMenu.current = () => setNotesOpen(true))}><StickyNote /> Notes and bookmarks</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void openExternalUrl(track.spotifySearchUrl)}><ExternalLink /> Find this song on Spotify</DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           {!isAndroidRuntime() && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button aria-label="Mini Widget" variant="ghost" size="icon-sm" onClick={() => setMiniMode(true)}>
+                <Button aria-label="Mini widget" variant="ghost" size="icon-sm" className="hidden lg:inline-flex" onClick={() => setMiniMode(true)}>
                   <PictureInPicture2 className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Mini Widget</TooltipContent>
+              <TooltipContent>Mini widget</TooltipContent>
             </Tooltip>
           )}
 
@@ -312,11 +325,12 @@ export function PlayerBar() {
                 <Maximize2 className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Ambient Now Playing</TooltipContent>
+            <TooltipContent>Ambient player</TooltipContent>
           </Tooltip>
         </div>
       </div>
 
+      <UpNextPanel open={queueOpen && canReorder} onClose={() => setQueueOpen(false)} />
       <PlayerThemePanel open={themeOpen} onClose={() => setThemeOpen(false)} />
       <PlaybackToolsDialog open={toolsOpen} onOpenChange={setToolsOpen} />
       <TrackNotesDialog track={track} open={notesOpen} onOpenChange={setNotesOpen} />

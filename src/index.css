@@ -205,12 +205,15 @@ html.obs-transparent #root {
     90deg,
     var(--foreground) 0%,
     var(--foreground) var(--fill-pct),
-    color-mix(in oklch, var(--foreground) 32%, transparent) var(--feather-pct),
-    color-mix(in oklch, var(--foreground) 32%, transparent) 100%
+    color-mix(in oklch, var(--foreground) 55%, transparent) var(--feather-pct),
+    color-mix(in oklch, var(--foreground) 55%, transparent) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  /* The color only fills the word's box, so leave room for the tails of g, p and y */
+  padding-block: 0.15em;
+  margin-block: -0.15em;
   transform-origin: center bottom;
   transform: translate3d(
       0,
@@ -226,25 +229,21 @@ html.obs-transparent #root {
 }
 
 .lyric-line {
-  opacity: var(--lyric-opacity, 0.35);
-  filter: blur(var(--lyric-blur, 0px));
+  opacity: var(--lyric-opacity, 0.6);
   transition:
     transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 200ms ease-out,
-    filter 220ms ease-out;
+    opacity 200ms ease-out;
   transform: translate3d(0, 0, 0) scale(1);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .lyric-line:hover {
     opacity: 0.9;
-    filter: blur(0px);
   }
 }
 
 .lyric-line[data-active="true"] {
   opacity: 1;
-  filter: blur(0px);
   transform: translate3d(0, 0, 0) scale(1.035);
   text-shadow: 0 0 18px color-mix(in oklch, var(--foreground) 18%, transparent);
 }
@@ -959,6 +958,12 @@ html.obs-transparent #root {
   box-shadow: 0 0 0 rgba(0, 0, 0, 0.22);
 }
 
+/* Large cards follow the theme's corners too, so sharp themes stay sharp */
+:root:is([data-style="hardware"], [data-style="brutalist"], [data-style="hifi"], [data-style="swiss"], [data-style="fluent"]) {
+  --radius-2xl: calc(var(--radius) + 2px);
+  --radius-3xl: calc(var(--radius) + 4px);
+}
+
 /* 3. Neubrutalism (bold ink borders + hard offset shadows) */
 :root[data-style="brutalist"] {
   --radius: 0.25rem;
@@ -1203,6 +1208,10 @@ html.obs-transparent #root {
 }
 
 /* User Custom Theme Overrides (layers cleanly over any base theme) */
+:root[data-custom-theme="true"] {
+  --radius-2xl: calc(var(--custom-radius) * 0.75);
+  --radius-3xl: var(--custom-radius);
+}
 :root[data-custom-theme="true"] .glass-panel,
 :root[data-custom-theme="true"] .ambient-shell .glass-panel {
   border-radius: var(--custom-radius, 18px) !important;

@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { useQueryClient } from "@tanstack/react-query";
-import { Database, Download, Keyboard, Loader2, Maximize2, RefreshCw, Trash2 } from "lucide-react";
+import { Database, Download, Loader2, Maximize2, RefreshCw, Trash2 } from "lucide-react";
 import { version as appVersion } from "../../../package.json";
 import { SettingRow, SwitchRow } from "@/components/settings/controls";
 import { SectionReset, SettingsCard } from "@/components/settings/SettingsCard";
+import { ShortcutsCard } from "@/components/settings/ShortcutsCard";
 import { PhoneCards } from "@/components/settings/PhoneCards";
 import { Button } from "@/components/ui/button";
 import { MoreOptions } from "@/components/ui/more-options";
@@ -13,14 +14,6 @@ import { clearPersistedCache, getPersistedCacheCount } from "@/lib/cache/queryCa
 import { isAndroidRuntime, isTauriRuntime } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
-
-const HOTKEYS = [
-  { name: "Play or pause", keys: "Ctrl+Shift+Space" },
-  { name: "Next song", keys: "Ctrl+Shift+→" },
-  { name: "Previous song", keys: "Ctrl+Shift+←" },
-  { name: "Open or close the mini widget", keys: "Ctrl+Alt+G" },
-  { name: "Click through the mini widget", keys: "Ctrl+Alt+K" },
-];
 
 export function SystemTab() {
   const isAndroid = isAndroidRuntime();
@@ -41,18 +34,7 @@ export function SystemTab() {
       )}
       {isAndroid && <PhoneCards />}
       {!isAndroid && <UpdatesCard />}
-      {!isAndroid && (
-        <SettingsCard icon={Keyboard} title="Keyboard shortcuts" desc="These work while you use other apps, too.">
-          <dl id="setting-hotkeys" className="grid gap-2 text-sm">
-            {HOTKEYS.map((h) => (
-              <div key={h.name} className="flex items-center justify-between gap-3">
-                <dt>{h.name}</dt>
-                <dd><kbd className="rounded-md border bg-muted/40 px-2 py-1 font-mono text-xs">{h.keys}</kbd></dd>
-              </div>
-            ))}
-          </dl>
-        </SettingsCard>
-      )}
+      {!isAndroid && <ShortcutsCard />}
       <StorageCard />
       <SectionReset section="system" name="System" />
     </>

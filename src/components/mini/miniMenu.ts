@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Menu } from "@tauri-apps/api/menu";
 import { MINI_LAYOUTS, MINI_OPACITY_OPTIONS, MINI_SIZES, type MiniSurface, type Size } from "@/lib/miniWidget";
 import { isMiniWindow } from "@/lib/runtime";
+import { shortcutLabel } from "@/lib/shortcuts";
 import { SHAPE_LABELS } from "@/lib/coverShape";
 import { UI_STYLE_OPTIONS, useAppStore, type CoverShape } from "@/store/appStore";
 
@@ -60,10 +61,10 @@ export function buildMiniMenu(surface: MiniSurface, resize: (size: Size) => void
     "separator",
     ...(inOwnWindow
       ? ([
-          { label: "Always on Top", checked: s.miniOnTop, onSelect: () => s.setMini({ miniOnTop: !s.miniOnTop }) },
-          { label: "Lock Position and Size", checked: s.miniLocked, onSelect: () => s.setMini({ miniLocked: !s.miniLocked }) },
+          { label: "Always on top", checked: s.miniOnTop, onSelect: () => s.setMini({ miniOnTop: !s.miniOnTop }) },
+          { label: "Lock position and size", checked: s.miniLocked, onSelect: () => s.setMini({ miniLocked: !s.miniLocked }) },
           {
-            label: "Click Through (Ctrl+Alt+K to undo)",
+            label: `Click through (undo ${s.shortcutsOn && s.shortcuts.click_through ? `with ${shortcutLabel(s.shortcuts.click_through)}` : "from the tray icon"})`,
             checked: false,
             onSelect: () => void invoke("set_widget_click_through", { enabled: true }).catch(() => {}),
           },
@@ -71,7 +72,7 @@ export function buildMiniMenu(surface: MiniSurface, resize: (size: Size) => void
           { label: "Open Glint", onSelect: () => void invoke("show_main_window").catch(() => {}) },
         ] satisfies MenuEntry[])
       : []),
-    { label: "Close Widget", onSelect: close },
+    { label: "Close widget", onSelect: close },
   ];
 }
 

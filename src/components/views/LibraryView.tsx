@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertCircle, ChevronRight, FolderCog, FolderPlus, Heart, ListMusic, Loader2, Music, Pencil, Play, Plus,
+  AlertCircle, ArrowUpDown, ChevronRight, FolderCog, FolderPlus, Heart, ListMusic, Loader2, Music, Pencil, Play, Plus,
   RefreshCw, Search, Shuffle, Trash2, X,
 } from "lucide-react";
 import { LocalCover } from "@/components/library/LocalCover";
@@ -12,6 +12,9 @@ import { VirtualRows } from "@/components/library/VirtualRows";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -32,6 +35,8 @@ const TABS = [
   { kind: "artists", label: "Artists" },
   { kind: "playlists", label: "Playlists" },
 ] as const;
+
+type Tab = (typeof TABS)[number]["kind"];
 
 const SORTS: { id: SongSort; label: string }[] = [
   { id: "title", label: "Title" },
@@ -79,7 +84,11 @@ export function LibraryView({ page }: { page: LibraryPage }) {
   const newPlaylist: NewPlaylist = setNaming;
 
   const renderPage = () => {
-    if (page.kind === "playlists") return <PlaylistsPage search={search} onNew={() => setNaming([])} />;
+    const tab = TABS.find((t) => t.kind === page.kind)?.kind;
+    if (search && tab && (tracks.length > 0 || tab === "playlists")) {
+      return <SearchResults search={search} tab={tab} tracks={tracks} albums={albums} artists={artists} onNewPlaylist={newPlaylist} />;
+    }
+    if (page.kind === "playlists") return <PlaylistsPage onNew={() => setNaming([])} />;
     if (page.kind === "playlist") return <PlaylistPage key={pageId} id={page.id} onNewPlaylist={newPlaylist} />;
     if (status === "needs-permission") return <AndroidAccess onAllow={requestAndroidAccess} />;
     if (tracks.length === 0) {
@@ -100,11 +109,11 @@ export function LibraryView({ page }: { page: LibraryPage }) {
     }
     switch (page.kind) {
       case "songs":
-        return <SongsPage tracks={tracks} search={search} onNewPlaylist={newPlaylist} />;
+        return <SongsPage tracks={tracks} onNewPlaylist={newPlaylist} />;
       case "albums":
-        return <AlbumGrid albums={search ? albums.filter((a) => textMatches(search, a.title, a.artist)) : albums} />;
+        return <AlbumGrid albums={albums} />;
       case "artists":
-        return <ArtistList artists={search ? artists.filter((a) => textMatches(search, a.name)) : artists} />;
+        return <ArtistList artists={artists} />;
       case "album":
         return <AlbumPage album={albums.find((a) => a.key === page.key)} onNewPlaylist={newPlaylist} />;
       case "artist":
@@ -164,7 +173,7 @@ export function LibraryView({ page }: { page: LibraryPage }) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label="Search library"
-                placeholder={`Search ${page.kind}`}
+                placeholder="Search your library"
                 className="pl-9 pr-9"
               />
               {query && (
@@ -254,38 +263,88 @@ function PlayButtons({ tracks }: { tracks: LocalTrack[] }) {
 
 const asEntries = (tracks: LocalTrack[]): SongEntry[] => tracks.map((track) => ({ track }));
 
-function SongsPage({ tracks, search, onNewPlaylist }: { tracks: LocalTrack[]; search: string; onNewPlaylist: NewPlaylist }) {
-  const [sort, setSort] = useState<SongSort>(() => (localStorage.getItem("glint_library_sort") as SongSort) || "title");
+function SongsPage({ tracks, onNewPlaylist }: { tracks: LocalTrack[]; onNewPlaylist: NewPlaylist }) {
+  const [sort, setSort] = useState<SongSort>(() => SORTS.find((o) => o.id === localStorage.getItem("glint_library_sort"))?.id ?? "title");
   const sorted = useMemo(() => sortSongs(tracks, sort), [tracks, sort]);
-  const shown = useMemo(() => (search ? sorted.filter(songMatcher(search)) : sorted), [sorted, search]);
-  const entries = useMemo(() => asEntries(shown), [shown]);
+  const entries = useMemo(() => asEntries(sorted), [sorted]);
 
   return (
     <>
       <div className="flex items-center gap-2">
-        <PlayButtons tracks={shown} />
-        <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="hidden sm:inline">Sort by</span>
-          <select
-            value={SORTS.some((s) => s.id === sort) ? sort : "title"}
-            aria-label="Sort by"
-            onChange={(e) => {
-              setSort(e.target.value as SongSort);
-              localStorage.setItem("glint_library_sort", e.target.value);
-            }}
-            className="h-8 cursor-pointer rounded-lg border bg-background px-2 text-xs text-foreground"
-          >
-            {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-          </select>
-        </label>
+        <PlayButtons tracks={sorted} />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="ml-auto rounded-full">
+              <ArrowUpDown /> <span className="sr-only sm:not-sr-only">Sort by</span> {SORTS.find((o) => o.id === sort)?.label}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuRadioGroup
+              value={sort}
+              onValueChange={(id) => {
+                setSort(id as SongSort);
+                localStorage.setItem("glint_library_sort", id);
+              }}
+            >
+              {SORTS.map((o) => <DropdownMenuRadioItem key={o.id} value={o.id}>{o.label}</DropdownMenuRadioItem>)}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
-      {shown.length > 0 ? <SongList songs={entries} onNewPlaylist={onNewPlaylist} /> : <NoMatch search={search} />}
+      <SongList songs={entries} onNewPlaylist={onNewPlaylist} />
     </>
   );
 }
 
-function NoMatch({ search }: { search: string }) {
-  return <p className="py-12 text-center text-sm text-muted-foreground">Nothing matches “{search}”.</p>;
+/** How many of each kind to show before "Show all". */
+const FEW = 6;
+
+/** Everything that matches a search, with the open tab's results first. */
+function SearchResults({ search, tab, tracks, albums, artists, onNewPlaylist }: {
+  search: string; tab: Tab; tracks: LocalTrack[]; albums: LibraryAlbum[]; artists: LibraryArtist[]; onNewPlaylist: NewPlaylist;
+}) {
+  const navigate = useAppStore((s) => s.navigate);
+  const allPlaylists = useAllPlaylists();
+  const found = useMemo(
+    () => ({
+      songs: asEntries(sortSongs(tracks.filter(songMatcher(search)), "title")),
+      albums: albums.filter((a) => textMatches(search, a.title, a.artist)),
+      artists: artists.filter((a) => textMatches(search, a.name)),
+      playlists: allPlaylists.filter((p) => textMatches(search, p.name)),
+    }),
+    [search, tracks, albums, artists, allPlaylists]
+  );
+  const kinds = TABS.filter((t) => found[t.kind].length > 0).sort((a, b) => Number(b.kind === tab) - Number(a.kind === tab));
+  if (kinds.length === 0) return <p className="py-12 text-center text-sm text-muted-foreground">Nothing matches “{search}”.</p>;
+
+  const list = (kind: Tab, all: boolean) => {
+    const max = all ? undefined : FEW;
+    switch (kind) {
+      case "songs":
+        return <SongList songs={found.songs.slice(0, max)} onNewPlaylist={onNewPlaylist} />;
+      case "albums":
+        return <AlbumGrid albums={found.albums.slice(0, max)} />;
+      case "artists":
+        return <ArtistList artists={found.artists.slice(0, max)} />;
+      case "playlists":
+        return <PlaylistRows playlists={found.playlists.slice(0, max)} />;
+    }
+  };
+  return (
+    <div className="space-y-6">
+      {kinds.map(({ kind, label }) => (
+        <section key={kind} aria-label={label} className="space-y-2">
+          <div className="flex min-h-8 items-center justify-between gap-3">
+            <h2 className="text-base font-bold tracking-tight">{label} <span className="font-normal text-muted-foreground">{found[kind].length.toLocaleString()}</span></h2>
+            {kind !== tab && found[kind].length > FEW && (
+              <Button variant="ghost" size="sm" onClick={() => navigate({ type: "library", page: { kind } })}>Show all</Button>
+            )}
+          </div>
+          {list(kind, kind === tab)}
+        </section>
+      ))}
+    </div>
+  );
 }
 
 function AlbumGrid({ albums }: { albums: LibraryAlbum[] }) {
@@ -434,17 +493,34 @@ function ArtistPage({ artist, onNewPlaylist }: { artist: LibraryArtist | undefin
   );
 }
 
-function PlaylistsPage({ search, onNew }: { search: string; onNew: () => void }) {
-  const navigate = useAppStore((s) => s.navigate);
-  const finder = useTrackFinder();
+interface PlaylistRow {
+  /** Null for favorites. */
+  id: string | null;
+  name: string;
+  tracks: TrackRef[];
+}
+
+function useAllPlaylists(): PlaylistRow[] {
   const favorites = useLibraryStore((s) => s.favorites);
   const playlists = useLibraryStore((s) => s.playlists);
-  const rows: { id: string | null; name: string; tracks: TrackRef[] }[] = [{ id: null, name: "Favorites", tracks: favorites }, ...playlists];
+  return useMemo(() => [{ id: null, name: "Favorites", tracks: favorites }, ...playlists], [favorites, playlists]);
+}
 
+function PlaylistsPage({ onNew }: { onNew: () => void }) {
+  return (
+    <div className="space-y-3">
+      <Button size="sm" variant="secondary" className="rounded-full" onClick={onNew}><Plus /> New playlist</Button>
+      <PlaylistRows playlists={useAllPlaylists()} />
+    </div>
+  );
+}
+
+function PlaylistRows({ playlists }: { playlists: PlaylistRow[] }) {
+  const navigate = useAppStore((s) => s.navigate);
+  const finder = useTrackFinder();
   return (
     <div className="space-y-1">
-      <Button size="sm" variant="secondary" className="mb-2 rounded-full" onClick={onNew}><Plus /> New playlist</Button>
-      {rows.filter((p) => !search || textMatches(search, p.name)).map((p) => (
+      {playlists.map((p) => (
         <button
           key={p.id ?? "favorites"}
           type="button"

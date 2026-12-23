@@ -33,6 +33,7 @@ const signature = (t: TrackRef) => [t.title, t.artist, t.album].map(normalizeTex
 export class TrackFinder {
   private byPath = new Map<string, LocalTrack>();
   private bySignature = new Map<string, LocalTrack[]>();
+  private byName: Map<string, LocalTrack[]> | null = null;
 
   constructor(tracks: LocalTrack[]) {
     for (const track of tracks) {
@@ -50,6 +51,21 @@ export class TrackFinder {
       this.bySignature.get(signature(ref))?.find((t) => Math.abs(t.durationMs - ref.durationMs) <= 2000) ??
       null
     );
+  }
+
+  /** A song known only by what was playing, such as one from the listening history. */
+  findSong(title: string, artist: string, durationMs: number): LocalTrack | null {
+    if (!this.byName) {
+      this.byName = new Map();
+      for (const track of this.byPath.values()) {
+        const key = `${normalizeText(track.title)}|${normalizeText(track.artist)}`;
+        const same = this.byName.get(key);
+        if (same) same.push(track);
+        else this.byName.set(key, [track]);
+      }
+    }
+    const matches = this.byName.get(`${normalizeText(title)}|${normalizeText(artist)}`);
+    return matches?.find((t) => Math.abs(t.durationMs - durationMs) <= 2000) ?? null;
   }
 
   resolve(refs: TrackRef[]): ResolvedRef[] {

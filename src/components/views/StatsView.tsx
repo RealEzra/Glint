@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity,
   BarChart3,
   Calendar,
   Clock,
   Disc3,
   Flame,
   Music,
-  Timer,
   Trash2,
   TrendingUp,
   Users,
@@ -15,7 +13,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { formatDuration } from "@/lib/utils";
 import { useExtrasStore } from "@/store/extrasStore";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -62,7 +59,6 @@ export function StatsView() {
   const stats = useMemo(() => {
     const totalMs = history.reduce((sum, h) => sum + (h.durationMs || 0), 0);
     const totalMinutes = Math.round(totalMs / 60_000);
-    const avgDurationMs = history.length > 0 ? Math.round(totalMs / history.length) : 0;
 
     const trackCounts = new Map<
       string,
@@ -154,7 +150,6 @@ export function StatsView() {
       uniqueArtists: artistCounts.size,
       activeDaysCount: activeDays.size,
       currentStreak,
-      avgDurationMs,
       peakHour,
       topTracks: Array.from(trackCounts.values())
         .sort((a, b) => b.count - a.count)
@@ -199,61 +194,41 @@ export function StatsView() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Stats</h1>
           <p className="text-sm text-muted-foreground">
-            100% local listening analytics across all your media players.
+            What you play, in Glint and in the apps it follows. Kept only on this device.
           </p>
         </div>
-        {history.length > 0 && (
-          <Button variant="outline" size="sm" onClick={() => setConfirmClear(true)}>
-            <Trash2 className="h-3.5 w-3.5" />
-            Clear Local History
-          </Button>
-        )}
       </div>
 
       {/* KPI Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           {
-            label: "Listening Time",
+            label: "Listening time",
             val: formatTotalTime(stats.totalMinutes),
-            sub: `${stats.totalMinutes} min`,
+            sub: `on ${stats.activeDaysCount} ${stats.activeDaysCount === 1 ? "day" : "days"}`,
             icon: Clock,
             tone: "bg-primary/15 text-primary",
           },
           {
-            label: "Tracks Played",
+            label: "Songs played",
             val: String(stats.totalPlays),
-            sub: `${stats.uniqueTracks} unique`,
+            sub: `${stats.uniqueTracks} different`,
             icon: Music,
             tone: "bg-violet-500/15 text-violet-400",
           },
           {
-            label: "Unique Artists",
+            label: "Artists",
             val: String(stats.uniqueArtists),
-            sub: "all-time",
+            sub: "all time",
             icon: Users,
             tone: "bg-rose-500/15 text-rose-400",
           },
           {
-            label: "Day Streak",
-            val: `${stats.currentStreak}d`,
-            sub: `${stats.activeDaysCount} active days`,
+            label: "Day streak",
+            val: String(stats.currentStreak),
+            sub: stats.currentStreak === 1 ? "day in a row" : "days in a row",
             icon: Flame,
             tone: "bg-amber-500/15 text-amber-400",
-          },
-          {
-            label: "Avg Track",
-            val: stats.avgDurationMs > 0 ? formatDuration(stats.avgDurationMs) : "0:00",
-            sub: "per play",
-            icon: Timer,
-            tone: "bg-sky-500/15 text-sky-400",
-          },
-          {
-            label: "Peak Hour",
-            val: stats.totalPlays > 0 ? formatHour(stats.peakHour) : "—",
-            sub: stats.totalPlays > 0 ? `${stats.byHour[stats.peakHour]} plays` : "no data",
-            icon: Activity,
-            tone: "bg-emerald-500/15 text-emerald-400",
           },
         ].map((kpi) => (
           <Card key={kpi.label}>
@@ -278,9 +253,9 @@ export function StatsView() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <TrendingUp className="h-4 w-4 text-primary" />
-            14-Day Listening Trend
+            Last 14 days
           </CardTitle>
-          <CardDescription>Daily tracks played over the last two weeks.</CardDescription>
+          <CardDescription>Songs played each day.</CardDescription>
         </CardHeader>
         <CardContent>
           <div ref={chartRef} className="w-full overflow-hidden">
@@ -288,7 +263,7 @@ export function StatsView() {
               viewBox={`0 0 ${chartW} ${chartH}`}
               className="block h-36 w-full overflow-visible"
               role="img"
-              aria-label="14-day listening trend"
+              aria-label="Songs played each day over the last 14 days"
             >
               <defs>
                 <linearGradient id="glintTrendFill" x1="0" y1="0" x2="0" y2="1">
@@ -354,9 +329,9 @@ export function StatsView() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <BarChart3 className="h-4 w-4 text-primary" />
-              Listening by Hour
+              By hour
             </CardTitle>
-            <CardDescription>When you listen most throughout the day.</CardDescription>
+            <CardDescription>{stats.totalPlays > 0 ? `You listen most around ${formatHour(stats.peakHour)}.` : "When you listen during the day."}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex h-28 items-end gap-1">
@@ -397,9 +372,9 @@ export function StatsView() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Calendar className="h-4 w-4 text-primary" />
-              Listening by Day of Week
+              By day of the week
             </CardTitle>
-            <CardDescription>Your weekly listening rhythm.</CardDescription>
+            <CardDescription>Songs played on each day.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex h-28 items-end gap-2.5">
@@ -439,12 +414,12 @@ export function StatsView() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Top Tracks</CardTitle>
+            <CardTitle className="text-base">Top songs</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2.5">
             {stats.topTracks.length === 0 ? (
               <p className="py-6 text-center text-xs text-muted-foreground">
-                Listen to a few tracks to populate.
+                Play a few songs to see your favorites here.
               </p>
             ) : (
               stats.topTracks.map((t, i) => (
@@ -479,12 +454,12 @@ export function StatsView() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Top Artists</CardTitle>
+            <CardTitle className="text-base">Top artists</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2.5">
             {stats.topArtists.length === 0 ? (
               <p className="py-6 text-center text-xs text-muted-foreground">
-                No plays recorded yet.
+                Play a few songs to see your artists here.
               </p>
             ) : (
               stats.topArtists.map(([artist, info], i) => {
@@ -520,7 +495,7 @@ export function StatsView() {
       {stats.recent.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Recently Played</CardTitle>
+            <CardTitle className="text-base">Recently played</CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {stats.recent.map((item, idx) => (
@@ -546,6 +521,14 @@ export function StatsView() {
             ))}
           </CardContent>
         </Card>
+      )}
+      {history.length > 0 && (
+        <div className="flex justify-end">
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setConfirmClear(true)}>
+            <Trash2 className="h-3.5 w-3.5" />
+            Clear listening history
+          </Button>
+        </div>
       )}
       {confirmClear && (
         <ConfirmDialog

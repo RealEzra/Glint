@@ -21,6 +21,8 @@ import { LibraryView } from "@/components/views/LibraryView";
 import { LyricsView } from "@/components/views/LyricsView";
 import { StatsView } from "@/components/views/StatsView";
 import { SettingsView } from "@/components/views/SettingsView";
+import { NowPlayingStatus } from "@/components/shared/NowPlayingStatus";
+import { applyShortcuts } from "@/components/settings/ShortcutsCard";
 import { buildGlintLogoSvgString } from "@/components/shared/GlintLogo";
 import { useAndroidDock } from "@/hooks/useAndroidDock";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
@@ -30,6 +32,7 @@ import {
 } from "@/lib/cache/queryCachePersistence";
 import { buildDemoListeningHistory } from "@/lib/demo/demoData";
 import { canPlayLocal, getAndroidBridge, isAndroidRuntime, isDemoMode, isMainWindow, isMiniWindow, isTauriRuntime } from "@/lib/runtime";
+import { textOnCss } from "@/lib/theme/contrast";
 import { applyDynamicAlbumColor, extractDominantColor } from "@/lib/theme/dynamicColor";
 import {
   ACCENT_PRESETS,
@@ -213,6 +216,7 @@ function MainShell() {
     void useAudioVisualizerStore.getState().start();
     const view = demoViewParam();
     if (view === "ambient") setAmbientOpen(true);
+    else if (view === "widget") useAppStore.getState().setMiniMode(true);
     else if (view === "library" || view === "lyrics" || view === "stats") useAppStore.getState().navigate({ type: view });
   }, [demoMode, setAmbientOpen]);
 
@@ -239,7 +243,7 @@ function MainShell() {
       const root = document.documentElement;
       root.style.setProperty("--accent-hue", String(preset.hue));
       root.style.setProperty("--primary", isDark ? preset.darkPrimary : preset.lightPrimary);
-      root.style.setProperty("--primary-foreground", isDark ? preset.darkForeground : preset.lightForeground);
+      root.style.setProperty("--primary-foreground", textOnCss(isDark ? preset.darkPrimary : preset.lightPrimary));
       root.style.setProperty("--ring", isDark ? preset.darkPrimary : preset.lightPrimary);
       setActiveAccentHex(preset.swatch);
     };
@@ -349,6 +353,13 @@ function MainShell() {
     return () => window.clearTimeout(timer);
   }, [track?.id, isPlaying]);
 
+  // Shortcuts that work in other apps
+  const shortcutsOn = useAppStore((s) => s.shortcutsOn);
+  const shortcuts = useAppStore((s) => s.shortcuts);
+  useEffect(() => {
+    void applyShortcuts(shortcutsOn, shortcuts);
+  }, [shortcutsOn, shortcuts]);
+
   // Tauri global hotkey sync
   useEffect(() => {
     if (!isTauriRuntime()) return;
@@ -434,7 +445,12 @@ function MainShell() {
   };
 
   if (isWebCompanion) {
-    return <AmbientNowPlaying locked />;
+    return (
+      <>
+        <NowPlayingStatus />
+        <AmbientNowPlaying locked />
+      </>
+    );
   }
 
   if (miniMode) {
@@ -462,12 +478,23 @@ function MainShell() {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-background pl-[var(--safe-left)] pr-[var(--safe-right)] text-foreground">
+      <a
+        href="#content"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("content")?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
+      >
+        Skip to content
+      </a>
+      <NowPlayingStatus />
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <TopBar />
           <ScrollArea className="flex-1">
-            <main className="min-h-full pb-8">{renderView()}</main>
+            <main id="content" tabIndex={-1} className="min-h-full pb-8 outline-none">{renderView()}</main>
           </ScrollArea>
         </div>
       </div>
@@ -507,7 +534,7 @@ function MainShell() {
             onClick={() => void installAvailableUpdate()}
             className="rounded-full bg-primary px-3 py-1 font-semibold text-primary-foreground cursor-pointer disabled:opacity-60"
           >
-            {availableUpdate.installing ? "Installing..." : "Update & Restart"}
+            {availableUpdate.installing ? "Installing..." : "Update and restart"}
           </button>
           <button
             type="button"
@@ -618,7 +645,7 @@ function StandaloneDeskThingMode() {
       const root = document.documentElement;
       root.style.setProperty("--accent-hue", String(preset.hue));
       root.style.setProperty("--primary", isDark ? preset.darkPrimary : preset.lightPrimary);
-      root.style.setProperty("--primary-foreground", isDark ? preset.darkForeground : preset.lightForeground);
+      root.style.setProperty("--primary-foreground", textOnCss(isDark ? preset.darkPrimary : preset.lightPrimary));
       root.style.setProperty("--ring", isDark ? preset.darkPrimary : preset.lightPrimary);
       setActiveAccentHex(preset.swatch);
     };
@@ -708,7 +735,7 @@ function StandaloneMiniMode() {
       const root = document.documentElement;
       root.style.setProperty("--accent-hue", String(preset.hue));
       root.style.setProperty("--primary", isDark ? preset.darkPrimary : preset.lightPrimary);
-      root.style.setProperty("--primary-foreground", isDark ? preset.darkForeground : preset.lightForeground);
+      root.style.setProperty("--primary-foreground", textOnCss(isDark ? preset.darkPrimary : preset.lightPrimary));
       root.style.setProperty("--ring", isDark ? preset.darkPrimary : preset.lightPrimary);
       setActiveAccentHex(preset.swatch);
     };

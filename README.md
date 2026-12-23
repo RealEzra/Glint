@@ -64,13 +64,15 @@ On macOS, Glint can't yet read playback from other apps. Which local formats pla
 
 ## Using Glint
 
-### Global shortcuts (desktop)
+### Keyboard shortcuts (desktop)
+
+These work while you use other apps. Change them or turn them off in **Settings → System**.
 
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl+Shift+Space` | Play or pause |
-| `Ctrl+Shift+→` | Next track |
-| `Ctrl+Shift+←` | Previous track |
+| `Ctrl+Alt+P` | Play or pause |
+| `Ctrl+Alt+→` | Next song |
+| `Ctrl+Alt+←` | Previous song |
 | `Ctrl+Alt+G` | Open or close the mini widget |
 | `Ctrl+Alt+K` | Let clicks pass through the mini widget, or stop |
 

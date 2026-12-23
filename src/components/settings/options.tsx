@@ -267,7 +267,7 @@ export function LyricsOptions() {
         <LyricsTiming />
       </SettingRow>
       {showPanelOptions && (
-        <SettingRow id="setting-lyrics-size" label="Lyrics size" desc={inPanel ? undefined : "On the Karaoke Lyrics page and in lyrics panels."}>
+        <SettingRow id="setting-lyrics-size" label="Lyrics size" desc={inPanel ? undefined : "On the Lyrics page and in lyrics panels."}>
           <Segmented<LyricsSize> label="Lyrics size" options={[{ id: "sm", label: "Small" }, { id: "md", label: "Medium" }, { id: "lg", label: "Large" }]} value={size} onChange={setSize} />
         </SettingRow>
       )}

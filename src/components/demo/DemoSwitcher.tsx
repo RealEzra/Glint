@@ -30,7 +30,7 @@ const SURFACES: Array<{ id: DemoSurface; label: string; icon: typeof Laptop }> =
   { id: "ambient", label: "Ambient", icon: Maximize2 },
   { id: "deskthing", label: "DeskThing", icon: Tablet },
   { id: "mobile", label: "Mobile", icon: Smartphone },
-  { id: "obs", label: "OBS Overlay", icon: Tv },
+  { id: "obs", label: "Stream overlay", icon: Tv },
 ];
 
 export function DemoSwitcher({ surface, onSelectSurface }: DemoSwitcherProps) {
@@ -156,12 +156,12 @@ export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" |
   }
 
   const layouts: Array<{ id: ObsLayout; label: string }> = [
-    { id: "glass-pill", label: "Glass Pill" },
-    { id: "material-card", label: "Material Card" },
-    { id: "vinyl", label: "Spinning Vinyl" },
-    { id: "lyrics-bar", label: "Karaoke Lyrics" },
-    { id: "ticker", label: "Stream Ticker" },
-    { id: "poster", label: "Album Poster" },
+    { id: "glass-pill", label: "Glass pill" },
+    { id: "material-card", label: "Material card" },
+    { id: "vinyl", label: "Spinning vinyl" },
+    { id: "lyrics-bar", label: "Karaoke lyrics" },
+    { id: "ticker", label: "Stream ticker" },
+    { id: "poster", label: "Album poster" },
   ];
 
   const themes: Array<{ id: ObsTheme; label: string }> = [
@@ -223,7 +223,7 @@ export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" |
         <span className="mx-1 h-4 w-px bg-white/15" />
         {(
           [
-            { id: "stream", label: "Stream Scene" },
+            { id: "stream", label: "Stream scene" },
             { id: "sunset", label: "Sunset" },
             { id: "bright", label: "Bright" },
             { id: "checker", label: "Transparent" },
@@ -296,7 +296,7 @@ export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" |
       </div>
 
       <p className="text-xs text-zinc-400">
-        Transparent Browser Source preview — customize all 8 layouts, fonts, and animations in Settings → OBS Widget.
+        A preview of the overlay for OBS. Change its layout, font and animation in Settings → Stream overlay.
       </p>
     </div>
   );
