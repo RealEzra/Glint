@@ -1,4 +1,7 @@
 import { create } from "zustand";
+import { clearHistory, loadHistory, savePlay } from "@/lib/history/historyDb";
+import type { ListeningRecord } from "@/lib/history/types";
+import { isDemoMode } from "@/lib/runtime";
 
 export interface TrackBookmark {
   id: string;
@@ -9,15 +12,6 @@ export interface TrackBookmark {
 export interface TrackNoteEntry {
   note: string;
   bookmarks: TrackBookmark[];
-}
-
-export interface ListeningRecord {
-  trackId: string;
-  name: string;
-  artist: string;
-  albumArt?: string;
-  durationMs: number;
-  playedAt: number;
 }
 
 export type PinnedKind = "playlist" | "album" | "artist" | "track";
@@ -65,7 +59,6 @@ export function parseSpotifyShareInput(
 }
 
 const STORAGE_KEY_NOTES = "glint_companion_notes_v1";
-const STORAGE_KEY_STATS = "glint_companion_stats_v1";
 const STORAGE_KEY_PINNED = "glint_pinned_collections_v1";
 
 function loadNotes(): Record<string, TrackNoteEntry> {
@@ -80,23 +73,6 @@ function loadNotes(): Record<string, TrackNoteEntry> {
 function saveNotes(notes: Record<string, TrackNoteEntry>) {
   try {
     localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(notes));
-  } catch {
-    // ignore
-  }
-}
-
-function loadStats(): ListeningRecord[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_STATS);
-    return raw ? (JSON.parse(raw) as ListeningRecord[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveStats(records: ListeningRecord[]) {
-  try {
-    localStorage.setItem(STORAGE_KEY_STATS, JSON.stringify(records.slice(-2000)));
   } catch {
     // ignore
   }
@@ -150,6 +126,10 @@ interface ExtrasStore {
   removeBookmark: (trackId: string, bookmarkId: string) => void;
 
   listeningHistory: ListeningRecord[];
+  /** The last play couldn't be saved, so it will be gone after a restart. */
+  historyError: boolean;
+  loadHistory: () => Promise<void>;
+  /** Adds a play, or updates the one that began at the same moment. */
   recordPlay: (entry: ListeningRecord) => void;
   clearStats: () => void;
 
@@ -252,15 +232,42 @@ export const useExtrasStore = create<ExtrasStore>((set, get) => ({
     set({ trackNotes: updated });
   },
 
-  listeningHistory: loadStats(),
+  listeningHistory: [],
+  historyError: false,
+  loadHistory: async () => {
+    // The demo shows made-up plays, which shouldn't be kept
+    if (isDemoMode()) return;
+    try {
+      const saved = await loadHistory();
+      // Keep plays from while it was loading
+      const known = new Set(saved.map((p) => p.playedAt));
+      set((s) => ({ listeningHistory: [...saved, ...s.listeningHistory.filter((p) => !known.has(p.playedAt))] }));
+    } catch (e) {
+      console.warn("Couldn't load the listening history:", e);
+      set({ historyError: true });
+    }
+  },
   recordPlay: (entry) => {
-    const next = [...get().listeningHistory, entry];
-    saveStats(next);
-    set({ listeningHistory: next });
+    const history = get().listeningHistory;
+    // Only the newest play still changes
+    const from = history[history.length - 1]?.playedAt === entry.playedAt ? -1 : history.length;
+    set({ listeningHistory: [...history.slice(0, from), entry] });
+    if (isDemoMode()) return;
+    savePlay(entry).then(
+      () => set({ historyError: false }),
+      (e) => {
+        console.warn("Couldn't save a play:", e);
+        set({ historyError: true });
+      }
+    );
   },
   clearStats: () => {
-    saveStats([]);
     set({ listeningHistory: [] });
+    if (isDemoMode()) return;
+    clearHistory().catch((e) => {
+      console.warn("Couldn't clear the listening history:", e);
+      set({ historyError: true });
+    });
   },
 
   pinnedCollections: loadPinned(),

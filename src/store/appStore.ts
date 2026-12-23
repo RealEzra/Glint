@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
+import type { VisualizerFps } from "@/lib/audio/frameStats";
 import type { MiniLayout, MiniOpacity } from "@/lib/miniWidget";
 import { isMiniWindow, isTauriRuntime } from "@/lib/runtime";
 import { DEFAULT_SHORTCUTS, readShortcuts, type ShortcutAction, type Shortcuts } from "@/lib/shortcuts";
@@ -422,6 +423,12 @@ export interface AppPrefs {
   miniAtStart: boolean;
   backgroundEffect: BackgroundEffect;
   visualizerOptions: VisualizerOptions;
+  /** The most frames the visualizer draws each second. */
+  visualizerFps: VisualizerFps;
+  /** Stats for nerds: adds song details to the player menus. */
+  nerdStats: boolean;
+  /** Shows the frame rate counter while Stats for nerds is on. */
+  nerdFps: boolean;
   customVisualizers: CustomVisualizerPreset[];
   activeCustomVisualizerId: string;
   customTheme: CustomThemeConfig;
@@ -509,6 +516,9 @@ const DEFAULT_PREFS: AppPrefs = {
   miniAtStart: false,
   backgroundEffect: "aurora",
   visualizerOptions: DEFAULT_VISUALIZER_OPTIONS,
+  visualizerFps: "30",
+  nerdStats: false,
+  nerdFps: true,
   customVisualizers: DEFAULT_CUSTOM_VISUALIZERS,
   activeCustomVisualizerId: DEFAULT_CUSTOM_VISUALIZERS[0].id,
   customTheme: DEFAULT_CUSTOM_THEME,
@@ -734,6 +744,9 @@ interface AppStore extends AppPrefs {
   setBackgroundEffect: (effect: BackgroundEffect) => void;
   setCustomTheme: (patch: Partial<CustomThemeConfig>) => void;
   resetCustomTheme: () => void;
+  setVisualizerFps: (fps: VisualizerFps) => void;
+  setNerdStats: (enabled: boolean) => void;
+  setNerdFps: (enabled: boolean) => void;
   setEqStyle: (style: EqStyle) => void;
   setEqPreset: (preset: EqPreset) => void;
   setEqBand: (bandIndex: number, value: number) => void;
@@ -840,6 +853,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       miniAtStart: patch.miniAtStart ?? state.miniAtStart,
       backgroundEffect: patch.backgroundEffect ?? state.backgroundEffect,
       visualizerOptions: patch.visualizerOptions ?? state.visualizerOptions,
+      visualizerFps: patch.visualizerFps ?? state.visualizerFps,
+      nerdStats: patch.nerdStats ?? state.nerdStats,
+      nerdFps: patch.nerdFps ?? state.nerdFps,
       customVisualizers: patch.customVisualizers ?? state.customVisualizers,
       activeCustomVisualizerId: patch.activeCustomVisualizerId ?? state.activeCustomVisualizerId,
       customTheme: patch.customTheme ?? state.customTheme,
@@ -966,6 +982,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       updatePrefs({ customTheme: { ...current, ...patch } });
     },
     resetCustomTheme: () => updatePrefs({ customTheme: DEFAULT_CUSTOM_THEME }),
+    setVisualizerFps: (visualizerFps) => updatePrefs({ visualizerFps }),
+    setNerdStats: (nerdStats) => updatePrefs({ nerdStats }),
+    setNerdFps: (nerdFps) => updatePrefs({ nerdFps }),
     setEqStyle: (eqStyle) => updatePrefs({ eqStyle }),
     setEqPreset: (eqPreset) => {
       if (eqPreset === "custom") {

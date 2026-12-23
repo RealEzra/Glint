@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { addFrameMeter, FrameLimiter } from "@/lib/audio/frameStats";
 import {
   type AudioVisualizerFrame,
   subscribeAudioFrame,
@@ -190,6 +191,10 @@ export function BackdropVisualizerCanvas({
     let smoothBass = 0;
     let lastRingAt = 0;
     let lastDraw = 0;
+    /** Time since the last frame, where 1 is a frame at 30 FPS. Keeps motion the same speed at any frame rate. */
+    let step = 1;
+    const limiter = new FrameLimiter();
+    const frames = addFrameMeter();
     let t = 0;
     let rafId = 0;
 
@@ -275,7 +280,7 @@ export function BackdropVisualizerCanvas({
         levels[i] = level;
 
         if (level >= peakHolds[i]) peakHolds[i] = level;
-        else peakHolds[i] = Math.max(level, peakHolds[i] - 0.016);
+        else peakHolds[i] = Math.max(level, peakHolds[i] - 0.016 * step);
       }
 
       if (eqStyle === "wave") {
@@ -479,7 +484,8 @@ export function BackdropVisualizerCanvas({
       const minGapMs = Math.max(90, Math.round(190 / density));
 
       const delta = bass - smoothBass;
-      smoothBass = smoothBass * 0.8 + bass * 0.2;
+      const keep = Math.pow(0.8, step);
+      smoothBass = smoothBass * keep + bass * (1 - keep);
       const beatHit = delta > 0.055 && bass > 0.22 && now - lastRingAt > minGapMs;
       const idleHit = isPlayingRef.current && now - lastRingAt > Math.round(1200 / density);
 
@@ -505,7 +511,7 @@ export function BackdropVisualizerCanvas({
 
       for (let i = rings.length - 1; i >= 0; i--) {
         const ring = rings[i];
-        ring.radius += ring.speed;
+        ring.radius += ring.speed * step;
         const life = 1 - ring.radius / maxR;
         if (life <= 0) {
           rings.splice(i, 1);
@@ -532,11 +538,11 @@ export function BackdropVisualizerCanvas({
       glowMul: number
     ) => {
       const activeCount = Math.max(12, Math.min(embers.length, Math.round(42 * density)));
-      const velMul = (isPlayingRef.current ? 1 + bass * 3.8 * intensity : 0.3) * speedMul;
+      const velMul = (isPlayingRef.current ? 1 + bass * 3.8 * intensity : 0.3) * speedMul * step;
 
       for (let i = 0; i < activeCount; i++) {
         const p = embers[i];
-        p.x += p.vx * velMul + Math.sin(time * 1.1 + p.phase) * 0.0005 * speedMul;
+        p.x += p.vx * velMul + Math.sin(time * 1.1 + p.phase) * 0.0005 * speedMul * step;
         p.y += p.vy * velMul;
 
         if (p.y < -0.08) {
@@ -639,7 +645,7 @@ export function BackdropVisualizerCanvas({
       const cx = w * 0.5;
       const cy = h * (0.5 + offsetY);
       const activeCount = Math.max(24, Math.min(stars.length, Math.round(76 * density)));
-      const warpSpeed = (isPlayingRef.current ? 0.008 + (bass * 0.035 + energy * 0.015) * intensity : 0.002) * speedMul;
+      const warpSpeed = (isPlayingRef.current ? 0.008 + (bass * 0.035 + energy * 0.015) * intensity : 0.002) * speedMul * step;
 
       ctx.lineCap = "round";
       for (let i = 0; i < activeCount; i++) {
@@ -940,9 +946,16 @@ export function BackdropVisualizerCanvas({
 
     const loop = (now: number) => {
       rafId = window.requestAnimationFrame(loop);
-      if (now - lastDraw < 30) return; // ~33fps
+      if (!limiter.due(now, useAppStore.getState().visualizerFps)) return;
+      const startedAt = performance.now();
+      draw(now);
+      frames.meter.add(now, performance.now() - startedAt, canvas.width, canvas.height);
+    };
+
+    const draw = (now: number) => {
       const dt = Math.min(0.1, (now - lastDraw) / 1000 || 0.03);
       lastDraw = now;
+      step = dt * 30;
 
       const store = useAppStore.getState();
       const opts = store.visualizerOptions;
@@ -975,7 +988,7 @@ export function BackdropVisualizerCanvas({
         } else {
           ctx.save();
           ctx.globalCompositeOperation = "destination-out";
-          ctx.fillStyle = `rgba(0, 0, 0, ${preset.backgroundFade.toFixed(2)})`;
+          ctx.fillStyle = `rgba(0, 0, 0, ${(1 - Math.pow(1 - preset.backgroundFade, step)).toFixed(3)})`;
           ctx.fillRect(0, 0, w, h);
           ctx.restore();
         }
@@ -1020,6 +1033,7 @@ export function BackdropVisualizerCanvas({
     rafId = window.requestAnimationFrame(loop);
     return () => {
       window.cancelAnimationFrame(rafId);
+      frames.remove();
       ro.disconnect();
     };
   }, [effect]);

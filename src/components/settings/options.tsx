@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import { Check, Disc3, RotateCcw } from "lucide-react";
 import { ChoiceGrid, InPanel, Segmented, SettingRow, SliderRow, SwitchRow, type Choice } from "@/components/settings/controls";
+import type { VisualizerFps } from "@/lib/audio/frameStats";
 import { LyricsTiming } from "@/components/settings/LyricsTiming";
 import { LayoutPreview, MiniLayoutPreview, ShapePreview, ThemePreview } from "@/components/settings/previews";
 import { CustomVisualizerStudio } from "@/components/shared/CustomVisualizerStudio";
@@ -324,6 +325,11 @@ export function AnimationFeelOption() {
 /* ---- Visualizer ---- */
 
 const EFFECTS = BACKGROUND_EFFECT_OPTIONS.map(({ id, label, desc }) => ({ id, label, desc }));
+const FRAME_RATES: Choice<VisualizerFps>[] = [
+  { id: "30", label: "30" },
+  { id: "60", label: "60" },
+  { id: "max", label: "Max" },
+];
 const COLOR_MODES: Choice<VisualizerColorMode>[] = [
   { id: "album", label: "Album" },
   { id: "accent", label: "Accent" },
@@ -349,6 +355,8 @@ export function VisualizerOptions() {
   const setSensitivity = useAudioVisualizerStore((s) => s.setSensitivity);
   const effect = useAppStore((s) => s.backgroundEffect);
   const setEffect = useAppStore((s) => s.setBackgroundEffect);
+  const fps = useAppStore((s) => s.visualizerFps);
+  const setFps = useAppStore((s) => s.setVisualizerFps);
   return (
     <>
       <SettingRow stacked id="setting-background-visualizer" label="Background" desc={!inPanel && "What moves behind the Ambient player. Aurora is a calm glow and the others react to the music."}>
@@ -380,6 +388,12 @@ export function VisualizerOptions() {
           )}
           <SliderRow label="Sensitivity" value={Math.round(sensitivity * 100)} shown={`${Math.round(sensitivity * 100)}%`} min={50} max={220} step={5} onChange={(v) => setSensitivity(v / 100)} />
         </>
+      )}
+
+      {(!inPanel || effect !== "aurora") && (
+        <SettingRow id="setting-visualizer-fps" label="Frame rate" desc="Higher is smoother but uses more power. Max follows your screen.">
+          <Segmented label="Frame rate" options={FRAME_RATES} value={fps} onChange={setFps} />
+        </SettingRow>
       )}
 
       {effect !== "aurora" && (

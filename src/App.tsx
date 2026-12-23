@@ -25,6 +25,7 @@ import { NowPlayingStatus } from "@/components/shared/NowPlayingStatus";
 import { applyShortcuts } from "@/components/settings/ShortcutsCard";
 import { buildGlintLogoSvgString } from "@/components/shared/GlintLogo";
 import { useAndroidDock } from "@/hooks/useAndroidDock";
+import { useListeningLog } from "@/hooks/useListeningLog";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import {
   attachQueryCachePersistence,
@@ -162,7 +163,6 @@ function MainShell() {
   }, [appIcon, appIconUseThemeColor, appIconColor, activeAccentHex]);
 
   const track = usePlayerStore((s) => s.track);
-  const isPlaying = usePlayerStore((s) => s.isPlaying);
   const currentLyric = usePlayerStore((s) => s.currentLyric);
   const nextLyric = usePlayerStore((s) => s.nextLyric);
   const startNativeWatcher = usePlayerStore((s) => s.startNativeWatcher);
@@ -329,29 +329,7 @@ function MainShell() {
     };
   }, [startNativeWatcher, tickProgress]);
 
-  // Local Wrapped play logger (>= 20s)
-  const loggedTrackRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!track || !isPlaying) return;
-    if (loggedTrackRef.current === track.id) return;
-
-    const timer = window.setTimeout(() => {
-      const current = usePlayerStore.getState();
-      if (current.isPlaying && current.track?.id === track.id) {
-        loggedTrackRef.current = track.id;
-        useExtrasStore.getState().recordPlay({
-          trackId: track.id,
-          name: track.title,
-          artist: track.artist,
-          albumArt: track.coverUrl ?? undefined,
-          durationMs: track.durationMs,
-          playedAt: Date.now(),
-        });
-      }
-    }, 20_000);
-
-    return () => window.clearTimeout(timer);
-  }, [track?.id, isPlaying]);
+  useListeningLog();
 
   // Shortcuts that work in other apps
   const shortcutsOn = useAppStore((s) => s.shortcutsOn);

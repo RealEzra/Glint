@@ -455,6 +455,7 @@ pub fn run() {
                 library::load_local_media,
                 library::prepare_local_track,
                 library::get_local_cover,
+                library::get_track_details,
                 library::library_load,
                 library::library_add_folders,
                 library::library_remove_folder,

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import {
   AlertCircle,
   ExternalLink,
+  Info,
   ListMusic,
   Maximize2,
   Mic2,
@@ -28,6 +29,7 @@ import { FavoriteButton } from "@/components/library/FavoriteButton";
 import { PlayPauseButton } from "@/components/player/PlayPauseButton";
 import { PlayerThemePanel } from "@/components/player/PlayerThemePanel";
 import { UpNextPanel } from "@/components/player/UpNextPanel";
+import { TrackDetailsDialog } from "@/components/shared/TrackDetailsDialog";
 import { TrackNotesDialog } from "@/components/shared/TrackNotesDialog";
 import { getCompactCoverShapeClass } from "@/lib/coverShape";
 import { canPlayLocal, isAndroidRuntime, openExternalUrl } from "@/lib/runtime";
@@ -46,6 +48,8 @@ export function PlayerBar() {
 
   const [toolsOpen, setToolsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const nerdStats = useAppStore((s) => s.nerdStats);
   const [themeOpen, setThemeOpen] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
   const afterMenu = useRef<(() => void) | null>(null);
@@ -302,6 +306,7 @@ export function PlayerBar() {
               {track && (
                 <>
                   <DropdownMenuItem onSelect={() => (afterMenu.current = () => setNotesOpen(true))}><StickyNote /> Notes and bookmarks</DropdownMenuItem>
+                  {nerdStats && <DropdownMenuItem onSelect={() => (afterMenu.current = () => setDetailsOpen(true))}><Info /> Song details</DropdownMenuItem>}
                   <DropdownMenuItem onSelect={() => void openExternalUrl(track.spotifySearchUrl)}><ExternalLink /> Find this song on Spotify</DropdownMenuItem>
                 </>
               )}
@@ -334,6 +339,7 @@ export function PlayerBar() {
       <PlayerThemePanel open={themeOpen} onClose={() => setThemeOpen(false)} />
       <PlaybackToolsDialog open={toolsOpen} onOpenChange={setToolsOpen} />
       <TrackNotesDialog track={track} open={notesOpen} onOpenChange={setNotesOpen} />
+      <TrackDetailsDialog open={detailsOpen} onOpenChange={setDetailsOpen} />
     </footer>
   );
 }

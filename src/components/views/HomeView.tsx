@@ -28,7 +28,8 @@ import {
 } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
-import { useExtrasStore, type ListeningRecord } from "@/store/extrasStore";
+import type { ListeningRecord } from "@/lib/history/types";
+import { useExtrasStore } from "@/store/extrasStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 function getGreeting(): string {

@@ -567,7 +567,7 @@ fn write_response(stream: &mut TcpStream, status: &str, content_type: &str, body
 
 fn write_bytes_response(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]) {
     let header = format!(
-        "HTTP/1.1 {}\r\nContent-Type: {}\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {}\r\nContent-Type: {}\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         status,
         content_type,
         body.len()
@@ -650,6 +650,26 @@ fn resolve_deskthing_asset(app: &AppHandle, req_subpath: &str) -> Option<(Vec<u8
     None
 }
 
+/// The name in a `Host` header, without the port.
+fn host_name(host: &str) -> &str {
+    if host.starts_with('[') {
+        return host.split_inclusive(']').next().unwrap_or(host);
+    }
+    host.split(':').next().unwrap_or(host)
+}
+
+/// Whether a request may use the API. Websites can make a browser send requests here, so only Glint's own pages
+/// and programs outside a browser, which send no origin, are let in.
+fn is_trusted(host: &str, origin: Option<&str>) -> bool {
+    let name = host_name(host);
+    // A website can point its own domain at this computer, so only names that can't be bought are accepted
+    let private_name = name.starts_with('[')
+        || name.parse::<std::net::Ipv4Addr>().is_ok()
+        || (!name.is_empty() && !name.contains('.'))
+        || [".local", ".lan", ".home", ".internal", ".home.arpa", ".localdomain"].iter().any(|s| name.ends_with(s));
+    private_name && origin.is_none_or(|o| o.strip_prefix("http://") == Some(host))
+}
+
 fn handle_connection(mut stream: TcpStream, app: AppHandle, shared: Arc<RwLock<OverlayState>>) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
     let mut reader = BufReader::new(&stream);
@@ -660,14 +680,21 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle, shared: Arc<RwLock<O
     }
 
     let mut content_length: usize = 0;
+    let mut host = String::new();
+    let mut origin = None;
     loop {
         let mut line = String::new();
         if reader.read_line(&mut line).is_err() || line == "\r\n" || line.is_empty() {
             break;
         }
         if let Some((k, v)) = line.split_once(':') {
-            if k.trim().eq_ignore_ascii_case("content-length") {
-                content_length = v.trim().parse().unwrap_or(0).min(65536);
+            let (k, v) = (k.trim(), v.trim());
+            if k.eq_ignore_ascii_case("content-length") {
+                content_length = v.parse().unwrap_or(0).min(65536);
+            } else if k.eq_ignore_ascii_case("host") {
+                host = v.to_ascii_lowercase();
+            } else if k.eq_ignore_ascii_case("origin") {
+                origin = Some(v.to_ascii_lowercase());
             }
         }
     }
@@ -677,8 +704,8 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle, shared: Arc<RwLock<O
     let raw_path = parts.next().unwrap_or("/");
     let path = raw_path.split('?').next().unwrap_or("/");
 
-    if method == "OPTIONS" {
-        write_response(&mut stream, "204 No Content", "text/plain", "");
+    if path.starts_with("/api/") && !is_trusted(&host, origin.as_deref()) {
+        write_response(&mut stream, "403 Forbidden", "text/plain; charset=utf-8", "Open Glint by its IP address");
         return;
     }
 
@@ -766,4 +793,30 @@ pub fn start_companion_server(app: AppHandle, shared: Arc<RwLock<OverlayState>>)
             std::thread::spawn(move || handle_connection(stream, app_ref, state_ref));
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_trusted;
+
+    #[test]
+    fn lets_in_glints_pages_and_other_programs() {
+        for host in ["127.0.0.1:4190", "192.168.1.20:4190", "localhost:4190", "my-pc:4190", "my-pc.local:4190", "[::1]:4190"] {
+            assert!(is_trusted(host, None), "{host}");
+            assert!(is_trusted(host, Some(&format!("http://{host}"))), "{host}");
+        }
+    }
+
+    #[test]
+    fn keeps_websites_out() {
+        let host = "127.0.0.1:4190";
+        for origin in ["https://example.com", "http://example.com:4190", "null", "http://127.0.0.1:8080", "https://127.0.0.1:4190"] {
+            assert!(!is_trusted(host, Some(origin)), "{origin}");
+        }
+        // A website whose own domain points at this computer
+        assert!(!is_trusted("example.com:4190", Some("http://example.com:4190")));
+        assert!(!is_trusted("example.com:4190", None));
+        assert!(!is_trusted("127.0.0.1.example.com:4190", None));
+        assert!(!is_trusted("", None));
+    }
 }

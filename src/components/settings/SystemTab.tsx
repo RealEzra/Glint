@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { useQueryClient } from "@tanstack/react-query";
-import { Database, Download, Loader2, Maximize2, RefreshCw, Trash2 } from "lucide-react";
+import { ChartNoAxesColumn, Database, Download, Loader2, Maximize2, RefreshCw, Trash2 } from "lucide-react";
 import { version as appVersion } from "../../../package.json";
 import { SettingRow, SwitchRow } from "@/components/settings/controls";
 import { SectionReset, SettingsCard } from "@/components/settings/SettingsCard";
@@ -35,9 +35,36 @@ export function SystemTab() {
       {isAndroid && <PhoneCards />}
       {!isAndroid && <UpdatesCard />}
       {!isAndroid && <ShortcutsCard />}
+      <NerdCard />
       <StorageCard />
       <SectionReset section="system" name="System" />
     </>
+  );
+}
+
+function NerdCard() {
+  const on = useAppStore((s) => s.nerdStats);
+  const setOn = useAppStore((s) => s.setNerdStats);
+  const fps = useAppStore((s) => s.nerdFps);
+  const setFps = useAppStore((s) => s.setNerdFps);
+  return (
+    <SettingsCard icon={ChartNoAxesColumn} title="Stats for nerds">
+      <SwitchRow
+        id="setting-nerd-stats"
+        label="Show technical details"
+        desc="Adds Song details to the player, with audio quality, BPM, key and credits when the music file has them."
+        checked={on}
+        onChange={setOn}
+      />
+      {on && (
+        <SwitchRow
+          label="Frame rate counter"
+          desc="Shows in the corner of the Ambient player while a visualizer other than Aurora is on."
+          checked={fps}
+          onChange={setFps}
+        />
+      )}
+    </SettingsCard>
   );
 }
 

@@ -15,8 +15,8 @@ export const SECTION_PREFS: Record<SettingsSection, (keyof AppPrefs)[]> = {
   lyrics: [
     "ambientLyrics", "lyricsSize", "lyricsOffsetMs", "pillSingleLyric", "animateWidgetLyrics", "showKaraokeInterludes", "idleIndicator",
   ],
-  visualizer: ["backgroundEffect", "visualizerOptions", "eqStyle", "eqPreset", "eqBands", "eqBarCount", "eqMirrored", "eqPeakCaps"],
-  system: ["androidFullscreen", "enableDevUpdates", "shortcutsOn", "shortcuts", "shizukuDockMode", "shizukuDockDnd", "dockOnCharge", "dockLandscape", "dockBrightness"],
+  visualizer: ["backgroundEffect", "visualizerOptions", "visualizerFps", "eqStyle", "eqPreset", "eqBands", "eqBarCount", "eqMirrored", "eqPeakCaps"],
+  system: ["androidFullscreen", "enableDevUpdates", "nerdStats", "nerdFps", "shortcutsOn", "shortcuts", "shizukuDockMode", "shizukuDockDnd", "dockOnCharge", "dockLandscape", "dockBrightness"],
   soloist: ["soloistEnabled", "soloistWsUrl", "soloistAutoStart", "soloistDeviceName"],
   deskthing: ["deskThingLayout", "showDeskThingControls"],
 };

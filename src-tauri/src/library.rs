@@ -2,7 +2,7 @@
 
 use crate::storage;
 use base64::Engine;
-use lofty::file::{AudioFile, TaggedFileExt};
+use lofty::file::{AudioFile, FileType, TaggedFileExt};
 use lofty::picture::PictureType;
 use lofty::tag::{Accessor, ItemKey};
 use serde::{Deserialize, Serialize};
@@ -427,6 +427,116 @@ fn read_cover(path: &str) -> Option<String> {
     Some(format!("data:{mime};base64,{data}"))
 }
 
+/// What a file says about itself, for Stats for nerds. Read when it's asked for, not kept in the library.
+#[derive(Serialize, Default, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackDetails {
+    format: String,
+    /// In kbit/s.
+    bitrate: Option<u32>,
+    sample_rate: Option<u32>,
+    bit_depth: Option<u8>,
+    channels: Option<u8>,
+    size: u64,
+    bpm: Option<String>,
+    key: Option<String>,
+    genre: Option<String>,
+    year: Option<u32>,
+    label: Option<String>,
+    isrc: Option<String>,
+    copyright: Option<String>,
+    encoder: Option<String>,
+    replay_gain: Option<String>,
+    credits: Vec<Credit>,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Credit {
+    role: &'static str,
+    names: Vec<String>,
+}
+
+const CREDITS: &[(&str, ItemKey)] = &[
+    ("Composer", ItemKey::Composer),
+    ("Writer", ItemKey::Writer),
+    ("Lyricist", ItemKey::Lyricist),
+    ("Producer", ItemKey::Producer),
+    ("Performer", ItemKey::Performer),
+    ("Conductor", ItemKey::Conductor),
+    ("Arranger", ItemKey::Arranger),
+    ("Remixer", ItemKey::Remixer),
+    ("Engineer", ItemKey::Engineer),
+    ("Mix engineer", ItemKey::MixEngineer),
+    ("DJ mix", ItemKey::MixDj),
+];
+
+#[tauri::command]
+pub async fn get_track_details(
+    app: AppHandle,
+    library: State<'_, SharedLibrary>,
+    path: String,
+) -> Result<TrackDetails, String> {
+    let library = Arc::clone(&library.0);
+    blocking(move || {
+        if !library.allows(&app, &path) {
+            return Err("That file isn't in your library.".into());
+        }
+        read_details(Path::new(&path))
+    })
+    .await
+}
+
+fn read_details(path: &Path) -> Result<TrackDetails, String> {
+    let tagged = lofty::read_from_path(path).map_err(|e| e.to_string())?;
+    let audio = tagged.properties();
+    let mut details = TrackDetails {
+        format: match tagged.file_type() {
+            FileType::Mpeg => "MP3".into(),
+            // M4A files hold either of these, and only lossless ones have a bit depth
+            FileType::Mp4 if audio.bit_depth().is_some() => "ALAC".into(),
+            FileType::Mp4 => "AAC".into(),
+            FileType::Vorbis => "Ogg Vorbis".into(),
+            FileType::Flac => "FLAC".into(),
+            FileType::Wav => "WAV".into(),
+            other => format!("{other:?}"),
+        },
+        bitrate: audio.audio_bitrate().or(audio.overall_bitrate()).filter(|b| *b > 0),
+        sample_rate: audio.sample_rate().filter(|r| *r > 0),
+        bit_depth: audio.bit_depth(),
+        channels: audio.channels(),
+        size: stamp(path).1,
+        ..Default::default()
+    };
+    if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
+        let all = |key: &ItemKey| -> Vec<String> {
+            let mut found: Vec<String> = Vec::new();
+            for text in tag.get_strings(key).map(str::trim).filter(|t| !t.is_empty()) {
+                if !found.iter().any(|f| f == text) {
+                    found.push(text.into());
+                }
+            }
+            found
+        };
+        let text = |key: ItemKey| Some(all(&key).join(", ")).filter(|t| !t.is_empty());
+        let nonzero = |v: &String| v.parse::<f32>().map_or(true, |n| n > 0.0);
+        details.bpm = text(ItemKey::Bpm).or_else(|| text(ItemKey::IntegerBpm)).filter(nonzero);
+        details.key = text(ItemKey::InitialKey);
+        details.genre = text(ItemKey::Genre);
+        details.year = tag.year().filter(|y| *y > 0);
+        details.label = text(ItemKey::Label).or_else(|| text(ItemKey::Publisher));
+        details.isrc = text(ItemKey::Isrc);
+        details.copyright = text(ItemKey::CopyrightMessage);
+        details.encoder = text(ItemKey::EncoderSoftware);
+        details.replay_gain = text(ItemKey::ReplayGainTrackGain);
+        details.credits = CREDITS
+            .iter()
+            .map(|(role, key)| Credit { role, names: all(key) })
+            .filter(|c| !c.names.is_empty())
+            .collect();
+    }
+    Ok(details)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -481,6 +591,34 @@ mod tests {
         assert_eq!(tracks[0].duration_ms, 0);
         assert_eq!(tracks[2].duration_ms, 2000);
         assert_eq!(tracks[1].artist, "Unknown Artist");
+    }
+
+    #[test]
+    fn reads_file_details_and_credits() {
+        use lofty::config::WriteOptions;
+        use lofty::tag::{Tag, TagExt, TagType};
+        let dir = temp("details");
+        let path = dir.join("song.wav");
+        write_wav(&path, 1);
+        let plain = read_details(&path).unwrap();
+        assert_eq!((plain.format.as_str(), plain.sample_rate, plain.bit_depth, plain.channels), ("WAV", Some(8000), Some(16), Some(1)));
+        assert!(plain.bpm.is_none() && plain.credits.is_empty());
+
+        let mut tag = Tag::new(TagType::Id3v2);
+        tag.insert_text(ItemKey::IntegerBpm, "128".into());
+        tag.insert_text(ItemKey::InitialKey, "Am".into());
+        tag.insert_text(ItemKey::Isrc, "USABC2600001".into());
+        tag.insert_text(ItemKey::Composer, "Ada".into());
+        tag.save_to_path(&path, WriteOptions::default()).unwrap();
+        let tagged = read_details(&path).unwrap();
+        std::fs::write(dir.join("broken.mp3"), b"not audio").unwrap();
+        let broken = read_details(&dir.join("broken.mp3"));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(tagged.bpm.as_deref(), Some("128"));
+        assert_eq!(tagged.key.as_deref(), Some("Am"));
+        assert_eq!(tagged.isrc.as_deref(), Some("USABC2600001"));
+        assert_eq!(tagged.credits, [Credit { role: "Composer", names: vec!["Ada".into()] }]);
+        assert!(broken.is_err());
     }
 
     #[test]

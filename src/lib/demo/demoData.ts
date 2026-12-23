@@ -1,5 +1,5 @@
 import type { LyricsResult } from "@/lib/lyrics/lrclib";
-import type { ListeningRecord } from "@/store/extrasStore";
+import type { ListeningRecord } from "@/lib/history/types";
 
 export interface DemoTrack {
   id: string;

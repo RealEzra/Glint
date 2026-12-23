@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ExternalLink,
+  Info,
   ListMusic,
   Minimize2,
   Minus,
@@ -31,6 +32,8 @@ import { EqualizerBars } from "@/components/shared/EqualizerBars";
 import { LyricCardDialog } from "@/components/shared/LyricCardDialog";
 import { SingleLineKaraoke } from "@/components/shared/SingleLineKaraoke";
 import { SyncedLyrics } from "@/components/shared/SyncedLyrics";
+import { FpsCounter } from "@/components/shared/FpsCounter";
+import { TrackDetailsDialog } from "@/components/shared/TrackDetailsDialog";
 import { TrackNotesDialog } from "@/components/shared/TrackNotesDialog";
 import { VinylRecord } from "@/components/shared/VinylRecord";
 import { DeskThingPlayer } from "@/components/deskthing/DeskThingPlayer";
@@ -98,6 +101,8 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   const [queueOpen, setQueueOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const nerdStats = useAppStore((s) => s.nerdStats);
   const [cardOpen, setCardOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLDivElement | null>(null);
@@ -246,6 +251,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
         {track && (
           <>
             <Button title="Notes and bookmarks" variant="ghost" size="icon-sm" onClick={() => setNotesOpen(true)}><StickyNote className="h-4 w-4" /></Button>
+            {nerdStats && <Button title="Song details" variant="ghost" size="icon-sm" onClick={() => setDetailsOpen(true)}><Info className="h-4 w-4" /></Button>}
             <Button title="Share a lyric card" variant="ghost" size="icon-sm" onClick={() => setCardOpen(true)}><Share2 className="h-4 w-4" /></Button>
             <Button title="Find this song on Spotify" variant="ghost" size="icon-sm" onClick={() => openExternalUrl(track.spotifySearchUrl)}><ExternalLink className="h-4 w-4" /></Button>
           </>
@@ -896,6 +902,8 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
 
       <PlaybackToolsDialog open={toolsOpen} onOpenChange={setToolsOpen} />
       <TrackNotesDialog track={track} open={notesOpen} onOpenChange={setNotesOpen} />
+      <TrackDetailsDialog open={detailsOpen} onOpenChange={setDetailsOpen} />
+      <FpsCounter />
       <LyricCardDialog open={cardOpen} onOpenChange={setCardOpen} />
     </div>
   );

@@ -23,6 +23,7 @@ Glint is a media player for your own music and everything else you listen to. Pl
 - **Mini widget:** a see-through player that floats over your other windows, as a thin bar, a card, or a large view with lyrics. It snaps to screen edges, and mouse clicks can pass through it.
 - **Visualizers:** 9 built-in effects driven by your system audio, plus a studio for building, importing, and exporting your own.
 - **Listening stats:** play counts, trends, top tracks, and top artists, all stored on your device.
+- **Stats for nerds:** audio quality, BPM, key, and credits from your music files, and a frame rate counter for the visualizers. Turn it on in **Settings > System**.
 - **OBS overlays:** transparent now-playing and lyrics widgets in 8 layouts and 8 themes.
 - **Other screens:** open Glint from a phone or tablet on your network, or run it on a Spotify Car Thing through DeskThing.
 - **Spotify Soloist (optional, desktop only):** adds an Up Next queue you can edit, shuffle, repeat, and pinned playlists and albums.
@@ -105,7 +106,7 @@ The first address is also a QR code in **Settings > Other screens**, so you can 
 To install Glint on a Car Thing, add `glint-deskthing.zip` to DeskThing Server 0.11 or later.
 
 > [!WARNING]
-> Glint's local server has no password. Anyone on your network can see what's playing and control playback, so block port `4190` in your firewall on networks you don't trust.
+> Glint's local server has no password. Websites can't use it, but anyone on your network can see what's playing and control playback, so block port `4190` in your firewall on networks you don't trust.
 
 ### Spotify Soloist
 

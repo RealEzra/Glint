@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { localDayKey, playedMs } from "@/lib/history/types";
 import { useExtrasStore } from "@/store/extrasStore";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -44,6 +45,7 @@ function formatRelativeTime(ts: number): string {
 export function StatsView() {
   const history = useExtrasStore((s) => s.listeningHistory);
   const clearStats = useExtrasStore((s) => s.clearStats);
+  const historyError = useExtrasStore((s) => s.historyError);
   const [confirmClear, setConfirmClear] = useState(false);
 
   // Draw the chart at its real size, so it fills the card and the dates line up with the points
@@ -57,7 +59,7 @@ export function StatsView() {
   }, []);
 
   const stats = useMemo(() => {
-    const totalMs = history.reduce((sum, h) => sum + (h.durationMs || 0), 0);
+    const totalMs = history.reduce((sum, h) => sum + playedMs(h), 0);
     const totalMinutes = Math.round(totalMs / 60_000);
 
     const trackCounts = new Map<
@@ -74,7 +76,7 @@ export function StatsView() {
       const ex = trackCounts.get(item.trackId);
       if (ex) {
         ex.count++;
-        ex.totalMs += item.durationMs || 0;
+        ex.totalMs += playedMs(item);
         if (!ex.albumArt && item.albumArt) ex.albumArt = item.albumArt;
       } else {
         trackCounts.set(item.trackId, {
@@ -82,26 +84,26 @@ export function StatsView() {
           artist: item.artist,
           albumArt: item.albumArt,
           count: 1,
-          totalMs: item.durationMs || 0,
+          totalMs: playedMs(item),
         });
       }
 
       const artEx = artistCounts.get(item.artist);
       if (artEx) {
         artEx.count++;
-        artEx.totalMs += item.durationMs || 0;
+        artEx.totalMs += playedMs(item);
       } else {
-        artistCounts.set(item.artist, { count: 1, totalMs: item.durationMs || 0 });
+        artistCounts.set(item.artist, { count: 1, totalMs: playedMs(item) });
       }
 
       const d = new Date(item.playedAt);
       byHour[d.getHours()]++;
       byWeekday[d.getDay()]++;
-      const dayKey = d.toISOString().slice(0, 10);
+      const dayKey = localDayKey(d);
       activeDays.add(dayKey);
       const ds = dayStats.get(dayKey) ?? { plays: 0, minutes: 0 };
       ds.plays += 1;
-      ds.minutes += (item.durationMs || 0) / 60_000;
+      ds.minutes += playedMs(item) / 60_000;
       dayStats.set(dayKey, ds);
     }
 
@@ -111,7 +113,7 @@ export function StatsView() {
     for (let offset = 0; offset < 365; offset++) {
       const d = new Date(today);
       d.setDate(today.getDate() - offset);
-      const key = d.toISOString().slice(0, 10);
+      const key = localDayKey(d);
       if (activeDays.has(key)) {
         currentStreak++;
       } else if (offset === 0) {
@@ -126,7 +128,7 @@ export function StatsView() {
     const last14Days = Array.from({ length: 14 }, (_, idx) => {
       const d = new Date();
       d.setDate(d.getDate() - (13 - idx));
-      const key = d.toISOString().slice(0, 10);
+      const key = localDayKey(d);
       const entry = dayStats.get(key) ?? { plays: 0, minutes: 0 };
       return {
         key,
@@ -198,6 +200,12 @@ export function StatsView() {
           </p>
         </div>
       </div>
+
+      {historyError && (
+        <p role="alert" className="text-sm text-amber-500">
+          Glint couldn't read or save your listening history. Check that this device has free space, then restart Glint.
+        </p>
+      )}
 
       {/* KPI Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
