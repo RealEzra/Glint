@@ -199,13 +199,16 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   if (phoneLandscape) {
     return (
       <div className="fixed inset-0 z-50">
-        <DeskThingPlayer forceControls />
+        <DeskThingPlayer
+          forceControls
+          className="pt-[var(--safe-top)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)]"
+        />
         {!locked && (
           <Button
             variant="ghost"
             size="icon-sm"
             aria-label="Close player"
-            className="absolute right-1 top-1 z-20 h-8 w-8 rounded-full bg-black/35"
+            className="absolute right-[calc(0.25rem+var(--safe-right))] top-[calc(0.25rem+var(--safe-top))] z-20 h-8 w-8 rounded-full bg-black/35"
             onClick={() => setOpen(false)}
           >
             <X className="h-4 w-4" />
@@ -455,7 +458,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   };
 
   return (
-    <div className="ambient-shell fixed inset-0 z-50 flex flex-col overflow-hidden bg-background text-foreground">
+    <div className="ambient-shell fixed inset-0 z-50 flex flex-col overflow-hidden bg-background pt-[var(--safe-top)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] text-foreground">
       <AmbientBackdrop coverUrl={track?.coverUrl} isPlaying={isPlaying} />
 
       <div

@@ -66,7 +66,7 @@ export function TopBar() {
     <header
       data-tauri-drag-region
       onMouseDown={handleBarMouseDown}
-      className="relative z-20 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-background/60 px-3 sm:px-4 backdrop-blur-2xl select-none"
+      className="relative z-20 flex h-[calc(3rem+var(--safe-top))] shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-background/60 px-3 sm:px-4 pt-[var(--safe-top)] backdrop-blur-2xl select-none"
     >
       <div className="flex items-center gap-1">
         <Button variant="ghost" size="icon-sm" onClick={goBack} disabled={!canGoBack} aria-label="Back">

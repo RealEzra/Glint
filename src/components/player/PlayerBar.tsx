@@ -68,7 +68,7 @@ export function PlayerBar() {
   const progressPct = track?.durationMs ? Math.min(100, (progressMs / track.durationMs) * 100) : 0;
 
   return (
-    <footer className="m3-player-bar relative z-20 shrink-0 border-t border-white/10 bg-card/65 backdrop-blur-2xl">
+    <footer className="m3-player-bar relative z-20 shrink-0 border-t border-white/10 bg-card/65 md:pb-[var(--safe-bottom)] backdrop-blur-2xl">
       <div className="md:hidden h-0.5 w-full bg-secondary overflow-hidden">
         <div className="h-full bg-primary transition-[width] duration-300" style={{ width: `${progressPct}%` }} />
       </div>

@@ -16,14 +16,11 @@ import android.provider.Settings
 import android.util.Base64
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
 class GlintMediaBridge(
-  private val activity: WryActivity,
+  private val activity: MainActivity,
   private val shizuku: ShizukuManager,
   private val visualizer: AudioVisualizerCapture
 ) {
@@ -369,20 +366,24 @@ class GlintMediaBridge(
   fun shizukuExecJson(command: String): String = shizuku.exec(command).toString()
 
   @JavascriptInterface
+  fun getSafeAreaJson(): String = activity.safeAreaJson
+
+  @JavascriptInterface
+  fun setFullscreen(enabled: Boolean, lightTheme: Boolean) {
+    activity.runOnUiThread { activity.setFullscreen(enabled, lightTheme) }
+  }
+
+  @JavascriptInterface
   fun setImmersiveDockMode(enabled: Boolean, toggleDnd: Boolean): Boolean {
     return try {
       activity.runOnUiThread {
         val window = activity.window
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
         if (enabled) {
           window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-          controller.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-          controller.hide(WindowInsetsCompat.Type.systemBars())
         } else {
           window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-          controller.show(WindowInsetsCompat.Type.systemBars())
         }
+        activity.setDockMode(enabled)
       }
       if (toggleDnd && shizuku.hasPermission()) {
         shizuku.setDoNotDisturb(enabled)

@@ -76,6 +76,12 @@ function MainShell() {
   const appIconUseThemeColor = useAppStore((s) => s.appIconUseThemeColor);
   const appIconColor = useAppStore((s) => s.appIconColor);
 
+  // Android: hide the system bars, or keep their icons readable against the theme when they're shown
+  const androidFullscreen = useAppStore((s) => s.androidFullscreen);
+  useEffect(() => {
+    getAndroidBridge()?.setFullscreen?.(androidFullscreen, theme === "light");
+  }, [androidFullscreen, theme]);
+
   // Keep browser favicon, desktop taskbar/tray icon, and Android launcher icon synced with chosen Glint logo & color
   const lastAndroidIconRef = useRef<string | null>(null);
   useEffect(() => {
@@ -416,7 +422,7 @@ function MainShell() {
   };
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-background pl-[var(--safe-left)] pr-[var(--safe-right)] text-foreground">
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">

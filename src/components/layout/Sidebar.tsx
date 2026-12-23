@@ -34,8 +34,8 @@ export function Sidebar() {
   ];
 
   return (
-    <aside className="relative z-20 hidden md:flex h-full w-60 shrink-0 flex-col border-r border-white/10 bg-card/55 backdrop-blur-2xl">
-      <div data-tauri-drag-region className="flex h-12 items-center gap-2.5 px-4 select-none">
+    <aside className="relative z-20 hidden md:flex h-full w-60 shrink-0 flex-col border-r border-white/10 bg-card/55 pt-[var(--safe-top)] backdrop-blur-2xl">
+      <div data-tauri-drag-region className="flex h-12 shrink-0 items-center gap-2.5 px-4 select-none">
         <GlintLogo size={32} className="shrink-0 rounded-lg shadow-sm" />
         <div className="min-w-0">
           <span className="font-semibold tracking-tight block leading-none">Glint</span>

@@ -445,6 +445,7 @@ interface PersistedPrefs {
   appIcon: AppIconId;
   appIconUseThemeColor: boolean;
   appIconColor: string;
+  androidFullscreen: boolean;
   shizukuDockMode: boolean;
   shizukuDockDnd: boolean;
 }
@@ -508,6 +509,7 @@ const DEFAULT_PREFS: PersistedPrefs = {
   appIcon: "radial-halo",
   appIconUseThemeColor: true,
   appIconColor: "#1db954",
+  androidFullscreen: true,
   shizukuDockMode: false,
   shizukuDockDnd: false,
 };
@@ -716,6 +718,7 @@ interface AppStore extends PersistedPrefs {
   setAppIcon: (icon: AppIconId) => void;
   setAppIconUseThemeColor: (useTheme: boolean) => void;
   setAppIconColor: (hex: string) => void;
+  setAndroidFullscreen: (enabled: boolean) => void;
   setShizukuDockMode: (enabled: boolean) => void;
   setShizukuDockDnd: (enabled: boolean) => void;
   setVisualizerOptions: (patch: Partial<VisualizerOptions>) => void;
@@ -797,6 +800,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       appIcon: patch.appIcon ?? state.appIcon,
       appIconUseThemeColor: patch.appIconUseThemeColor ?? state.appIconUseThemeColor,
       appIconColor: patch.appIconColor ?? state.appIconColor,
+      androidFullscreen: patch.androidFullscreen ?? state.androidFullscreen,
       shizukuDockMode: patch.shizukuDockMode ?? state.shizukuDockMode,
       shizukuDockDnd: patch.shizukuDockDnd ?? state.shizukuDockDnd,
     };
@@ -915,6 +919,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     setAppIcon: (appIcon) => updatePrefs({ appIcon }),
     setAppIconUseThemeColor: (appIconUseThemeColor) => updatePrefs({ appIconUseThemeColor }),
     setAppIconColor: (appIconColor) => updatePrefs({ appIconColor }),
+    setAndroidFullscreen: (androidFullscreen) => updatePrefs({ androidFullscreen }),
     setShizukuDockMode: (shizukuDockMode) => updatePrefs({ shizukuDockMode }),
     setShizukuDockDnd: (shizukuDockDnd) => updatePrefs({ shizukuDockDnd }),
     setVisualizerOptions: (patch) => {

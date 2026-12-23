@@ -150,6 +150,8 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
   const setAppIconUseThemeColor = useAppStore((s) => s.setAppIconUseThemeColor);
   const appIconColor = useAppStore((s) => s.appIconColor);
   const setAppIconColor = useAppStore((s) => s.setAppIconColor);
+  const androidFullscreen = useAppStore((s) => s.androidFullscreen);
+  const setAndroidFullscreen = useAppStore((s) => s.setAndroidFullscreen);
   const shizukuDockMode = useAppStore((s) => s.shizukuDockMode);
   const setShizukuDockMode = useAppStore((s) => s.setShizukuDockMode);
   const shizukuDockDnd = useAppStore((s) => s.shizukuDockDnd);
@@ -1011,6 +1013,26 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
+          {isAndroid && (
+            <>
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium">Full Screen</p>
+                  <p className="text-xs text-muted-foreground">
+                    Hide the status and navigation bars. Swipe from the top or bottom edge to show them.
+                  </p>
+                </div>
+                <Switch
+                  aria-label="Full Screen"
+                  checked={androidFullscreen}
+                  onCheckedChange={setAndroidFullscreen}
+                />
+              </div>
+
+              <Separator />
+            </>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {UI_STYLE_OPTIONS.map((s) => {
               const selected = uiStyle === s.id;

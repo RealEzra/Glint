@@ -53,6 +53,8 @@ export interface AndroidMediaBridge {
   shizukuSetDoNotDisturb?: (enabled: boolean) => string;
   shizukuGetAudioHudJson?: () => string;
   shizukuExecJson?: (command: string) => string;
+  getSafeAreaJson?: () => string;
+  setFullscreen?: (enabled: boolean, lightTheme: boolean) => void;
   setImmersiveDockMode?: (enabled: boolean, toggleDnd: boolean) => boolean;
 }
 
