@@ -170,7 +170,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
   const renderTransport = (compactBtns = false) => (
     <div className="flex items-center justify-center gap-2">
       {canReorder && (
-        <Button
+        <Button aria-label="Shuffle" aria-pressed={shuffle}
           variant="ghost"
           size="icon-sm"
           data-active={shuffle ? "true" : "false"}
@@ -180,7 +180,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
           <Shuffle className="h-3.5 w-3.5" />
         </Button>
       )}
-      <Button
+      <Button title="Previous"
         variant="secondary"
         size="icon"
         className={cn("m3-tonal-btn rounded-full", compactBtns ? "h-9 w-9" : "h-11 w-11")}
@@ -194,7 +194,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
         size={compactBtns ? "md" : "lg"}
         className="shadow-lg"
       />
-      <Button
+      <Button title="Next"
         variant="secondary"
         size="icon"
         className={cn("m3-tonal-btn rounded-full", compactBtns ? "h-9 w-9" : "h-11 w-11")}
@@ -203,7 +203,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
         <SkipForward className={compactBtns ? "h-4 w-4" : "h-5 w-5"} />
       </Button>
       {canReorder && (
-        <Button
+        <Button aria-label={repeat === "track" ? "Repeat one" : repeat === "context" ? "Repeat all" : "Repeat off"}
           variant="ghost"
           size="icon-sm"
           data-active={repeat !== "off" ? "true" : "false"}
@@ -222,7 +222,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
 
   const renderTimeline = () => (
     <div className="w-full space-y-1">
-      <Slider
+      <Slider aria-label="Seek" aria-valuetext={formatDuration(progressMs)}
         wavy={isPlaying}
         value={[progressMs]}
         max={track?.durationMs || 100}
@@ -230,7 +230,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
         onValueChange={([v]) => setProgressPreview(v)}
         onValueCommit={([v]) => seek(v)}
       />
-      <div className="flex justify-between text-[11px] tabular-nums text-foreground/65">
+      <div className="flex justify-between text-xs tabular-nums text-foreground/65">
         <span>{formatDuration(progressMs)}</span>
         <span>{formatDuration(track?.durationMs)}</span>
       </div>
@@ -286,13 +286,13 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
             : "-translate-y-6 opacity-0 pointer-events-none"
         )}
       >
-        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-primary">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
           <EqualizerBars playing={isPlaying} bars={3} className="h-2.5" />
           <span className="truncate max-w-[160px]">{sourceLabel}</span>
         </div>
 
         <div className="flex flex-1 min-w-[160px] max-w-[260px] items-center gap-2">
-          <button
+          <button title={volumePercent === 0 ? "Unmute" : "Mute"}
             type="button"
             onClick={toggleMute}
             className="text-foreground/80 hover:text-foreground cursor-pointer"
@@ -303,14 +303,14 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
               <Volume2 className="h-4 w-4" />
             )}
           </button>
-          <Slider
+          <Slider aria-label="Volume"
             value={[volumePercent]}
             max={100}
             step={1}
             onValueChange={([v]) => setVolumePreview(v)}
             onValueCommit={([v]) => setVolume(v)}
           />
-          <span className="w-8 text-right text-[11px] font-semibold tabular-nums text-foreground/80">
+          <span className="w-8 text-right text-xs font-semibold tabular-nums text-foreground/80">
             {volumePercent}%
           </span>
         </div>
@@ -318,7 +318,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
         <Button
           variant="secondary"
           size="sm"
-          className="h-7 rounded-full px-3 text-[11px]"
+          className="h-7 rounded-full px-3 text-xs"
           onClick={() => {
             setTrayOpen(false);
             setCustomizeOpen(true);
@@ -339,7 +339,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
               <div className="glass-panel flex items-center gap-3 rounded-2xl p-3">
                 {renderArtwork("h-14 w-14")}
                 <div className="min-w-0 flex-1">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-primary truncate">
+                  <div className="text-xs font-bold uppercase tracking-wider text-primary truncate">
                     {sourceLabel}
                   </div>
                   <h1 className="truncate text-base font-extrabold leading-tight">
@@ -366,7 +366,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
             </div>
           ) : widgetLayout === "pill-player" ? (
             <div className="flex min-h-0 flex-1 flex-col items-center justify-between gap-4 py-2">
-              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+              <div className="text-xs font-bold uppercase tracking-[0.12em] text-primary">
                 {sourceLabel}
               </div>
 
@@ -400,7 +400,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
             </div>
           ) : widgetLayout === "big-art" || widgetLayout === "vinyl-card" ? (
             <div className="flex min-h-0 flex-1 flex-col justify-between gap-4 py-1 overflow-y-auto">
-              <div className="text-center text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+              <div className="text-center text-xs font-bold uppercase tracking-[0.12em] text-primary">
                 {sourceLabel}
               </div>
 
@@ -437,7 +437,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
           ) : (
             /* Portrait Classic Deck — sleek full-bleed mobile Now Playing */
             <div className="flex min-h-0 flex-1 flex-col justify-between gap-4 py-1">
-              <div className="text-center text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+              <div className="text-center text-xs font-bold uppercase tracking-[0.12em] text-primary">
                 {sourceLabel}
               </div>
 
@@ -467,7 +467,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
                 {renderTimeline()}
 
                 <div className="flex items-center justify-center gap-6 pt-1">
-                  <Button
+                  <Button title="Previous"
                     variant="secondary"
                     size="icon"
                     className="m3-tonal-btn h-13 w-13 rounded-full border border-white/15 bg-white/10"
@@ -481,7 +481,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
                     size="lg"
                     className="h-16 w-16 shadow-xl"
                   />
-                  <Button
+                  <Button title="Next"
                     variant="secondary"
                     size="icon"
                     className="m3-tonal-btn h-13 w-13 rounded-full border border-white/15 bg-white/10"
@@ -500,7 +500,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
                 {renderArtwork("h-48 w-48 sm:h-[240px] sm:w-[240px]")}
               </div>
               <div className="flex min-w-0 flex-col gap-2.5 text-center sm:text-left">
-                <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-primary">
+                <div className="text-xs font-bold uppercase tracking-[0.08em] text-primary">
                   {sourceLabel}
                 </div>
                 <div className="min-w-0">
@@ -525,7 +525,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
 
                 {showControls && (
                   <div className="flex items-center justify-center sm:justify-start gap-4 pt-0.5">
-                    <Button
+                    <Button title="Previous"
                       variant="secondary"
                       size="icon"
                       className="m3-tonal-btn h-13 w-13 rounded-full border border-white/15 bg-white/10"
@@ -539,7 +539,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
                       size="lg"
                       className="h-16 w-16 shadow-lg"
                     />
-                    <Button
+                    <Button title="Next"
                       variant="secondary"
                       size="icon"
                       className="m3-tonal-btn h-13 w-13 rounded-full border border-white/15 bg-white/10"
@@ -628,7 +628,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
                     {track?.artist ?? "Play any song to begin"}
                   </p>
                   {track?.album && (
-                    <p className="truncate text-[11px] text-muted-foreground mt-0.5">
+                    <p className="truncate text-xs text-muted-foreground mt-0.5">
                       {track.album}
                     </p>
                   )}
@@ -656,7 +656,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
           <div className="glass-panel w-full max-w-[600px] max-h-[90%] overflow-y-auto space-y-3.5 rounded-2xl p-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold">Customize Theme &amp; Widget</span>
-              <Button
+              <Button aria-label="Customize Theme & Widget"
                 variant="ghost"
                 size="icon-sm"
                 className="h-7 w-7 rounded-full"
@@ -676,7 +676,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
                       type="button"
                       onClick={() => setUiStyle(t.id)}
                       className={cn(
-                        "rounded-lg border px-2 py-1 text-[11px] font-medium cursor-pointer truncate",
+                        "rounded-lg border px-2 py-1 text-xs font-medium cursor-pointer truncate",
                         uiStyle === t.id
                           ? "border-primary bg-primary/15 text-foreground"
                           : "border-white/10 text-muted-foreground"

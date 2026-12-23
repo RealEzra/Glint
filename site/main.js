@@ -1,47 +1,24 @@
-// Interactive accent swatch switcher
-const swatches = document.querySelectorAll(".swatch");
-swatches.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const hex = btn.getAttribute("data-accent") || "#1db954";
-    swatches.forEach((s) => s.classList.remove("active"));
-    btn.classList.add("active");
-    document.documentElement.style.setProperty("--accent", hex);
-    document.documentElement.style.setProperty("--accent-soft", hexToRgba(hex, 0.24));
-  });
+// Phone menu
+const menuButton = document.getElementById("menuButton");
+const navLinks = document.getElementById("navLinks");
+
+function setMenu(open) {
+  navLinks.classList.toggle("open", open);
+  menuButton.setAttribute("aria-expanded", String(open));
+}
+
+menuButton.addEventListener("click", () => setMenu(!navLinks.classList.contains("open")));
+navLinks.addEventListener("click", (e) => {
+  if (e.target.closest("a")) setMenu(false);
 });
-
-function hexToRgba(hex, alpha) {
-  const clean = hex.replace("#", "");
-  const r = parseInt(clean.slice(0, 2), 16) || 29;
-  const g = parseInt(clean.slice(2, 4), 16) || 185;
-  const b = parseInt(clean.slice(4, 6), 16) || 84;
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-// Animated spectrum bars on hero preview card
-const barsWrap = document.getElementById("previewBars");
-if (barsWrap) {
-  const barCount = 24;
-  const spans = [];
-  for (let i = 0; i < barCount; i++) {
-    const s = document.createElement("span");
-    s.style.height = "24%";
-    barsWrap.appendChild(s);
-    spans.push(s);
-  }
-  let t = 0;
-  setInterval(() => {
-    t += 0.22;
-    spans.forEach((s, i) => {
-      const mirror = Math.abs(i - (barCount - 1) / 2) / (barCount / 2);
-      const val =
-        22 +
-        Math.max(0, 1 - mirror * 0.7) *
-          (34 + Math.sin(t + i * 0.55) * 22 + Math.cos(t * 1.7 - i * 0.35) * 18);
-      s.style.height = `${Math.min(100, Math.max(12, Math.round(val)))}%`;
-    });
-  }, 150);
-}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".nav")) setMenu(false);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !navLinks.classList.contains("open")) return;
+  setMenu(false);
+  menuButton.focus();
+});
 
 // Detect visitor OS to highlight recommended download card
 function detectOs() {

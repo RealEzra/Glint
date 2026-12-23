@@ -272,7 +272,7 @@ export function ObsWidgetRenderer({
           />
         </div>
         {showTimestamps && (
-          <div className="flex justify-between text-[10px] tabular-nums" style={{ color: mutedText }}>
+          <div className="flex justify-between text-xs tabular-nums" style={{ color: mutedText }}>
             <span>{formatDuration(track ? progressMs : 84_000)}</span>
             <span>{formatDuration(durationMs)}</span>
           </div>
@@ -363,7 +363,7 @@ export function ObsWidgetRenderer({
                 {artist}
               </p>
               {showAlbum && album && (
-                <p className="truncate text-[11px] opacity-65">{album}</p>
+                <p className="truncate text-xs opacity-65">{album}</p>
               )}
               {showLyrics && (
                 <p className="h-5 leading-5 truncate pt-0.5 text-xs font-semibold" style={{ color: accent }}>

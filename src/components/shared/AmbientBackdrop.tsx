@@ -5,6 +5,7 @@ import {
   useAudioVisualizerStore,
 } from "@/lib/audio/systemAudioVisualizer";
 import { cn } from "@/lib/utils";
+import { useReducedMotion } from "@/lib/motion";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -130,7 +131,8 @@ export function AmbientBackdrop({ coverUrl, isPlaying = true, className }: Ambie
   const lastBlurRef = useRef<string | null>(null);
   const pulseOrbRef = useRef<HTMLDivElement | null>(null);
   const reactiveStageRef = useRef<HTMLDivElement | null>(null);
-  const ambientMotion = useAppStore((s) => s.ambientMotion);
+  const reducedMotion = useReducedMotion();
+  const ambientMotion = useAppStore((s) => s.ambientMotion) && !reducedMotion;
   const dynamicColors = useAppStore((s) => s.dynamicColors);
   const backgroundEffect = useAppStore((s) => s.backgroundEffect);
   const volumePercent = usePlayerStore((s) => s.volumePercent);

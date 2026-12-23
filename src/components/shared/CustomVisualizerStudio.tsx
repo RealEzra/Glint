@@ -178,7 +178,7 @@ export function CustomVisualizerStudio() {
           <Layers className="h-4 w-4 text-primary" />
           <div>
             <p className="text-sm font-semibold">Custom Visualizer Studio</p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Stack audio-reactive layers and import or export shareable JSON presets.
             </p>
           </div>
@@ -240,7 +240,7 @@ export function CustomVisualizerStudio() {
             onChange={(e) => setPasteText(e.target.value)}
             rows={4}
             placeholder='Paste exported Glint visualizer JSON here...'
-            className="w-full rounded-lg border border-border bg-background/80 p-2 font-mono text-[11px] focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full rounded-lg border border-border bg-background/80 p-2 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-primary"
           />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setPasteOpen(false)}>
@@ -302,7 +302,7 @@ export function CustomVisualizerStudio() {
       {/* Global Preset Controls */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-border/60 bg-background/30 p-3">
         <div className="space-y-1">
-          <p className="text-[11px] font-medium text-muted-foreground">Preset Name</p>
+          <p className="text-xs font-medium text-muted-foreground">Preset Name</p>
           <Input
             value={activePreset.name}
             onChange={(e) => patchPreset({ name: e.target.value })}
@@ -311,11 +311,11 @@ export function CustomVisualizerStudio() {
         </div>
 
         <div className="space-y-1.5">
-          <div className="flex justify-between text-[11px]">
+          <div className="flex justify-between text-xs">
             <span className="text-muted-foreground">Trail Fade</span>
             <span className="tabular-nums font-medium">{Math.round((1 - activePreset.backgroundFade) * 100)}% trails</span>
           </div>
-          <Slider
+          <Slider aria-label="Trail Fade"
             value={[activePreset.backgroundFade]}
             min={0.1}
             max={1}
@@ -325,7 +325,7 @@ export function CustomVisualizerStudio() {
         </div>
 
         <div className="space-y-1">
-          <p className="text-[11px] font-medium text-muted-foreground">Blend Mode</p>
+          <p className="text-xs font-medium text-muted-foreground">Blend Mode</p>
           <div className="grid grid-cols-3 gap-1">
             {(
               [
@@ -339,7 +339,7 @@ export function CustomVisualizerStudio() {
                 type="button"
                 onClick={() => patchPreset({ blendMode: b.id })}
                 className={cn(
-                  "rounded-lg border py-1 text-[11px] font-medium cursor-pointer",
+                  "rounded-lg border py-1 text-xs font-medium cursor-pointer",
                   activePreset.blendMode === b.id
                     ? "border-primary bg-primary/15 text-foreground"
                     : "border-border/70 text-muted-foreground"
@@ -355,7 +355,7 @@ export function CustomVisualizerStudio() {
       {/* Palette Row */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/30 px-3 py-2">
         <div className="flex items-center gap-2">
-          <Switch
+          <Switch aria-label="Custom Visualizer Studio"
             checked={activePreset.useAlbumColors}
             onCheckedChange={(v) => patchPreset({ useAlbumColors: v })}
           />
@@ -364,7 +364,7 @@ export function CustomVisualizerStudio() {
         {!activePreset.useAlbumColors && (
           <div className="flex items-center gap-2">
             {activePreset.palette.map((hex, idx) => (
-              <label key={idx} className="flex items-center gap-1 text-[11px] text-muted-foreground">
+              <label key={idx} className="flex items-center gap-1 text-xs text-muted-foreground">
                 <span>C{idx + 1}</span>
                 <input
                   type="color"
@@ -408,7 +408,7 @@ export function CustomVisualizerStudio() {
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Switch
+                  <Switch aria-label="Custom Visualizer Studio"
                     checked={layer.enabled}
                     onCheckedChange={(v) => patchLayer(layer.id, { enabled: v })}
                   />
@@ -444,7 +444,7 @@ export function CustomVisualizerStudio() {
                       type="button"
                       onClick={() => patchLayer(layer.id, { colorIndex: ci })}
                       className={cn(
-                        "h-6 w-6 rounded-full border text-[10px] font-bold cursor-pointer",
+                        "h-6 w-6 rounded-full border text-xs font-bold cursor-pointer",
                         layer.colorIndex === ci
                           ? "border-primary bg-primary/20 text-foreground"
                           : "border-border/70 text-muted-foreground"
@@ -454,7 +454,7 @@ export function CustomVisualizerStudio() {
                     </button>
                   ))}
                   {activePreset.layers.length > 1 && (
-                    <Button
+                    <Button title="Delete layer"
                       variant="ghost"
                       size="icon-sm"
                       className="h-7 w-7 rounded-full text-muted-foreground hover:text-destructive"
@@ -466,13 +466,13 @@ export function CustomVisualizerStudio() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-[11px]">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
                 <div className="space-y-1">
                   <div className="flex justify-between text-muted-foreground">
                     <span>Scale</span>
                     <span className="tabular-nums">{layer.scale.toFixed(1)}×</span>
                   </div>
-                  <Slider
+                  <Slider aria-label="Scale"
                     value={[layer.scale]}
                     min={0.3}
                     max={2.2}
@@ -485,7 +485,7 @@ export function CustomVisualizerStudio() {
                     <span>Speed</span>
                     <span className="tabular-nums">{layer.speed.toFixed(1)}×</span>
                   </div>
-                  <Slider
+                  <Slider aria-label="Speed"
                     value={[layer.speed]}
                     min={0.2}
                     max={2.4}
@@ -498,7 +498,7 @@ export function CustomVisualizerStudio() {
                     <span>Opacity</span>
                     <span className="tabular-nums">{Math.round(layer.opacity * 100)}%</span>
                   </div>
-                  <Slider
+                  <Slider aria-label="Opacity"
                     value={[layer.opacity]}
                     min={0.15}
                     max={1}
@@ -511,7 +511,7 @@ export function CustomVisualizerStudio() {
                     <span>Density</span>
                     <span className="tabular-nums">{layer.density}</span>
                   </div>
-                  <Slider
+                  <Slider aria-label="Density"
                     value={[layer.density]}
                     min={8}
                     max={64}
@@ -524,7 +524,7 @@ export function CustomVisualizerStudio() {
                     <span>Y-Offset</span>
                     <span className="tabular-nums">{Math.round(layer.offsetY * 100)}%</span>
                   </div>
-                  <Slider
+                  <Slider aria-label="Y-Offset"
                     value={[layer.offsetY]}
                     min={-0.35}
                     max={0.35}

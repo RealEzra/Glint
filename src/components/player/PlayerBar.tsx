@@ -83,7 +83,7 @@ export function PlayerBar() {
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{actionError}</span>
           </div>
-          <button type="button" onClick={clearActionError} className="cursor-pointer">
+          <button type="button" aria-label="Dismiss" onClick={clearActionError} className="cursor-pointer">
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -122,6 +122,7 @@ export function PlayerBar() {
             <TooltipTrigger asChild>
               <button
                 type="button"
+                aria-label="Open Ambient Mode"
                 onClick={() => track && setAmbientOpen(true)}
                 className={cn(
                   "group relative h-12 w-12 shrink-0 overflow-hidden bg-muted shadow-sm cursor-pointer",
@@ -168,7 +169,7 @@ export function PlayerBar() {
             {canReorder && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
+                  <Button aria-label="Shuffle" aria-pressed={shuffle}
                     variant="ghost"
                     size="icon-sm"
                     data-active={shuffle ? "true" : "false"}
@@ -181,17 +182,17 @@ export function PlayerBar() {
                 <TooltipContent>{shuffle ? "Shuffle On" : "Shuffle Off"}</TooltipContent>
               </Tooltip>
             )}
-            <Button variant="ghost" size="icon-sm" className="m3-tonal-btn" onClick={previousTrack}>
+            <Button title="Previous" variant="ghost" size="icon-sm" className="m3-tonal-btn" onClick={previousTrack}>
               <SkipBack className="h-4 w-4" />
             </Button>
             <PlayPauseButton isPlaying={isPlaying} onClick={togglePlay} size="md" />
-            <Button variant="ghost" size="icon-sm" className="m3-tonal-btn" onClick={nextTrack}>
+            <Button title="Next" variant="ghost" size="icon-sm" className="m3-tonal-btn" onClick={nextTrack}>
               <SkipForward className="h-4 w-4" />
             </Button>
             {canReorder && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
+                  <Button aria-label={repeat === "track" ? "Repeat one" : repeat === "context" ? "Repeat all" : "Repeat off"}
                     variant="ghost"
                     size="icon-sm"
                     data-active={repeat !== "off" ? "true" : "false"}
@@ -208,10 +209,10 @@ export function PlayerBar() {
             )}
           </div>
           <div className="flex w-full max-w-md items-center gap-2">
-            <span className="w-9 text-right text-[11px] tabular-nums text-muted-foreground">
+            <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">
               {formatDuration(progressMs)}
             </span>
-            <Slider
+            <Slider aria-label="Seek" aria-valuetext={formatDuration(progressMs)}
               wavy={isPlaying}
               value={[progressMs]}
               max={track?.durationMs || 100}
@@ -220,7 +221,7 @@ export function PlayerBar() {
               onValueCommit={([val]) => seek(val)}
               className="flex-1"
             />
-            <span className="w-9 text-[11px] tabular-nums text-muted-foreground">
+            <span className="w-9 text-xs tabular-nums text-muted-foreground">
               {formatDuration(track?.durationMs)}
             </span>
           </div>
@@ -230,7 +231,7 @@ export function PlayerBar() {
           {canPlayLocal() && <FavoriteButton />}
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon-sm" onClick={() => setToolsOpen(true)} className={cn(hasActiveTool && "text-primary")}>
+              <Button aria-label="Sleep timer, A–B loop and focus" variant="ghost" size="icon-sm" onClick={() => setToolsOpen(true)} className={cn(hasActiveTool && "text-primary")}>
                 <Timer className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
@@ -240,7 +241,7 @@ export function PlayerBar() {
           {track && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon-sm" onClick={() => setNotesOpen(true)}>
+                <Button aria-label="Notes and bookmarks" variant="ghost" size="icon-sm" onClick={() => setNotesOpen(true)}>
                   <StickyNote className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
@@ -250,7 +251,7 @@ export function PlayerBar() {
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
+              <Button aria-label="Karaoke lyrics"
                 variant="ghost"
                 size="icon-sm"
                 onClick={() => (route.type === "lyrics" ? goBack() : navigate({ type: "lyrics" }))}
@@ -262,11 +263,11 @@ export function PlayerBar() {
             <TooltipContent>Karaoke Lyrics</TooltipContent>
           </Tooltip>
 
-          <div className="flex w-24 items-center gap-1.5" title="Visual energy intensity">
-            <Button variant="ghost" size="icon-sm" onClick={toggleMute}>
+          <div className="flex w-24 items-center gap-1.5">
+            <Button title={volumePercent === 0 ? "Unmute" : "Mute"} variant="ghost" size="icon-sm" onClick={toggleMute}>
               {volumePercent === 0 ? <VolumeX className="h-4 w-4 text-muted-foreground" /> : <Volume2 className="h-4 w-4 text-muted-foreground" />}
             </Button>
-            <Slider
+            <Slider aria-label="Volume"
               value={[volumePercent]}
               max={100}
               step={1}
@@ -277,7 +278,7 @@ export function PlayerBar() {
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
+              <Button aria-label="Theme and player style"
                 variant="ghost"
                 size="icon-sm"
                 data-theme-morph-trigger="true"
@@ -297,7 +298,7 @@ export function PlayerBar() {
           {!isAndroidRuntime() && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon-sm" onClick={() => setMiniMode(true)}>
+                <Button aria-label="Mini Glass Widget" variant="ghost" size="icon-sm" onClick={() => setMiniMode(true)}>
                   <PictureInPicture2 className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
@@ -307,7 +308,7 @@ export function PlayerBar() {
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon-sm" onClick={() => setAmbientOpen(true)}>
+              <Button aria-label="Ambient player" variant="ghost" size="icon-sm" onClick={() => setAmbientOpen(true)}>
                 <Maximize2 className="h-4 w-4" />
               </Button>
             </TooltipTrigger>

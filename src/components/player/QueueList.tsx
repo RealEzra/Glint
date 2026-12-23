@@ -54,7 +54,7 @@ export function QueueList({ editable, onPlay, className }: QueueListProps) {
             <div className="flex items-center gap-1.5">
               <p className="truncate text-sm font-medium">{item.title}</p>
               {item.queueSource === "queue" && (
-                <span className="shrink-0 rounded-full bg-primary/20 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                <span className="shrink-0 rounded-full bg-primary/20 px-1.5 py-0.5 text-xs font-semibold text-primary">
                   Queued
                 </span>
               )}
@@ -71,7 +71,7 @@ export function QueueList({ editable, onPlay, className }: QueueListProps) {
                 aria-label={`Move ${item.title} up`}
                 disabled={idx === 0}
                 onClick={() => moveInQueue(idx, idx - 1)}
-                className="flex h-4 w-6 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-25 cursor-pointer"
+                className="flex h-4 w-6 pointer-coarse:h-6 pointer-coarse:w-9 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-25 cursor-pointer"
               >
                 <ChevronUp className="h-3.5 w-3.5" />
               </button>
@@ -80,7 +80,7 @@ export function QueueList({ editable, onPlay, className }: QueueListProps) {
                 aria-label={`Move ${item.title} down`}
                 disabled={idx === queue.length - 1}
                 onClick={() => moveInQueue(idx, idx + 1)}
-                className="flex h-4 w-6 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-25 cursor-pointer"
+                className="flex h-4 w-6 pointer-coarse:h-6 pointer-coarse:w-9 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-25 cursor-pointer"
               >
                 <ChevronDown className="h-3.5 w-3.5" />
               </button>

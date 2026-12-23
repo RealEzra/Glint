@@ -192,7 +192,7 @@ export function LyricCardDialog({ open, onOpenChange }: LyricCardDialogProps) {
                     chosenLines.map((l, i) => <p key={i} className="text-base font-bold leading-snug">{l}</p>)
                   )}
                 </div>
-                <p className="text-[10px] text-white/50">Glint Companion</p>
+                <p className="text-xs text-white/50">Glint Companion</p>
               </div>
 
               <div className="flex items-center justify-between gap-2">

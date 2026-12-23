@@ -57,7 +57,7 @@ export function DemoSwitcher({ surface, onSelectSurface }: DemoSwitcherProps) {
         </button>
       ) : (
         <div className="flex items-center gap-1 rounded-full border border-white/15 bg-zinc-950/90 p-1 text-white shadow-2xl backdrop-blur-xl">
-          <div className="hidden sm:flex items-center gap-1.5 pl-2.5 pr-1.5 text-[11px] font-bold tracking-wide text-primary">
+          <div className="hidden sm:flex items-center gap-1.5 pl-2.5 pr-1.5 text-xs font-bold tracking-wide text-primary">
             <Sparkles className="h-3.5 w-3.5" />
             <span>DEMO</span>
           </div>
@@ -69,7 +69,7 @@ export function DemoSwitcher({ surface, onSelectSurface }: DemoSwitcherProps) {
                 type="button"
                 onClick={() => onSelectSurface(item.id)}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap",
+                  "flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap",
                   active
                     ? "bg-primary text-primary-foreground shadow"
                     : "text-white/75 hover:bg-white/10 hover:text-white"
@@ -122,7 +122,7 @@ export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" |
           <p className="text-xs font-semibold uppercase tracking-widest text-primary">
             DeskThing Hardware Simulator · 800×480
           </p>
-          <p className="text-[11px] text-zinc-400">
+          <p className="text-xs text-zinc-400">
             Click the top chevron or swipe down for Volume &amp; Theme controls · Scroll wheel skips tracks
           </p>
         </div>
@@ -142,7 +142,7 @@ export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" |
           <p className="text-xs font-semibold uppercase tracking-widest text-primary">
             Mobile Companion Simulator · 390×780 Portrait
           </p>
-          <p className="text-[11px] text-zinc-400">
+          <p className="text-xs text-zinc-400">
             Portrait-first layouts for Android &amp; Mobile Web · Tap the top arrow to switch themes &amp; widgets
           </p>
         </div>
@@ -186,7 +186,7 @@ export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" |
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-between gap-4 bg-zinc-950 p-4 sm:p-6 pb-20 overflow-y-auto">
       <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/10 bg-zinc-900/90 px-4 py-2.5 backdrop-blur-xl">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-primary mr-1">
+        <span className="text-xs font-bold uppercase tracking-wider text-primary mr-1">
           OBS Browser Source
         </span>
         {layouts.map((l) => (
@@ -195,7 +195,7 @@ export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" |
             type="button"
             onClick={() => setObsConfig({ obsLayout: l.id })}
             className={cn(
-              "rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer",
+              "rounded-full border px-2.5 py-1 text-xs font-medium cursor-pointer",
               obsLayout === l.id
                 ? "border-primary bg-primary/20 text-white"
                 : "border-white/10 text-zinc-400 hover:text-white"
@@ -211,7 +211,7 @@ export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" |
             type="button"
             onClick={() => setObsConfig({ obsTheme: t.id })}
             className={cn(
-              "rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer",
+              "rounded-full border px-2.5 py-1 text-xs font-medium cursor-pointer",
               obsTheme === t.id
                 ? "border-primary bg-primary/20 text-white"
                 : "border-white/10 text-zinc-400 hover:text-white"
@@ -234,7 +234,7 @@ export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" |
             type="button"
             onClick={() => setObsBg(bg.id)}
             className={cn(
-              "rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer",
+              "rounded-full border px-2.5 py-1 text-xs font-medium cursor-pointer",
               obsBg === bg.id
                 ? "border-primary bg-primary/20 text-white"
                 : "border-white/10 text-zinc-400 hover:text-white"
@@ -264,7 +264,7 @@ export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" |
                 backgroundSize: "40px 40px",
               }}
             />
-            <div className="pointer-events-none absolute top-4 left-4 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1 text-[11px] font-bold tracking-wider text-white/90 backdrop-blur-md">
+            <div className="pointer-events-none absolute top-4 left-4 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1 text-xs font-bold tracking-wider text-white/90 backdrop-blur-md">
               <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
               LIVE · 1080p 60fps
             </div>

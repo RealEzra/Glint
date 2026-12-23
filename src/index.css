@@ -1116,3 +1116,45 @@ html.obs-transparent #root {
     transparent
   ) !important;
 }
+
+/* Less motion when the system asks for it. Loading spinners keep turning, so waiting still looks like waiting. */
+:root[data-reduce-motion="true"] *:not(.animate-spin),
+:root[data-reduce-motion="true"] *::before,
+:root[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+}
+
+/* The words still light up in time, they just stay still */
+:root[data-reduce-motion="true"] .karaoke-word,
+:root[data-reduce-motion="true"] .lyric-line,
+:root[data-reduce-motion="true"] .interlude-dot {
+  transform: none !important;
+}
+
+/* Fingers need a bigger target than a mouse. Grow the area that responds without moving the layout. */
+@media (pointer: coarse) {
+  button[data-size="icon-sm"]:not(.absolute),
+  button[data-size="sm"]:not(.absolute) {
+    position: relative;
+  }
+  button[data-size="icon-sm"]::before,
+  button[data-size="sm"]::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+}
+
+/* The setting that search just jumped to */
+.setting-found {
+  width: fit-content;
+  color: var(--primary);
+  outline: none;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}

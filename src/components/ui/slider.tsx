@@ -10,7 +10,7 @@ interface SliderProps
 const Slider = React.forwardRef<
   React.ComponentRef<typeof SliderPrimitive.Root>,
   SliderProps
->(({ className, wavy = false, style, ...props }, ref) => {
+>(({ className, wavy = false, style, "aria-label": label, "aria-valuetext": valueText, ...props }, ref) => {
   const min = props.min ?? 0;
   const max = props.max ?? 100;
   const current = Array.isArray(props.value)
@@ -44,6 +44,8 @@ const Slider = React.forwardRef<
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
         data-slot="slider-thumb"
+        aria-label={label}
+        aria-valuetext={valueText}
         className="block h-3.5 w-3.5 rounded-full border border-primary/50 bg-foreground shadow transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring scale-0 group-hover:scale-100 focus-visible:scale-100"
       />
     </SliderPrimitive.Root>

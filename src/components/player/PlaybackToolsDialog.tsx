@@ -123,7 +123,7 @@ export function PlaybackToolsDialog({ open, onOpenChange }: PlaybackToolsDialogP
                 <Button size="sm" className="rounded-full px-5" onClick={togglePomodoro}>
                   {pomodoroRunning ? <><Pause className="h-3.5 w-3.5 fill-current" /> Pause</> : <><Play className="h-3.5 w-3.5 fill-current" /> Start</>}
                 </Button>
-                <Button variant="outline" size="icon-sm" className="rounded-full" onClick={resetPomodoro}>
+                <Button title="Reset timer" variant="outline" size="icon-sm" className="rounded-full" onClick={resetPomodoro}>
                   <RotateCcw className="h-3.5 w-3.5" />
                 </Button>
               </div>
@@ -138,7 +138,7 @@ export function PlaybackToolsDialog({ open, onOpenChange }: PlaybackToolsDialogP
                 <p className="text-sm font-medium">Auto-pause music when done</p>
                 <p className="text-xs text-muted-foreground">Pauses playback when the timer hits 00:00.</p>
               </div>
-              <Switch checked={pomodoroAutoPause} onCheckedChange={setPomodoroAutoPause} />
+              <Switch aria-label="Auto-pause music when done" checked={pomodoroAutoPause} onCheckedChange={setPomodoroAutoPause} />
             </div>
           </TabsContent>
         </Tabs>

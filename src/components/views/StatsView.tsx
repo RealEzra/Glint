@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   BarChart3,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatDuration } from "@/lib/utils";
 import { useExtrasStore } from "@/store/extrasStore";
 
@@ -46,6 +47,17 @@ function formatRelativeTime(ts: number): string {
 export function StatsView() {
   const history = useExtrasStore((s) => s.listeningHistory);
   const clearStats = useExtrasStore((s) => s.clearStats);
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  // Draw the chart at its real size, so it fills the card and the dates line up with the points
+  const chartRef = useRef<HTMLDivElement | null>(null);
+  const [chartW, setChartW] = useState(560);
+  useEffect(() => {
+    if (!chartRef.current) return;
+    const observer = new ResizeObserver(([entry]) => setChartW(Math.max(200, Math.floor(entry.contentRect.width))));
+    observer.observe(chartRef.current);
+    return () => observer.disconnect();
+  }, []);
 
   const stats = useMemo(() => {
     const totalMs = history.reduce((sum, h) => sum + (h.durationMs || 0), 0);
@@ -161,9 +173,8 @@ export function StatsView() {
   }, [history]);
 
   // Build SVG polyline points for 14-day listening trend
-  const chartW = 560;
-  const chartH = 130;
-  const padX = 14;
+  const chartH = 144;
+  const padX = 24;
   const padY = 14;
   const innerW = chartW - padX * 2;
   const innerH = chartH - padY * 2;
@@ -192,7 +203,7 @@ export function StatsView() {
           </p>
         </div>
         {history.length > 0 && (
-          <Button variant="outline" size="sm" onClick={clearStats}>
+          <Button variant="outline" size="sm" onClick={() => setConfirmClear(true)}>
             <Trash2 className="h-3.5 w-3.5" />
             Clear Local History
           </Button>
@@ -248,14 +259,14 @@ export function StatsView() {
           <Card key={kpi.label}>
             <CardContent className="p-3.5 flex flex-col gap-2">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium text-muted-foreground">{kpi.label}</span>
+                <span className="text-xs font-medium text-muted-foreground">{kpi.label}</span>
                 <div className={`flex h-7 w-7 items-center justify-center rounded-lg ${kpi.tone}`}>
                   <kpi.icon className="h-3.5 w-3.5" />
                 </div>
               </div>
               <div>
                 <p className="text-xl font-bold tabular-nums leading-tight">{kpi.val}</p>
-                <p className="text-[11px] text-muted-foreground">{kpi.sub}</p>
+                <p className="text-xs text-muted-foreground">{kpi.sub}</p>
               </div>
             </CardContent>
           </Card>
@@ -272,10 +283,10 @@ export function StatsView() {
           <CardDescription>Daily tracks played over the last two weeks.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="w-full overflow-hidden">
+          <div ref={chartRef} className="w-full overflow-hidden">
             <svg
               viewBox={`0 0 ${chartW} ${chartH}`}
-              className="h-36 w-full overflow-visible"
+              className="block h-36 w-full overflow-visible"
               role="img"
               aria-label="14-day listening trend"
             >
@@ -327,11 +338,12 @@ export function StatsView() {
               ))}
             </svg>
           </div>
-          <div className="mt-1.5 flex justify-between text-[10px] text-muted-foreground">
-            <span>{stats.last14Days[0]?.label}</span>
-            <span>{stats.last14Days[4]?.label}</span>
-            <span>{stats.last14Days[9]?.label}</span>
-            <span>{stats.last14Days[13]?.label}</span>
+          <div className="relative mt-1.5 h-4 text-xs text-muted-foreground">
+            {[0, 4, 9, 13].map((i) => (
+              <span key={i} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: trendPoints[i].x }}>
+                {trendPoints[i].label}
+              </span>
+            ))}
           </div>
         </CardContent>
       </Card>
@@ -371,7 +383,7 @@ export function StatsView() {
                 );
               })}
             </div>
-            <div className="mt-2 flex justify-between text-[10px] text-muted-foreground">
+            <div className="mt-2 flex justify-between text-xs text-muted-foreground">
               <span>12 AM</span>
               <span>6 AM</span>
               <span>12 PM</span>
@@ -397,7 +409,7 @@ export function StatsView() {
                   className="flex flex-1 flex-col items-center justify-end h-full gap-1.5"
                   title={`${DAY_LABELS[idx]} — ${count} plays`}
                 >
-                  <span className="text-[10px] tabular-nums text-muted-foreground">
+                  <span className="text-xs tabular-nums text-muted-foreground">
                     {count > 0 ? count : ""}
                   </span>
                   <div className="w-full flex-1 flex items-end">
@@ -412,7 +424,7 @@ export function StatsView() {
                 </div>
               ))}
             </div>
-            <div className="mt-2 flex justify-between text-[10px] font-medium text-muted-foreground">
+            <div className="mt-2 flex justify-between text-xs font-medium text-muted-foreground">
               {DAY_LABELS.map((day) => (
                 <span key={day} className="flex-1 text-center">
                   {day}
@@ -455,7 +467,7 @@ export function StatsView() {
                     <span className="block text-xs font-semibold text-primary tabular-nums">
                       {t.count}×
                     </span>
-                    <span className="block text-[10px] text-muted-foreground tabular-nums">
+                    <span className="block text-xs text-muted-foreground tabular-nums">
                       {Math.max(1, Math.round(t.totalMs / 60_000))}m
                     </span>
                   </div>
@@ -525,15 +537,24 @@ export function StatsView() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-medium">{item.name}</p>
-                  <p className="truncate text-[11px] text-muted-foreground">{item.artist}</p>
+                  <p className="truncate text-xs text-muted-foreground">{item.artist}</p>
                 </div>
-                <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                   {formatRelativeTime(item.playedAt)}
                 </span>
               </div>
             ))}
           </CardContent>
         </Card>
+      )}
+      {confirmClear && (
+        <ConfirmDialog
+          title="Clear your listening history?"
+          description="This deletes every play, streak and chart on this device. It can't be undone."
+          action="Clear history"
+          onConfirm={clearStats}
+          onClose={() => setConfirmClear(false)}
+        />
       )}
     </div>
   );

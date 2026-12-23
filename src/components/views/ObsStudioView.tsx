@@ -156,7 +156,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
               Live OBS Preview
             </CardTitle>
             <div className="flex items-center gap-3">
-              <div className="inline-flex rounded-lg bg-muted p-0.5 text-[11px]">
+              <div className="inline-flex rounded-lg bg-muted p-0.5 text-xs">
                 {(
                   [
                     { id: "checker", label: "Transparent" },
@@ -270,7 +270,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                   )}
                 >
                   <p className="text-xs font-semibold">{l.label}</p>
-                  <p className="text-[10px] opacity-70">{l.size}</p>
+                  <p className="text-xs opacity-70">{l.size}</p>
                 </button>
               ))}
             </div>
@@ -315,7 +315,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                     type="button"
                     onClick={() => setObsConfig({ obsFont: f.id })}
                     className={cn(
-                      "rounded-md py-1 text-[11px] font-medium cursor-pointer transition-colors",
+                      "rounded-md py-1 text-xs font-medium cursor-pointer transition-colors",
                       obsFont === f.id ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
                     )}
                   >
@@ -334,7 +334,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                     type="button"
                     onClick={() => setObsConfig({ obsAnimation: a.id })}
                     className={cn(
-                      "rounded-md py-1 text-[11px] font-medium cursor-pointer transition-colors truncate px-1",
+                      "rounded-md py-1 text-xs font-medium cursor-pointer transition-colors truncate px-1",
                       obsAnimation === a.id
                         ? "bg-background text-foreground shadow-xs"
                         : "text-muted-foreground"
@@ -355,7 +355,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                     type="button"
                     onClick={() => setObsConfig({ obsAlign: a })}
                     className={cn(
-                      "rounded-md py-1 text-[11px] font-medium capitalize cursor-pointer transition-colors",
+                      "rounded-md py-1 text-xs font-medium capitalize cursor-pointer transition-colors",
                       obsAlign === a ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
                     )}
                   >
@@ -375,7 +375,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                 <span className="text-muted-foreground">Scale</span>
                 <span className="font-mono">{Math.round(obsScale * 100)}%</span>
               </div>
-              <Slider
+              <Slider aria-label="Scale"
                 value={[Math.round(obsScale * 100)]}
                 min={75}
                 max={200}
@@ -389,7 +389,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                 <span className="text-muted-foreground">Background Opacity</span>
                 <span className="font-mono">{Math.round(obsOpacity * 100)}%</span>
               </div>
-              <Slider
+              <Slider aria-label="Background Opacity"
                 value={[Math.round(obsOpacity * 100)]}
                 min={0}
                 max={100}
@@ -403,7 +403,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                 <span className="text-muted-foreground">Corner Radius</span>
                 <span className="font-mono">{obsRadius}px</span>
               </div>
-              <Slider
+              <Slider aria-label="Corner Radius"
                 value={[obsRadius]}
                 min={0}
                 max={36}
@@ -415,7 +415,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
             <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/20 px-3 py-1.5">
               <div>
                 <p className="text-xs font-medium">Accent Color</p>
-                <p className="font-mono text-[10px] text-muted-foreground">
+                <p className="font-mono text-xs text-muted-foreground">
                   {obsAccentOverride || "Auto (Album)"}
                 </p>
               </div>
@@ -424,7 +424,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-6 px-1.5 text-[10px]"
+                    className="h-6 px-1.5 text-xs"
                     onClick={() => setObsConfig({ obsAccentOverride: "" })}
                   >
                     Auto
@@ -450,7 +450,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                 <p className="text-sm font-medium">Auto-Hide When Paused</p>
                 <p className="text-xs text-muted-foreground">Fades out when playback stops.</p>
               </div>
-              <Switch checked={obsAutoHide} onCheckedChange={(v) => setObsConfig({ obsAutoHide: v })} />
+              <Switch aria-label="Auto-Hide When Paused" checked={obsAutoHide} onCheckedChange={(v) => setObsConfig({ obsAutoHide: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
@@ -458,7 +458,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                 <p className="text-sm font-medium">Live Lyric Line</p>
                 <p className="text-xs text-muted-foreground">Displays synced LRCLIB lyrics.</p>
               </div>
-              <Switch checked={obsShowLyrics} onCheckedChange={(v) => setObsConfig({ obsShowLyrics: v })} />
+              <Switch aria-label="Live Lyric Line" checked={obsShowLyrics} onCheckedChange={(v) => setObsConfig({ obsShowLyrics: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
@@ -466,7 +466,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                 <p className="text-sm font-medium">Animated EQ Bars</p>
                 <p className="text-xs text-muted-foreground">Playing indicator next to title.</p>
               </div>
-              <Switch checked={obsShowEq} onCheckedChange={(v) => setObsConfig({ obsShowEq: v })} />
+              <Switch aria-label="Animated EQ Bars" checked={obsShowEq} onCheckedChange={(v) => setObsConfig({ obsShowEq: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
@@ -474,7 +474,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                 <p className="text-sm font-medium">Progress Bar</p>
                 <p className="text-xs text-muted-foreground">Live song timeline bar.</p>
               </div>
-              <Switch checked={obsShowProgress} onCheckedChange={(v) => setObsConfig({ obsShowProgress: v })} />
+              <Switch aria-label="Progress Bar" checked={obsShowProgress} onCheckedChange={(v) => setObsConfig({ obsShowProgress: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
@@ -482,7 +482,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                 <p className="text-sm font-medium">Track Timestamps</p>
                 <p className="text-xs text-muted-foreground">Elapsed &amp; total duration.</p>
               </div>
-              <Switch checked={obsShowTimestamps} onCheckedChange={(v) => setObsConfig({ obsShowTimestamps: v })} />
+              <Switch aria-label="Track Timestamps" checked={obsShowTimestamps} onCheckedChange={(v) => setObsConfig({ obsShowTimestamps: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
@@ -490,7 +490,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                 <p className="text-sm font-medium">Show Album Name</p>
                 <p className="text-xs text-muted-foreground">Appends album next to artist.</p>
               </div>
-              <Switch checked={obsShowAlbum} onCheckedChange={(v) => setObsConfig({ obsShowAlbum: v })} />
+              <Switch aria-label="Show Album Name" checked={obsShowAlbum} onCheckedChange={(v) => setObsConfig({ obsShowAlbum: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
@@ -498,7 +498,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                 <p className="text-sm font-medium">Show Cover Art</p>
                 <p className="text-xs text-muted-foreground">Toggle album artwork visibility.</p>
               </div>
-              <Switch checked={obsShowCover} onCheckedChange={(v) => setObsConfig({ obsShowCover: v })} />
+              <Switch aria-label="Show Cover Art" checked={obsShowCover} onCheckedChange={(v) => setObsConfig({ obsShowCover: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
@@ -506,7 +506,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                 <p className="text-sm font-medium">Flip Art to Right</p>
                 <p className="text-xs text-muted-foreground">Mirrors cover &amp; text alignment.</p>
               </div>
-              <Switch checked={obsFlip} onCheckedChange={(v) => setObsConfig({ obsFlip: v })} />
+              <Switch aria-label="Flip Art to Right" checked={obsFlip} onCheckedChange={(v) => setObsConfig({ obsFlip: v })} />
             </div>
 
             <div className="flex items-center justify-between gap-3">
@@ -514,7 +514,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                 <p className="text-sm font-medium">Accent Glow</p>
                 <p className="text-xs text-muted-foreground">Subtle outer glow matching accent.</p>
               </div>
-              <Switch checked={obsGlow} onCheckedChange={(v) => setObsConfig({ obsGlow: v })} />
+              <Switch aria-label="Accent Glow" checked={obsGlow} onCheckedChange={(v) => setObsConfig({ obsGlow: v })} />
             </div>
           </div>
         </CardContent>

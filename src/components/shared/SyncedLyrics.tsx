@@ -7,6 +7,9 @@ import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
+/** How long to leave the lyrics alone after someone scrolls them. */
+const SCROLL_PAUSE_MS = 4000;
+
 interface SyncedLyricsProps {
   compact?: boolean;
   className?: string;
@@ -223,11 +226,43 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
     };
   }, [timeline, isPlaying, track?.durationMs, lyricsOffsetMs, setLiveLyrics]);
 
+  // Scroll only the panel the lyrics are in. scrollIntoView would move the page around it too.
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const scrolledByHandAt = useRef(-Infinity);
+  const hasTimeline = timeline.length > 0;
+
   useEffect(() => {
-    if (activeIndex >= 0 && activeItemRef.current) {
-      activeItemRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
+    const item = activeItemRef.current;
+    const scroller = item?.closest<HTMLElement>("[data-radix-scroll-area-viewport]");
+    if (activeIndex < 0 || !item || !scroller) return;
+    if (performance.now() - scrolledByHandAt.current < SCROLL_PAUSE_MS) return;
+    const box = scroller.getBoundingClientRect();
+    const line = item.getBoundingClientRect();
+    scroller.scrollTo({
+      top: scroller.scrollTop + line.top - box.top - (box.height - line.height) / 2,
+      behavior: document.documentElement.dataset.reduceMotion === "true" ? "auto" : "smooth",
+    });
   }, [activeIndex, track?.id]);
+
+  useEffect(() => {
+    const area = listRef.current?.closest<HTMLElement>("[data-radix-scroll-area-viewport]")?.parentElement;
+    if (!area) return;
+    const pause = () => {
+      scrolledByHandAt.current = performance.now();
+    };
+    // The scrollbar sits beside the viewport and doesn't send wheel or touch events
+    const onPointerDown = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest("[data-radix-scroll-area-viewport]")) pause();
+    };
+    area.addEventListener("wheel", pause, { passive: true });
+    area.addEventListener("touchmove", pause, { passive: true });
+    area.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      area.removeEventListener("wheel", pause);
+      area.removeEventListener("touchmove", pause);
+      area.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [hasTimeline]);
 
   if (!track) {
     return (
@@ -269,7 +304,7 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
 
   if (timeline.length > 0) {
     return (
-      <div className={cn(compact ? "space-y-2.5 py-8" : "space-y-4 py-12", className)}>
+      <div ref={listRef} className={cn(compact ? "space-y-2.5 py-8" : "space-y-4 py-12", className)}>
         {timeline.map((item, idx) => {
           const isActive = idx === activeIndex;
           const isPast = idx < activeIndex;
@@ -331,6 +366,7 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
               onClick={(e) => {
                 e.currentTarget.blur();
                 visualMsRef.current = item.timeMs;
+                scrolledByHandAt.current = -Infinity;
                 seek(item.timeMs);
               }}
               className={cn(
@@ -394,7 +430,7 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
             </button>
           );
         })}
-        <p className="pt-10 text-[11px] text-muted-foreground/70">
+        <p className="pt-10 text-xs text-muted-foreground/70">
           Karaoke Lyrics via LRCLIB · Click any line to jump
         </p>
       </div>

@@ -30,7 +30,7 @@ export function MobileNav() {
           type="button"
           onClick={item.onClick}
           className={cn(
-            "flex flex-col items-center gap-0.5 px-2.5 py-1 text-[11px] font-medium cursor-pointer",
+            "flex flex-col items-center gap-0.5 px-2.5 py-1 text-xs font-medium cursor-pointer",
             item.active ? "text-primary" : "text-muted-foreground"
           )}
         >
