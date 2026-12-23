@@ -1,6 +1,8 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { EqualizerBars } from "@/components/shared/EqualizerBars";
+import { PulsingDots } from "@/components/shared/PulsingDots";
 import { useLyrics } from "@/hooks/useLyrics";
+import { getLyricsAvailability } from "@/lib/lyrics/lyricsState";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -26,7 +28,7 @@ export function SingleLineKaraoke({
   const lyricsOffsetMs = useAppStore((s) => s.lyricsOffsetMs);
   const idleIndicator = useAppStore((s) => s.idleIndicator);
 
-  const { data: lyrics } = useLyrics(track, Boolean(track));
+  const { data: lyrics, isLoading } = useLyrics(track, Boolean(track));
   const lines = useMemo(() => lyrics?.syncedLines ?? [], [lyrics?.syncedLines]);
 
   const [activeIdx, setActiveIdx] = useState(-1);
@@ -130,6 +132,20 @@ export function SingleLineKaraoke({
     if (fallbackText) {
       return <span className={cn("leading-snug", className)}>{fallbackText}</span>;
     }
+    const availability = getLyricsAvailability({ hasTrack: Boolean(track), isLoading, lyrics });
+    if (availability === "loading") {
+      return <PulsingDots label="Searching for lyrics" className={className} />;
+    }
+    if (availability === "missing" || availability === "instrumental") {
+      return (
+        <div className={cn("inline-flex items-center justify-center gap-2 py-0.5", className)}>
+          <EqualizerBars playing={isPlaying} bars={5} className="h-4 shrink-0" />
+          <span className="truncate opacity-75">
+            {availability === "instrumental" ? "Instrumental" : "No lyrics found"}
+          </span>
+        </div>
+      );
+    }
     if (idleIndicator === "eq") {
       return (
         <div className={cn("inline-flex items-center justify-center py-0.5 text-primary", className)}>
@@ -137,23 +153,7 @@ export function SingleLineKaraoke({
         </div>
       );
     }
-    return (
-      <div
-        className={cn("inline-flex items-center justify-center gap-2 py-1 text-foreground/80", className)}
-        aria-label="Instrumental"
-      >
-        {[0, 1, 2].map((dotIdx) => (
-          <span
-            key={dotIdx}
-            className={cn(
-              "block h-2 w-2 rounded-full bg-current opacity-75",
-              isPlaying && "interlude-dot-pulse"
-            )}
-            style={{ animationDelay: `${dotIdx * 200}ms` }}
-          />
-        ))}
-      </div>
-    );
+    return <PulsingDots label="Instrumental" animate={isPlaying} className={className} />;
   }
 
   if (!animate) {

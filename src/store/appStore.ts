@@ -453,7 +453,7 @@ const STORAGE_KEY_PREFS = "glint_companion_prefs_v1";
 
 const DEFAULT_PREFS: PersistedPrefs = {
   theme: "dark",
-  uiStyle: "glass",
+  uiStyle: "material",
   accent: "emerald",
   dynamicColors: true,
   adaptiveControls: true,

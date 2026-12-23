@@ -1,47 +1,160 @@
+<div align="center">
+
+<img src="src-tauri/icons/128x128.png" alt="Glint icon" width="96" />
+
 # Glint
 
-> **Media Companion** — Ambient player, live lyrics, and widgets for whatever's playing.
+**An ambient player, live lyrics, and widgets for whatever's playing.**
 
-🌐 **Website:** [glintmedia.app](https://glintmedia.app) · ✨ **Live Interactive Demo:** [demo.glintmedia.app](https://demo.glintmedia.app)
+[Website](https://glintmedia.app) · [Live demo](https://demo.glintmedia.app) · [Download](https://github.com/RealEzra/Glint/releases)
 
-A universal desktop and mobile media companion built with **Tauri v2**, **React 19**, **TypeScript**, **Tailwind CSS v4**, and **shadcn/ui** — working with Spotify, TIDAL, VLC, Windows Media Player, YouTube Music, Apple Music, browsers, and more, with built-in support for **Standalone Mini Widget**, **LAN Web Companion**, **DeskThing (v0.11+)**, **Android**, and **OBS Browser Source** overlays.
+</div>
 
-## Highlights
-- **Universal OS Media Bridge & Native Volume Control:** Automatically detects whichever media app is actively playing via Windows SMTC, Linux MPRIS, or Android `MediaSessionManager` (`NotificationListenerService`) with clean app names and native system volume control (Windows WASAPI `IAudioEndpointVolume`, Linux `wpctl`/`pactl`, Android `AudioManager`). Includes an optional built-in **Spotify Soloist** manager (download directly from Spotify's servers, remember API key locally, auto-start on launch, live Up Next queue, shuffle, repeat, and compact pinned playlists/albums).
-- **10 Design Themes + Smooth Color Transitions:** Switch live between **Classic Open**, **Studio Glass**, **Material You (M3)**, **Liquid Glass**, **Tactile Hardware**, **Neubrutalism**, **Neumorphism**, **Retro Hi-Fi Deck**, **Swiss Editorial**, and **Windows Fluent**, with smooth OKLCH album-art color tweening, crossfading blurred backdrops, and per-user Custom Theme overrides.
-- **5 Widget Layouts (Landscape & Portrait Mobile) + Vinyl Scrubbing:** Customizable album cover shapes (`Rounded`, `Square`, `Squircle`, `Circle`, spinning `Vinyl` with grooves), widget layouts (**Classic Deck**, **Split Karaoke**, **Pill Player**, **Big Art**, **Vinyl Card** with a draggable turntable tonearm needle), dedicated **Portrait Mobile** layouts for Android & phones, and an animated **Up Next** panel.
-- **Standalone Frameless Mini Glass Widget:** Opens as its own draggable, resizable, always-on-top frameless window without shrinking Glint, remembers its position and size across launches, renders live synced karaoke lyrics, and syncs all theme/shape customizations in real time with the main window.
-- **10 Audio-Reactive Visualizers + Realtime Visualizer Studio Popout:** Native Rust **Windows WASAPI** and **Linux PipeWire/PulseAudio** 1024-point FFT audio capture driving **Aurora**, **Spectrum**, **Wave**, **Rings**, **Embers**, **Radial**, **Starfield**, **Neon Grid**, **Plasma Orb**, and **Custom** — with per-visualizer tuning, a 5-band **Spectrum EQ**, and a floating **Live Visualizer Studio** popout inside the Ambient player for multi-layer custom visualizers with `.glint-viz.json` **Import / Export**.
-- **Synced Karaoke Lyrics & Ambient Offset Control:** Word-by-word animated lyrics via LRCLIB with volume-reactive emphasis, instrumental interludes, single-line widget karaoke, and inline `−0.2s` / `+0.2s` timing adjustment directly in the Ambient player.
-- **Local Listening Stats & Graphs:** 100% local analytics featuring 6 KPIs (listening time, plays, unique artists, day streak, average track length, peak hour), a **14-Day Listening Trend** area graph, **Day-of-Week** & **24-Hour** charts, Top Tracks, Top Artists, and Recently Played history.
-- **LAN Web Companion, DeskThing v0.11+ & OBS Studio:** Built-in LAN server on port `4190` serving a locked Ambient Web Companion at `/`, the compiled DeskThing plugin at `/deskthing/` (plus `glint-deskthing.zip`), and transparent OBS Browser Source overlays at `/obs` (8 layouts, 8 themes, 4 fonts, crisp zoom scaling).
+Glint is a companion for the media apps you already use. It detects what's playing in Spotify, TIDAL, VLC, YouTube Music, your browser, and other apps, then adds synced lyrics, audio-reactive visuals, a floating mini player, and overlays for OBS and DeskThing.
 
-## Quick Start (Windows)
-```powershell
+> [!NOTE]
+> Glint is in early development, and some builds may not work as expected. See [platform support](#platform-support) for what works where.
+
+## Features
+
+- **Ambient player:** 10 design themes, 5 layouts, and colors that shift smoothly with the album art. Covers can spin as vinyl, with a tonearm you drag to scrub.
+- **Synced lyrics:** animated karaoke lyrics from [LRCLIB](https://lrclib.net), with timing adjustment for tracks that are slightly off.
+- **Local music:** play MP3, M4A, FLAC, OGG, Opus, and WAV files from your computer, with a queue, shuffle, and repeat (desktop).
+- **Mini player:** a frameless, resizable, always-on-top widget that remembers its size and position.
+- **Visualizers:** 9 built-in effects driven by your system audio, plus a studio for building, importing, and exporting your own.
+- **Listening stats:** play counts, trends, top tracks, and top artists, all stored on your device.
+- **OBS overlays:** transparent now-playing and lyrics widgets in 8 layouts and 8 themes.
+- **Other screens:** open Glint from a phone or tablet on your network, or run it on a Spotify Car Thing through DeskThing.
+- **Spotify Soloist (optional):** adds an Up Next queue you can edit, shuffle, repeat, and pinned playlists and albums.
+
+## Install
+
+Download the latest build from [Releases](https://github.com/RealEzra/Glint/releases).
+
+| Platform | File |
+| --- | --- |
+| Windows (x64) | `*_x64-setup.exe` or `.msi` |
+| Linux (x64) | `.AppImage`, `.deb`, or `.rpm` |
+| macOS | `*_aarch64.dmg` (Apple silicon) or `*_x64.dmg` (Intel) |
+| Android 7.0+ | `glint-android.apk` |
+| DeskThing 0.11+ | `glint-deskthing.zip` |
+
+Then start playing something in any supported app, and Glint picks it up.
+
+**Linux** needs `playerctl` to detect and control media. Volume control uses `wpctl` or `pactl`, and visualizers use `parec` or `pw-record`.
+
+**Android** needs notification access to read playback from other apps, and Glint prompts you for it. [Shizuku](https://shizuku.rikka.app) is optional and can grant permissions for you, among other extras.
+
+Visualizers on Android need the microphone permission, because Android requires it to read playing audio. Glint asks only when you turn them on and never uses the microphone. Some phones block this feature.
+
+### Platform support
+
+| | Windows | Linux | macOS | Android |
+| --- | :---: | :---: | :---: | :---: |
+| Detect and control other apps | ✅ | ✅ | ❌ | ✅ |
+| System volume control | ✅ | ✅ | ❌ | ✅ |
+| Audio-reactive visualizers | ✅ | ✅ | ❌ | ✅ |
+| Play local files | ✅ | ✅ | ✅ | ❌ |
+
+On macOS, Glint can't yet read playback from other apps. Which local formats play depends on your system's web engine, especially on Linux. Planned work is tracked in [TODO.md](TODO.md).
+
+## Using Glint
+
+### Global shortcuts (desktop)
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+Shift+Space` | Play or pause |
+| `Ctrl+Shift+→` | Next track |
+| `Ctrl+Shift+←` | Previous track |
+
+### Local music
+
+On Home, choose **Open files** or **Open folder**, or drop music onto the window. While local music plays, Glint's controls, lyrics, and overlays follow it. Choose **Stop** to go back to your other apps.
+
+### OBS
+
+1. Design an overlay in Glint's OBS view and copy its URL.
+2. In OBS, add a **Browser** source and paste the URL.
+
+Keep Glint running while you stream. The overlay is served from `http://127.0.0.1:4190/obs`.
+
+### Phones, tablets, and DeskThing
+
+While the desktop app is running, other devices on your network can open:
+
+- `http://<your-computer-ip>:4190/` for the web companion
+- `http://<your-computer-ip>:4190/deskthing/` for the Car Thing player
+
+To install Glint on a Car Thing, add `glint-deskthing.zip` to DeskThing Server 0.11 or later.
+
+> [!WARNING]
+> The companion server has no password. Anyone on your network can see what's playing and control playback, so block port `4190` in your firewall on networks you don't trust.
+
+### Spotify Soloist
+
+Open the Soloist tab in **Settings**, download Soloist (it comes directly from Spotify's servers), and enter an API key from the [Spotify developer dashboard](https://developer.spotify.com/dashboard). You don't need Soloist for lyrics, themes, or basic playback controls.
+
+Spotify doesn't let apps move or remove queued songs, so Glint works around it: it re-adds songs in the new order and skips the ones you removed. Glint mutes Spotify for a moment while it skips. Other Spotify apps still show the original queue, and your changes are lost if you close Glint.
+
+## Development
+
+Glint uses [Tauri 2](https://tauri.app) and Rust for the native app, with React 19, TypeScript, and Tailwind CSS 4 for the interface.
+
+You'll need [Bun](https://bun.sh), [stable Rust](https://rustup.rs), and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS.
+
+```sh
+git clone https://github.com/RealEzra/Glint.git
+cd Glint
 bun install
-bun install --cwd deskthing-app
 bun run tauri dev
 ```
 
-## Building & Releases
-Create production Windows installers (NSIS `.exe` and MSI) in `src-tauri/target/release/bundle/`:
-```powershell
-bun run tauri build
-```
+This repository uses SHA-256 Git objects, so you'll need Git 2.29 or later, and some Git tools may not support it.
 
-- **Multi-Platform App Releases:** Automated via [`.github/workflows/release.yml`](.github/workflows/release.yml) on any `v*` tag — builds **Windows**, **Linux**, **macOS**, **Android APK**, **`glint-deskthing.zip`**, and signed Tauri updater `latest.json` in parallel (tags containing `-`, e.g. `v0.1.0-dev.2`, publish as GitHub prereleases).
-- **Website & Interactive Web Demo:** Deployed to `glintmedia.app` and `demo.glintmedia.app` via Cloudflare Workers ([`wrangler.toml`](wrangler.toml), [`worker/index.ts`](worker/index.ts), [`.github/workflows/deploy-site.yml`](.github/workflows/deploy-site.yml)).
+To work on the interface without the native app, run `bun run dev` and open `http://localhost:1420/?demo=1` for sample data.
 
-## Scripts
-- `bun run dev` — Vite browser preview (`http://localhost:1420`; supports `?demo=1`, `?mode=deskthing`, `?mode=obs`, `?mode=mini`)
-- `bun run build` — TypeScript check + production frontend bundle
-- `bun run build:demo` / `bun run preview:demo` — Build or preview the standalone interactive Web Demo (`dist-demo/`)
-- `bun run build:site` / `bun run deploy:site` — Assemble `dist-site/` and deploy `glintmedia.app` + `demo.glintmedia.app` to Cloudflare Workers
-- `bun test` — Run unit tests (`tests/glint.test.ts`)
-- `bun run tauri dev` / `bun run tauri build` — Launch or build the native Tauri v2 desktop app
-- `bun run tauri android dev` / `bun run tauri android build --apk` — Run or build standalone Glint for Android
-- `bun run build:deskthing` — Build and package standalone `glint-deskthing.zip` for DeskThing Server v0.11+
+### Commands
 
-## Architecture & Rules
-- **100% Spotify-ToS-compliant:** Official Soloist local WebSocket, OS SMTC/MPRIS/Android `MediaSessionManager`, LRCLIB, and public Spotify oEmbed only (no `librespot`, no `spclient`).
-- **SHA-256 Git Repository:** Initialized with `--object-format=sha256`.
+| Command | Purpose |
+| --- | --- |
+| `bun run tauri dev` | Run the desktop app |
+| `bun run tauri build` | Build installers into `src-tauri/target/release/bundle/` |
+| `bun run dev` | Run only the interface in a browser |
+| `bun run build` | Type-check and build the interface |
+| `bun test` | Run the interface tests |
+| `cargo test` (in `src-tauri/`) | Run the Rust tests |
+| `bun run tauri android dev` | Run on an Android device or emulator |
+| `bun run tauri android build --apk` | Build an Android APK |
+| `bun run build:deskthing` | Build `glint-deskthing.zip` |
+| `bun run build:demo` | Build the web demo into `dist-demo/` |
+| `bun run build:site` | Build the website and demo into `dist-site/` |
+
+Before building the DeskThing package, run `bun install --cwd deskthing-app`. Android builds also need the Android SDK, the NDK, and Java 17.
+
+`bun run tauri build` also creates signed update files, which requires `TAURI_SIGNING_PRIVATE_KEY`. For a local build without a key, turn off `createUpdaterArtifacts` in [tauri.conf.json](src-tauri/tauri.conf.json).
+
+### Project layout
+
+| Path | Contents |
+| --- | --- |
+| [`src/`](src) | React interface |
+| [`src-tauri/src/`](src-tauri/src) | Rust backend: media, audio capture, local files, companion server, Soloist |
+| [`src-tauri/gen/android/`](src-tauri/gen/android) | Android project and Kotlin media bridge |
+| [`deskthing-app/`](deskthing-app) | DeskThing app |
+| [`site/`](site), [`worker/`](worker) | Website and Cloudflare Worker |
+| [`tests/`](tests) | Unit tests |
+
+### Releases
+
+Pushing a `v*` tag runs the [release workflow](.github/workflows/release.yml), which builds every platform and publishes a GitHub release. Tags containing a hyphen, such as `v0.1.1-dev.1`, become prereleases. Stable tags also [deploy the website](.github/workflows/deploy-site.yml).
+
+## Contributing
+
+Bug reports and pull requests are welcome. Please run `bun test` and `bun run build` before opening a pull request.
+
+Spotify features must stick to official interfaces: Soloist, the operating system's media controls, and public oEmbed. Please don't add `librespot`, `spclient`, or other unofficial clients.
+
+## License
+
+[MIT](LICENSE) © 2026 Ezra Dulaney

@@ -1,3 +1,4 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 export interface ShizukuStatus {
@@ -38,6 +39,11 @@ export interface AndroidMediaBridge {
   previousTrack: () => boolean;
   seekMs: (positionMs: number) => boolean;
   setVolume: (percent: number) => boolean;
+  getAudioPermissionState?: () => "granted" | "pending" | "denied";
+  requestAudioPermission?: () => void;
+  startAudioVisualizer?: () => boolean;
+  stopAudioVisualizer?: () => void;
+  readAudioVisualizerFrame?: () => string;
   setAppIcon?: (iconId: string) => boolean;
   getShizukuStatusJson?: () => string;
   requestShizukuPermission?: () => boolean;
@@ -89,6 +95,16 @@ declare global {
 
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+/** True only in the desktop app's main window, not the mini player, a browser, or Android. */
+export function isMainWindow(): boolean {
+  if (!isTauriRuntime() || isAndroidRuntime()) return false;
+  try {
+    return getCurrentWindow().label === "main";
+  } catch {
+    return false;
+  }
 }
 
 export function getAndroidBridge(): AndroidMediaBridge | null {

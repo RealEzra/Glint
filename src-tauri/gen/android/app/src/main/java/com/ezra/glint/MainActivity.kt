@@ -11,6 +11,7 @@ import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
   private lateinit var shizukuManager: ShizukuManager
+  private val visualizer by lazy { AudioVisualizerCapture(applicationContext) }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge(
@@ -36,7 +37,18 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  override fun onPause() {
+    visualizer.onPause()
+    super.onPause()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    visualizer.onResume()
+  }
+
   override fun onDestroy() {
+    visualizer.stop()
     if (::shizukuManager.isInitialized) {
       shizukuManager.destroy()
     }
@@ -49,6 +61,6 @@ class MainActivity : TauriActivity() {
       shizukuManager = ShizukuManager(this)
       shizukuManager.init()
     }
-    webView.addJavascriptInterface(GlintMediaBridge(this, shizukuManager), "__GLINT_ANDROID__")
+    webView.addJavascriptInterface(GlintMediaBridge(this, shizukuManager, visualizer), "__GLINT_ANDROID__")
   }
 }

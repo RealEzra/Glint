@@ -1,6 +1,6 @@
 package com.ezra.glint
 
-import android.app.Activity
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -23,8 +23,9 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
 class GlintMediaBridge(
-  private val activity: Activity,
-  private val shizuku: ShizukuManager
+  private val activity: WryActivity,
+  private val shizuku: ShizukuManager,
+  private val visualizer: AudioVisualizerCapture
 ) {
   private val context: Context = activity.applicationContext
   private var lastTrackKey: String = ""
@@ -304,6 +305,42 @@ class GlintMediaBridge(
       false
     }
   }
+
+  // ---- Audio Visualizer ----
+
+  @Volatile private var audioPermissionPending = false
+
+  /** "granted", "pending" while the system prompt is open, or "denied". */
+  @JavascriptInterface
+  fun getAudioPermissionState(): String = when {
+    visualizer.hasPermission() -> "granted"
+    audioPermissionPending -> "pending"
+    else -> "denied"
+  }
+
+  @JavascriptInterface
+  fun requestAudioPermission() {
+    if (visualizer.hasPermission() || audioPermissionPending) return
+    audioPermissionPending = true
+    activity.runOnUiThread {
+      try {
+        activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO)) {
+          audioPermissionPending = false
+        }
+      } catch (_: Throwable) {
+        audioPermissionPending = false
+      }
+    }
+  }
+
+  @JavascriptInterface
+  fun startAudioVisualizer(): Boolean = visualizer.start()
+
+  @JavascriptInterface
+  fun stopAudioVisualizer() = visualizer.stop()
+
+  @JavascriptInterface
+  fun readAudioVisualizerFrame(): String = visualizer.readFrame()
 
   // ---- Shizuku Privileged Execution Bridge ----
 

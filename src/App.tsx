@@ -99,7 +99,7 @@ function MainShell() {
       return;
     }
 
-    // Desktop (Windows / Linux / macOS): rasterize live colored SVG to 64x64 RGBA and update taskbar + tray icon
+    // Desktop (Windows / Linux / macOS): rasterize live colored SVG to 128x128 RGBA and update taskbar + tray icon
     if (!isTauriRuntime() || isAndroidRuntime()) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
@@ -110,7 +110,7 @@ function MainShell() {
         URL.revokeObjectURL(blobUrl);
         if (cancelled) return;
         try {
-          const size = 64;
+          const size = 128;
           const canvas = document.createElement("canvas");
           canvas.width = size;
           canvas.height = size;
@@ -175,9 +175,6 @@ function MainShell() {
     if (useExtrasStore.getState().listeningHistory.length === 0) {
       const seed = buildDemoListeningHistory();
       useExtrasStore.setState({ listeningHistory: seed });
-    }
-    if (useAppStore.getState().backgroundEffect === "aurora") {
-      useAppStore.getState().setBackgroundEffect("spectrum");
     }
     void useAudioVisualizerStore.getState().start();
   }, [demoMode]);
@@ -637,6 +634,8 @@ function StandaloneMiniMode() {
   const track = usePlayerStore((s) => s.track);
   const startNativeWatcher = usePlayerStore((s) => s.startNativeWatcher);
   const tickProgress = usePlayerStore((s) => s.tickProgress);
+  const soloistEnabled = useAppStore((s) => s.soloistEnabled);
+  const soloistWsUrl = useAppStore((s) => s.soloistWsUrl);
 
   useEffect(() => {
     const stopWatcher = startNativeWatcher();
@@ -646,6 +645,14 @@ function StandaloneMiniMode() {
       window.clearInterval(id);
     };
   }, [startNativeWatcher, tickProgress]);
+
+  // The mini window has its own store, so it needs its own Soloist connection to share volume and playback
+  useEffect(() => {
+    if (!soloistEnabled) return;
+    const { connectSoloist, disconnectSoloist } = usePlayerStore.getState();
+    connectSoloist(soloistWsUrl);
+    return () => disconnectSoloist();
+  }, [soloistEnabled, soloistWsUrl]);
 
   useEffect(() => {
     let cancelled = false;

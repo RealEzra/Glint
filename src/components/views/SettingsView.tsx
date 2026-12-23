@@ -37,6 +37,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EqualizerBars } from "@/components/shared/EqualizerBars";
+import { VisualizerColorInputs } from "@/components/shared/VisualizerColorInputs";
 import { CustomVisualizerStudio } from "@/components/shared/CustomVisualizerStudio";
 import { GlintLogo } from "@/components/shared/GlintLogo";
 import { DeskThingView } from "@/components/views/DeskThingView";
@@ -689,22 +690,24 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <AudioWaveform className="h-4 w-4 text-primary" />
-              System Audio Visualizer (Desktop Loopback)
+              System Audio Visualizer
             </CardTitle>
             <Badge variant={visualizerActive ? "default" : "secondary"}>
               {visualizerActive ? "Live" : "Off"}
             </Badge>
           </div>
           <CardDescription>
-            Optional generic desktop audio spectrum analyzer (works with any audio playing on your PC). Drives live FFT EQ bars and bass-reactive ambient pulses locally in memory — never records or stores audio.
+            Optional audio spectrum analyzer that works with any audio playing on this device. Drives live FFT EQ bars and bass-reactive ambient pulses locally in memory — never records or stores audio.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm font-medium">Desktop Audio Loopback</p>
+              <p className="text-sm font-medium">{isAndroid ? "Playing Audio" : "Desktop Audio Loopback"}</p>
               <p className="text-xs text-muted-foreground">
-                {isTauriRuntime()
+                {isAndroid
+                  ? "Reads the audio your apps are playing. Android calls this microphone access, but Glint never uses the microphone."
+                  : isTauriRuntime()
                   ? "Captures your default desktop audio output for live beat reactivity."
                   : 'Pick a screen or tab and check "Share system audio" to enable live beat reactivity.'}
               </p>
@@ -884,24 +887,7 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
                     </button>
                   ))}
                 </div>
-                {visualizerOptions.colorMode === "custom" && (
-                  <div className="flex items-center gap-2">
-                    {visualizerOptions.customColors.map((hex, idx) => (
-                      <input
-                        key={idx}
-                        type="color"
-                        aria-label={`Visualizer color ${idx + 1}`}
-                        value={hex}
-                        onChange={(e) => {
-                          const next = [...visualizerOptions.customColors] as [string, string, string];
-                          next[idx] = e.target.value;
-                          setVisualizerOptions({ customColors: next });
-                        }}
-                        className="h-6 w-7 cursor-pointer rounded border border-border bg-transparent p-0"
-                      />
-                    ))}
-                  </div>
-                )}
+                <VisualizerColorInputs />
               </div>
             </div>
           )}
@@ -1433,8 +1419,8 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
 
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-medium">No-Lyrics Preview Indicator</p>
-              <p className="text-xs text-muted-foreground">Show either pulsing ellipsis (•••) or EQ bars when no lyrics are active.</p>
+              <p className="text-sm font-medium">Lyric Gap Indicator</p>
+              <p className="text-xs text-muted-foreground">Show pulsing dots (•••) or EQ bars during instrumental gaps in a song.</p>
             </div>
             <div className="inline-flex rounded-lg bg-muted p-1">
               {(

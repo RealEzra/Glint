@@ -37,17 +37,22 @@ import { LyricCardDialog } from "@/components/shared/LyricCardDialog";
 import { SingleLineKaraoke } from "@/components/shared/SingleLineKaraoke";
 import { SyncedLyrics } from "@/components/shared/SyncedLyrics";
 import { TrackNotesDialog } from "@/components/shared/TrackNotesDialog";
+import { VisualizerColorInputs } from "@/components/shared/VisualizerColorInputs";
 import { VinylRecord } from "@/components/shared/VinylRecord";
+import { DeskThingPlayer } from "@/components/deskthing/DeskThingPlayer";
 import { PlaybackToolsDialog } from "@/components/player/PlaybackToolsDialog";
 import { PlayPauseButton } from "@/components/player/PlayPauseButton";
+import { QueueList } from "@/components/player/QueueList";
 import { PlayerThemePanel } from "@/components/player/PlayerThemePanel";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
+import { usePhoneLandscape } from "@/hooks/usePhoneLandscape";
 import { getCoverShapeClass } from "@/lib/coverShape";
 import {
   getAndroidAudioHud,
   getAndroidBridge,
   getShizukuStatus,
   isAndroidRuntime,
+  isMainWindow,
   isTauriRuntime,
   openExternalUrl,
   parseShizukuExec,
@@ -91,6 +96,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   const shizukuDockMode = useAppStore((s) => s.shizukuDockMode);
   const shizukuDockDnd = useAppStore((s) => s.shizukuDockDnd);
   const visualizerActive = useAudioVisualizerStore((s) => s.active);
+  const visualizerError = useAudioVisualizerStore((s) => s.error);
   const startVisualizer = useAudioVisualizerStore((s) => s.start);
   const stopVisualizer = useAudioVisualizerStore((s) => s.stop);
 
@@ -120,6 +126,8 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   const playTrackUri = usePlayerStore((s) => s.playTrackUri);
 
   const [lyricsOpen, setLyricsOpen] = useState(true);
+  const localActive = usePlayerStore((s) => s.localActive);
+  const queueEditable = isMainWindow() && (localActive || soloistStatus === "connected");
   const [queueOpen, setQueueOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -153,6 +161,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   }, [menuOpen, themeOpen, vizStudioOpen]);
 
   const isOpen = locked || open;
+  const phoneLandscape = usePhoneLandscape();
 
   useEffect(() => {
     if (!isOpen || !isAndroid) return;
@@ -185,6 +194,26 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   }, [isOpen, locked, setOpen]);
 
   if (!isOpen) return null;
+
+  // Sideways phones get the DeskThing layout, which puts lyrics beside the track
+  if (phoneLandscape) {
+    return (
+      <div className="fixed inset-0 z-50">
+        <DeskThingPlayer forceControls />
+        {!locked && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Close player"
+            className="absolute right-1 top-1 z-20 h-8 w-8 rounded-full bg-black/35"
+            onClick={() => setOpen(false)}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
+    );
+  }
 
   const effectiveShape = widgetLayout === "vinyl-card" ? "vinyl" : coverShape;
   const progressRatio =
@@ -278,11 +307,11 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                     Up Next
                   </h3>
                   <span className="text-xs text-muted-foreground">
-                    {soloistStatus === "connected" ? "Live via Spotify Soloist" : "Connect Soloist in Settings"}
+                    {localActive ? "Files on this computer" : soloistStatus === "connected" ? "Live via Spotify Soloist" : "Connect Soloist in Settings"}
                   </span>
                 </div>
                 <div className="flex items-center gap-1">
-                  {soloistStatus === "connected" && (
+                  {soloistStatus === "connected" && !localActive && (
                     <Button
                       variant="ghost"
                       size="sm"
@@ -306,7 +335,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
               </div>
 
               {/* Add to Queue form */}
-              {soloistStatus === "connected" && (
+              {soloistStatus === "connected" && !localActive && (
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -343,7 +372,9 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                 <div className="flex flex-col items-center justify-center gap-2 py-14 text-center text-sm text-muted-foreground">
                   <ListMusic className="h-8 w-8 opacity-40" />
                   <p>
-                    {soloistStatus === "connected"
+                    {localActive
+                      ? "Nothing up next. Add more files from Home."
+                      : soloistStatus === "connected"
                       ? "No upcoming tracks in the Soloist queue."
                       : isAndroid
                       ? "Your playback queue is managed by your active Android media app."
@@ -351,52 +382,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                   </p>
                 </div>
               ) : (
-                <div className="space-y-1.5">
-                  {queue.map((item, idx) => (
-                    <div
-                      key={`${item.id}-${idx}`}
-                      className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-2 hover:bg-white/10 transition-colors"
-                    >
-                      <span className="w-5 text-center text-xs tabular-nums text-muted-foreground">
-                        {idx + 1}
-                      </span>
-                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted/40">
-                        {item.coverUrl ? (
-                          <img src={item.coverUrl} alt="" className="h-full w-full object-cover" />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">♪</div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <p className="truncate text-sm font-medium">{item.title}</p>
-                          {item.queueSource === "queue" && (
-                            <span className="shrink-0 rounded-full bg-primary/20 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                              Queued
-                            </span>
-                          )}
-                        </div>
-                        <p className="truncate text-xs text-foreground/70">{item.artist}</p>
-                      </div>
-                      {item.durationMs > 0 && (
-                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                          {formatDuration(item.durationMs)}
-                        </span>
-                      )}
-                      {item.uri && (
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="h-7 w-7 shrink-0 rounded-full opacity-75 group-hover:opacity-100"
-                          title="Play now"
-                          onClick={() => playTrackUri(item.uri!)}
-                        >
-                          <Play className="h-3.5 w-3.5 fill-current" />
-                        </Button>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                <QueueList editable={queueEditable} />
               )}
 
               {previousTracks.length > 0 && (
@@ -783,6 +769,8 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
               ))}
             </div>
 
+            {visualizerError && <p className="text-[11px] text-amber-500">{visualizerError}</p>}
+
             {backgroundEffect !== "aurora" && (
               <div className="space-y-2 rounded-2xl border border-border/60 bg-background/30 p-3 text-[11px]">
                 <div className="flex items-center justify-between">
@@ -876,6 +864,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                     </button>
                   ))}
                 </div>
+                <VisualizerColorInputs className="justify-center pt-1" />
               </div>
             )}
 
@@ -1364,42 +1353,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                   No upcoming tracks in queue.
                 </p>
               ) : (
-                <div className="space-y-1.5 pb-4">
-                  {queue.map((item, idx) => (
-                    <div
-                      key={`mob-${item.id}-${idx}`}
-                      className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-2"
-                    >
-                      <span className="w-5 text-center text-xs tabular-nums text-muted-foreground">
-                        {idx + 1}
-                      </span>
-                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted/40">
-                        {item.coverUrl ? (
-                          <img src={item.coverUrl} alt="" className="h-full w-full object-cover" />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">♪</div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{item.title}</p>
-                        <p className="truncate text-xs text-foreground/70">{item.artist}</p>
-                      </div>
-                      {item.uri && (
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="h-8 w-8 rounded-full"
-                          onClick={() => {
-                            playTrackUri(item.uri!);
-                            setQueueOpen(false);
-                          }}
-                        >
-                          <Play className="h-3.5 w-3.5 fill-current" />
-                        </Button>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                <QueueList editable={queueEditable} onPlay={() => setQueueOpen(false)} className="pb-4" />
               )}
             </ScrollArea>
           </div>
