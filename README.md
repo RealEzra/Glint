@@ -159,7 +159,7 @@ Before building the DeskThing package, run `bun install --cwd deskthing-app`. An
 
 ### Releases
 
-Pushing a `v*` tag runs the [release workflow](.github/workflows/release.yml), which builds every platform and publishes a GitHub release. Tags containing a hyphen, such as `v0.1.1-dev.1`, become prereleases. Stable tags also [deploy the website](.github/workflows/deploy-site.yml).
+Pushing a `v*` tag runs the [release workflow](.github/workflows/release.yml), which builds every platform and publishes a GitHub release. Tags containing a hyphen, such as `v0.1.1-dev.1`, become prereleases. If one Mac version is missing afterwards, run the workflow by hand with that tag and choose it under **only**. Stable tags also [deploy the website](.github/workflows/deploy-site.yml).
 
 ## Contributing
 
