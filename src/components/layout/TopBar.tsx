@@ -101,7 +101,7 @@ export function TopBar() {
               variant="ghost"
               size="icon-sm"
               onClick={() => setMiniMode(true)}
-              title="Mini Glass Widget"
+              title="Mini Widget"
               className="hidden sm:inline-flex"
             >
               <PictureInPicture2 className="h-4 w-4" />

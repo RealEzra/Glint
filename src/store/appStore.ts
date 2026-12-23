@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
-import { isTauriRuntime } from "@/lib/runtime";
+import type { MiniLayout, MiniOpacity } from "@/lib/miniWidget";
+import { isMiniWindow, isTauriRuntime } from "@/lib/runtime";
 import { SECTION_PREFS, type SettingsSection } from "@/lib/settingsSections";
 
 export type SettingsTab = "appearance" | "player" | "lyrics" | "visualizer" | "system" | "soloist" | "obs" | "deskthing";
@@ -419,6 +420,18 @@ export interface AppPrefs {
   ambientLyrics: boolean;
   /** Fade the Ambient player's buttons out while nobody touches them. */
   ambientAutoHide: boolean;
+  /** How the mini widget is laid out. */
+  miniLayout: MiniLayout;
+  /** The widget's own theme, or the same one as the rest of Glint. */
+  miniStyle: UiStyle | "same";
+  miniShape: CoverShape | "same";
+  /** How see-through the widget is. */
+  miniOpacity: MiniOpacity;
+  miniOnTop: boolean;
+  /** Keeps the widget from being moved or resized by accident. */
+  miniLocked: boolean;
+  /** Open the widget when Glint starts. */
+  miniAtStart: boolean;
   backgroundEffect: BackgroundEffect;
   visualizerOptions: VisualizerOptions;
   customVisualizers: CustomVisualizerPreset[];
@@ -476,6 +489,11 @@ export interface AppPrefs {
   dockBrightness: DockBrightness;
 }
 
+export type MiniPrefs = Pick<
+  AppPrefs,
+  "miniLayout" | "miniStyle" | "miniShape" | "miniOpacity" | "miniOnTop" | "miniLocked" | "miniAtStart"
+>;
+
 const STORAGE_KEY_PREFS = "glint_companion_prefs_v1";
 
 const DEFAULT_PREFS: AppPrefs = {
@@ -491,6 +509,13 @@ const DEFAULT_PREFS: AppPrefs = {
   deskThingLayout: "split-karaoke",
   ambientLyrics: true,
   ambientAutoHide: true,
+  miniLayout: "card",
+  miniStyle: "same",
+  miniShape: "same",
+  miniOpacity: "auto",
+  miniOnTop: true,
+  miniLocked: false,
+  miniAtStart: false,
   backgroundEffect: "aurora",
   visualizerOptions: DEFAULT_VISUALIZER_OPTIONS,
   customVisualizers: DEFAULT_CUSTOM_VISUALIZERS,
@@ -615,11 +640,19 @@ function getContrastingForeground(hex: string): string {
 
 const systemMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
+/** The widget can have its own theme. In the demo it shares the page, so it only counts while it's open. */
+let showsWidget = isMiniWindow();
+
+export function shownUiStyle(prefs: Pick<AppPrefs, "uiStyle" | "miniStyle">): UiStyle {
+  return showsWidget && prefs.miniStyle !== "same" ? prefs.miniStyle : prefs.uiStyle;
+}
+
 function applyAppearanceToDocument(
   prefs: Pick<
     AppPrefs,
     | "theme"
     | "uiStyle"
+    | "miniStyle"
     | "accent"
     | "glassIntensity"
     | "animationPreset"
@@ -632,7 +665,8 @@ function applyAppearanceToDocument(
   const root = document.documentElement;
   root.classList.toggle("dark", prefs.theme === "dark");
   root.dataset.glass = prefs.glassIntensity;
-  root.dataset.style = prefs.uiStyle;
+  const uiStyle = shownUiStyle(prefs);
+  root.dataset.style = uiStyle;
   const reduceMotion = prefs.followSystemMotion && systemMotion.matches;
   root.dataset.reduceMotion = String(reduceMotion);
   root.dataset.motion = reduceMotion ? "minimal" : prefs.animationPreset;
@@ -666,8 +700,7 @@ function applyAppearanceToDocument(
 
   // Do not clobber dynamic album-art colors when dynamic/adaptive coloring is enabled
   const usingDynamicAlbumColor =
-    (prefs.uiStyle === "material" && prefs.dynamicColors) ||
-    (prefs.uiStyle !== "material" && prefs.adaptiveControls);
+    (uiStyle === "material" && prefs.dynamicColors) || (uiStyle !== "material" && prefs.adaptiveControls);
   if (usingDynamicAlbumColor && root.style.getPropertyValue("--accent-hue")) {
     return;
   }
@@ -711,6 +744,7 @@ interface AppStore extends AppPrefs {
   setDeskThingLayout: (layout: WidgetLayout) => void;
   setAmbientLyrics: (show: boolean) => void;
   setAmbientAutoHide: (enabled: boolean) => void;
+  setMini: (patch: Partial<MiniPrefs>) => void;
   /** Uses this color and stops following the album art. */
   pickAccent: (accent: AccentPreset) => void;
   /** Puts one part of Settings back to how it started, and returns a way to undo that. */
@@ -792,6 +826,8 @@ interface AppStore extends AppPrefs {
 
 const initialPrefs = loadPrefs();
 applyAppearanceToDocument(initialPrefs);
+// The widget's window is see-through, and draws its own background
+if (showsWidget) document.documentElement.classList.add("obs-transparent");
 
 export const useAppStore = create<AppStore>((set, get) => {
   const updatePrefs = (patch: Partial<AppPrefs>) => {
@@ -811,6 +847,13 @@ export const useAppStore = create<AppStore>((set, get) => {
       deskThingLayout: patch.deskThingLayout ?? state.deskThingLayout,
       ambientLyrics: patch.ambientLyrics ?? state.ambientLyrics,
       ambientAutoHide: patch.ambientAutoHide ?? state.ambientAutoHide,
+      miniLayout: patch.miniLayout ?? state.miniLayout,
+      miniStyle: patch.miniStyle ?? state.miniStyle,
+      miniShape: patch.miniShape ?? state.miniShape,
+      miniOpacity: patch.miniOpacity ?? state.miniOpacity,
+      miniOnTop: patch.miniOnTop ?? state.miniOnTop,
+      miniLocked: patch.miniLocked ?? state.miniLocked,
+      miniAtStart: patch.miniAtStart ?? state.miniAtStart,
       backgroundEffect: patch.backgroundEffect ?? state.backgroundEffect,
       visualizerOptions: patch.visualizerOptions ?? state.visualizerOptions,
       customVisualizers: patch.customVisualizers ?? state.customVisualizers,
@@ -913,6 +956,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     setDeskThingLayout: (deskThingLayout) => updatePrefs({ deskThingLayout }),
     setAmbientLyrics: (ambientLyrics) => updatePrefs({ ambientLyrics }),
     setAmbientAutoHide: (ambientAutoHide) => updatePrefs({ ambientAutoHide }),
+    setMini: (patch) => updatePrefs(patch),
     pickAccent: (accent) => {
       const { customTheme, uiStyle } = get();
       const swatch = ACCENT_PRESETS.find((p) => p.id === accent)?.swatch;
@@ -1108,11 +1152,12 @@ export const useAppStore = create<AppStore>((set, get) => {
     setAmbientOpen: (ambientOpen) => set({ ambientOpen }),
     setMiniMode: (miniMode) => {
       if (isTauriRuntime()) {
-        // Desktop: open/close standalone frameless always-on-top mini window without shrinking main Glint
         invoke("set_mini_mode", { enabled: miniMode }).catch(() => {});
         return;
       }
+      showsWidget = miniMode;
       set({ miniMode, ...(miniMode ? { ambientOpen: false } : {}) });
+      applyAppearanceToDocument(get());
     },
     setActiveAccentHex: (activeAccentHex) => set({ activeAccentHex }),
   };

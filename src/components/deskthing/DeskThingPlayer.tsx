@@ -343,7 +343,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, surface = "d
 
       <div className={cn("relative z-10 flex h-full w-full flex-col", isPortrait ? "px-5 pt-7 pb-5" : "p-4")}>
 
-        {/* Dedicated Portrait Mobile Layouts (Android / Mobile Web Companion / Mobile Demo Simulator) */}
+        {/* Dedicated Portrait Mobile Layouts (Android / Mobile Web / Mobile Demo Simulator) */}
         {isPortrait ? (
           widgetLayout === "split-karaoke" ? (
             <div className="flex min-h-0 flex-1 flex-col gap-3">

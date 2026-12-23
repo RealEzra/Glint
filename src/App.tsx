@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -11,7 +10,9 @@ import { TopBar } from "@/components/layout/TopBar";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { PlayerBar } from "@/components/player/PlayerBar";
 import { AmbientNowPlaying } from "@/components/player/AmbientNowPlaying";
-import { MiniPlayerView } from "@/components/player/MiniPlayerView";
+import { DemoWidget } from "@/components/mini/DemoWidget";
+import { MiniPlayerView } from "@/components/mini/MiniPlayerView";
+import { ShareFavoriteWithWidget } from "@/components/library/usePlayingFavorite";
 import { ObsWidgetRenderer } from "@/components/obs/ObsWidgetRenderer";
 import { DeskThingPlayer } from "@/components/deskthing/DeskThingPlayer";
 import { DemoDeviceStage, DemoSwitcher, type DemoSurface } from "@/components/demo/DemoSwitcher";
@@ -28,7 +29,7 @@ import {
   hydrateQueryCache,
 } from "@/lib/cache/queryCachePersistence";
 import { buildDemoListeningHistory } from "@/lib/demo/demoData";
-import { canPlayLocal, getAndroidBridge, isAndroidRuntime, isDemoMode, isTauriRuntime } from "@/lib/runtime";
+import { canPlayLocal, getAndroidBridge, isAndroidRuntime, isDemoMode, isMainWindow, isMiniWindow, isTauriRuntime } from "@/lib/runtime";
 import { applyDynamicAlbumColor, extractDominantColor } from "@/lib/theme/dynamicColor";
 import {
   ACCENT_PRESETS,
@@ -37,6 +38,7 @@ import {
   type ObsFont,
   type ObsLayout,
   type ObsTheme,
+  shownUiStyle,
   useAppStore,
 } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
@@ -55,6 +57,9 @@ const queryClient = new QueryClient({
 
 attachQueryCachePersistence(queryClient);
 
+const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
+const UPDATE_RETRY_MS = 15 * 60 * 1000;
+
 /** Lets the website link to one part of the demo, such as ?view=library. */
 function demoViewParam(): string | null {
   const params = new URLSearchParams(window.location.search);
@@ -68,7 +73,6 @@ function MainShell() {
   const ambientOpen = useAppStore((s) => s.ambientOpen);
   const setAmbientOpen = useAppStore((s) => s.setAmbientOpen);
   const miniMode = useAppStore((s) => s.miniMode);
-  const setMiniMode = useAppStore((s) => s.setMiniMode);
   const [demoSurface, setDemoSurface] = useState<DemoSurface>(() => {
     const view = demoViewParam();
     return view === "deskthing" || view === "mobile" || view === "obs" ? view : "desktop";
@@ -187,6 +191,11 @@ function MainShell() {
       .catch(() => {
         // ignore if Soloist is not installed or unavailable
       });
+  }, []);
+
+  useEffect(() => {
+    const s = useAppStore.getState();
+    if (isMainWindow() && s.miniAtStart) s.setMiniMode(true);
   }, []);
 
   // Load the saved music library, then look for new files
@@ -362,6 +371,8 @@ function MainShell() {
         target &&
         (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
       if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
+      // The widget has its own keys
+      if (useAppStore.getState().miniMode) return;
 
       if (e.key === " ") {
         e.preventDefault();
@@ -383,22 +394,26 @@ function MainShell() {
 
   const [availableUpdate, setAvailableUpdate] = useState<{ version: string; installing: boolean } | null>(null);
 
-  // Silent background auto-updater check on desktop launch
+  // Looks for updates when Glint opens and every few hours after that
   useEffect(() => {
     if (!isTauriRuntime() || isAndroidRuntime()) return;
     let cancelled = false;
+    let timer = 0;
     const channel = enableDevUpdates ? "dev" : "stable";
-    const timer = window.setTimeout(() => {
-      invoke<string | null>("check_for_update", { channel })
-        .then((version) => {
-          if (!cancelled && version) {
-            setAvailableUpdate({ version, installing: false });
-          }
-        })
-        .catch(() => {
-          // ignore offline or unsigned local dev builds
-        });
-    }, 3500);
+    const checkIn = (ms: number) => {
+      timer = window.setTimeout(async () => {
+        try {
+          const version = await invoke<string | null>("check_for_update", { channel });
+          if (cancelled) return;
+          if (version) setAvailableUpdate({ version, installing: false });
+          else checkIn(UPDATE_CHECK_MS);
+        } catch {
+          // Offline, or the update server is busy
+          if (!cancelled) checkIn(UPDATE_RETRY_MS);
+        }
+      }, ms);
+    };
+    checkIn(3500);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
@@ -423,7 +438,7 @@ function MainShell() {
   }
 
   if (miniMode) {
-    return <MiniPlayerView onExit={() => setMiniMode(false)} />;
+    return <DemoWidget />;
   }
 
   const renderView = () => {
@@ -457,6 +472,7 @@ function MainShell() {
         </div>
       </div>
 
+      {isMainWindow() && <ShareFavoriteWithWidget />}
       <PlayerBar />
       <MobileNav />
       <AmbientNowPlaying />
@@ -653,7 +669,7 @@ function StandaloneDeskThingMode() {
 }
 
 function StandaloneMiniMode() {
-  const uiStyle = useAppStore((s) => s.uiStyle);
+  const uiStyle = useAppStore(shownUiStyle);
   const dynamicColors = useAppStore((s) => s.dynamicColors);
   const adaptiveControls = useAppStore((s) => s.adaptiveControls);
   const theme = useAppStore((s) => s.theme);
@@ -726,13 +742,9 @@ function StandaloneMiniMode() {
 
   return (
     <MiniPlayerView
-      onExit={() => {
-        if (isTauriRuntime()) {
-          invoke("set_mini_mode", { enabled: false }).catch(() => {});
-        } else {
-          window.close();
-        }
-      }}
+      onExit={() => void invoke("set_mini_mode", { enabled: false }).catch(() => {})}
+      onOpenGlint={() => void invoke("show_main_window").catch(() => {})}
+      onResize={([width, height]) => void invoke("set_widget_size", { width, height }).catch(() => {})}
     />
   );
 }
@@ -761,6 +773,8 @@ export default function App() {
   }, []);
 
   if (!ready) {
+    // The widget's window is see-through, so it stays empty until there's something to show
+    if (isMiniWindow()) return null;
     return (
       <div className="flex h-full w-full items-center justify-center bg-background text-sm text-muted-foreground">
         Loading Glint...
@@ -768,19 +782,10 @@ export default function App() {
     );
   }
 
-  const isMiniWindow = (() => {
-    if (!isTauriRuntime()) return false;
-    try {
-      return getCurrentWindow().label === "mini";
-    } catch {
-      return false;
-    }
-  })();
-
   // The standalone screens connect to players on this PC, so the demo shows its own versions instead
   const effectiveMode = isDemoMode()
     ? null
-    : isMiniWindow
+    : isMiniWindow()
     ? "mini"
     : modeParam ?? (autoDeskThing ? "deskthing" : null);
 

@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">"Glint Companion"</string>
-    <string name="main_activity_title">"Glint Companion"</string>
+    <string name="app_name">"Glint"</string>
+    <string name="main_activity_title">"Glint"</string>
 </resources>

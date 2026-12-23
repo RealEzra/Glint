@@ -9,6 +9,8 @@ mod storage;
 mod taskbar_icon;
 #[cfg(desktop)]
 mod soloist;
+#[cfg(desktop)]
+mod widget;
 
 use audio::VisualizerController;
 use media::NativeMediaState;
@@ -23,9 +25,8 @@ use tauri::{Emitter, Manager};
 
 #[cfg(desktop)]
 use tauri::{
-    menu::{Menu, MenuItem},
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    PhysicalPosition, Position, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
 struct SharedOverlay(Arc<RwLock<OverlayState>>);
@@ -251,60 +252,22 @@ async fn media_set_volume(volume_percent: u8) -> Result<(), String> {
 }
 
 #[cfg(desktop)]
-#[derive(serde::Serialize, serde::Deserialize, Clone, Copy)]
-struct MiniWindowBounds {
-    x: i32,
-    y: i32,
-    #[serde(default)]
-    width: Option<u32>,
-    #[serde(default)]
-    height: Option<u32>,
-}
-
-#[cfg(desktop)]
-fn mini_pos_file(app: &AppHandle) -> Option<std::path::PathBuf> {
-    app.path()
-        .app_local_data_dir()
-        .ok()
-        .map(|d| d.join("mini_window_pos.json"))
-}
-
-#[cfg(desktop)]
-fn load_mini_bounds(app: &AppHandle) -> Option<MiniWindowBounds> {
-    let path = mini_pos_file(app)?;
-    let raw = std::fs::read_to_string(path).ok()?;
-    serde_json::from_str(&raw).ok()
-}
-
-#[cfg(desktop)]
-fn save_mini_bounds(app: &AppHandle, bounds: MiniWindowBounds) {
-    if let Some(path) = mini_pos_file(app) {
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        if let Ok(json) = serde_json::to_string(&bounds) {
-            let _ = std::fs::write(path, json);
-        }
-    }
-}
-
-#[cfg(desktop)]
 fn build_updater(
     app: &AppHandle,
     channel: &str,
 ) -> Result<tauri_plugin_updater::Updater, String> {
     use tauri_plugin_updater::UpdaterExt;
     let is_dev = channel == "dev";
-    let endpoint = if is_dev {
-        "https://glintmedia.app/updates/dev.json"
-    } else {
-        "https://glintmedia.app/updates/stable.json"
-    };
-    let parsed: tauri::Url = endpoint
-        .parse()
-        .map_err(|e| format!("Invalid updater URL: {e}"))?;
+    // Each one is tried until one answers. GitHub always serves its newest stable release at the last address.
+    let endpoints = [
+        if is_dev { "https://glintmedia.app/updates/dev.json" } else { "https://glintmedia.app/updates/stable.json" },
+        "https://github.com/RealEzra/Glint/releases/latest/download/latest.json",
+    ]
+    .iter()
+    .map(|url| url.parse::<tauri::Url>().map_err(|e| format!("Invalid updater URL: {e}")))
+    .collect::<Result<Vec<_>, _>>()?;
     app.updater_builder()
-        .endpoints(vec![parsed])
+        .endpoints(endpoints)
         .map_err(|e| e.to_string())?
         .version_comparator(move |current, remote| {
             if remote.version > current {
@@ -329,18 +292,28 @@ fn build_updater(
 }
 
 #[cfg(desktop)]
+async fn find_update(
+    app: &AppHandle,
+    channel: &str,
+) -> Result<Option<tauri_plugin_updater::Update>, String> {
+    use tauri_plugin_updater::Error;
+    match build_updater(app, channel)?.check().await {
+        // A new release fills up as each system's build finishes, so this one just isn't there yet
+        Err(Error::TargetNotFound(_) | Error::TargetsNotFound(_)) => Ok(None),
+        result => result.map_err(|e| e.to_string()),
+    }
+}
+
+#[cfg(desktop)]
 #[tauri::command]
 async fn check_for_update(app: AppHandle, channel: String) -> Result<Option<String>, String> {
-    let updater = build_updater(&app, &channel)?;
-    let update = updater.check().await.map_err(|e| e.to_string())?;
-    Ok(update.map(|u| u.version))
+    Ok(find_update(&app, &channel).await?.map(|u| u.version))
 }
 
 #[cfg(desktop)]
 #[tauri::command]
 async fn install_update(app: AppHandle, channel: String) -> Result<bool, String> {
-    let updater = build_updater(&app, &channel)?;
-    if let Some(update) = updater.check().await.map_err(|e| e.to_string())? {
+    if let Some(update) = find_update(&app, &channel).await? {
         update
             .download_and_install(|_, _| {}, || {})
             .await
@@ -349,95 +322,6 @@ async fn install_update(app: AppHandle, channel: String) -> Result<bool, String>
     } else {
         Ok(false)
     }
-}
-
-#[cfg(desktop)]
-#[tauri::command]
-async fn set_mini_mode(app: AppHandle, enabled: bool) -> Result<(), String> {
-    if !enabled {
-        if let Some(existing) = app.get_webview_window("mini") {
-            let _ = existing.close();
-        }
-        return Ok(());
-    }
-
-    if let Some(existing) = app.get_webview_window("mini") {
-        let _ = existing.unminimize();
-        let _ = existing.show();
-        let _ = existing.set_focus();
-        return Ok(());
-    }
-
-    let saved = load_mini_bounds(&app);
-    let init_w = saved
-        .and_then(|b| b.width)
-        .map(|w| (w as f64).clamp(320.0, 760.0))
-        .unwrap_or(430.0);
-    let init_h = saved
-        .and_then(|b| b.height)
-        .map(|h| (h as f64).clamp(136.0, 320.0))
-        .unwrap_or(168.0);
-
-    let builder = WebviewWindowBuilder::new(
-        &app,
-        "mini",
-        WebviewUrl::App("index.html".into()),
-    )
-    .title("Glint Mini")
-    .inner_size(init_w, init_h)
-    .min_inner_size(320.0, 136.0)
-    .max_inner_size(760.0, 320.0)
-    .resizable(true)
-    .decorations(false)
-    .always_on_top(true)
-    .skip_taskbar(true)
-    .background_color(tauri::window::Color(11, 12, 16, 255));
-
-    let win = builder.build().map_err(|e| e.to_string())?;
-    if let Some(b) = saved {
-        if b.x > -10000 && b.y > -10000 {
-            let _ = win.set_position(Position::Physical(PhysicalPosition { x: b.x, y: b.y }));
-        }
-    }
-
-    let app_handle = app.clone();
-    let win_for_events = win.clone();
-    win.on_window_event(move |event| match event {
-        WindowEvent::Moved(pos) => {
-            if pos.x > -10000 && pos.y > -10000 {
-                let size = win_for_events.inner_size().ok();
-                let scale = win_for_events.scale_factor().unwrap_or(1.0);
-                save_mini_bounds(
-                    &app_handle,
-                    MiniWindowBounds {
-                        x: pos.x,
-                        y: pos.y,
-                        width: size.map(|s| (s.width as f64 / scale).round() as u32),
-                        height: size.map(|s| (s.height as f64 / scale).round() as u32),
-                    },
-                );
-            }
-        }
-        WindowEvent::Resized(size) => {
-            if size.width > 100 && size.height > 80 {
-                let pos = win_for_events.outer_position().ok();
-                let scale = win_for_events.scale_factor().unwrap_or(1.0);
-                let prev = load_mini_bounds(&app_handle);
-                save_mini_bounds(
-                    &app_handle,
-                    MiniWindowBounds {
-                        x: pos.map(|p| p.x).or_else(|| prev.map(|p| p.x)).unwrap_or(100),
-                        y: pos.map(|p| p.y).or_else(|| prev.map(|p| p.y)).unwrap_or(100),
-                        width: Some((size.width as f64 / scale).round() as u32),
-                        height: Some((size.height as f64 / scale).round() as u32),
-                    },
-                );
-            }
-        }
-        _ => {}
-    });
-
-    Ok(())
 }
 
 #[cfg(desktop)]
@@ -510,6 +394,9 @@ fn start_media_watcher(app: AppHandle, shared: Arc<RwLock<OverlayState>>) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "windows")]
+    taskbar_icon::use_live_icon();
+
     let shared_overlay = Arc::new(RwLock::new(OverlayState {
         accent_hex: "#1db954".to_string(),
         ui_style: "material".to_string(),
@@ -530,6 +417,8 @@ pub fn run() {
         let watcher_state = Arc::clone(&shared_overlay);
         builder
             .manage(SharedSoloist(soloist_mgr))
+            .manage(widget::WidgetState::default())
+            .on_window_event(widget::on_main_window_event)
             .manage(library::SharedLibrary(Arc::default()))
             .invoke_handler(tauri::generate_handler![
                 get_companion_port,
@@ -547,7 +436,11 @@ pub fn run() {
                 check_for_update,
                 install_update,
                 set_app_icon,
-                set_mini_mode,
+                widget::set_mini_mode,
+                widget::configure_widget,
+                widget::set_widget_size,
+                widget::set_widget_click_through,
+                widget::show_main_window,
                 start_audio_visualizer,
                 stop_audio_visualizer,
                 get_soloist_status,
@@ -575,7 +468,13 @@ pub fn run() {
                         if event.state() != ShortcutState::Pressed {
                             return;
                         }
-                        if shortcut.mods.contains(Modifiers::CONTROL | Modifiers::SHIFT) {
+                        if shortcut.mods.contains(Modifiers::CONTROL | Modifiers::ALT) {
+                            match shortcut.key {
+                                Code::KeyG => widget::toggle(app),
+                                Code::KeyK => widget::toggle_click_through(app),
+                                _ => {}
+                            }
+                        } else if shortcut.mods.contains(Modifiers::CONTROL | Modifiers::SHIFT) {
                             let app_handle = app.clone();
                             let action = match shortcut.key {
                                 Code::Space => "toggle_play",
@@ -600,25 +499,36 @@ pub fn run() {
                     let _ = app.global_shortcut().register("Ctrl+Shift+Space");
                     let _ = app.global_shortcut().register("Ctrl+Shift+Right");
                     let _ = app.global_shortcut().register("Ctrl+Shift+Left");
+                    let _ = app.global_shortcut().register("Ctrl+Alt+G");
+                    let _ = app.global_shortcut().register("Ctrl+Alt+K");
                 }
 
                 let show_item = MenuItem::with_id(app, "show", "Show / Hide Glint", true, None::<&str>)?;
                 let play_item = MenuItem::with_id(app, "toggle_play", "Play / Pause", true, None::<&str>)?;
                 let next_item = MenuItem::with_id(app, "next", "Next Track", true, None::<&str>)?;
+                let widget_item = CheckMenuItem::with_id(app, "widget", "Mini Widget", true, false, None::<&str>)?;
+                let click_item = CheckMenuItem::with_id(app, "click_through", "Click Through Widget", false, false, None::<&str>)?;
+                let separators = [PredefinedMenuItem::separator(app)?, PredefinedMenuItem::separator(app)?];
                 let quit_item = MenuItem::with_id(app, "quit", "Quit Glint", true, None::<&str>)?;
-                let menu = Menu::with_items(app, &[&show_item, &play_item, &next_item, &quit_item])?;
+                let menu = Menu::with_items(
+                    app,
+                    &[
+                        &show_item, &widget_item, &click_item, &separators[0], &play_item, &next_item,
+                        &separators[1], &quit_item,
+                    ],
+                )?;
+                widget::use_tray_items(app.handle(), widget_item, click_item);
 
                 let mut tray_builder = TrayIconBuilder::with_id("glint-tray")
                     .menu(&menu)
-                    .tooltip("Glint — Media Companion")
+                    .tooltip("Glint")
                     .on_menu_event(|app, event| match event.id.as_ref() {
                         "show" => {
                             if let Some(w) = app.get_webview_window("main") {
                                 if w.is_visible().unwrap_or(true) {
                                     let _ = w.hide();
                                 } else {
-                                    let _ = w.show();
-                                    let _ = w.set_focus();
+                                    widget::show_main(app);
                                 }
                             }
                         }
@@ -634,7 +544,9 @@ pub fn run() {
                                 let _ = control_playback(&app, ControlRequest::new("next"));
                             });
                         }
-                        "quit" => app.exit(0),
+                        "widget" => widget::toggle(app),
+                        "click_through" => widget::toggle_click_through(app),
+                        "quit" => widget::quit(app),
                         _ => {}
                     })
                     .on_tray_icon_event(|tray, event| {
@@ -644,10 +556,7 @@ pub fn run() {
                             ..
                         } = event
                         {
-                            if let Some(w) = tray.app_handle().get_webview_window("main") {
-                                let _ = w.show();
-                                let _ = w.set_focus();
-                            }
+                            widget::show_main(tray.app_handle());
                         }
                     });
 

@@ -81,7 +81,7 @@ export async function fetchLyrics(params: {
   if (params.durationMs) query.set("duration", String(Math.round(params.durationMs / 1000)));
 
   const res = await fetch(`https://lrclib.net/api/get?${query.toString()}`, {
-    headers: { "Lrclib-Client": "Glint Companion" },
+    headers: { "Lrclib-Client": "Glint" },
   });
 
   if (res.ok) {
@@ -93,7 +93,7 @@ export async function fetchLyrics(params: {
     artist_name: params.artistName,
   });
   const searchRes = await fetch(`https://lrclib.net/api/search?${searchParams.toString()}`, {
-    headers: { "Lrclib-Client": "Glint Companion" },
+    headers: { "Lrclib-Client": "Glint" },
   });
 
   if (!searchRes.ok) return null;

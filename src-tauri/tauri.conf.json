@@ -10,9 +10,10 @@
     "frontendDist": "../dist"
   },
   "app": {
+    "macOSPrivateApi": true,
     "windows": [
       {
-        "title": "Glint — Media Companion",
+        "title": "Glint — Media Player",
         "width": 1220,
         "height": 800,
         "minWidth": 360,

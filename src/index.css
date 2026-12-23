@@ -631,6 +631,53 @@ html.obs-transparent #root {
   }
 }
 
+/* Text that doesn't fit slides to its end and back */
+@keyframes marquee {
+  0%,
+  15% {
+    transform: none;
+  }
+  50%,
+  65% {
+    transform: translateX(var(--shift));
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.marquee > [data-moving="true"] {
+  animation: marquee 10s ease-in-out infinite;
+}
+
+:root[data-reduce-motion="true"] .marquee > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: none;
+}
+
+.one-line-lyric {
+  transform: translateX(calc(clamp(0, var(--line-progress, 0) * 1.4 - 0.2, 1) * var(--line-shift, 0px) * -1));
+}
+
+.mini-lyrics {
+  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+}
+
+.mini-lyrics .lyric-line {
+  font-size: 0.95rem;
+}
+
+/* Keeps the widget's text readable over whatever is behind it */
+[data-mini-widget][data-see-through="true"] {
+  text-shadow: 0 0 6px var(--background), 0 1px 2px color-mix(in oklch, var(--background) 70%, transparent);
+}
+
+[data-mini-widget][data-see-through="true"] button {
+  text-shadow: none;
+}
+
 .animate-lyric-in {
   animation: lyric-slide-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }

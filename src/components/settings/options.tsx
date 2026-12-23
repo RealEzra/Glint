@@ -2,13 +2,15 @@ import { useContext } from "react";
 import { Check, Disc3, RotateCcw } from "lucide-react";
 import { ChoiceGrid, InPanel, Segmented, SettingRow, SliderRow, SwitchRow, type Choice } from "@/components/settings/controls";
 import { LyricsTiming } from "@/components/settings/LyricsTiming";
-import { LayoutPreview, ShapePreview, ThemePreview } from "@/components/settings/previews";
+import { LayoutPreview, MiniLayoutPreview, ShapePreview, ThemePreview } from "@/components/settings/previews";
 import { CustomVisualizerStudio } from "@/components/shared/CustomVisualizerStudio";
 import { EqualizerBars } from "@/components/shared/EqualizerBars";
 import { VisualizerColorInputs } from "@/components/shared/VisualizerColorInputs";
 import { Button } from "@/components/ui/button";
 import { MoreOptions } from "@/components/ui/more-options";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
+import { SHAPE_LABELS } from "@/lib/coverShape";
+import { MINI_LAYOUTS, MINI_OPACITY_OPTIONS, type MiniLayout, type MiniOpacity } from "@/lib/miniWidget";
 import { isAndroidRuntime, isTauriRuntime } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import {
@@ -38,13 +40,7 @@ export const LAYOUT_OPTIONS: Choice<WidgetLayout>[] = [
   { id: "vinyl-card", label: "Vinyl Card", desc: "A record you can drag to seek" },
 ];
 
-const SHAPE_OPTIONS: Choice<CoverShape>[] = [
-  { id: "rounded", label: "Rounded" },
-  { id: "square", label: "Square" },
-  { id: "squircle", label: "Squircle" },
-  { id: "circle", label: "Circle" },
-  { id: "vinyl", label: "Vinyl" },
-];
+const SHAPE_OPTIONS = (Object.keys(SHAPE_LABELS) as CoverShape[]).map((id) => ({ id, label: SHAPE_LABELS[id] }));
 
 /* ---- Layout ---- */
 
@@ -64,7 +60,7 @@ export function LayoutOptions() {
       <SwitchRow
         id="setting-hide-controls-when-idle"
         label="Hide controls when idle"
-        desc="Fades the Ambient buttons out while music plays. Move, tap or press a key to bring them back."
+        desc="Fades the buttons in the Ambient player and the mini widget out while music plays. Move, tap or press a key to bring them back."
         checked={autoHide}
         onChange={setAutoHide}
       />
@@ -80,6 +76,45 @@ export function CoverShapeOption() {
     <SettingRow stacked id="setting-album-cover-shape" label="Album cover shape" desc={!inPanel && "Used everywhere covers show the song that's playing. The Vinyl Card layout always shows a record."}>
       <ChoiceGrid label="Album cover shape" options={SHAPE_OPTIONS} value={shape} onChange={setShape} picture={(id) => <ShapePreview shape={id} />} className="grid-cols-5" />
     </SettingRow>
+  );
+}
+
+/* ---- Mini widget ---- */
+
+export function MiniWidgetOptions() {
+  const layout = useAppStore((s) => s.miniLayout);
+  const style = useAppStore((s) => s.miniStyle);
+  const shape = useAppStore((s) => s.miniShape);
+  const opacity = useAppStore((s) => s.miniOpacity);
+  const onTop = useAppStore((s) => s.miniOnTop);
+  const locked = useAppStore((s) => s.miniLocked);
+  const atStart = useAppStore((s) => s.miniAtStart);
+  const setMini = useAppStore((s) => s.setMini);
+  const setMiniMode = useAppStore((s) => s.setMiniMode);
+  const same = { id: "same" as const, label: "Same as Glint" };
+  return (
+    <>
+      <SettingRow id="setting-mini-widget" label="Mini widget" desc="A small player that stays over your other windows. Right-click it for these options and more.">
+        <Button variant="outline" size="sm" className="shrink-0" onClick={() => setMiniMode(true)}>Open widget</Button>
+      </SettingRow>
+      <SettingRow stacked id="setting-mini-layout" label="Widget layout">
+        <ChoiceGrid<MiniLayout> label="Widget layout" options={MINI_LAYOUTS} value={layout} onChange={(miniLayout) => setMini({ miniLayout })} picture={(id) => <MiniLayoutPreview layout={id} />} className="grid-cols-3" />
+      </SettingRow>
+      <SettingRow stacked id="setting-mini-background" label="Widget background" desc="How much of your desktop shows through. It's blurred when your system supports it, and always solid on Linux.">
+        <Segmented<MiniOpacity> label="Widget background" options={MINI_OPACITY_OPTIONS} value={opacity} onChange={(miniOpacity) => setMini({ miniOpacity })} />
+      </SettingRow>
+      <SwitchRow id="setting-mini-at-start" label="Open the widget when Glint starts" checked={atStart} onChange={(miniAtStart) => setMini({ miniAtStart })} />
+      <SwitchRow id="setting-mini-on-top" label="Keep the widget on top" checked={onTop} onChange={(miniOnTop) => setMini({ miniOnTop })} />
+      <SwitchRow id="setting-mini-locked" label="Lock the widget" desc="Keeps it from being moved or resized by accident." checked={locked} onChange={(miniLocked) => setMini({ miniLocked })} />
+      <MoreOptions label="Widget style and cover">
+        <SettingRow stacked id="setting-mini-style" label="Widget style">
+          <ChoiceGrid<UiStyle | "same"> label="Widget style" options={[same, ...UI_STYLE_OPTIONS]} value={style} onChange={(miniStyle) => setMini({ miniStyle })} className="grid-cols-2 sm:grid-cols-4" />
+        </SettingRow>
+        <SettingRow stacked id="setting-mini-shape" label="Widget cover shape">
+          <ChoiceGrid<CoverShape | "same"> label="Widget cover shape" options={[same, ...SHAPE_OPTIONS]} value={shape} onChange={(miniShape) => setMini({ miniShape })} className="grid-cols-3 sm:grid-cols-6" />
+        </SettingRow>
+      </MoreOptions>
+    </>
   );
 }
 

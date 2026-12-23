@@ -10,7 +10,7 @@
 
 </div>
 
-Glint is a companion for the media apps you already use. It detects what's playing in Spotify, TIDAL, VLC, YouTube Music, your browser, and other apps, then adds synced lyrics, audio-reactive visuals, a floating mini player, and overlays for OBS and DeskThing.
+Glint is a media player for your own music and everything else you listen to. Play files from your library, or let Glint pick up what's playing in Spotify, TIDAL, VLC, YouTube Music, your browser, and other apps. Either way you get synced lyrics, audio-reactive visuals, a floating mini widget, and overlays for OBS and DeskThing.
 
 > [!NOTE]
 > Glint is in early development, and some builds may not work as expected. See [platform support](#platform-support) for what works where.
@@ -20,7 +20,7 @@ Glint is a companion for the media apps you already use. It detects what's playi
 - **Ambient player:** 10 design themes, 5 layouts, and colors that shift smoothly with the album art. Covers can spin as vinyl, with a tonearm you drag to scrub.
 - **Synced lyrics:** animated karaoke lyrics from [LRCLIB](https://lrclib.net), with timing adjustment for tracks that are slightly off.
 - **Music library:** browse, search, and play your own music on desktop and Android, with favorites, playlists, a queue, shuffle, and repeat. Plays MP3, M4A, FLAC, OGG, Opus, and WAV files.
-- **Mini player:** a frameless, resizable, always-on-top widget that remembers its size and position.
+- **Mini widget:** a see-through player that floats over your other windows, as a thin bar, a card, or a large view with lyrics. It snaps to screen edges, and mouse clicks can pass through it.
 - **Visualizers:** 9 built-in effects driven by your system audio, plus a studio for building, importing, and exporting your own.
 - **Listening stats:** play counts, trends, top tracks, and top artists, all stored on your device.
 - **OBS overlays:** transparent now-playing and lyrics widgets in 8 layouts and 8 themes.
@@ -71,6 +71,8 @@ On macOS, Glint can't yet read playback from other apps. Which local formats pla
 | `Ctrl+Shift+Space` | Play or pause |
 | `Ctrl+Shift+→` | Next track |
 | `Ctrl+Shift+←` | Previous track |
+| `Ctrl+Alt+G` | Open or close the mini widget |
+| `Ctrl+Alt+K` | Let clicks pass through the mini widget, or stop |
 
 ### Library
 
@@ -93,7 +95,7 @@ Keep Glint running while you stream. The overlay is served from `http://127.0.0.
 
 While the desktop app is running, other devices on your network can open:
 
-- `http://<your-computer-ip>:4190/` for the web companion
+- `http://<your-computer-ip>:4190/` for the web player
 - `http://<your-computer-ip>:4190/deskthing/` for the Car Thing player
 
 The first address is also a QR code in **Settings > Other screens**, so you can scan it with your phone.
@@ -101,7 +103,7 @@ The first address is also a QR code in **Settings > Other screens**, so you can 
 To install Glint on a Car Thing, add `glint-deskthing.zip` to DeskThing Server 0.11 or later.
 
 > [!WARNING]
-> The companion server has no password. Anyone on your network can see what's playing and control playback, so block port `4190` in your firewall on networks you don't trust.
+> Glint's local server has no password. Anyone on your network can see what's playing and control playback, so block port `4190` in your firewall on networks you don't trust.
 
 ### Spotify Soloist
 
@@ -151,7 +153,7 @@ Before building the DeskThing package, run `bun install --cwd deskthing-app`. An
 | Path | Contents |
 | --- | --- |
 | [`src/`](src) | React interface |
-| [`src-tauri/src/`](src-tauri/src) | Rust backend: media, audio capture, local files, companion server, Soloist |
+| [`src-tauri/src/`](src-tauri/src) | Rust backend: media, audio capture, local files, local server, Soloist |
 | [`src-tauri/gen/android/`](src-tauri/gen/android) | Android project and Kotlin media bridge |
 | [`deskthing-app/`](deskthing-app) | DeskThing app |
 | [`site/`](site), [`worker/`](worker) | Website and Cloudflare Worker |

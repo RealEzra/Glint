@@ -38,7 +38,7 @@ jobs:
             gh release create "$RELEASE_TAG" \
               --repo "${{ github.repository }}" \
               --title "Glint $RELEASE_TAG" \
-              --notes "Glint Media Companion $RELEASE_TAG. Note: This project is still in early development and some builds may not work as expected." \
+              --notes "Glint Media Player $RELEASE_TAG. Note: This project is still in early development and some builds may not work as expected." \
               $EXTRA_ARGS
           fi
 
@@ -112,7 +112,7 @@ jobs:
         with:
           tagName: ${{ inputs.tag || github.ref_name }}
           releaseName: "Glint ${{ inputs.tag || github.ref_name }}"
-          releaseBody: "Glint Media Companion release ${{ inputs.tag || github.ref_name }}."
+          releaseBody: "Glint Media Player release ${{ inputs.tag || github.ref_name }}."
           releaseDraft: false
           prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}
           args: ${{ matrix.platform == 'macos-latest' && '--target aarch64-apple-darwin' || matrix.platform == 'windows-latest' && contains(inputs.tag || github.ref_name, '-') && '--bundles nsis' || '' }}
@@ -127,7 +127,7 @@ jobs:
         with:
           tagName: ${{ inputs.tag || github.ref_name }}
           releaseName: "Glint ${{ inputs.tag || github.ref_name }}"
-          releaseBody: "Glint Media Companion release ${{ inputs.tag || github.ref_name }}."
+          releaseBody: "Glint Media Player release ${{ inputs.tag || github.ref_name }}."
           releaseDraft: false
           prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}
           args: "--target x86_64-apple-darwin"

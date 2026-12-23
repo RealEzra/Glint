@@ -1,3 +1,4 @@
+import type { MiniLayout } from "@/lib/miniWidget";
 import type { CoverShape, UiStyle, WidgetLayout } from "@/store/appStore";
 
 /** Just enough of each theme to tell them apart: page, panel, outline, corner size and shadow. */
@@ -29,6 +30,36 @@ export function ThemePreview({ style }: { style: UiStyle }) {
         </span>
       </span>
     </span>
+  );
+}
+
+/** The mini widget's layouts, drawn to the same scale. */
+export function MiniLayoutPreview({ layout }: { layout: MiniLayout }) {
+  const line = (x: number, y: number, w: number, faint = false) => <rect x={x} y={y} width={w} height="2" rx="1" opacity={faint ? 0.35 : 0.8} />;
+  const cover = (x: number, y: number, size: number) => <rect x={x} y={y} width={size} height={size} rx="2" className="text-primary" fill="currentColor" />;
+  return (
+    <svg aria-hidden viewBox="0 0 80 48" className="h-12 w-full rounded-md bg-muted/60" fill="currentColor">
+      {layout === "bar" && (
+        <>
+          <rect x="10" y="18" width="60" height="12" rx="3" opacity=".14" />
+          {cover(12, 20, 8)}{line(23, 21, 18)}{line(23, 25, 12, true)}
+          <circle cx="56" cy="24" r="1.5" opacity=".6" /><circle cx="62" cy="24" r="1.5" opacity=".6" />
+        </>
+      )}
+      {layout === "card" && (
+        <>
+          <rect x="10" y="11" width="60" height="26" rx="3" opacity=".14" />
+          {cover(13, 14, 12)}{line(29, 16, 24)}{line(29, 21, 15, true)}{line(13, 29, 54, true)}
+          <circle cx="35" cy="33" r="1.2" opacity=".6" /><circle cx="40" cy="33" r="1.2" opacity=".6" /><circle cx="45" cy="33" r="1.2" opacity=".6" />
+        </>
+      )}
+      {layout === "large" && (
+        <>
+          <rect x="25" y="2" width="30" height="44" rx="3" opacity=".14" />
+          {cover(30, 5, 20)}{line(30, 28, 16)}{line(30, 33, 20, true)}{line(30, 37, 14, true)}{line(30, 42, 20)}
+        </>
+      )}
+    </svg>
   );
 }
 

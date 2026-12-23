@@ -23,7 +23,7 @@ export function Sidebar() {
   const isPlaying = usePlayerStore((s) => s.isPlaying);
 
   const navItems = [
-    { label: "Companion", icon: Home, active: route.type === "home", onClick: () => navigate({ type: "home" }) },
+    { label: "Home", icon: Home, active: route.type === "home", onClick: () => navigate({ type: "home" }) },
     { label: "Karaoke Lyrics", icon: Mic2, active: route.type === "lyrics", onClick: () => navigate({ type: "lyrics" }) },
     ...(canPlayLocal()
       ? [{ label: "Library", icon: Library, active: route.type === "library", onClick: () => navigate({ type: "library" }) }]
@@ -43,7 +43,7 @@ export function Sidebar() {
         <GlintLogo size={32} className="shrink-0 rounded-lg shadow-sm" />
         <div className="min-w-0">
           <span className="font-semibold tracking-tight block leading-none">Glint</span>
-          <span className="mt-1 block text-xs leading-none text-muted-foreground">Media Companion</span>
+          <span className="mt-1 block text-xs leading-none text-muted-foreground">Media Player</span>
         </div>
       </div>
 
@@ -90,7 +90,7 @@ export function Sidebar() {
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground transition-colors cursor-pointer"
           >
             <PictureInPicture2 className="h-4 w-4 text-primary" />
-            Mini Glass Widget
+            Mini Widget
           </button>
         )}
       </div>

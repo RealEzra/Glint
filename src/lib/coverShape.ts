@@ -1,6 +1,14 @@
 import type { CoverShape } from "@/store/appStore";
 import { cn } from "@/lib/utils";
 
+export const SHAPE_LABELS: Record<CoverShape, string> = {
+  rounded: "Rounded",
+  square: "Square",
+  squircle: "Squircle",
+  circle: "Circle",
+  vinyl: "Vinyl",
+};
+
 export function getCoverShapeClass(shape: CoverShape, isPlaying = false): string {
   switch (shape) {
     case "square":

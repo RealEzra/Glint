@@ -2,7 +2,7 @@
   "id": "glint",
   "label": "Glint Karaoke",
   "version": "1.1.0",
-  "description": "Spotify Soloist + Glint Companion karaoke player for Car Thing (800x480) with live LRCLIB lyrics, 9 themes, and zero Web API rate limits.",
+  "description": "Glint media player for Car Thing (800x480) with live LRCLIB lyrics, 9 themes, and zero Web API rate limits.",
   "author": "Glint",
   "platforms": ["windows", "linux", "mac"],
   "requiredVersions": {

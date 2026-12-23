@@ -18,6 +18,8 @@ const HOTKEYS = [
   { name: "Play or pause", keys: "Ctrl+Shift+Space" },
   { name: "Next song", keys: "Ctrl+Shift+→" },
   { name: "Previous song", keys: "Ctrl+Shift+←" },
+  { name: "Open or close the mini widget", keys: "Ctrl+Alt+G" },
+  { name: "Click through the mini widget", keys: "Ctrl+Alt+K" },
 ];
 
 export function SystemTab() {
@@ -69,6 +71,7 @@ function UpdatesCard() {
       return;
     }
     const channel = devUpdates ? "dev" : "stable";
+    let found: string | null = null;
     setChecking(true);
     setStatus("Checking for updates...");
     try {
@@ -77,13 +80,15 @@ function UpdatesCard() {
         setStatus(`You have the latest ${channel === "dev" ? "test" : "stable"} version.`);
         return;
       }
+      found = version;
       setStatus(`Downloading version ${version}...`);
       if (await invoke<boolean>("install_update", { channel })) {
         setStatus(`Installed version ${version}. Restarting...`);
         await relaunch();
       }
     } catch (err) {
-      setStatus(`Couldn't check for updates: ${err instanceof Error ? err.message : typeof err === "string" ? err : "no update information is published yet."}`);
+      console.warn("Update failed:", err);
+      setStatus(found ? `Version ${found} couldn't be installed. Try again in a few minutes.` : "Couldn't reach the update server. Glint will try again by itself.");
     } finally {
       setChecking(false);
     }
@@ -91,7 +96,7 @@ function UpdatesCard() {
 
   return (
     <SettingsCard icon={RefreshCw} title="Updates">
-      <SettingRow id="setting-automatic-updates" label={`Glint ${appVersion}`} desc={<span role="status">{status ?? "Glint also checks by itself when it opens."}</span>}>
+      <SettingRow id="setting-automatic-updates" label={`Glint ${appVersion}`} desc={<span role="status">{status ?? "Glint also checks by itself while it's open."}</span>}>
         <Button variant="outline" size="sm" className="shrink-0" onClick={() => void check()} disabled={checking}>
           {checking ? <Loader2 className="animate-spin" /> : <Download />}
           Check now

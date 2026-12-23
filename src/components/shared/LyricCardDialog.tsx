@@ -116,7 +116,7 @@ export function LyricCardDialog({ open, onOpenChange }: LyricCardDialogProps) {
 
       ctx.fillStyle = "rgba(255,255,255,0.55)";
       ctx.font = "600 22px system-ui, sans-serif";
-      ctx.fillText("Glint Companion", 128, 946);
+      ctx.fillText("Glint", 128, 946);
 
       const link = document.createElement("a");
       link.download = `${track.title.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_lyrics.png`;
@@ -192,7 +192,7 @@ export function LyricCardDialog({ open, onOpenChange }: LyricCardDialogProps) {
                     chosenLines.map((l, i) => <p key={i} className="text-base font-bold leading-snug">{l}</p>)
                   )}
                 </div>
-                <p className="text-xs text-white/50">Glint Companion</p>
+                <p className="text-xs text-white/50">Glint</p>
               </div>
 
               <div className="flex items-center justify-between gap-2">

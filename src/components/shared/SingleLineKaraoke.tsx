@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EqualizerBars } from "@/components/shared/EqualizerBars";
 import { PulsingDots } from "@/components/shared/PulsingDots";
 import { useLyrics } from "@/hooks/useLyrics";
@@ -9,12 +9,15 @@ import { usePlayerStore } from "@/store/playerStore";
 
 interface SingleLineKaraokeProps {
   animate?: boolean;
+  /** Stays on one line. A longer line slides along as it's sung. */
+  oneLine?: boolean;
   fallbackText?: string;
   className?: string;
 }
 
 export function SingleLineKaraoke({
   animate = true,
+  oneLine = false,
   fallbackText,
   className,
 }: SingleLineKaraokeProps) {
@@ -124,6 +127,20 @@ export function SingleLineKaraoke({
     };
   }, [lines, isPlaying, animate, track?.durationMs, lyricsOffsetMs, setLiveLyrics]);
 
+  // How far a long line has to slide for its end to show
+  useLayoutEffect(() => {
+    const line = lineElRef.current;
+    if (!oneLine || !line) return;
+    const measure = () => {
+      const over = line.scrollWidth - line.clientWidth;
+      line.style.setProperty("--line-shift", `${Math.max(0, over)}px`);
+    };
+    measure();
+    const watcher = new ResizeObserver(measure);
+    watcher.observe(line);
+    return () => watcher.disconnect();
+  }, [oneLine, activeIdx]);
+
   const activeLine = activeIdx >= 0 ? lines[activeIdx] : null;
   const rawText = activeLine?.text?.trim() || "";
   const isInstrumentalOrEmpty = !rawText || rawText === "♪";
@@ -158,7 +175,7 @@ export function SingleLineKaraoke({
 
   if (!animate) {
     return (
-      <span key={rawText} className={cn("animate-lyric-in block leading-snug break-words", className)}>
+      <span key={rawText} className={cn("animate-lyric-in block leading-snug", oneLine ? "truncate" : "break-words", className)}>
         {rawText}
       </span>
     );
@@ -172,16 +189,7 @@ export function SingleLineKaraoke({
   const totalWeight = weights.reduce((a, b) => a + b, 0);
   let acc = 0;
 
-  return (
-    <div
-      ref={lineElRef}
-      key={activeLine?.timeMs}
-      className={cn(
-        "animate-lyric-in inline-flex flex-wrap items-baseline justify-center gap-x-[0.28em] gap-y-0.5 py-1 leading-snug break-words",
-        className
-      )}
-    >
-      {words.map((word, idx) => {
+  const sungWords = words.map((word, idx) => {
         const wStart = acc / totalWeight;
         const wSpan = weights[idx] / totalWeight;
         acc += weights[idx];
@@ -201,7 +209,26 @@ export function SingleLineKaraoke({
             {word}
           </span>
         );
-      })}
+      });
+
+  if (oneLine) {
+    return (
+      <div ref={lineElRef} key={activeLine?.timeMs} className={cn("animate-lyric-in overflow-hidden py-1 leading-snug whitespace-nowrap", className)}>
+        <span className="one-line-lyric inline-flex items-baseline gap-x-[0.28em]">{sungWords}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={lineElRef}
+      key={activeLine?.timeMs}
+      className={cn(
+        "animate-lyric-in inline-flex flex-wrap items-baseline justify-center gap-x-[0.28em] gap-y-0.5 py-1 leading-snug break-words",
+        className
+      )}
+    >
+      {sungWords}
     </div>
   );
 }

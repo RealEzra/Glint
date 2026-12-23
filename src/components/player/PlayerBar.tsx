@@ -298,11 +298,11 @@ export function PlayerBar() {
           {!isAndroidRuntime() && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button aria-label="Mini Glass Widget" variant="ghost" size="icon-sm" onClick={() => setMiniMode(true)}>
+                <Button aria-label="Mini Widget" variant="ghost" size="icon-sm" onClick={() => setMiniMode(true)}>
                   <PictureInPicture2 className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Mini Glass Widget</TooltipContent>
+              <TooltipContent>Mini Widget</TooltipContent>
             </Tooltip>
           )}
 

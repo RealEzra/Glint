@@ -134,7 +134,7 @@ async function fetchSpotifyOembedCover(spotifyUrl: string): Promise<string | nul
   }
 }
 
-/** Playback commands sent to the main window by the mini player, global shortcuts, and LAN devices. */
+/** Playback commands sent to the main window by the mini widget, global shortcuts, and LAN devices. */
 interface ControlCommand {
   action:
     | "toggle_play"
@@ -148,13 +148,15 @@ interface ControlCommand {
   volume?: number;
 }
 
-/** What the mini player needs to mirror local playback, which only exists in the main window. */
+/** What the mini widget needs to mirror local playback, which only exists in the main window. */
 type LocalMirror = Pick<
   PlayerStore,
   "localActive" | "isPlaying" | "progressMs" | "volumePercent" | "shuffle" | "repeat" | "sourceLabel"
 > & {
   /** Left out while unchanged, because it includes the cover image. */
   track?: CompanionTrack | null;
+  /** The first song in the queue, or null when it's empty. */
+  next?: CompanionTrack | null;
 };
 
 const LOCAL_SOURCE_LABEL = "Local Files";
@@ -164,6 +166,7 @@ const LOCAL_QUEUE_ROWS = 50;
 let localPlayer: LocalPlayerApi | null = null;
 const localCovers = new Map<string, string>();
 let lastMirroredTrack: CompanionTrack | null | undefined;
+let lastMirroredNext: string | undefined;
 let lastMirrorAt = 0;
 
 let activeSoloist: SoloistClient | null = null;
@@ -414,12 +417,16 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     const s = get();
     const now = Date.now();
     const trackChanged = s.track !== lastMirroredTrack;
-    if (!force && !trackChanged && now - lastMirrorAt < 900) return;
+    const nextUp = s.queue[0]?.queueUid;
+    const nextChanged = nextUp !== lastMirroredNext;
+    if (!force && !trackChanged && !nextChanged && now - lastMirrorAt < 900) return;
     lastMirrorAt = now;
     lastMirroredTrack = s.track;
+    lastMirroredNext = nextUp;
     const { localActive, isPlaying, progressMs, volumePercent, shuffle, repeat, sourceLabel } = s;
     const mirror: LocalMirror = { localActive, isPlaying, progressMs, volumePercent, shuffle, repeat, sourceLabel };
     if (force || trackChanged) mirror.track = s.track;
+    if (force || nextChanged) mirror.next = s.queue[0] ? { ...s.queue[0], coverUrl: null } : null;
     emit("glint-local-state", mirror).catch(() => {});
     pushSoloistStateToRustServer();
   };
@@ -557,9 +564,10 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
               return;
             }
             const now = Date.now();
-            const { volumePercent, ...rest } = e.payload;
+            const { volumePercent, next, ...rest } = e.payload;
             set({
               ...rest,
+              ...(next === undefined ? {} : { queue: next ? [next] : [] }),
               ...(now >= volumeIgnoreEchoUntil ? { volumePercent } : {}),
               progressUpdatedAt: now,
               authoritativeSyncAt: now,

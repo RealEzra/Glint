@@ -140,7 +140,7 @@ export function DemoDeviceStage({ surface }: { surface: "deskthing" | "mobile" |
       <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-zinc-950 p-4 pb-16 overflow-auto">
         <div className="mb-3 text-center">
           <p className="text-xs font-semibold uppercase tracking-widest text-primary">
-            Mobile Companion Simulator · 390×780 Portrait
+            Phone preview · 390×780 Portrait
           </p>
           <p className="text-xs text-zinc-400">
             Portrait-first layouts for Android &amp; Mobile Web · Tap the top arrow to switch themes &amp; widgets

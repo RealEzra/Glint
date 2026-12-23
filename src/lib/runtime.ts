@@ -54,11 +54,21 @@ export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-/** True only in the desktop app's main window, not the mini player, a browser, or Android. */
+/** True only in the desktop app's main window, not the mini widget, a browser, or Android. */
 export function isMainWindow(): boolean {
   if (!isTauriRuntime() || isAndroidRuntime()) return false;
   try {
     return getCurrentWindow().label === "main";
+  } catch {
+    return false;
+  }
+}
+
+/** True only in the desktop app's floating mini widget. */
+export function isMiniWindow(): boolean {
+  if (!isTauriRuntime()) return false;
+  try {
+    return getCurrentWindow().label === "mini";
   } catch {
     return false;
   }
