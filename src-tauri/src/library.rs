@@ -427,6 +427,84 @@ fn read_cover(path: &str) -> Option<String> {
     Some(format!("data:{mime};base64,{data}"))
 }
 
+/// Lyrics files are a few kilobytes, so anything this large is something else.
+const MAX_LYRICS_BYTES: u64 = 1_000_000;
+
+#[derive(Serialize, Default, Debug, PartialEq)]
+pub struct LocalLyrics {
+    /// From a .lrc file with the song's name, in the same folder.
+    file: Option<String>,
+    /// From inside the music file.
+    tags: Option<String>,
+}
+
+#[tauri::command]
+pub async fn get_local_lyrics(
+    app: AppHandle,
+    library: State<'_, SharedLibrary>,
+    path: String,
+) -> Result<LocalLyrics, String> {
+    let library = Arc::clone(&library.0);
+    blocking(move || {
+        if !library.allows(&app, &path) {
+            return Err("That file isn't in your library.".into());
+        }
+        Ok(read_lyrics(Path::new(&path)))
+    })
+    .await
+}
+
+fn read_lyrics(path: &Path) -> LocalLyrics {
+    let file = ["lrc", "LRC", "Lrc"]
+        .iter()
+        .map(|ext| path.with_extension(ext))
+        .find(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() <= MAX_LYRICS_BYTES))
+        .and_then(|p| std::fs::read(p).ok())
+        .map(|bytes| decode_text(&bytes));
+    let tags = lofty::read_from_path(path).ok().and_then(|tagged| {
+        // A file can have lyrics in several languages or tags, so take timed ones first
+        let mut all: Vec<String> = tagged
+            .tags()
+            .iter()
+            .flat_map(|tag| tag.get_strings(&ItemKey::Lyrics))
+            .filter(|text| !text.trim().is_empty())
+            .map(Into::into)
+            .collect();
+        let timed = all.iter().position(|text| text.lines().any(|l| l.trim_start().starts_with("[0")));
+        (!all.is_empty()).then(|| all.swap_remove(timed.unwrap_or(0)))
+    });
+    LocalLyrics { file: file.filter(|text| !text.trim().is_empty()), tags }
+}
+
+/// Text in the encodings that lyrics files come in. Old ones often use Windows' Western European one.
+fn decode_text(bytes: &[u8]) -> String {
+    let utf16 = |rest: &[u8], unit: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = rest.chunks_exact(2).map(|c| unit([c[0], c[1]])).collect();
+        String::from_utf16_lossy(&units)
+    };
+    match bytes {
+        [0xEF, 0xBB, 0xBF, rest @ ..] => String::from_utf8_lossy(rest).into_owned(),
+        [0xFF, 0xFE, rest @ ..] => utf16(rest, u16::from_le_bytes),
+        [0xFE, 0xFF, rest @ ..] => utf16(rest, u16::from_be_bytes),
+        _ => match std::str::from_utf8(bytes) {
+            Ok(text) => text.into(),
+            Err(_) => bytes
+                .iter()
+                .map(|b| match b {
+                    0x85 => '…',
+                    0x91 => '‘',
+                    0x92 => '’',
+                    0x93 => '“',
+                    0x94 => '”',
+                    0x96 => '–',
+                    0x97 => '—',
+                    _ => *b as char,
+                })
+                .collect(),
+        },
+    }
+}
+
 /// What a file says about itself, for Stats for nerds. Read when it's asked for, not kept in the library.
 #[derive(Serialize, Default, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -619,6 +697,38 @@ mod tests {
         assert_eq!(tagged.isrc.as_deref(), Some("USABC2600001"));
         assert_eq!(tagged.credits, [Credit { role: "Composer", names: vec!["Ada".into()] }]);
         assert!(broken.is_err());
+    }
+
+    #[test]
+    fn reads_lyrics_next_to_and_inside_a_song() {
+        use lofty::config::WriteOptions;
+        use lofty::tag::{Tag, TagExt, TagType};
+        let dir = temp("lyrics");
+        // Dots in the name aren't an extension
+        let song = dir.join("01. Mr. Blue.wav");
+        write_wav(&song, 1);
+        let nothing = read_lyrics(&song);
+        let mut tag = Tag::new(TagType::Id3v2);
+        tag.insert_text(ItemKey::Lyrics, "Inside".into());
+        tag.save_to_path(&song, WriteOptions::default()).unwrap();
+        std::fs::write(dir.join("01. Mr. Blue.lrc"), "[00:01.00]Next to it").unwrap();
+        std::fs::write(dir.join("other.lrc"), "wrong song").unwrap();
+        let both = read_lyrics(&song);
+        std::fs::write(dir.join("01. Mr. Blue.lrc"), vec![b'a'; MAX_LYRICS_BYTES as usize + 1]).unwrap();
+        let too_big = read_lyrics(&song);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(nothing, LocalLyrics::default());
+        assert_eq!(both, LocalLyrics { file: Some("[00:01.00]Next to it".into()), tags: Some("Inside".into()) });
+        assert_eq!(too_big.file, None);
+    }
+
+    #[test]
+    fn reads_lyrics_in_older_encodings() {
+        let utf16: Vec<u8> = [0xFF, 0xFE].into_iter().chain("né 日".encode_utf16().flat_map(u16::to_le_bytes)).collect();
+        assert_eq!(decode_text(&utf16), "né 日");
+        assert_eq!(decode_text("\u{feff}né".as_bytes()), "né");
+        assert_eq!(decode_text("né".as_bytes()), "né");
+        assert_eq!(decode_text(b"n\xe9 it\x92s"), "né it’s");
     }
 
     #[test]

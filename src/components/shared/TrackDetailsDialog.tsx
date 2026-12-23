@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useLyrics } from "@/hooks/useLyrics";
+import { lyricsSourceName } from "@/lib/lyrics/localLyrics";
 import { audioRows, creditRows, type DetailRow, tagRows, type TrackDetails } from "@/lib/local/trackDetails";
 import { isMainWindow } from "@/lib/runtime";
 import { formatDuration } from "@/lib/utils";
@@ -62,6 +63,7 @@ function Details() {
           ...(track.album ? [["Album", track.album] as DetailRow] : []),
           ["Length", formatDuration(track.durationMs)],
           ["Lyrics", lyricsText],
+          ...(lyrics.data ? [["Lyrics from", lyricsSourceName(lyrics.data)] as DetailRow] : []),
           ...(lyrics.data?.id ? [["LRCLIB ID", String(lyrics.data.id)] as DetailRow] : []),
         ]}
       />

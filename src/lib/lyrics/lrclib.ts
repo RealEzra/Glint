@@ -14,6 +14,8 @@ export interface LyricsResult {
   instrumental: boolean;
   syncedLines: LyricLine[];
   plainLyrics: string | null;
+  /** Where they came from. LRCLIB when left out. */
+  source?: "file" | "tags";
 }
 
 interface LrcLibResponse {
@@ -26,25 +28,26 @@ interface LrcLibResponse {
   syncedLyrics: string | null;
 }
 
-const LRC_LINE_REGEX = /^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$/;
+const LRC_TIME = /^\s*\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/;
+/** Shifts every line, in milliseconds. Positive values show the words earlier. */
+const LRC_OFFSET = /^\s*\[offset:\s*([+-]?\d+)\s*\]/im;
+/** The time of each word, which some files add inside the line. */
+const LRC_WORD_TIME = /<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>/g;
 
 export function parseSyncedLrc(lrc: string): LyricLine[] {
+  const offsetMs = Number(lrc.match(LRC_OFFSET)?.[1] ?? 0);
   const lines: LyricLine[] = [];
   for (const rawLine of lrc.split(/\r?\n/)) {
-    const match = rawLine.trim().match(LRC_LINE_REGEX);
-    if (!match) continue;
-    const minutes = Number(match[1]);
-    const seconds = Number(match[2]);
-    const fracStr = match[3] ?? "0";
-    const ms =
-      fracStr.length === 1
-        ? Number(fracStr) * 100
-        : fracStr.length === 2
-        ? Number(fracStr) * 10
-        : Number(fracStr.slice(0, 3));
-    const timeMs = minutes * 60_000 + seconds * 1000 + ms;
-    const text = match[4].trim();
-    lines.push({ timeMs, text: text || "♪" });
+    // A line that repeats, like a chorus, can start with several times
+    const times: number[] = [];
+    let rest = rawLine;
+    for (let match = rest.match(LRC_TIME); match; match = rest.match(LRC_TIME)) {
+      const fraction = Number((match[3] ?? "0").padEnd(3, "0"));
+      times.push(Math.max(0, Number(match[1]) * 60_000 + Number(match[2]) * 1000 + fraction - offsetMs));
+      rest = rest.slice(match[0].length);
+    }
+    const text = rest.replace(LRC_WORD_TIME, "").replace(/\s+/g, " ").trim() || "♪";
+    for (const timeMs of times) lines.push({ timeMs, text });
   }
   return lines.sort((a, b) => a.timeMs - b.timeMs);
 }

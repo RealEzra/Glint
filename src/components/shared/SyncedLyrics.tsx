@@ -2,7 +2,9 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react"
 import { Mic2, Music2 } from "lucide-react";
 import { PulsingDots } from "@/components/shared/PulsingDots";
 import { useLyrics } from "@/hooks/useLyrics";
+import { lyricsSourceName } from "@/lib/lyrics/localLyrics";
 import type { LyricLine } from "@/lib/lyrics/lrclib";
+import { isAndroidRuntime, isTauriRuntime } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -82,6 +84,7 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
   const volumePercent = usePlayerStore((s) => s.volumePercent);
   const seek = usePlayerStore((s) => s.seek);
   const setLiveLyrics = usePlayerStore((s) => s.setLiveLyrics);
+  const ownFile = usePlayerStore((s) => s.localActive) && isTauriRuntime() && !isAndroidRuntime();
 
   const lyricsSize = useAppStore((s) => s.lyricsSize);
   const lyricsOffsetMs = useAppStore((s) => s.lyricsOffsetMs);
@@ -288,6 +291,7 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
         <Mic2 className="h-9 w-9 opacity-40" />
         <p className="text-sm font-medium text-foreground/80">No lyrics found</p>
         <p className="text-xs max-w-xs">We couldn’t find lyrics for “{track.title}” on LRCLIB.</p>
+        {ownFile && <p className="text-xs max-w-xs">To add your own, put a .lrc file with the same name next to the song.</p>}
       </div>
     );
   }
@@ -429,7 +433,7 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
           );
         })}
         <p className="pt-10 text-xs text-muted-foreground/70">
-          Lyrics from LRCLIB · Click a line to jump to it
+          Lyrics from {lyrics && lyricsSourceName(lyrics)} · Click a line to jump to it
         </p>
       </div>
     );
@@ -438,7 +442,7 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
   if (lyrics.plainLyrics) {
     return (
       <div className={cn("space-y-4 py-6", className)}>
-        <p className="text-xs uppercase tracking-wider text-muted-foreground">Lyrics without timing · LRCLIB</p>
+        <p className="text-xs uppercase tracking-wider text-muted-foreground">Lyrics without timing · From {lyricsSourceName(lyrics)}</p>
         <pre className={cn("whitespace-pre-wrap font-sans font-medium leading-relaxed text-foreground/85", compact ? "text-base" : "text-lg sm:text-xl")}>
           {lyrics.plainLyrics}
         </pre>

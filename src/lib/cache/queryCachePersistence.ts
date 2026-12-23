@@ -70,6 +70,8 @@ export function attachQueryCachePersistence(queryClient: QueryClient): () => voi
   return queryClient.getQueryCache().subscribe((event) => {
     if (event.type !== "updated") return;
     const query = event.query;
+    // Only lyrics from the internet are worth keeping. What comes from music files can change with them.
+    if (query.queryKey[0] !== "lyrics") return;
     if (query.state.status !== "success" || query.state.data === undefined) return;
     void putEntry({
       keyHash: query.queryHash,

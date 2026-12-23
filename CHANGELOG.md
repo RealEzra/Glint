@@ -7,6 +7,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 ### New
 - **Stats for nerds:** see a song's audio quality, BPM, key, and credits from its file, and a frame rate counter for the visualizers. Turn it on in **Settings > System**.
 - **Smoother visualizers:** choose 30 or 60 frames per second, or as many as your screen can show, in **Settings > Visualizer**.
+- **Your own lyrics:** songs you play from your computer can use a `.lrc` file with the same name in the same folder, or lyrics saved inside the music file. They work offline.
 - **What's new:** Glint shows what changed after an update. You can find every version in **Settings > System**.
 
 ### Improved

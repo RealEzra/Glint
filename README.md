@@ -18,7 +18,7 @@ Glint is a media player for your own music and everything else you listen to. Pl
 ## Features
 
 - **Ambient player:** 10 design themes, 5 layouts, and colors that shift smoothly with the album art. Covers can spin as vinyl, with a tonearm you drag to scrub.
-- **Synced lyrics:** animated karaoke lyrics from [LRCLIB](https://lrclib.net), with timing adjustment for tracks that are slightly off.
+- **Synced lyrics:** animated karaoke lyrics from [LRCLIB](https://lrclib.net), with timing adjustment for tracks that are slightly off. Your own `.lrc` files work too.
 - **Music library:** browse, search, and play your own music on desktop and Android, with favorites, playlists, a queue, shuffle, and repeat. Plays MP3, M4A, FLAC, OGG, Opus, and WAV files.
 - **Mini widget:** a see-through player that floats over your other windows, as a thin bar, a card, or a large view with lyrics. It snaps to screen edges, and mouse clicks can pass through it.
 - **Visualizers:** 9 built-in effects driven by your system audio, plus a studio for building, importing, and exporting your own.
@@ -82,6 +82,12 @@ These work while you use other apps. Change them or turn them off in **Settings 
 Open **Library** and choose **Add folder**. Glint remembers your folders and checks them for changes each time it opens. To pick up new files sooner, choose **Manage**, then **Rescan**. On Android, the Library lists all the music on your phone, except clips under 30 seconds. You can show those too under **Manage**.
 
 Use the **•••** menu on a song, album, or artist to play it next, add it to the queue, or add it to a playlist. Glint never changes or deletes your music files, and playlists stay on the device where you made them.
+
+### Your own lyrics
+
+On desktop, Glint looks for lyrics with your music before it asks LRCLIB. Put a `.lrc` file with the same name next to the song, such as `Song.flac` and `Song.lrc`, or save lyrics inside the music file. If only LRCLIB has synced lyrics, Glint shows those.
+
+The web player and DeskThing still get their lyrics from LRCLIB.
 
 ### Files and folders without the library
 
