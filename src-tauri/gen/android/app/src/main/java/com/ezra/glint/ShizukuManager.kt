@@ -2,21 +2,28 @@ package com.ezra.glint
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
-import android.provider.Settings
+import org.json.JSONArray
 import org.json.JSONObject
 import rikka.shizuku.Shizuku
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 class ShizukuManager(private val context: Context) {
   companion object {
     private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
     private const val REQ_CODE_SHIZUKU = 4190
   }
+
+  private val setup = PhoneSetup(context)
+  private val worker = Executors.newSingleThreadExecutor()
 
   @Volatile
   private var binderReady = false
@@ -88,6 +95,7 @@ class ShizukuManager(private val context: Context) {
   }
 
   fun destroy() {
+    worker.shutdownNow()
     try {
       Shizuku.removeBinderReceivedListener(binderReceivedListener)
       Shizuku.removeBinderDeadListener(binderDeadListener)
@@ -191,50 +199,68 @@ class ShizukuManager(private val context: Context) {
   }
 
   fun getStatusJson(): String {
-    val installed = isInstalled()
-    val ready = isBinderReady()
     val granted = hasPermission()
-    var uid = -1
-    var version = -1
-    var mode = "none"
-
-    if (ready) {
-      try {
-        uid = Shizuku.getUid()
-        version = Shizuku.getVersion()
-        mode = when (uid) {
-          0 -> "root"
-          2000 -> "adb"
-          else -> "other"
-        }
-      } catch (_: Throwable) {
-      }
-    }
-
-    if (granted) {
-      ensureUserServiceBound()
-    }
-
-    val bound = shellService?.asBinder()?.pingBinder() == true
-    val canDrawOverlays = try {
-      Settings.canDrawOverlays(context)
-    } catch (_: Throwable) {
-      false
-    }
-
-    return JSONObject().apply {
-      put("installed", installed)
-      put("binderReady", ready)
-      put("granted", granted)
-      put("uid", uid)
-      put("version", version)
-      put("mode", mode)
-      put("userServiceBound", bound)
-      put("canDrawOverlays", canDrawOverlays)
-    }.toString()
+    if (granted) ensureUserServiceBound()
+    return JSONObject()
+      .put("installed", isInstalled())
+      .put("running", isBinderReady())
+      .put("granted", granted)
+      .put("appVolume", granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+      .toString()
   }
 
-  fun exec(command: String): JSONObject {
+  fun openIntent(): Intent =
+    context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)
+      ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/"))
+
+  /** Runs a named action away from the page's thread, because commands can take seconds. */
+  fun run(action: String, value: String, done: (JSONObject) -> Unit) {
+    try {
+      worker.execute {
+        val result = try {
+          when (action) {
+            "allow" -> allow(value.split(','))
+            "audio" -> audioDetails()
+            "volumes" -> appVolumes()
+            "volume" -> setAppVolume(value.substringBeforeLast('='), value.substringAfterLast('=').toFloat())
+            else -> failure("Unknown action")
+          }
+        } catch (t: Throwable) {
+          failure(t.message ?: "Shizuku failed")
+        }
+        done(result)
+      }
+    } catch (_: RejectedExecutionException) {
+      // Glint is closing
+    }
+  }
+
+  private fun failure(message: String) = JSONObject().put("ok", false).put("error", message)
+
+  /** Allows the given items, then checks with Android that each one really changed. */
+  private fun allow(items: List<String>): JSONObject {
+    var error = ""
+    val failed = items.filterNot { item ->
+      if (setup.isAllowed(item)) return@filterNot true
+      val result = exec(setup.command(item) ?: return@filterNot false)
+      val deadline = System.currentTimeMillis() + 1500
+      while (!setup.isAllowed(item) && result.optBoolean("ok") && System.currentTimeMillis() < deadline) Thread.sleep(50)
+      setup.isAllowed(item).also { if (!it) error = result.optString("stderr") }
+    }
+    return JSONObject().put("ok", failed.isEmpty()).put("failed", JSONArray(failed)).put("error", error)
+  }
+
+  private fun appVolumes(): JSONObject {
+    val service = getServiceOrWait() ?: return failure("Shizuku isn't connected")
+    return JSONObject().put("ok", true).put("apps", JSONArray(service.appVolumes))
+  }
+
+  private fun setAppVolume(packageName: String, volume: Float): JSONObject {
+    val service = getServiceOrWait() ?: return failure("Shizuku isn't connected")
+    return JSONObject().put("ok", service.setAppVolume(packageName, volume.coerceIn(0f, 1f)))
+  }
+
+  private fun exec(command: String): JSONObject {
     val svc = getServiceOrWait()
     if (svc == null) {
       return JSONObject().apply {
@@ -259,39 +285,7 @@ class ShizukuManager(private val context: Context) {
     }
   }
 
-  fun grantNotificationAccess(): JSONObject {
-    val component = "${context.packageName}/${GlintNotificationListener::class.java.name}"
-    val res = exec("cmd notification allow_listener $component")
-    if (res.optBoolean("ok")) return res
-    // Fallback for older Android versions where cmd notification allow_listener is unavailable
-    val current = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: ""
-    val next = if (current.isBlank()) {
-      component
-    } else if (current.contains(component)) {
-      current
-    } else {
-      "$current:$component"
-    }
-    return exec("settings put secure enabled_notification_listeners '$next'")
-  }
-
-  fun whitelistBatteryOptimization(): JSONObject {
-    return exec("cmd deviceidle whitelist +${context.packageName}")
-  }
-
-  fun grantOverlayPermission(): JSONObject {
-    return exec("appops set ${context.packageName} SYSTEM_ALERT_WINDOW allow")
-  }
-
-  fun setDoNotDisturb(enabled: Boolean): JSONObject {
-    return if (enabled) {
-      exec("cmd notification set_dnd priority")
-    } else {
-      exec("cmd notification set_dnd off")
-    }
-  }
-
-  fun getAudioHudJson(): String {
+  private fun audioDetails(): JSONObject {
     val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     var outputDevice = "Speaker"
     var deviceType = "speaker"
@@ -430,6 +424,6 @@ class ShizukuManager(private val context: Context) {
       put("bitDepth", bitDepth)
       put("privileged", privileged)
       put("badge", parts.joinToString(" · "))
-    }.toString()
+    }
   }
 }

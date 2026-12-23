@@ -6,7 +6,7 @@ import { Database, Download, Keyboard, Loader2, Maximize2, RefreshCw, Trash2 } f
 import { version as appVersion } from "../../../package.json";
 import { SettingRow, SwitchRow } from "@/components/settings/controls";
 import { SectionReset, SettingsCard } from "@/components/settings/SettingsCard";
-import { ShizukuCard } from "@/components/settings/ShizukuCard";
+import { PhoneCards } from "@/components/settings/PhoneCards";
 import { Button } from "@/components/ui/button";
 import { MoreOptions } from "@/components/ui/more-options";
 import { clearPersistedCache, getPersistedCacheCount } from "@/lib/cache/queryCachePersistence";
@@ -37,7 +37,7 @@ export function SystemTab() {
           />
         </SettingsCard>
       )}
-      {isAndroid && <ShizukuCard />}
+      {isAndroid && <PhoneCards />}
       {!isAndroid && <UpdatesCard />}
       {!isAndroid && (
         <SettingsCard icon={Keyboard} title="Keyboard shortcuts" desc="These work while you use other apps, too.">

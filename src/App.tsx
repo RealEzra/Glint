@@ -21,6 +21,7 @@ import { LyricsView } from "@/components/views/LyricsView";
 import { StatsView } from "@/components/views/StatsView";
 import { SettingsView } from "@/components/views/SettingsView";
 import { buildGlintLogoSvgString } from "@/components/shared/GlintLogo";
+import { useAndroidDock } from "@/hooks/useAndroidDock";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import {
   attachQueryCachePersistence,
@@ -92,6 +93,8 @@ function MainShell() {
   useEffect(() => {
     getAndroidBridge()?.setFullscreen?.(androidFullscreen, theme === "light");
   }, [androidFullscreen, theme]);
+
+  useAndroidDock();
 
   // Keep browser favicon, desktop taskbar/tray icon, and Android launcher icon synced with chosen Glint logo & color
   const lastAndroidIconRef = useRef<string | null>(null);

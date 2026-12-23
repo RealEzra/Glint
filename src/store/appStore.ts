@@ -394,6 +394,10 @@ export const ACCENT_PRESETS: AccentDefinition[] = [
   },
 ];
 
+/** How bright the screen is while docked, from 0 to 1. Below 0 leaves it to the phone. */
+export const DOCK_BRIGHTNESS = { phone: -1, dim: 0.05, medium: 0.4, bright: 1 } as const;
+export type DockBrightness = keyof typeof DOCK_BRIGHTNESS;
+
 export interface AppPrefs {
   theme: "dark" | "light";
   uiStyle: UiStyle;
@@ -467,6 +471,9 @@ export interface AppPrefs {
   androidFullscreen: boolean;
   shizukuDockMode: boolean;
   shizukuDockDnd: boolean;
+  dockOnCharge: boolean;
+  dockLandscape: boolean;
+  dockBrightness: DockBrightness;
 }
 
 const STORAGE_KEY_PREFS = "glint_companion_prefs_v1";
@@ -536,6 +543,9 @@ const DEFAULT_PREFS: AppPrefs = {
   androidFullscreen: true,
   shizukuDockMode: false,
   shizukuDockDnd: false,
+  dockOnCharge: false,
+  dockLandscape: false,
+  dockBrightness: "phone",
 };
 
 function loadPrefs(): AppPrefs {
@@ -761,6 +771,9 @@ interface AppStore extends AppPrefs {
   setAndroidFullscreen: (enabled: boolean) => void;
   setShizukuDockMode: (enabled: boolean) => void;
   setShizukuDockDnd: (enabled: boolean) => void;
+  setDockOnCharge: (enabled: boolean) => void;
+  setDockLandscape: (enabled: boolean) => void;
+  setDockBrightness: (brightness: DockBrightness) => void;
   setVisualizerOptions: (patch: Partial<VisualizerOptions>) => void;
   resetVisualizerOptions: () => void;
   setActiveCustomVisualizerId: (id: string) => void;
@@ -848,6 +861,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       androidFullscreen: patch.androidFullscreen ?? state.androidFullscreen,
       shizukuDockMode: patch.shizukuDockMode ?? state.shizukuDockMode,
       shizukuDockDnd: patch.shizukuDockDnd ?? state.shizukuDockDnd,
+      dockOnCharge: patch.dockOnCharge ?? state.dockOnCharge,
+      dockLandscape: patch.dockLandscape ?? state.dockLandscape,
+      dockBrightness: patch.dockBrightness ?? state.dockBrightness,
     };
     savePrefs(next);
     applyAppearanceToDocument(next);
@@ -989,6 +1005,9 @@ export const useAppStore = create<AppStore>((set, get) => {
     setAndroidFullscreen: (androidFullscreen) => updatePrefs({ androidFullscreen }),
     setShizukuDockMode: (shizukuDockMode) => updatePrefs({ shizukuDockMode }),
     setShizukuDockDnd: (shizukuDockDnd) => updatePrefs({ shizukuDockDnd }),
+    setDockOnCharge: (dockOnCharge) => updatePrefs({ dockOnCharge }),
+    setDockLandscape: (dockLandscape) => updatePrefs({ dockLandscape }),
+    setDockBrightness: (dockBrightness) => updatePrefs({ dockBrightness }),
     setVisualizerOptions: (patch) => {
       const current = get().visualizerOptions;
       updatePrefs({ visualizerOptions: { ...current, ...patch } });

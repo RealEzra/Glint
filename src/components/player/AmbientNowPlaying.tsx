@@ -38,20 +38,17 @@ import { PlaybackToolsDialog } from "@/components/player/PlaybackToolsDialog";
 import { PlayPauseButton } from "@/components/player/PlayPauseButton";
 import { QueueList } from "@/components/player/QueueList";
 import { PlayerThemePanel } from "@/components/player/PlayerThemePanel";
+import { useAudioDetails } from "@/hooks/useAudioDetails";
 import { useIdleControls } from "@/hooks/useIdleControls";
 import { usePhoneLandscape } from "@/hooks/usePhoneLandscape";
 import { getCoverShapeClass } from "@/lib/coverShape";
+import { allowOnPhone } from "@/lib/android/phone";
 import {
-  getAndroidAudioHud,
-  getAndroidBridge,
-  getShizukuStatus,
   canPlayLocal,
   isAndroidRuntime,
   isMainWindow,
   isTauriRuntime,
   openExternalUrl,
-  parseShizukuExec,
-  type AndroidAudioHud,
 } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import {
@@ -66,8 +63,6 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   const widgetLayout = useAppStore((s) => s.widgetLayout);
   const pillSingleLyric = useAppStore((s) => s.pillSingleLyric);
   const animateWidgetLyrics = useAppStore((s) => s.animateWidgetLyrics);
-  const shizukuDockMode = useAppStore((s) => s.shizukuDockMode);
-  const shizukuDockDnd = useAppStore((s) => s.shizukuDockDnd);
 
   const track = usePlayerStore((s) => s.track);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
@@ -105,7 +100,6 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   const [notesOpen, setNotesOpen] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [audioHud, setAudioHud] = useState<AndroidAudioHud | null>(null);
   const menuTriggerRef = useRef<HTMLDivElement | null>(null);
   const [panelTop, setPanelTop] = useState(64);
   const isDesktopTauri = isTauriRuntime() && !isAndroidRuntime();
@@ -126,28 +120,8 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   }, [settingsOpen]);
 
   const isOpen = locked || open;
+  const audioDetails = useAudioDetails(isOpen);
   const phoneLandscape = usePhoneLandscape();
-
-  useEffect(() => {
-    if (!isOpen || !isAndroid) return;
-    const pollHud = () => setAudioHud(getAndroidAudioHud());
-    pollHud();
-    const id = window.setInterval(pollHud, 8000);
-    return () => window.clearInterval(id);
-  }, [isOpen, isAndroid]);
-
-  useEffect(() => {
-    if (!isAndroid) return;
-    const bridge = getAndroidBridge();
-    if (!bridge?.setImmersiveDockMode) return;
-    if (isOpen && shizukuDockMode) {
-      bridge.setImmersiveDockMode(true, shizukuDockDnd);
-      return () => {
-        bridge.setImmersiveDockMode?.(false, shizukuDockDnd);
-      };
-    }
-    bridge.setImmersiveDockMode(false, false);
-  }, [isOpen, isAndroid, shizukuDockMode, shizukuDockDnd]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -465,28 +439,19 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
             {androidNeedsPermission && (
               <button
                 type="button"
-                onClick={() => {
-                  const status = getShizukuStatus();
-                  if (status?.granted) {
-                    const res = parseShizukuExec(
-                      getAndroidBridge()?.shizukuGrantNotificationAccess?.()
-                    );
-                    if (res.ok) return;
-                  }
-                  getAndroidBridge()?.openNotificationAccessSettings();
-                }}
+                onClick={() => void allowOnPhone("notifications")}
                 className="ml-1 rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground cursor-pointer"
               >
-                Grant Access
+                Allow access
               </button>
             )}
           </div>
-          {isAndroid && audioHud?.badge && (
+          {audioDetails && (
             <div
-              title={audioHud.privileged ? "Shizuku Hardware Audio Signal" : "Audio Output"}
+              title={`Sound output: ${audioDetails.outputDevice}`}
               className="glass-panel hidden sm:flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-xs font-semibold text-primary/95 opacity-85"
             >
-              <span>{audioHud.badge}</span>
+              <span>{audioDetails.badge}</span>
             </div>
           )}
         </div>

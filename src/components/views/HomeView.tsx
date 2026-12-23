@@ -16,16 +16,14 @@ import { Input } from "@/components/ui/input";
 import { AmbientBackdrop } from "@/components/shared/AmbientBackdrop";
 import { LibraryShortcuts, NowPlayingSection, WelcomeSection } from "@/components/views/HomeSections";
 import { LocalMusicSection } from "@/components/views/LocalMusicSection";
+import { allowOnPhone } from "@/lib/android/phone";
 import { getCoverShapeClass } from "@/lib/coverShape";
 import {
   canPlayLocal,
-  getAndroidBridge,
-  getShizukuStatus,
   isAndroidRuntime,
   isDemoMode,
   isMainWindow,
   openExternalUrl,
-  parseShizukuExec,
 } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
@@ -129,26 +127,17 @@ export function HomeView() {
           <section className={cn("rounded-3xl border border-primary/40 p-5 space-y-3", isGlass ? "glass-panel" : "bg-primary/10")}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
-                <h2 className="text-base font-semibold">Enable Android Media Access</h2>
+                <h2 className="text-base font-semibold">Let Glint see what's playing</h2>
                 <p className="text-xs text-muted-foreground">
-                  Allow Glint Notification Access so it can read live playback, cover art, and controls from Spotify, YouTube Music, TIDAL, VLC, and other apps on this device.
+                  Android calls this notification access. Glint uses it to show and control music from Spotify, YouTube Music, TIDAL, VLC and other apps.
                 </p>
               </div>
               <Button
                 size="sm"
                 className="rounded-full"
-                onClick={() => {
-                  const status = getShizukuStatus();
-                  if (status?.granted) {
-                    const res = parseShizukuExec(
-                      getAndroidBridge()?.shizukuGrantNotificationAccess?.()
-                    );
-                    if (res.ok) return;
-                  }
-                  getAndroidBridge()?.openNotificationAccessSettings();
-                }}
+                onClick={() => void allowOnPhone("notifications")}
               >
-                Grant Media Access
+                Allow access
               </Button>
             </div>
           </section>

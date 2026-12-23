@@ -14,7 +14,6 @@ import android.media.session.PlaybackState
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Base64
-import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -396,7 +395,15 @@ class GlintMediaBridge(
   @JavascriptInterface
   fun getLocalQueueJson(): String = player.queueJson
 
-  // ---- Shizuku Privileged Execution Bridge ----
+  // ---- Permissions and Shizuku ----
+
+  private val setup = PhoneSetup(context)
+
+  @JavascriptInterface
+  fun getPhoneSetupJson(): String = setup.toJson()
+
+  @JavascriptInterface
+  fun openPhoneSetup(item: String) = open(setup.settingsIntent(item))
 
   @JavascriptInterface
   fun getShizukuStatusJson(): String = shizuku.getStatusJson()
@@ -404,23 +411,27 @@ class GlintMediaBridge(
   @JavascriptInterface
   fun requestShizukuPermission(): Boolean = shizuku.requestPermission()
 
+  /** Opens Shizuku, or its download page when it isn't installed. */
   @JavascriptInterface
-  fun shizukuGrantNotificationAccess(): String = shizuku.grantNotificationAccess().toString()
+  fun openShizuku() = open(shizuku.openIntent())
 
+  /**
+   * Runs one of a fixed set of actions and answers with a "glint-shizuku" event.
+   * The page must never be able to choose the command itself.
+   */
   @JavascriptInterface
-  fun shizukuWhitelistBattery(): String = shizuku.whitelistBatteryOptimization().toString()
+  fun runShizuku(requestId: Int, action: String, value: String) {
+    shizuku.run(action, value) { result ->
+      activity.sendToPage("glint-shizuku", result.put("id", requestId))
+    }
+  }
 
-  @JavascriptInterface
-  fun shizukuGrantOverlayPermission(): String = shizuku.grantOverlayPermission().toString()
-
-  @JavascriptInterface
-  fun shizukuSetDoNotDisturb(enabled: Boolean): String = shizuku.setDoNotDisturb(enabled).toString()
-
-  @JavascriptInterface
-  fun shizukuGetAudioHudJson(): String = shizuku.getAudioHudJson()
-
-  @JavascriptInterface
-  fun shizukuExecJson(command: String): String = shizuku.exec(command).toString()
+  private fun open(intent: Intent) {
+    try {
+      context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: Throwable) {
+    }
+  }
 
   @JavascriptInterface
   fun getSafeAreaJson(): String = activity.safeAreaJson
@@ -430,24 +441,18 @@ class GlintMediaBridge(
     activity.runOnUiThread { activity.setFullscreen(enabled, lightTheme) }
   }
 
+  // ---- Dock mode ----
+
+  /** Brightness goes from 0 to 1, or below 0 to keep the phone's own. */
   @JavascriptInterface
-  fun setImmersiveDockMode(enabled: Boolean, toggleDnd: Boolean): Boolean {
-    return try {
-      activity.runOnUiThread {
-        val window = activity.window
-        if (enabled) {
-          window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        } else {
-          window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-        activity.setDockMode(enabled)
-      }
-      if (toggleDnd && shizuku.hasPermission()) {
-        shizuku.setDoNotDisturb(enabled)
-      }
-      true
-    } catch (_: Throwable) {
-      false
-    }
+  fun setDock(enabled: Boolean, quiet: Boolean, brightness: Float, landscape: Boolean) {
+    val options = if (enabled) DockOptions(quiet, brightness.coerceIn(-1f, 1f), landscape) else null
+    activity.runOnUiThread { activity.setDock(options) }
   }
+
+  @JavascriptInterface
+  fun setOpenOnCharge(enabled: Boolean) = DockMode.setOpenOnCharge(context, enabled)
+
+  @JavascriptInterface
+  fun takeDockRequest(): Boolean = activity.takeDockRequest()
 }

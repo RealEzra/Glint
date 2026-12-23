@@ -11,13 +11,25 @@ import kotlin.system.exitProcess
 
 @Keep
 class ShizukuShellService : IShizukuShellService.Stub {
-  @Keep
-  constructor() : super()
+  private val volumes: AppVolumes?
 
   @Keep
-  constructor(@Suppress("UNUSED_PARAMETER") context: Context) : super()
+  constructor() : super() {
+    volumes = null
+  }
+
+  @Keep
+  constructor(context: Context) : super() {
+    volumes = AppVolumes(context)
+  }
+
+  override fun getAppVolumes(): String = volumes?.list()?.toString() ?: "[]"
+
+  override fun setAppVolume(packageName: String?, volume: Float): Boolean =
+    packageName != null && volumes?.set(packageName, volume) == true
 
   override fun destroy() {
+    volumes?.reset()
     exitProcess(0)
   }
 

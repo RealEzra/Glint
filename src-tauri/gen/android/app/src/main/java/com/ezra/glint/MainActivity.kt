@@ -2,11 +2,13 @@ package com.ezra.glint
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.view.WindowManager
 import android.webkit.WebView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -25,7 +27,11 @@ class MainActivity : TauriActivity() {
   private val windowPrefs by lazy { getSharedPreferences("glint_window", Context.MODE_PRIVATE) }
   private var webView: WebView? = null
   private var fullscreen = true
-  private var dockMode = false
+  private var dock: DockOptions? = null
+  private var started = false
+
+  @Volatile
+  private var dockRequested = false
 
   /** Space the page must keep clear of bars and the camera cutout, in CSS pixels. */
   @Volatile
@@ -44,6 +50,11 @@ class MainActivity : TauriActivity() {
 
     shizukuManager = ShizukuManager(this)
     shizukuManager.init()
+    DockMode.activity = this
+    DockMode.watchCharger(this)
+    DockMode.setQuiet(this, false)
+    val fromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+    if (savedInstanceState == null && !fromRecents) handleDockIntent(intent)
 
     val rootView = findViewById<View>(android.R.id.content)
     rootView?.setBackgroundColor(Color.parseColor("#0b0c10"))
@@ -93,14 +104,58 @@ class MainActivity : TauriActivity() {
     }
   }
 
-  fun setDockMode(enabled: Boolean) {
-    dockMode = enabled
+  /** Applies to Glint's own window only, so Android undoes all of it when Glint closes. Null leaves dock mode. */
+  fun setDock(options: DockOptions?) {
+    if (options == dock) return
+    dock = options
+    if (options != null) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    window.attributes = window.attributes.apply {
+      screenBrightness = options?.brightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+    }
+    requestedOrientation =
+      if (options?.landscape == true) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+      else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     applySystemBars()
+    updateQuiet()
+  }
+
+  private fun updateQuiet() = DockMode.setQuiet(this, started && dock?.quiet == true)
+
+  private fun handleDockIntent(intent: Intent?) {
+    if (intent?.action != DockMode.ACTION_OPEN) return
+    dockRequested = true
+    sendToPage("glint-dock", JSONObject().put("open", true))
+  }
+
+  /** True once after the charger opened Glint. The page may still be loading when that happens. */
+  fun takeDockRequest(): Boolean = dockRequested.also { dockRequested = false }
+
+  fun closeDock() {
+    dockRequested = false
+    sendToPage("glint-dock", JSONObject().put("open", false))
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    handleDockIntent(intent)
+  }
+
+  override fun onStart() {
+    super.onStart()
+    started = true
+    updateQuiet()
+  }
+
+  override fun onStop() {
+    started = false
+    updateQuiet()
+    super.onStop()
   }
 
   private fun applySystemBars() {
     val controller = WindowCompat.getInsetsController(window, window.decorView)
-    if (fullscreen || dockMode) {
+    if (fullscreen || dock != null) {
       controller.systemBarsBehavior =
         WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
       controller.hide(WindowInsetsCompat.Type.systemBars())
@@ -138,6 +193,7 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onDestroy() {
+    if (DockMode.activity === this) DockMode.activity = null
     player.release()
     library.close()
     webView = null

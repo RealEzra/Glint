@@ -43,7 +43,9 @@ Then start playing something in any supported app, and Glint picks it up.
 
 **Linux** needs `playerctl` to detect and control media. Volume control uses `wpctl` or `pactl`, and visualizers use `parec` or `pw-record`.
 
-**Android** needs notification access to read playback from other apps, and Glint prompts you for it. [Shizuku](https://shizuku.rikka.app) is optional and can grant permissions for you, among other extras.
+**Android** needs notification access to read playback from other apps, and Glint prompts you for it. [Shizuku](https://shizuku.rikka.app) is optional. With it, Glint can allow all its permissions in one tap and set the volume of each app (Android 13 or later).
+
+To use a phone as a music display, turn on dock mode in **Settings > System**. It can open when the phone starts charging, stay in landscape, and turn on Do Not Disturb.
 
 The **Library** on Android needs access to music and audio, and Glint asks when you open it. Your music keeps playing with the screen off, with lock screen and headset controls.
 

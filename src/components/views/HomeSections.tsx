@@ -5,7 +5,8 @@ import { useTrackFinder } from "@/components/library/useLibrary";
 import { PlayPauseButton } from "@/components/player/PlayPauseButton";
 import { Button } from "@/components/ui/button";
 import { getCoverShapeClass } from "@/lib/coverShape";
-import { canFollowOtherApps, getAndroidBridge, isAndroidRuntime } from "@/lib/runtime";
+import { allowOnPhone } from "@/lib/android/phone";
+import { canFollowOtherApps, isAndroidRuntime } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { useLibraryStore } from "@/store/libraryStore";
@@ -157,7 +158,7 @@ export function WelcomeSection({ className }: { className: string }) {
       title: "Follow another app",
       text: "Spotify, TIDAL, VLC and more",
       onClick: () => {
-        if (isAndroid && needsAccess) getAndroidBridge()?.openNotificationAccessSettings();
+        if (isAndroid && needsAccess) void allowOnPhone("notifications");
         setFollowing(true);
       },
     }] : []),

@@ -7,4 +7,10 @@ import android.service.notification.NotificationListenerService
  * can read live now-playing metadata, artwork, and playback controls from
  * any media app on the device (Spotify, TIDAL, YouTube Music, VLC, etc.).
  */
-class GlintNotificationListener : NotificationListenerService()
+class GlintNotificationListener : NotificationListenerService() {
+  override fun onListenerConnected() {
+    // Android restarts this by itself, so it can clean up if Glint was closed while docked
+    if (DockMode.activity == null) DockMode.setQuiet(this, false)
+    DockMode.watchCharger(this)
+  }
+}
