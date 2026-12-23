@@ -1,16 +1,9 @@
-import { useEffect, useRef } from "react";
-import { Check, Moon, Palette, Sun, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { InPanel } from "@/components/settings/controls";
+import { AccentOptions, CustomThemeOptions, LayoutOptions, LyricsOptions, ThemeOptions, VisualizerOptions } from "@/components/settings/options";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
-import {
-  ACCENT_PRESETS,
-  UI_STYLE_OPTIONS,
-  type AnimationPreset,
-  type CoverShape,
-  type IdleIndicator,
-  useAppStore,
-} from "@/store/appStore";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface PlayerThemePanelProps {
   open: boolean;
@@ -18,306 +11,80 @@ interface PlayerThemePanelProps {
   placement?: "bottom-right" | "top-right";
 }
 
-export function PlayerThemePanel({
-  open,
-  onClose,
-  placement = "bottom-right",
-}: PlayerThemePanelProps) {
-  const theme = useAppStore((s) => s.theme);
-  const setTheme = useAppStore((s) => s.setTheme);
-  const uiStyle = useAppStore((s) => s.uiStyle);
-  const setUiStyle = useAppStore((s) => s.setUiStyle);
-  const accent = useAppStore((s) => s.accent);
-  const setAccent = useAppStore((s) => s.setAccent);
-  const dynamicColors = useAppStore((s) => s.dynamicColors);
-  const setDynamicColors = useAppStore((s) => s.setDynamicColors);
-  const adaptiveControls = useAppStore((s) => s.adaptiveControls);
-  const setAdaptiveControls = useAppStore((s) => s.setAdaptiveControls);
-  const coverShape = useAppStore((s) => s.coverShape);
-  const setCoverShape = useAppStore((s) => s.setCoverShape);
-  const widgetLayout = useAppStore((s) => s.widgetLayout);
-  const setWidgetLayout = useAppStore((s) => s.setWidgetLayout);
-  const customTheme = useAppStore((s) => s.customTheme);
-  const setCustomTheme = useAppStore((s) => s.setCustomTheme);
-  const animationPreset = useAppStore((s) => s.animationPreset);
-  const setAnimationPreset = useAppStore((s) => s.setAnimationPreset);
-  const pillSingleLyric = useAppStore((s) => s.pillSingleLyric);
-  const setPillSingleLyric = useAppStore((s) => s.setPillSingleLyric);
-  const animateWidgetLyrics = useAppStore((s) => s.animateWidgetLyrics);
-  const setAnimateWidgetLyrics = useAppStore((s) => s.setAnimateWidgetLyrics);
-  const idleIndicator = useAppStore((s) => s.idleIndicator);
-  const setIdleIndicator = useAppStore((s) => s.setIdleIndicator);
+const TABS = [
+  { id: "layout", label: "Layout" },
+  { id: "colors", label: "Colors" },
+  { id: "visualizer", label: "Visualizer" },
+  { id: "lyrics", label: "Lyrics" },
+] as const;
 
+/** Every player setting in one place, beside the player so changes show right away. On phones it's a sheet at the bottom. */
+export function PlayerThemePanel({ open, onClose, placement = "bottom-right" }: PlayerThemePanelProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const [tab, setTab] = useState<string>("layout");
+  // Once opened, the contents stay so the closing animation has something to show
+  const [used, setUsed] = useState(open);
+  if (open && !used) setUsed(true);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return;
+    const openedFrom = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      // Closing hides the focused control, so hand focus back to the button that opened the panel
-      if (panelRef.current?.contains(document.activeElement)) {
-        document.querySelector<HTMLElement>("[data-theme-morph-trigger='true']")?.focus();
-      }
-      onClose();
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // Only this panel closes, not the player behind it
+      e.preventDefault();
+      onCloseRef.current();
+      openedFrom?.focus({ preventScroll: true });
     };
-    const onPointerDown = (e: MouseEvent) => {
+    const onPointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
-      if (!target) return;
-      if (panelRef.current?.contains(target)) return;
-      if (target.closest("[data-theme-morph-trigger='true']")) return;
-      onClose();
+      if (!target || panelRef.current?.contains(target) || target.closest("[data-theme-morph-trigger='true']")) return;
+      onCloseRef.current();
     };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("pointerdown", onPointerDown);
     return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [open, onClose]);
-
-  const accentDisabled =
-    customTheme.enabled ||
-    (uiStyle === "material" && dynamicColors) ||
-    (uiStyle !== "material" && adaptiveControls);
+  }, [open]);
 
   return (
     <div
       ref={panelRef}
+      role="dialog"
+      aria-label="Player settings"
+      tabIndex={-1}
       data-open={open ? "true" : "false"}
       data-placement={placement}
       inert={!open}
-      className={cn(
-        "theme-morph-panel glass-panel absolute right-4 z-40 w-[390px] max-w-[calc(100vw-2rem)] max-h-[82vh] overflow-y-auto p-4 shadow-2xl",
-        placement === "top-right"
-          ? "top-[calc(100%+10px)] origin-top-right"
-          : "bottom-[calc(100%+12px)] origin-bottom-right",
-        open ? "pointer-events-auto" : "pointer-events-none"
-      )}
+      className={`theme-morph-panel solid-panel absolute right-4 z-40 flex max-h-[78vh] w-[400px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden shadow-2xl outline-none ${
+        placement === "top-right" ? "top-[calc(100%+10px)] origin-top-right" : "bottom-[calc(100%+12px)] origin-bottom-right"
+      } ${open ? "pointer-events-auto" : "pointer-events-none"}`}
     >
-      <div className="space-y-3.5 text-xs">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 font-bold text-sm">
-            <Palette className="h-4 w-4 text-primary" />
-            <span>Theme &amp; Player Style</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="h-7 w-7 rounded-full"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            >
-              {theme === "dark" ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
-            </Button>
-            <Button aria-label="Theme & Player Style"
-              variant="ghost"
-              size="icon-sm"
-              className="h-7 w-7 rounded-full"
-              onClick={onClose}
-            >
-              <X className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-
-        {/* UI Style (9 Design Languages) */}
-        <div className="space-y-1.5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Design Theme
-          </p>
-          <div className="grid grid-cols-3 gap-1">
-            {UI_STYLE_OPTIONS.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                title={s.desc}
-                onClick={() => setUiStyle(s.id)}
-                className={cn(
-                  "rounded-lg border px-2 py-1.5 text-xs font-semibold cursor-pointer transition-colors truncate",
-                  uiStyle === s.id
-                    ? "border-primary bg-primary/15 text-foreground"
-                    : "border-border/70 text-muted-foreground hover:bg-accent/50"
-                )}
-              >
-                {s.shortLabel}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Dynamic Album Colors + Swatches + Quick Custom Accent */}
-        <div className="space-y-2 rounded-xl border border-border/60 bg-background/30 p-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-medium">
-              {uiStyle === "material" ? "Dynamic Album Colors" : "Adaptive Player Controls"}
-            </span>
-            <Switch aria-label={uiStyle === "material" ? "Dynamic Album Colors" : "Adaptive Player Controls"}
-              checked={uiStyle === "material" ? dynamicColors : adaptiveControls}
-              onCheckedChange={(v) =>
-                uiStyle === "material" ? setDynamicColors(v) : setAdaptiveControls(v)
-              }
-            />
-          </div>
-          <div className="flex items-center justify-between gap-2 pt-0.5">
-            <span className="font-medium">Custom Theme Override</span>
-            <div className="flex items-center gap-2">
-              {customTheme.enabled && (
-                <input
-                  type="color"
-                  aria-label="Custom accent color"
-                  value={customTheme.accentHex}
-                  onChange={(e) => setCustomTheme({ accentHex: e.target.value })}
-                  className="h-5 w-6 cursor-pointer rounded border border-border bg-transparent p-0"
-                />
-              )}
-              <Switch aria-label="Custom Theme Override"
-                checked={customTheme.enabled}
-                onCheckedChange={(v) => setCustomTheme({ enabled: v })}
-              />
+      {used && (
+        <InPanel.Provider value={true}>
+          <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex shrink-0 items-center gap-2 p-3 pb-2">
+              <TabsList className="grid h-9 flex-1 grid-cols-4">
+                {TABS.map((t) => <TabsTrigger key={t.id} value={t.id} className="px-1 text-xs">{t.label}</TabsTrigger>)}
+              </TabsList>
+              <Button aria-label="Close player settings" variant="ghost" size="icon-sm" className="rounded-full" onClick={onClose}><X /></Button>
             </div>
-          </div>
-          <div className={cn("flex items-center justify-between gap-1.5 pt-1", accentDisabled && "opacity-40")}>
-            {ACCENT_PRESETS.map((preset) => {
-              const selected = accent === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  disabled={accentDisabled}
-                  onClick={() => setAccent(preset.id)}
-                  title={preset.label}
-                  className={cn(
-                    "flex h-7 w-7 items-center justify-center rounded-full transition-transform",
-                    accentDisabled ? "cursor-not-allowed" : "cursor-pointer hover:scale-110",
-                    selected && !accentDisabled && "ring-2 ring-foreground ring-offset-2 ring-offset-background"
-                  )}
-                  style={{ backgroundColor: preset.swatch }}
-                >
-                  {selected && !accentDisabled && <Check className="h-3.5 w-3.5 text-white" />}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Album Cover Shape */}
-        <div className="space-y-1.5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Album Cover Shape
-          </p>
-          <div className="grid grid-cols-5 gap-1">
-            {(["rounded", "square", "squircle", "circle", "vinyl"] as CoverShape[]).map((shape) => (
-              <button
-                key={shape}
-                type="button"
-                onClick={() => setCoverShape(shape)}
-                className={cn(
-                  "rounded-lg border py-1.5 text-xs font-medium capitalize cursor-pointer transition-colors",
-                  coverShape === shape
-                    ? "border-primary bg-primary/15 text-foreground"
-                    : "border-border/70 text-muted-foreground hover:bg-accent/50"
-                )}
-              >
-                {shape}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Widget Style */}
-        <div className="space-y-1.5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Widget Style
-          </p>
-          <div className="grid grid-cols-2 gap-1.5">
-            {(
-              [
-                { id: "classic-deck", label: "Classic Deck" },
-                { id: "split-karaoke", label: "Split Karaoke" },
-                { id: "pill-player", label: "Pill Player" },
-                { id: "big-art", label: "Big Art" },
-                { id: "vinyl-card", label: "Vinyl Card" },
-              ] as const
-            ).map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                onClick={() => setWidgetLayout(w.id)}
-                className={cn(
-                  "rounded-lg border px-2 py-1.5 text-xs font-medium cursor-pointer transition-colors",
-                  widgetLayout === w.id
-                    ? "border-primary bg-primary/15 text-foreground"
-                    : "border-border/70 text-muted-foreground hover:bg-accent/50"
-                )}
-              >
-                {w.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Animations & Lyric Pills */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Animations
-            </span>
-            <div className="inline-flex rounded-lg bg-muted p-0.5">
-              {(["expressive", "smooth", "minimal"] as AnimationPreset[]).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setAnimationPreset(p)}
-                  className={cn(
-                    "rounded-md px-2 py-0.5 text-xs font-medium capitalize cursor-pointer",
-                    animationPreset === p ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
-                  )}
-                >
-                  {p}
-                </button>
-              ))}
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+              <TabsContent value="layout" className="mt-2 space-y-5"><LayoutOptions /></TabsContent>
+              <TabsContent value="colors" className="mt-2 space-y-5"><ThemeOptions /><AccentOptions /><CustomThemeOptions /></TabsContent>
+              <TabsContent value="visualizer" className="mt-2 space-y-5"><VisualizerOptions /></TabsContent>
+              <TabsContent value="lyrics" className="mt-2 space-y-5"><LyricsOptions /></TabsContent>
             </div>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => setPillSingleLyric(!pillSingleLyric)}
-              className={cn(
-                "rounded-full border px-2.5 py-1 text-xs font-medium cursor-pointer",
-                pillSingleLyric
-                  ? "border-primary bg-primary/15 text-primary"
-                  : "border-border/70 text-muted-foreground"
-              )}
-            >
-              Pill Lyric: {pillSingleLyric ? "On" : "Off"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setAnimateWidgetLyrics(!animateWidgetLyrics)}
-              className={cn(
-                "rounded-full border px-2.5 py-1 text-xs font-medium cursor-pointer",
-                animateWidgetLyrics
-                  ? "border-primary bg-primary/15 text-primary"
-                  : "border-border/70 text-muted-foreground"
-              )}
-            >
-              Animate Lyrics: {animateWidgetLyrics ? "On" : "Off"}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setIdleIndicator((idleIndicator === "ellipsis" ? "eq" : "ellipsis") as IdleIndicator)
-              }
-              className="rounded-full border border-border/70 px-2.5 py-1 text-xs font-medium text-foreground cursor-pointer"
-            >
-              Idle: {idleIndicator === "ellipsis" ? "•••" : "EQ"}
-            </button>
-          </div>
-        </div>
-      </div>
+          </Tabs>
+        </InPanel.Provider>
+      )}
     </div>
   );
 }

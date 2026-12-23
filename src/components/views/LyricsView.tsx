@@ -3,6 +3,7 @@ import { Maximize2, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AmbientBackdrop } from "@/components/shared/AmbientBackdrop";
 import { LyricCardDialog } from "@/components/shared/LyricCardDialog";
+import { LyricsTiming } from "@/components/settings/LyricsTiming";
 import { SyncedLyrics } from "@/components/shared/SyncedLyrics";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -11,8 +12,6 @@ export function LyricsView() {
   const track = usePlayerStore((s) => s.track);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const setAmbientOpen = useAppStore((s) => s.setAmbientOpen);
-  const lyricsOffsetMs = useAppStore((s) => s.lyricsOffsetMs);
-  const setLyricsOffsetMs = useAppStore((s) => s.setLyricsOffsetMs);
   const [cardOpen, setCardOpen] = useState(false);
 
   return (
@@ -33,13 +32,7 @@ export function LyricsView() {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <div className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-background/40 px-2 py-0.5 text-xs tabular-nums">
-                  <button type="button" aria-label="Decrease lyrics offset by 100 ms" title="Decrease lyrics offset" onClick={() => setLyricsOffsetMs(lyricsOffsetMs - 100)} className="px-1.5 py-0.5 hover:text-primary cursor-pointer">−</button>
-                  <button type="button" title="Reset lyrics offset" onClick={() => setLyricsOffsetMs(0)} className="min-w-[44px] text-center text-muted-foreground hover:text-foreground cursor-pointer">
-                    {lyricsOffsetMs >= 0 ? `+${lyricsOffsetMs}` : lyricsOffsetMs}ms
-                  </button>
-                  <button type="button" aria-label="Increase lyrics offset by 100 ms" title="Increase lyrics offset" onClick={() => setLyricsOffsetMs(lyricsOffsetMs + 100)} className="px-1.5 py-0.5 hover:text-primary cursor-pointer">+</button>
-                </div>
+                <LyricsTiming />
 
                 <Button variant="secondary" size="sm" className="rounded-full" onClick={() => setCardOpen(true)} disabled={!track}>
                   <Share2 className="h-3.5 w-3.5" />

@@ -168,6 +168,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                   <button
                     key={bg.id}
                     type="button"
+                    aria-pressed={previewBg === bg.id}
                     onClick={() => setPreviewBg(bg.id)}
                     className={cn(
                       "rounded-md px-2 py-0.5 font-medium cursor-pointer transition-colors",
@@ -261,6 +262,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                 <button
                   key={l.id}
                   type="button"
+                  aria-pressed={obsLayout === l.id}
                   onClick={() => setObsConfig({ obsLayout: l.id })}
                   className={cn(
                     "rounded-xl border px-3 py-2 text-left transition-all cursor-pointer",
@@ -288,6 +290,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                 <button
                   key={t.id}
                   type="button"
+                  aria-pressed={obsTheme === t.id}
                   onClick={() => setObsConfig({ obsTheme: t.id })}
                   className={cn(
                     "rounded-lg border py-1.5 text-xs font-medium cursor-pointer transition-colors",
@@ -313,6 +316,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                   <button
                     key={f.id}
                     type="button"
+                    aria-pressed={obsFont === f.id}
                     onClick={() => setObsConfig({ obsFont: f.id })}
                     className={cn(
                       "rounded-md py-1 text-xs font-medium cursor-pointer transition-colors",
@@ -332,6 +336,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                   <button
                     key={a.id}
                     type="button"
+                    aria-pressed={obsAnimation === a.id}
                     onClick={() => setObsConfig({ obsAnimation: a.id })}
                     className={cn(
                       "rounded-md py-1 text-xs font-medium cursor-pointer transition-colors truncate px-1",
@@ -353,6 +358,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
                   <button
                     key={a}
                     type="button"
+                    aria-pressed={obsAlign === a}
                     onClick={() => setObsConfig({ obsAlign: a })}
                     className={cn(
                       "rounded-md py-1 text-xs font-medium capitalize cursor-pointer transition-colors",

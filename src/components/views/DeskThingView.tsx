@@ -1,171 +1,123 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Check, Copy, ExternalLink, Globe, Tablet } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Car, Check, Copy, ExternalLink, MonitorSmartphone, Tablet } from "lucide-react";
 import { DeskThingPlayer } from "@/components/deskthing/DeskThingPlayer";
+import { ChoiceGrid, SettingRow, SwitchRow } from "@/components/settings/controls";
+import { LAYOUT_OPTIONS } from "@/components/settings/options";
+import { LayoutPreview } from "@/components/settings/previews";
+import { SectionReset, SettingsCard } from "@/components/settings/SettingsCard";
+import { QrCode } from "@/components/shared/QrCode";
+import { Button } from "@/components/ui/button";
+import { MoreOptions } from "@/components/ui/more-options";
 import { isTauriRuntime, openExternalUrl } from "@/lib/runtime";
+import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
-export function DeskThingView({ embedded = false }: { embedded?: boolean }) {
+/** An address with buttons to copy it and, for pages, to open it. */
+function AddressRow({ label, url, canOpen }: { label: string; url: string; canOpen?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex items-center gap-1 rounded-xl border bg-muted/40 py-1 pl-3 pr-1">
+      <code className="min-w-0 flex-1 break-all font-mono text-xs">{url}</code>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={copied ? "Copied" : `Copy ${label}`}
+        title="Copy"
+        onClick={() => {
+          void navigator.clipboard.writeText(url).then(() => {
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 2000);
+          }, () => {});
+        }}
+      >
+        {copied ? <Check className="text-primary" /> : <Copy />}
+      </Button>
+      {canOpen && (
+        <Button variant="ghost" size="icon-sm" aria-label={`Open ${label}`} title="Open in the browser" onClick={() => openExternalUrl(url)}><ExternalLink /></Button>
+      )}
+    </div>
+  );
+}
+
+export function DeskThingView() {
   const serverPort = usePlayerStore((s) => s.serverPort);
+  const layout = useAppStore((s) => s.deskThingLayout);
+  const setLayout = useAppStore((s) => s.setDeskThingLayout);
+  const showControls = useAppStore((s) => s.showDeskThingControls);
+  const setShowControls = useAppStore((s) => s.setShowDeskThingControls);
   const [lanIp, setLanIp] = useState<string | null>(null);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const inApp = isTauriRuntime();
 
   useEffect(() => {
-    if (!isTauriRuntime()) return;
-    invoke<string | null>("get_lan_ip")
-      .then((ip) => setLanIp(ip))
-      .catch(() => {});
-  }, []);
+    if (!inApp) return;
+    invoke<string | null>("get_lan_ip").then(setLanIp, () => {});
+  }, [inApp]);
 
-  const hostForLan = lanIp || window.location.hostname || "127.0.0.1";
-  const webPlayerUrl = `http://${hostForLan}:${serverPort}/`;
-  const companionLanUrl = `http://${hostForLan}:${serverPort}/deskthing`;
-  const stateApiUrl = `http://${hostForLan}:${serverPort}/api/state`;
-  const controlApiUrl = `http://${hostForLan}:${serverPort}/api/control`;
-
-  const copy = async (key: string, val: string) => {
-    await navigator.clipboard.writeText(val);
-    setCopiedKey(key);
-    window.setTimeout(() => setCopiedKey(null), 2000);
-  };
+  const base = `http://${lanIp ?? "127.0.0.1"}:${serverPort}`;
 
   return (
-    <div className={embedded ? "space-y-6" : "mx-auto max-w-4xl space-y-6 p-4 sm:p-6"}>
-      <div>
-        <div className="flex items-center gap-2">
-          {embedded ? (
-            <h2 className="text-lg font-bold tracking-tight">DeskThing &amp; Network Display</h2>
-          ) : (
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-              DeskThing &amp; Network Display
-            </h1>
-          )}
-          <Badge variant="secondary">800 × 480 + Mobile LAN</Badge>
+    <>
+      <SettingsCard icon={MonitorSmartphone} title="Phone or tablet" desc="Show Glint on any device on the same Wi-Fi. There's nothing to install.">
+        {lanIp ? (
+          <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
+            <QrCode value={`${base}/`} label="Code that opens Glint on your phone" className="h-40 w-40 shrink-0 rounded-xl" />
+            <div className="w-full min-w-0 space-y-3">
+              <p className="text-sm">Scan this with the device's camera, or type the address into its browser.</p>
+              <AddressRow label="the address" url={`${base}/`} canOpen />
+              <p className="text-xs text-muted-foreground">
+                If it doesn't load, check that both devices are on the same Wi-Fi and that your firewall allows Glint. Anyone on this network can open the address and control your music.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <p className="rounded-xl border border-border/60 bg-muted/30 p-4 text-sm text-muted-foreground">
+            {inApp ? "Connect this computer to your network, and a code to scan appears here." : "In the desktop app, a code to scan with your phone appears here."}
+          </p>
+        )}
+      </SettingsCard>
+
+      <SettingsCard icon={Car} title="Car Thing" desc="Needs DeskThing 0.11 or newer on this computer.">
+        <ol className="list-decimal space-y-1.5 pl-5 text-sm">
+          <li>Download <code className="text-xs">glint-deskthing.zip</code> from Glint's releases.</li>
+          <li>In DeskThing, add it as an app.</li>
+          <li>Open Glint on the Car Thing.</li>
+        </ol>
+        <Button variant="outline" size="sm" onClick={() => openExternalUrl("https://github.com/RealEzra/Glint/releases/latest")}><ExternalLink /> Open releases</Button>
+      </SettingsCard>
+
+      <SettingsCard
+        icon={Tablet}
+        title="Preview"
+        desc="How the DeskThing view looks at 800 × 480. Every screen keeps its own theme and layout, so change those on the screen itself: open the arrow at the top, then Theme & layout."
+      >
+        <div className="relative mx-auto aspect-[800/480] w-full max-w-[800px] overflow-hidden rounded-[28px] border-4 border-zinc-800 bg-background shadow-2xl">
+          <DeskThingPlayer wheelSkips={false} />
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Open the standalone mobile/LAN web interface on any device on your Wi-Fi, or import{" "}
-          <code>glint-deskthing.zip</code> into DeskThing Server v0.11+ for Spotify Car Thing.
-        </p>
-      </div>
+        <SettingRow stacked id="setting-deskthing-layout" label="Preview layout">
+          <ChoiceGrid label="Preview layout" options={LAYOUT_OPTIONS} value={layout} onChange={setLayout} picture={(id) => <LayoutPreview layout={id} />} className="grid-cols-2 sm:grid-cols-5" />
+        </SettingRow>
+        <SwitchRow
+          id="setting-deskthing-playback-buttons"
+          label="Playback buttons in the preview"
+          desc="Off by default, because the Car Thing has its own buttons."
+          checked={showControls}
+          onChange={setShowControls}
+        />
+      </SettingsCard>
 
-      {/* Standalone LAN Web Mode (Mobile & Network Devices) */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Globe className="h-4 w-4 text-primary" />
-              Standalone Network Web Mode
-            </CardTitle>
-            <Badge variant={lanIp ? "default" : "secondary"} className="font-mono">
-              {lanIp ? `LAN IP: ${lanIp}` : "Localhost"}
-            </Badge>
-          </div>
-          <CardDescription>
-            Open this URL on phones, tablets, or another PC on the same network. Mobile devices
-            automatically launch in the touch-friendly DeskThing view.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">
-              Ambient Web Player (Auto Desktop Ambient ↔ Mobile View)
-            </p>
-            <div className="flex items-center gap-2 rounded-xl border bg-muted/40 px-3 py-1.5">
-              <code className="flex-1 truncate text-xs font-mono">{webPlayerUrl}</code>
-              <Button variant="ghost" size="icon-sm" onClick={() => copy("web-lan", webPlayerUrl)} title="Copy URL">
-                {copiedKey === "web-lan" ? (
-                  <Check className="h-3.5 w-3.5 text-primary" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => openExternalUrl(webPlayerUrl)}>
-                <ExternalLink className="h-3.5 w-3.5" />
-                Open Web Player
-              </Button>
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">
-              DeskThing-Optimized Widget (Lightweight 800×480 + All Themes)
-            </p>
-            <div className="flex items-center gap-2 rounded-xl border bg-muted/40 px-3 py-1.5">
-              <code className="flex-1 truncate text-xs font-mono">{companionLanUrl}</code>
-              <Button variant="ghost" size="icon-sm" onClick={() => copy("comp-lan", companionLanUrl)} title="Copy URL">
-                {copiedKey === "comp-lan" ? (
-                  <Check className="h-3.5 w-3.5 text-primary" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => openExternalUrl(companionLanUrl)}>
-                <ExternalLink className="h-3.5 w-3.5" />
-                Open DeskThing
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Interactive 800x480 Car Thing Hardware Preview */}
-      <Card className="overflow-hidden">
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Tablet className="h-4 w-4 text-primary" />
-              Live 800 × 480 DeskThing Preview
-            </CardTitle>
-            <Button variant="outline" size="sm" onClick={() => openExternalUrl(companionLanUrl)}>
-              <ExternalLink className="h-3.5 w-3.5" />
-              Open Standalone
-            </Button>
-          </div>
-          <CardDescription>
-            Scroll your mouse wheel over the screen below to test rotary dial skip, or use the
-            palette icon to switch themes and layouts.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex justify-center bg-zinc-950/70 p-4 sm:p-6">
-          <div className="relative aspect-[800/480] w-full max-w-[800px] overflow-hidden rounded-[28px] border-4 border-zinc-800 bg-background shadow-2xl">
-            <DeskThingPlayer />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Local DeskThing / Car Thing Endpoints */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Local Companion API Endpoints</CardTitle>
-          <CardDescription>
-            Used automatically as DeskThing’s fallback bridge when Spotify Soloist is offline (CORS
-            enabled, zero rate limits).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {[
-            { key: "state", label: "Live Media + Lyrics JSON (GET)", url: stateApiUrl },
-            { key: "control", label: "Playback Control Endpoint (POST)", url: controlApiUrl },
-          ].map((ep) => (
-            <div key={ep.key} className="space-y-1">
-              <p className="text-xs font-medium text-muted-foreground">{ep.label}</p>
-              <div className="flex items-center gap-2 rounded-xl border bg-muted/40 px-3 py-1.5">
-                <code className="flex-1 truncate text-xs font-mono">{ep.url}</code>
-                <Button title="Copy address" variant="ghost" size="icon-sm" onClick={() => copy(ep.key, ep.url)}>
-                  {copiedKey === ep.key ? (
-                    <Check className="h-3.5 w-3.5 text-primary" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                </Button>
-              </div>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-    </div>
+      <MoreOptions label="Advanced">
+        <SettingRow stacked label="Landscape view" desc="A light 800 × 480 page for small screens.">
+          <AddressRow label="the landscape view address" url={`${base}/deskthing`} canOpen />
+        </SettingRow>
+        <SettingRow stacked label="Current song and lyrics (GET)" desc="JSON for your own tools. The DeskThing app uses it when Soloist isn't running.">
+          <AddressRow label="the current song address" url={`${base}/api/state`} />
+        </SettingRow>
+        <SettingRow stacked label="Playback control (POST)">
+          <AddressRow label="the playback control address" url={`${base}/api/control`} />
+        </SettingRow>
+      </MoreOptions>
+      <SectionReset section="deskthing" name="Preview" />
+    </>
   );
 }

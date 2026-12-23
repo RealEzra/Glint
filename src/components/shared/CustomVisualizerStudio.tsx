@@ -236,6 +236,7 @@ export function CustomVisualizerStudio() {
       {pasteOpen && (
         <div className="space-y-2 rounded-xl border border-border/70 bg-background/60 p-3">
           <textarea
+            aria-label="Visualizer JSON"
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
             rows={4}
@@ -281,6 +282,7 @@ export function CustomVisualizerStudio() {
             <button
               type="button"
               className="cursor-pointer"
+              aria-pressed={preset.id === activePreset.id}
               onClick={() => setActiveId(preset.id)}
             >
               {preset.name}
@@ -304,6 +306,7 @@ export function CustomVisualizerStudio() {
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">Preset Name</p>
           <Input
+            aria-label="Preset name"
             value={activePreset.name}
             onChange={(e) => patchPreset({ name: e.target.value })}
             className="h-8 text-xs"
@@ -337,6 +340,7 @@ export function CustomVisualizerStudio() {
               <button
                 key={b.id}
                 type="button"
+                aria-pressed={activePreset.blendMode === b.id}
                 onClick={() => patchPreset({ blendMode: b.id })}
                 className={cn(
                   "rounded-lg border py-1 text-xs font-medium cursor-pointer",
@@ -355,7 +359,7 @@ export function CustomVisualizerStudio() {
       {/* Palette Row */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/30 px-3 py-2">
         <div className="flex items-center gap-2">
-          <Switch aria-label="Custom Visualizer Studio"
+          <Switch aria-label="Use album art colors"
             checked={activePreset.useAlbumColors}
             onCheckedChange={(v) => patchPreset({ useAlbumColors: v })}
           />
@@ -368,6 +372,7 @@ export function CustomVisualizerStudio() {
                 <span>C{idx + 1}</span>
                 <input
                   type="color"
+                  aria-label={`Palette color ${idx + 1}`}
                   value={hex}
                   onChange={(e) => {
                     const next = [...activePreset.palette] as [string, string, string];
@@ -408,12 +413,13 @@ export function CustomVisualizerStudio() {
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Switch aria-label="Custom Visualizer Studio"
+                  <Switch aria-label={`Show layer ${index + 1}`}
                     checked={layer.enabled}
                     onCheckedChange={(v) => patchLayer(layer.id, { enabled: v })}
                   />
                   <span className="text-xs font-semibold">Layer {index + 1}</span>
                   <select
+                    aria-label={`Layer ${index + 1} type`}
                     value={layer.type}
                     onChange={(e) => patchLayer(layer.id, { type: e.target.value as CustomLayerType })}
                     className="h-7 rounded-lg border border-border bg-background px-2 text-xs"
@@ -425,6 +431,7 @@ export function CustomVisualizerStudio() {
                     ))}
                   </select>
                   <select
+                    aria-label={`Layer ${index + 1} sound range`}
                     value={layer.bandRange}
                     onChange={(e) => patchLayer(layer.id, { bandRange: e.target.value as CustomBandRange })}
                     className="h-7 rounded-lg border border-border bg-background px-2 text-xs"
@@ -442,6 +449,8 @@ export function CustomVisualizerStudio() {
                     <button
                       key={ci}
                       type="button"
+                      aria-label={`Use color ${ci + 1}`}
+                      aria-pressed={layer.colorIndex === ci}
                       onClick={() => patchLayer(layer.id, { colorIndex: ci })}
                       className={cn(
                         "h-6 w-6 rounded-full border text-xs font-bold cursor-pointer",

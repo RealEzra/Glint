@@ -436,7 +436,7 @@ function MainShell() {
       case "stats":
         return <StatsView />;
       case "settings":
-        return <SettingsView initialTab={route.tab ?? "general"} />;
+        return <SettingsView initialTab={route.tab ?? "appearance"} />;
       default:
         return <HomeView />;
     }

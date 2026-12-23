@@ -2,12 +2,8 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { isAndroidRuntime } from "@/lib/runtime";
-import { searchSettings, type SettingsEntry } from "@/lib/settingsIndex";
+import { SETTINGS_TAB_NAMES, searchSettings, type SettingsEntry } from "@/lib/settingsIndex";
 import type { SettingsTab } from "@/store/appStore";
-
-const TAB_NAMES: Record<SettingsTab, string> = {
-  general: "General", soloist: "Soloist", obs: "OBS Widget", deskthing: "DeskThing",
-};
 
 /** Opens any collapsed section around a setting, scrolls to it and points it out. */
 function revealSetting(id: string) {
@@ -57,7 +53,7 @@ export function SettingsSearch({ onOpenTab }: { onOpenTab: (tab: SettingsTab) =>
               className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
             >
               {entry.label}
-              {!isAndroid && <span className="text-xs text-muted-foreground">{TAB_NAMES[entry.tab]}</span>}
+              <span className="text-xs text-muted-foreground">{SETTINGS_TAB_NAMES[entry.tab]}</span>
             </button>
           ))}
           {results.length === 0 && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">No settings match “{query.trim()}”.</p>}

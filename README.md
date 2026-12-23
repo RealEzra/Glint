@@ -94,6 +94,8 @@ While the desktop app is running, other devices on your network can open:
 - `http://<your-computer-ip>:4190/` for the web companion
 - `http://<your-computer-ip>:4190/deskthing/` for the Car Thing player
 
+The first address is also a QR code in **Settings > Other screens**, so you can scan it with your phone.
+
 To install Glint on a Car Thing, add `glint-deskthing.zip` to DeskThing Server 0.11 or later.
 
 > [!WARNING]

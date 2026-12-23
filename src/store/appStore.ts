@@ -1,8 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import { isTauriRuntime } from "@/lib/runtime";
+import { SECTION_PREFS, type SettingsSection } from "@/lib/settingsSections";
 
-export type SettingsTab = "general" | "soloist" | "obs" | "deskthing";
+export type SettingsTab = "appearance" | "player" | "lyrics" | "visualizer" | "system" | "soloist" | "obs" | "deskthing";
 
 export type LibraryPage =
   | { kind: "songs" | "albums" | "artists" | "playlists" }
@@ -393,7 +394,7 @@ export const ACCENT_PRESETS: AccentDefinition[] = [
   },
 ];
 
-interface PersistedPrefs {
+export interface AppPrefs {
   theme: "dark" | "light";
   uiStyle: UiStyle;
   accent: AccentPreset;
@@ -406,7 +407,14 @@ interface PersistedPrefs {
   welcomeDone: boolean;
   glassIntensity: GlassIntensity;
   coverShape: CoverShape;
+  /** How the Ambient player is laid out. */
   widgetLayout: WidgetLayout;
+  /** How the DeskThing view is laid out. */
+  deskThingLayout: WidgetLayout;
+  /** Show the lyrics panel next to the Ambient player. */
+  ambientLyrics: boolean;
+  /** Fade the Ambient player's buttons out while nobody touches them. */
+  ambientAutoHide: boolean;
   backgroundEffect: BackgroundEffect;
   visualizerOptions: VisualizerOptions;
   customVisualizers: CustomVisualizerPreset[];
@@ -463,7 +471,7 @@ interface PersistedPrefs {
 
 const STORAGE_KEY_PREFS = "glint_companion_prefs_v1";
 
-const DEFAULT_PREFS: PersistedPrefs = {
+const DEFAULT_PREFS: AppPrefs = {
   theme: "dark",
   uiStyle: "material",
   accent: "emerald",
@@ -473,6 +481,9 @@ const DEFAULT_PREFS: PersistedPrefs = {
   glassIntensity: "rich",
   coverShape: "rounded",
   widgetLayout: "split-karaoke",
+  deskThingLayout: "split-karaoke",
+  ambientLyrics: true,
+  ambientAutoHide: true,
   backgroundEffect: "aurora",
   visualizerOptions: DEFAULT_VISUALIZER_OPTIONS,
   customVisualizers: DEFAULT_CUSTOM_VISUALIZERS,
@@ -527,11 +538,11 @@ const DEFAULT_PREFS: PersistedPrefs = {
   shizukuDockDnd: false,
 };
 
-function loadPrefs(): PersistedPrefs {
+function loadPrefs(): AppPrefs {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_PREFS);
     if (!raw) return DEFAULT_PREFS;
-    const parsed = JSON.parse(raw) as Partial<PersistedPrefs>;
+    const parsed = JSON.parse(raw) as Partial<AppPrefs>;
     const customVisualizers =
       Array.isArray(parsed.customVisualizers) && parsed.customVisualizers.length > 0
         ? parsed.customVisualizers
@@ -544,6 +555,8 @@ function loadPrefs(): PersistedPrefs {
     return {
       ...DEFAULT_PREFS,
       ...parsed,
+      // Both views shared one layout before 0.3
+      deskThingLayout: parsed.deskThingLayout ?? parsed.widgetLayout ?? DEFAULT_PREFS.deskThingLayout,
       customTheme: {
         ...DEFAULT_CUSTOM_THEME,
         ...(parsed.customTheme ?? {}),
@@ -569,9 +582,9 @@ function loadPrefs(): PersistedPrefs {
   }
 }
 
-function savePrefs(prefs: PersistedPrefs) {
+function savePrefs(prefs: AppPrefs) {
   try {
-    const toStore: PersistedPrefs = prefs.soloistRememberKey
+    const toStore: AppPrefs = prefs.soloistRememberKey
       ? prefs
       : { ...prefs, soloistApiKey: "" };
     localStorage.setItem(STORAGE_KEY_PREFS, JSON.stringify(toStore));
@@ -594,7 +607,7 @@ const systemMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 function applyAppearanceToDocument(
   prefs: Pick<
-    PersistedPrefs,
+    AppPrefs,
     | "theme"
     | "uiStyle"
     | "accent"
@@ -660,7 +673,7 @@ function applyAppearanceToDocument(
   root.style.setProperty("--ring", isDark ? preset.darkPrimary : preset.lightPrimary);
 }
 
-interface AppStore extends PersistedPrefs {
+interface AppStore extends AppPrefs {
   route: RouteView;
   history: RouteView[];
   historyIndex: number;
@@ -685,6 +698,13 @@ interface AppStore extends PersistedPrefs {
   setGlassIntensity: (intensity: GlassIntensity) => void;
   setCoverShape: (shape: CoverShape) => void;
   setWidgetLayout: (layout: WidgetLayout) => void;
+  setDeskThingLayout: (layout: WidgetLayout) => void;
+  setAmbientLyrics: (show: boolean) => void;
+  setAmbientAutoHide: (enabled: boolean) => void;
+  /** Uses this color and stops following the album art. */
+  pickAccent: (accent: AccentPreset) => void;
+  /** Puts one part of Settings back to how it started, and returns a way to undo that. */
+  resetSection: (section: SettingsSection) => () => void;
   setBackgroundEffect: (effect: BackgroundEffect) => void;
   setCustomTheme: (patch: Partial<CustomThemeConfig>) => void;
   resetCustomTheme: () => void;
@@ -705,7 +725,7 @@ interface AppStore extends PersistedPrefs {
   setObsConfig: (
     patch: Partial<
       Pick<
-        PersistedPrefs,
+        AppPrefs,
         | "obsLayout"
         | "obsTheme"
         | "obsFont"
@@ -761,9 +781,9 @@ const initialPrefs = loadPrefs();
 applyAppearanceToDocument(initialPrefs);
 
 export const useAppStore = create<AppStore>((set, get) => {
-  const updatePrefs = (patch: Partial<PersistedPrefs>) => {
+  const updatePrefs = (patch: Partial<AppPrefs>) => {
     const state = get();
-    const next: PersistedPrefs = {
+    const next: AppPrefs = {
       theme: patch.theme ?? state.theme,
       uiStyle: patch.uiStyle ?? state.uiStyle,
       accent: patch.accent ?? state.accent,
@@ -775,6 +795,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       glassIntensity: patch.glassIntensity ?? state.glassIntensity,
       coverShape: patch.coverShape ?? state.coverShape,
       widgetLayout: patch.widgetLayout ?? state.widgetLayout,
+      deskThingLayout: patch.deskThingLayout ?? state.deskThingLayout,
+      ambientLyrics: patch.ambientLyrics ?? state.ambientLyrics,
+      ambientAutoHide: patch.ambientAutoHide ?? state.ambientAutoHide,
       backgroundEffect: patch.backgroundEffect ?? state.backgroundEffect,
       visualizerOptions: patch.visualizerOptions ?? state.visualizerOptions,
       customVisualizers: patch.customVisualizers ?? state.customVisualizers,
@@ -871,6 +894,26 @@ export const useAppStore = create<AppStore>((set, get) => {
     setGlassIntensity: (glassIntensity) => updatePrefs({ glassIntensity }),
     setCoverShape: (coverShape) => updatePrefs({ coverShape }),
     setWidgetLayout: (widgetLayout) => updatePrefs({ widgetLayout }),
+    setDeskThingLayout: (deskThingLayout) => updatePrefs({ deskThingLayout }),
+    setAmbientLyrics: (ambientLyrics) => updatePrefs({ ambientLyrics }),
+    setAmbientAutoHide: (ambientAutoHide) => updatePrefs({ ambientAutoHide }),
+    pickAccent: (accent) => {
+      const { customTheme, uiStyle } = get();
+      const swatch = ACCENT_PRESETS.find((p) => p.id === accent)?.swatch;
+      updatePrefs({
+        accent,
+        // Material takes its colors from the album through this setting, the other themes through the next one
+        ...(uiStyle === "material" ? { dynamicColors: false } : { adaptiveControls: false }),
+        ...(customTheme.enabled && swatch ? { customTheme: { ...customTheme, accentHex: swatch } } : {}),
+      });
+    },
+    resetSection: (section) => {
+      const pick = (from: AppPrefs) =>
+        Object.fromEntries(SECTION_PREFS[section].map((key) => [key, from[key]])) as Partial<AppPrefs>;
+      const before = pick(get());
+      updatePrefs(pick(DEFAULT_PREFS));
+      return () => updatePrefs(before);
+    },
     setBackgroundEffect: (backgroundEffect) => updatePrefs({ backgroundEffect }),
     setCustomTheme: (patch) => {
       const current = get().customTheme;

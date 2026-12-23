@@ -12,6 +12,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import { createWheelSkip } from "@/lib/wheelSkip";
 import { isAndroidRuntime } from "@/lib/runtime";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -24,12 +25,11 @@ import { SyncedLyrics } from "@/components/shared/SyncedLyrics";
 import { VinylRecord } from "@/components/shared/VinylRecord";
 import { getCoverShapeClass } from "@/lib/coverShape";
 import { cn, formatDuration } from "@/lib/utils";
+import { ChoiceGrid, InPanel, SettingRow, SwitchRow } from "@/components/settings/controls";
+import { AccentOptions, AnimationFeelOption, CoverShapeOption, LAYOUT_OPTIONS, LyricLineOptions, ThemeOptions } from "@/components/settings/options";
+import { LayoutPreview } from "@/components/settings/previews";
 import {
-  UI_STYLE_OPTIONS,
-  type AnimationPreset,
   type CoverShape,
-  type IdleIndicator,
-  type WidgetLayout,
   useAppStore,
 } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -37,27 +37,21 @@ import { usePlayerStore } from "@/store/playerStore";
 interface DeskThingPlayerProps {
   className?: string;
   forcePortrait?: boolean;
-  /** Shows playback controls even if they are turned off for DeskThing. */
-  forceControls?: boolean;
+  /** Where this is shown. Ambient uses it on sideways phones, with Ambient's layout and always with controls. */
+  surface?: "deskthing" | "ambient";
+  /** Lets the wheel (the Car Thing dial) skip songs. Off where the player sits inside a scrolling page. */
+  wheelSkips?: boolean;
 }
 
-export function DeskThingPlayer({ className, forcePortrait = false, forceControls = false }: DeskThingPlayerProps) {
-  const uiStyle = useAppStore((s) => s.uiStyle);
-  const setUiStyle = useAppStore((s) => s.setUiStyle);
+export function DeskThingPlayer({ className, forcePortrait = false, surface = "deskthing", wheelSkips = true }: DeskThingPlayerProps) {
   const coverShape = useAppStore((s) => s.coverShape);
-  const setCoverShape = useAppStore((s) => s.setCoverShape);
-  const widgetLayout = useAppStore((s) => s.widgetLayout);
-  const setWidgetLayout = useAppStore((s) => s.setWidgetLayout);
+  const ambient = surface === "ambient";
+  const widgetLayout = useAppStore((s) => (ambient ? s.widgetLayout : s.deskThingLayout));
+  const setWidgetLayout = useAppStore((s) => (ambient ? s.setWidgetLayout : s.setDeskThingLayout));
   const pillSingleLyric = useAppStore((s) => s.pillSingleLyric);
-  const setPillSingleLyric = useAppStore((s) => s.setPillSingleLyric);
   const animateWidgetLyrics = useAppStore((s) => s.animateWidgetLyrics);
-  const setAnimateWidgetLyrics = useAppStore((s) => s.setAnimateWidgetLyrics);
-  const idleIndicator = useAppStore((s) => s.idleIndicator);
-  const setIdleIndicator = useAppStore((s) => s.setIdleIndicator);
   const showDeskThingControls = useAppStore((s) => s.showDeskThingControls);
   const setShowDeskThingControls = useAppStore((s) => s.setShowDeskThingControls);
-  const animationPreset = useAppStore((s) => s.animationPreset);
-  const setAnimationPreset = useAppStore((s) => s.setAnimationPreset);
 
   const track = usePlayerStore((s) => s.track);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
@@ -86,6 +80,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
   const rootRef = useRef<HTMLDivElement | null>(null);
   const swipeStartYRef = useRef<number | null>(null);
   const swipeFromTopRef = useRef(false);
+  const wheelSkipRef = useRef(createWheelSkip());
 
   useEffect(() => {
     if (forcePortrait) {
@@ -106,11 +101,25 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
   }, [forcePortrait]);
 
   const isPortrait = forcePortrait || containerPortrait;
-  const showControls = isPortrait || showDeskThingControls || forceControls;
+  const showControls = isPortrait || showDeskThingControls || ambient;
+
+  // Escape closes the drawer or the tray and leaves the player behind them open
+  useEffect(() => {
+    if (!customizeOpen && !trayOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setCustomizeOpen(false);
+      setTrayOpen(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [customizeOpen, trayOpen]);
 
   const handleSwipeStart = (clientY: number) => {
     swipeStartYRef.current = clientY;
-    swipeFromTopRef.current = clientY <= 96 || trayOpen;
+    // Measured from the top of this player, which isn't always the top of the window
+    swipeFromTopRef.current = clientY - (rootRef.current?.getBoundingClientRect().top ?? 0) <= 96 || trayOpen;
   };
 
   const handleSwipeEnd = (clientY: number) => {
@@ -241,9 +250,12 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
     <div
       ref={rootRef}
       onWheel={(e) => {
-        if (customizeOpen || trayOpen) return;
-        if (e.deltaY > 0) nextTrack();
-        else if (e.deltaY < 0) previousTrack();
+        if (!wheelSkips || customizeOpen || trayOpen) return;
+        // Over the lyrics, scrolling moves the lyrics
+        if ((e.target as HTMLElement).closest("[data-radix-scroll-area-viewport]")) return;
+        const skip = wheelSkipRef.current(e.deltaY, e.timeStamp);
+        if (skip === "next") nextTrack();
+        else if (skip === "previous") previousTrack();
       }}
       onTouchStart={(e) => {
         if (e.touches[0]) handleSwipeStart(e.touches[0].clientY);
@@ -280,7 +292,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
 
       <div
         className={cn(
-          "glass-panel absolute top-6 left-1/2 z-30 flex w-[min(720px,calc(100%-2rem))] -translate-x-1/2 flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2.5 shadow-2xl transition-all duration-200",
+          "solid-panel absolute top-6 left-1/2 z-30 flex w-[min(720px,calc(100%-2rem))] -translate-x-1/2 flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2.5 shadow-2xl transition-all duration-200",
           trayOpen
             ? "translate-y-0 opacity-100 pointer-events-auto"
             : "-translate-y-6 opacity-0 pointer-events-none"
@@ -325,7 +337,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
           }}
         >
           <Palette className="h-3 w-3" />
-          Theme &amp; Widget
+          Theme &amp; layout
         </Button>
       </div>
 
@@ -466,30 +478,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
 
                 {renderTimeline()}
 
-                <div className="flex items-center justify-center gap-6 pt-1">
-                  <Button title="Previous"
-                    variant="secondary"
-                    size="icon"
-                    className="m3-tonal-btn h-13 w-13 rounded-full border border-white/15 bg-white/10"
-                    onClick={previousTrack}
-                  >
-                    <SkipBack className="h-5 w-5" />
-                  </Button>
-                  <PlayPauseButton
-                    isPlaying={isPlaying}
-                    onClick={togglePlay}
-                    size="lg"
-                    className="h-16 w-16 shadow-xl"
-                  />
-                  <Button title="Next"
-                    variant="secondary"
-                    size="icon"
-                    className="m3-tonal-btn h-13 w-13 rounded-full border border-white/15 bg-white/10"
-                    onClick={nextTrack}
-                  >
-                    <SkipForward className="h-5 w-5" />
-                  </Button>
-                </div>
+                {renderTransport(false)}
               </div>
             </div>
           )
@@ -523,32 +512,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
 
                 {renderTimeline()}
 
-                {showControls && (
-                  <div className="flex items-center justify-center sm:justify-start gap-4 pt-0.5">
-                    <Button title="Previous"
-                      variant="secondary"
-                      size="icon"
-                      className="m3-tonal-btn h-13 w-13 rounded-full border border-white/15 bg-white/10"
-                      onClick={previousTrack}
-                    >
-                      <SkipBack className="h-5 w-5" />
-                    </Button>
-                    <PlayPauseButton
-                      isPlaying={isPlaying}
-                      onClick={togglePlay}
-                      size="lg"
-                      className="h-16 w-16 shadow-lg"
-                    />
-                    <Button title="Next"
-                      variant="secondary"
-                      size="icon"
-                      className="m3-tonal-btn h-13 w-13 rounded-full border border-white/15 bg-white/10"
-                      onClick={nextTrack}
-                    >
-                      <SkipForward className="h-5 w-5" />
-                    </Button>
-                  </div>
-                )}
+                {showControls && renderTransport(false)}
               </div>
             </div>
           </div>
@@ -650,163 +614,28 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
         )}
       </div>
 
-      {/* On-Screen Quick Theme & Widget Customizer Drawer */}
       {customizeOpen && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm">
-          <div className="glass-panel w-full max-w-[600px] max-h-[90%] overflow-y-auto space-y-3.5 rounded-2xl p-4 shadow-2xl">
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/40 p-3" onClick={(e) => e.target === e.currentTarget && setCustomizeOpen(false)}>
+          <div role="dialog" aria-label="Theme and layout" className="solid-panel max-h-[92%] w-full max-w-[600px] space-y-4 overflow-y-auto rounded-2xl p-4 shadow-2xl">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold">Customize Theme &amp; Widget</span>
-              <Button aria-label="Customize Theme & Widget"
-                variant="ghost"
-                size="icon-sm"
-                className="h-7 w-7 rounded-full"
-                onClick={() => setCustomizeOpen(false)}
-              >
-                <X className="h-4 w-4" />
+              <h2 className="text-sm font-bold">Theme and layout</h2>
+              <Button aria-label="Close theme and layout" autoFocus variant="ghost" size="icon-sm" className="rounded-full" onClick={() => setCustomizeOpen(false)}>
+                <X />
               </Button>
             </div>
-
-            <div className={cn("grid gap-3 text-xs", isPortrait ? "grid-cols-1" : "grid-cols-2")}>
-              <div className="space-y-1.5">
-                <p className="font-semibold text-muted-foreground">Theme</p>
-                <div className="grid grid-cols-3 gap-1">
-                  {UI_STYLE_OPTIONS.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setUiStyle(t.id)}
-                      className={cn(
-                        "rounded-lg border px-2 py-1 text-xs font-medium cursor-pointer truncate",
-                        uiStyle === t.id
-                          ? "border-primary bg-primary/15 text-foreground"
-                          : "border-white/10 text-muted-foreground"
-                      )}
-                    >
-                      {t.shortLabel}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <p className="font-semibold text-muted-foreground">Animations</p>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(["expressive", "smooth", "minimal"] as AnimationPreset[]).map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setAnimationPreset(p)}
-                      className={cn(
-                        "rounded-xl border px-2 py-1.5 font-medium capitalize cursor-pointer",
-                        animationPreset === p
-                          ? "border-primary bg-primary/15 text-foreground"
-                          : "border-white/10 text-muted-foreground"
-                      )}
-                    >
-                      {p}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-1.5 text-xs">
-              <p className="font-semibold text-muted-foreground">Widget Style</p>
-              <div className={cn("grid gap-1.5", isPortrait ? "grid-cols-2" : "grid-cols-5")}>
-                {(
-                  [
-                    { id: "classic-deck", label: "Classic Deck" },
-                    { id: "split-karaoke", label: "Split Karaoke" },
-                    { id: "pill-player", label: "Pill Player" },
-                    { id: "big-art", label: "Big Art" },
-                    { id: "vinyl-card", label: "Vinyl Card" },
-                  ] as { id: WidgetLayout; label: string }[]
-                ).map((w) => (
-                  <button
-                    key={w.id}
-                    type="button"
-                    onClick={() => setWidgetLayout(w.id)}
-                    className={cn(
-                      "rounded-xl border px-2 py-1.5 font-medium cursor-pointer",
-                      widgetLayout === w.id
-                        ? "border-primary bg-primary/15 text-foreground"
-                        : "border-white/10 text-muted-foreground"
-                    )}
-                  >
-                    {w.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5 text-xs">
-              <p className="font-semibold text-muted-foreground">Album Cover Shape</p>
-              <div className="grid grid-cols-5 gap-1.5">
-                {(["rounded", "square", "squircle", "circle", "vinyl"] as CoverShape[]).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setCoverShape(s)}
-                    className={cn(
-                      "rounded-xl border px-2 py-1.5 font-medium capitalize cursor-pointer",
-                      coverShape === s
-                        ? "border-primary bg-primary/15 text-foreground"
-                        : "border-white/10 text-muted-foreground"
-                    )}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-              <button
-                type="button"
-                onClick={() => setPillSingleLyric(!pillSingleLyric)}
-                className={cn(
-                  "rounded-full border px-3 py-1 font-semibold cursor-pointer",
-                  pillSingleLyric
-                    ? "border-primary bg-primary/20 text-primary"
-                    : "border-white/15 text-muted-foreground"
-                )}
-              >
-                Single Lyric: {pillSingleLyric ? "On" : "Off"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setAnimateWidgetLyrics(!animateWidgetLyrics)}
-                className={cn(
-                  "rounded-full border px-3 py-1 font-semibold cursor-pointer",
-                  animateWidgetLyrics
-                    ? "border-primary bg-primary/20 text-primary"
-                    : "border-white/15 text-muted-foreground"
-                )}
-              >
-                Animate Lyrics: {animateWidgetLyrics ? "On" : "Off"}
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setIdleIndicator((idleIndicator === "ellipsis" ? "eq" : "ellipsis") as IdleIndicator)
-                }
-                className="rounded-full border border-white/15 px-3 py-1 font-semibold text-foreground cursor-pointer"
-              >
-                Idle: {idleIndicator === "ellipsis" ? "Ellipsis (•••)" : "Equalizer"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowDeskThingControls(!showDeskThingControls)}
-                className={cn(
-                  "rounded-full border px-3 py-1 font-semibold cursor-pointer",
-                  showDeskThingControls
-                    ? "border-primary bg-primary/20 text-primary"
-                    : "border-white/15 text-muted-foreground"
-                )}
-              >
-                On-Screen Controls: {showDeskThingControls ? "On" : "Off"}
-              </button>
-            </div>
+            <InPanel.Provider value={true}>
+              <SettingRow stacked label="Layout">
+                <ChoiceGrid label="Layout" options={LAYOUT_OPTIONS} value={widgetLayout} onChange={setWidgetLayout} picture={(id) => <LayoutPreview layout={id} />} className={isPortrait ? "grid-cols-3" : "grid-cols-5"} />
+              </SettingRow>
+              {widgetLayout !== "vinyl-card" && <CoverShapeOption />}
+              {!ambient && !isPortrait && (
+                <SwitchRow label="Playback buttons" desc="The Car Thing's own buttons work either way." checked={showDeskThingControls} onChange={setShowDeskThingControls} />
+              )}
+              <ThemeOptions />
+              <AccentOptions />
+              <AnimationFeelOption />
+              {widgetLayout !== "split-karaoke" && <LyricLineOptions />}
+            </InPanel.Provider>
           </div>
         </div>
       )}

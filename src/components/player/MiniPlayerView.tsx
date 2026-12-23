@@ -76,7 +76,7 @@ export function MiniPlayerView({ onExit }: MiniPlayerViewProps) {
               <span className="text-xs font-bold uppercase tracking-wider text-primary">
                 Mini Style &amp; Shape
               </span>
-              <Button aria-label="Mini Style & Shape"
+              <Button aria-label="Close style options"
                 variant="ghost"
                 size="icon-sm"
                 className="h-6 w-6 rounded-full"
@@ -91,6 +91,7 @@ export function MiniPlayerView({ onExit }: MiniPlayerViewProps) {
                 <button
                   key={opt.id}
                   type="button"
+                  aria-pressed={uiStyle === opt.id}
                   onClick={() => setUiStyle(opt.id)}
                   className={cn(
                     "rounded-md border px-1 py-1 text-xs font-semibold truncate cursor-pointer",
@@ -109,6 +110,7 @@ export function MiniPlayerView({ onExit }: MiniPlayerViewProps) {
                 <button
                   key={shape}
                   type="button"
+                  aria-pressed={coverShape === shape}
                   onClick={() => setCoverShape(shape)}
                   className={cn(
                     "rounded-md border py-1 text-xs font-medium capitalize cursor-pointer",

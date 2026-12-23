@@ -1,0 +1,149 @@
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { useQueryClient } from "@tanstack/react-query";
+import { Database, Download, Keyboard, Loader2, Maximize2, RefreshCw, Trash2 } from "lucide-react";
+import { version as appVersion } from "../../../package.json";
+import { SettingRow, SwitchRow } from "@/components/settings/controls";
+import { SectionReset, SettingsCard } from "@/components/settings/SettingsCard";
+import { ShizukuCard } from "@/components/settings/ShizukuCard";
+import { Button } from "@/components/ui/button";
+import { MoreOptions } from "@/components/ui/more-options";
+import { clearPersistedCache, getPersistedCacheCount } from "@/lib/cache/queryCachePersistence";
+import { isAndroidRuntime, isTauriRuntime } from "@/lib/runtime";
+import { useAppStore } from "@/store/appStore";
+import { usePlayerStore } from "@/store/playerStore";
+
+const HOTKEYS = [
+  { name: "Play or pause", keys: "Ctrl+Shift+Space" },
+  { name: "Next song", keys: "Ctrl+Shift+→" },
+  { name: "Previous song", keys: "Ctrl+Shift+←" },
+];
+
+export function SystemTab() {
+  const isAndroid = isAndroidRuntime();
+  const androidFullscreen = useAppStore((s) => s.androidFullscreen);
+  const setAndroidFullscreen = useAppStore((s) => s.setAndroidFullscreen);
+  return (
+    <>
+      {isAndroid && (
+        <SettingsCard icon={Maximize2} title="Display">
+          <SwitchRow
+            id="setting-full-screen"
+            label="Full screen"
+            desc="Hide the status and navigation bars. Swipe from the top or bottom edge to show them."
+            checked={androidFullscreen}
+            onChange={setAndroidFullscreen}
+          />
+        </SettingsCard>
+      )}
+      {isAndroid && <ShizukuCard />}
+      {!isAndroid && <UpdatesCard />}
+      {!isAndroid && (
+        <SettingsCard icon={Keyboard} title="Keyboard shortcuts" desc="These work while you use other apps, too.">
+          <dl id="setting-hotkeys" className="grid gap-2 text-sm">
+            {HOTKEYS.map((h) => (
+              <div key={h.name} className="flex items-center justify-between gap-3">
+                <dt>{h.name}</dt>
+                <dd><kbd className="rounded-md border bg-muted/40 px-2 py-1 font-mono text-xs">{h.keys}</kbd></dd>
+              </div>
+            ))}
+          </dl>
+        </SettingsCard>
+      )}
+      <StorageCard />
+      <SectionReset section="system" name="System" />
+    </>
+  );
+}
+
+function UpdatesCard() {
+  const devUpdates = useAppStore((s) => s.enableDevUpdates);
+  const setDevUpdates = useAppStore((s) => s.setEnableDevUpdates);
+  const [status, setStatus] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  const check = async () => {
+    if (!isTauriRuntime()) {
+      setStatus("Updates are for the desktop app.");
+      return;
+    }
+    const channel = devUpdates ? "dev" : "stable";
+    setChecking(true);
+    setStatus("Checking for updates...");
+    try {
+      const version = await invoke<string | null>("check_for_update", { channel });
+      if (!version) {
+        setStatus(`You have the latest ${channel === "dev" ? "test" : "stable"} version.`);
+        return;
+      }
+      setStatus(`Downloading version ${version}...`);
+      if (await invoke<boolean>("install_update", { channel })) {
+        setStatus(`Installed version ${version}. Restarting...`);
+        await relaunch();
+      }
+    } catch (err) {
+      setStatus(`Couldn't check for updates: ${err instanceof Error ? err.message : typeof err === "string" ? err : "no update information is published yet."}`);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  return (
+    <SettingsCard icon={RefreshCw} title="Updates">
+      <SettingRow id="setting-automatic-updates" label={`Glint ${appVersion}`} desc={<span role="status">{status ?? "Glint also checks by itself when it opens."}</span>}>
+        <Button variant="outline" size="sm" className="shrink-0" onClick={() => void check()} disabled={checking}>
+          {checking ? <Loader2 className="animate-spin" /> : <Download />}
+          Check now
+        </Button>
+      </SettingRow>
+      <SwitchRow
+        id="setting-include-dev-prereleases"
+        label="Get test versions"
+        desc="New features sooner, with more bugs."
+        checked={devUpdates}
+        onChange={setDevUpdates}
+      />
+    </SettingsCard>
+  );
+}
+
+function StorageCard() {
+  const queryClient = useQueryClient();
+  const [cached, setCached] = useState(0);
+  const sourceLabel = usePlayerStore((s) => s.sourceLabel);
+  const isNativeBridge = usePlayerStore((s) => s.isNativeBridge);
+  const serverPort = usePlayerStore((s) => s.serverPort);
+
+  useEffect(() => {
+    void getPersistedCacheCount().then(setCached);
+  }, []);
+
+  return (
+    <SettingsCard icon={Database} title="Storage and connections">
+      <SettingRow id="setting-clear-cached-lyrics" label="Saved lyrics" desc={`${cached} ${cached === 1 ? "item" : "items"} kept so they load faster. Clearing them keeps your notes, bookmarks and stats.`}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="shrink-0"
+          disabled={cached === 0}
+          onClick={async () => {
+            await clearPersistedCache();
+            queryClient.clear();
+            setCached(0);
+          }}
+        >
+          <Trash2 /> Clear
+        </Button>
+      </SettingRow>
+      <MoreOptions label="Connection details">
+        <dl id="setting-media-bridge" className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+          <dt className="text-muted-foreground">Music source</dt>
+          <dd>{sourceLabel}</dd>
+          <dt className="text-muted-foreground">Local server</dt>
+          <dd>{isNativeBridge ? `Running on port ${serverPort}` : "Only runs in the desktop app"}</dd>
+        </dl>
+      </MoreOptions>
+    </SettingsCard>
+  );
+}
