@@ -76,8 +76,9 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
   const toggleMute = usePlayerStore((s) => s.toggleMute);
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
   const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
-  // Shuffle and repeat need Soloist, which only runs on desktop
-  const isAndroid = isAndroidRuntime();
+  const localActive = usePlayerStore((s) => s.localActive);
+  // On Android, shuffle and repeat only work for Glint's own music
+  const canReorder = !isAndroidRuntime() || localActive;
 
   const [trayOpen, setTrayOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -168,7 +169,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
 
   const renderTransport = (compactBtns = false) => (
     <div className="flex items-center justify-center gap-2">
-      {!isAndroid && (
+      {canReorder && (
         <Button
           variant="ghost"
           size="icon-sm"
@@ -201,7 +202,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, forceControl
       >
         <SkipForward className={compactBtns ? "h-4 w-4" : "h-5 w-5"} />
       </Button>
-      {!isAndroid && (
+      {canReorder && (
         <Button
           variant="ghost"
           size="icon-sm"

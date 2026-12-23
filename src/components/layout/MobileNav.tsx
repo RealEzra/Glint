@@ -1,4 +1,5 @@
-import { BarChart3, Home, Mic2, Settings } from "lucide-react";
+import { BarChart3, Home, Library, Mic2, Settings } from "lucide-react";
+import { canPlayLocal } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 
@@ -9,6 +10,9 @@ export function MobileNav() {
   const items = [
     { label: "Home", icon: Home, active: route.type === "home", onClick: () => navigate({ type: "home" }) },
     { label: "Lyrics", icon: Mic2, active: route.type === "lyrics", onClick: () => navigate({ type: "lyrics" }) },
+    ...(canPlayLocal()
+      ? [{ label: "Library", icon: Library, active: route.type === "library", onClick: () => navigate({ type: "library" }) }]
+      : []),
     { label: "Stats", icon: BarChart3, active: route.type === "stats", onClick: () => navigate({ type: "stats" }) },
     {
       label: "Settings",

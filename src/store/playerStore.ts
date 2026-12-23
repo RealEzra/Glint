@@ -2,8 +2,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
 import { DEMO_TRACKS, type DemoTrack } from "@/lib/demo/demoData";
-import { loadLocalCover, LocalPlayer, type LocalPlayerState, type LocalTrack } from "@/lib/local/localPlayer";
-import { getAndroidBridge, isDemoMode, isMainWindow, isTauriRuntime } from "@/lib/runtime";
+import { AndroidPlayer, canPlayOnAndroid } from "@/lib/local/androidPlayer";
+import { loadLocalCover } from "@/lib/local/covers";
+import { LocalPlayer } from "@/lib/local/localPlayer";
+import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
+import { canPlayLocal, getAndroidBridge, isDemoMode, isMainWindow, isTauriRuntime } from "@/lib/runtime";
 import {
   SoloistClient,
   type SoloistConnectionStatus,
@@ -157,7 +160,7 @@ const LOCAL_SOURCE_LABEL = "Local Files";
 /** Rows sent to the queue panel. Everything after them still plays. */
 const LOCAL_QUEUE_ROWS = 50;
 
-let localPlayer: LocalPlayer | null = null;
+let localPlayer: LocalPlayerApi | null = null;
 const localCovers = new Map<string, string>();
 let lastMirroredTrack: CompanionTrack | null | undefined;
 let lastMirrorAt = 0;
@@ -197,6 +200,8 @@ interface PlayerStore {
   androidNeedsPermission: boolean;
   /** True while Glint itself is playing files from this computer. */
   localActive: boolean;
+  /** Android: another app is playing and shown, but Glint's own queue is still waiting. */
+  localHeld: boolean;
 
   clearActionError: () => void;
   startNativeWatcher: () => () => void;
@@ -232,6 +237,11 @@ interface PlayerStore {
   moveInQueue: (from: number, to: number) => void;
   /** Both return a message to show if nothing could be opened. */
   pickLocalMedia: (folder: boolean) => Promise<string | null>;
+  /** Replaces the queue with these songs. */
+  playLocalTracks: (tracks: LocalTrack[], options?: PlayOptions) => Promise<void>;
+  /** Adds songs to the queue, or plays them when nothing local is loaded. */
+  queueLocalTracks: (tracks: LocalTrack[], where: "next" | "end") => Promise<void>;
+  resumeLocal: () => void;
   openLocalPaths: (paths: string[]) => Promise<string | null>;
   stopLocal: () => void;
 }
@@ -444,9 +454,38 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     const changed =
       !sameTrack || prev.isPlaying !== s.isPlaying || prev.volumePercent !== s.volume ||
       prev.shuffle !== s.shuffle || prev.repeat !== s.repeat;
-    mirrorLocalState(changed);
+    if (isMainWindow()) mirrorLocalState(changed);
     if ([s.current, ...upcoming].some((t) => !localCovers.has(t.path))) {
       void loadLocalCovers([s.current, ...upcoming]);
+    }
+  };
+
+  /** Android's player, once it's needed. */
+  let lastPlaybackError: number | null = null;
+  const androidPlayer = (): AndroidPlayer => {
+    if (!(localPlayer instanceof AndroidPlayer)) localPlayer = new AndroidPlayer();
+    return localPlayer as AndroidPlayer;
+  };
+
+  /** Follows Android's media service, which may have moved on or stopped while the page was asleep. */
+  const syncAndroidPlayer = (otherAppPlaying: boolean) => {
+    const player = androidPlayer();
+    const playback = player.sync();
+    if (playback.errorId !== lastPlaybackError) {
+      // An error from before the page opened is old news
+      if (playback.error && lastPlaybackError !== null) set({ actionError: playback.error });
+      lastPlaybackError = playback.errorId;
+    }
+    const held =
+      playback.active && !playback.isPlaying && (get().localHeld || (playback.yielded && otherAppPlaying));
+    const wasActive = get().localActive;
+    const active = playback.active && !held;
+    if (get().localHeld !== held) set({ localHeld: held });
+    if (active) {
+      if (!wasActive) set({ localActive: true });
+      applyLocalState(player.state());
+    } else if (wasActive) {
+      returnToOtherSource();
     }
   };
 
@@ -619,6 +658,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     actionError: null,
     androidNeedsPermission: false,
     localActive: false,
+    localHeld: false,
 
     clearActionError: () => set({ actionError: null }),
 
@@ -824,6 +864,10 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
             ) {
               set({ volumePercent: parsed.volumePercent });
             }
+            if (canPlayOnAndroid()) {
+              syncAndroidPlayer(Boolean(parsed.isPlaying));
+              if (get().localActive) return;
+            }
             if (needsPerm) {
               set({
                 track: null,
@@ -839,9 +883,11 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         };
         pollAndroid();
         const id = window.setInterval(pollAndroid, 600);
+        window.addEventListener("glint-local-playback", pollAndroid);
         return () => {
           cancelled = true;
           window.clearInterval(id);
+          window.removeEventListener("glint-local-playback", pollAndroid);
         };
       }
 
@@ -1240,26 +1286,51 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       try {
         const tracks = await invoke<LocalTrack[]>("load_local_media", { paths });
         if (tracks.length === 0) return "No supported audio files found.";
-        if (get().localActive && localPlayer) {
-          localPlayer.append(tracks);
-          return null;
-        }
-        // Pause whatever else is playing first
-        if (get().isPlaying) await get().togglePlay();
-        localPlayer ??= new LocalPlayer({
-          onChange: applyLocalState,
-          onError: (actionError) => set({ actionError }),
-        });
-        set({ localActive: true, actionError: null });
-        localPlayer.play(tracks);
-        syncMediaOwner();
+        await get().queueLocalTracks(tracks, "end");
         return null;
       } catch (err) {
         return String(err);
       }
     },
 
+    playLocalTracks: async (tracks, options) => {
+      if (!canPlayLocal() || tracks.length === 0) return;
+      if (getAndroidBridge()) {
+        // Android pauses other apps by itself, and the service reports back when it starts
+        set({ actionError: null, localHeld: false });
+        androidPlayer().play(tracks, options);
+        return;
+      }
+      // Pause whatever else is playing first
+      if (!get().localActive && get().isPlaying) await get().togglePlay();
+      localPlayer ??= new LocalPlayer({
+        onChange: applyLocalState,
+        onError: (actionError) => set({ actionError }),
+      });
+      set({ localActive: true, actionError: null });
+      localPlayer.play(tracks, options);
+      syncMediaOwner();
+    },
+
+    queueLocalTracks: async (tracks, where) => {
+      if (!localPlayer || !(get().localActive || get().localHeld)) {
+        await get().playLocalTracks(tracks);
+      } else if (where === "next") {
+        localPlayer.playNext(tracks);
+      } else {
+        localPlayer.append(tracks);
+      }
+    },
+
+    resumeLocal: () => {
+      if (get().localHeld) localPlayer?.toggle();
+    },
+
     stopLocal: () => {
+      if (getAndroidBridge()) {
+        localPlayer?.stop();
+        return;
+      }
       if (!get().localActive) return;
       set({ localActive: false });
       localPlayer?.stop();

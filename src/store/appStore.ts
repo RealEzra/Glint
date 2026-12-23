@@ -4,12 +4,19 @@ import { isTauriRuntime } from "@/lib/runtime";
 
 export type SettingsTab = "general" | "soloist" | "obs" | "deskthing";
 
+export type LibraryPage =
+  | { kind: "songs" | "albums" | "artists" | "playlists" }
+  | { kind: "album" | "artist"; key: string }
+  /** A null ID means favorites. */
+  | { kind: "playlist"; id: string | null };
+
 export type RouteView =
   | { type: "home" }
   | { type: "obs" }
   | { type: "deskthing" }
   | { type: "lyrics" }
   | { type: "stats" }
+  | { type: "library"; page?: LibraryPage }
   | { type: "settings"; tab?: SettingsTab };
 
 export type AppIconId =

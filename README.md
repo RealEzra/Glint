@@ -19,7 +19,7 @@ Glint is a companion for the media apps you already use. It detects what's playi
 
 - **Ambient player:** 10 design themes, 5 layouts, and colors that shift smoothly with the album art. Covers can spin as vinyl, with a tonearm you drag to scrub.
 - **Synced lyrics:** animated karaoke lyrics from [LRCLIB](https://lrclib.net), with timing adjustment for tracks that are slightly off.
-- **Local music:** play MP3, M4A, FLAC, OGG, Opus, and WAV files from your computer, with a queue, shuffle, and repeat (desktop).
+- **Music library:** browse, search, and play your own music on desktop and Android, with favorites, playlists, a queue, shuffle, and repeat. Plays MP3, M4A, FLAC, OGG, Opus, and WAV files.
 - **Mini player:** a frameless, resizable, always-on-top widget that remembers its size and position.
 - **Visualizers:** 9 built-in effects driven by your system audio, plus a studio for building, importing, and exporting your own.
 - **Listening stats:** play counts, trends, top tracks, and top artists, all stored on your device.
@@ -45,6 +45,8 @@ Then start playing something in any supported app, and Glint picks it up.
 
 **Android** needs notification access to read playback from other apps, and Glint prompts you for it. [Shizuku](https://shizuku.rikka.app) is optional and can grant permissions for you, among other extras.
 
+The **Library** on Android needs access to music and audio, and Glint asks when you open it. Your music keeps playing with the screen off, with lock screen and headset controls.
+
 Visualizers on Android need the microphone permission, because Android requires it to read playing audio. Glint asks only when you turn them on and never uses the microphone. Some phones block this feature.
 
 ### Platform support
@@ -54,7 +56,7 @@ Visualizers on Android need the microphone permission, because Android requires 
 | Detect and control other apps | ✅ | ✅ | ❌ | ✅ |
 | System volume control | ✅ | ✅ | ❌ | ✅ |
 | Audio-reactive visualizers | ✅ | ✅ | ❌ | ✅ |
-| Play local files | ✅ | ✅ | ✅ | ❌ |
+| Music library and local files | ✅ | ✅ | ✅ | ✅ |
 
 On macOS, Glint can't yet read playback from other apps. Which local formats play depends on your system's web engine, especially on Linux. Planned work is tracked in [TODO.md](TODO.md).
 
@@ -68,9 +70,15 @@ On macOS, Glint can't yet read playback from other apps. Which local formats pla
 | `Ctrl+Shift+→` | Next track |
 | `Ctrl+Shift+←` | Previous track |
 
-### Local music
+### Library
 
-On Home, choose **Open files** or **Open folder**, or drop music onto the window. While local music plays, Glint's controls, lyrics, and overlays follow it. Choose **Stop** to go back to your other apps.
+Open **Library** and choose **Add folder**. Glint remembers your folders and checks them for changes each time it opens. To pick up new files sooner, choose **Manage**, then **Rescan**. On Android, the Library lists all the music on your phone, except clips under 30 seconds. You can show those too under **Manage**.
+
+Use the **•••** menu on a song, album, or artist to play it next, add it to the queue, or add it to a playlist. Glint never changes or deletes your music files, and playlists stay on the device where you made them.
+
+### Files and folders without the library
+
+On desktop, you can also play music without adding it to the Library. On Home, choose **Open files** or **Open folder**, or drop music onto the window. While local music plays, Glint's controls, lyrics, and overlays follow it. Choose **Stop** to go back to your other apps.
 
 ### OBS
 

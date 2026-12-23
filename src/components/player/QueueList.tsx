@@ -1,6 +1,8 @@
-import { useRef, useState } from "react";
-import { ChevronDown, ChevronUp, GripVertical, Play, Trash2 } from "lucide-react";
+import { useRef } from "react";
+import { ChevronDown, ChevronUp, Play, Trash2 } from "lucide-react";
+import { DragHandle } from "@/components/shared/DragHandle";
 import { Button } from "@/components/ui/button";
+import { useDragReorder } from "@/hooks/useDragReorder";
 import { cn, formatDuration } from "@/lib/utils";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -18,14 +20,12 @@ export function QueueList({ editable, onPlay, className }: QueueListProps) {
   const moveInQueue = usePlayerStore((s) => s.moveInQueue);
 
   const listRef = useRef<HTMLDivElement | null>(null);
-  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
-
-  // Pointer events rather than HTML5 drag and drop, which Tauri's file-drop handling blocks on Windows
   const indexAt = (clientY: number) => {
     const rows = Array.from(listRef.current?.children ?? []);
     const idx = rows.findIndex((row) => clientY < row.getBoundingClientRect().bottom);
     return idx === -1 ? rows.length - 1 : idx;
   };
+  const reorder = useDragReorder(indexAt, moveInQueue);
 
   return (
     <div ref={listRef} className={cn("space-y-1.5", className)}>
@@ -34,33 +34,12 @@ export function QueueList({ editable, onPlay, className }: QueueListProps) {
           key={`${item.queueUid ?? item.id}-${idx}`}
           className={cn(
             "group flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/5 px-3 py-2 hover:bg-white/10 transition-colors",
-            drag?.from === idx && "opacity-50",
-            drag && drag.to === idx && drag.from !== idx && "border-primary bg-primary/10"
+            reorder.isDragged(idx) && "opacity-50",
+            reorder.isTarget(idx) && "border-primary bg-primary/10"
           )}
         >
           {editable ? (
-            <span
-              aria-hidden
-              title="Drag to reorder"
-              className="-ml-1 flex h-8 w-5 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground active:cursor-grabbing"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                e.currentTarget.setPointerCapture(e.pointerId);
-                setDrag({ from: idx, to: idx });
-              }}
-              onPointerMove={(e) => {
-                if (!drag) return;
-                const to = indexAt(e.clientY);
-                if (to !== drag.to) setDrag({ ...drag, to });
-              }}
-              onPointerUp={() => {
-                if (drag && drag.from !== drag.to) moveInQueue(drag.from, drag.to);
-                setDrag(null);
-              }}
-              onPointerCancel={() => setDrag(null)}
-            >
-              <GripVertical className="h-4 w-4" />
-            </span>
+            <DragHandle className="-ml-1" {...reorder.handleProps(idx)} />
           ) : (
             <span className="w-5 text-center text-xs tabular-nums text-muted-foreground">{idx + 1}</span>
           )}

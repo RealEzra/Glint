@@ -1,1 +1,1 @@
-1. saved library and Android local library support.
+1. [x] saved library and Android local library support.

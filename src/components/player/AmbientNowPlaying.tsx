@@ -51,6 +51,7 @@ import {
   getAndroidAudioHud,
   getAndroidBridge,
   getShizukuStatus,
+  canPlayLocal,
   isAndroidRuntime,
   isMainWindow,
   isTauriRuntime,
@@ -127,7 +128,9 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
 
   const [lyricsOpen, setLyricsOpen] = useState(true);
   const localActive = usePlayerStore((s) => s.localActive);
-  const queueEditable = isMainWindow() && (localActive || soloistStatus === "connected");
+  const queueEditable = (canPlayLocal() && localActive) || (isMainWindow() && soloistStatus === "connected");
+  // On Android, the queue, shuffle and repeat only work for Glint's own music
+  const canReorder = !isAndroidRuntime() || localActive;
   const [queueOpen, setQueueOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -243,7 +246,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
 
   const renderTransport = (compactBtns = false) => (
     <div className="flex items-center justify-center gap-3">
-      {!isAndroid && (
+      {canReorder && (
         <Button
           variant="ghost"
           size="icon"
@@ -277,7 +280,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
       >
         <SkipForward className={compactBtns ? "h-4 w-4" : "h-5 w-5"} />
       </Button>
-      {!isAndroid && (
+      {canReorder && (
         <Button
           variant="ghost"
           size="icon"
@@ -314,7 +317,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                     Up Next
                   </h3>
                   <span className="text-xs text-muted-foreground">
-                    {localActive ? "Files on this computer" : soloistStatus === "connected" ? "Live via Spotify Soloist" : "Connect Soloist in Settings"}
+                    {localActive ? isAndroid ? "Music on this phone" : "Files on this computer" : soloistStatus === "connected" ? "Live via Spotify Soloist" : "Connect Soloist in Settings"}
                   </span>
                 </div>
                 <div className="flex items-center gap-1">
@@ -380,7 +383,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                   <ListMusic className="h-8 w-8 opacity-40" />
                   <p>
                     {localActive
-                      ? "Nothing up next. Add more files from Home."
+                      ? "Nothing up next. Add songs from your library."
                       : soloistStatus === "connected"
                       ? "No upcoming tracks in the Soloist queue."
                       : "Start Spotify Soloist locally to manage your live Up Next queue."}
@@ -631,7 +634,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                 </div>
               </div>
 
-              {!isAndroid && (
+              {canReorder && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1066,7 +1069,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
               </div>
             </div>
           </div>
-          {!isAndroid && renderQueuePanel()}
+          {canReorder && renderQueuePanel()}
         </div>
       ) : widgetLayout === "pill-player" ? (
         <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 sm:px-8 pb-8">
@@ -1126,7 +1129,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
             </div>
           )}
           </div>
-          {!isAndroid && renderQueuePanel()}
+          {canReorder && renderQueuePanel()}
         </div>
       ) : widgetLayout === "big-art" || widgetLayout === "vinyl-card" ? (
         <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 sm:px-8 pb-8">
@@ -1206,7 +1209,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
               </div>
             </div>
           </div>
-          {!isAndroid && renderQueuePanel()}
+          {canReorder && renderQueuePanel()}
         </div>
       ) : (
       <div className="relative z-10 flex min-h-0 flex-1 flex-col lg:flex-row items-center justify-start lg:justify-center overflow-y-auto px-4 sm:px-6 pb-6 pt-2 lg:pt-0 lg:px-8">
@@ -1326,11 +1329,11 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           </div>
         </div>
 
-        {!isAndroid && renderQueuePanel()}
+        {canReorder && renderQueuePanel()}
       </div>
       )}
 
-      {queueOpen && (
+      {queueOpen && canReorder && (
         <div
           className="fixed inset-0 z-40 flex items-end bg-black/55 backdrop-blur-sm lg:hidden"
           onClick={() => setQueueOpen(false)}

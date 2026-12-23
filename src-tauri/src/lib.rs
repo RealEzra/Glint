@@ -2,7 +2,9 @@ mod audio;
 #[cfg(desktop)]
 mod library;
 mod media;
+mod playlists;
 mod server;
+mod storage;
 #[cfg(target_os = "windows")]
 mod taskbar_icon;
 #[cfg(desktop)]
@@ -517,6 +519,7 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .manage(SharedOverlay(Arc::clone(&shared_overlay)))
         .manage(SharedMediaOwner::default())
+        .manage(playlists::PlaylistLock::default())
         .manage(SharedVisualizer(Arc::new(VisualizerController::default())))
         .plugin(tauri_plugin_opener::init());
 
@@ -527,6 +530,7 @@ pub fn run() {
         let watcher_state = Arc::clone(&shared_overlay);
         builder
             .manage(SharedSoloist(soloist_mgr))
+            .manage(library::SharedLibrary(Arc::default()))
             .invoke_handler(tauri::generate_handler![
                 get_companion_port,
                 get_lan_ip,
@@ -552,7 +556,14 @@ pub fn run() {
                 stop_soloist,
                 library::pick_local_media,
                 library::load_local_media,
-                library::get_local_cover
+                library::prepare_local_track,
+                library::get_local_cover,
+                library::library_load,
+                library::library_add_folders,
+                library::library_remove_folder,
+                library::library_rescan,
+                playlists::load_playlists,
+                playlists::save_playlists
             ])
             .plugin(tauri_plugin_dialog::init())
             .plugin(tauri_plugin_process::init())
@@ -664,7 +675,9 @@ pub fn run() {
         set_app_icon,
         set_mini_mode,
         start_audio_visualizer,
-        stop_audio_visualizer
+        stop_audio_visualizer,
+        playlists::load_playlists,
+        playlists::save_playlists
     ]);
 
     builder

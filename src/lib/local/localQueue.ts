@@ -15,9 +15,22 @@ export class LocalQueue<T> {
     this.random = random;
   }
 
-  load(tracks: T[]): T | null {
+  /** Starts a new queue. With `startIndex`, that track plays first and the ones before it count as played. */
+  load(tracks: T[], startIndex?: number): T | null {
     this.all = [...tracks];
     this.history = [];
+    if (startIndex !== undefined && startIndex in tracks) {
+      const before = tracks.slice(0, startIndex);
+      const after = tracks.slice(startIndex + 1);
+      this.current = tracks[startIndex];
+      if (this.shuffle) {
+        this.upcoming = this.arrange([...before, ...after]);
+      } else {
+        this.history = before;
+        this.upcoming = after;
+      }
+      return this.current;
+    }
     this.upcoming = this.arrange(tracks);
     this.current = this.upcoming.shift() ?? null;
     return this.current;
@@ -26,6 +39,13 @@ export class LocalQueue<T> {
   append(tracks: T[]) {
     this.all.push(...tracks);
     this.upcoming.push(...this.arrange(tracks));
+  }
+
+  /** Plays these right after the current track, in the given order even while shuffling. */
+  playNext(tracks: T[]) {
+    const at = this.current === null ? -1 : this.all.indexOf(this.current);
+    this.all.splice(at + 1, 0, ...tracks);
+    this.upcoming.unshift(...tracks);
   }
 
   clear() {
@@ -84,8 +104,11 @@ export class LocalQueue<T> {
     if (on) {
       this.upcoming = this.arrange(this.upcoming);
     } else {
+      // Carry on from the current track, and leave the ones before it for last
       const position = new Map(this.all.map((t, i) => [t, i]));
-      this.upcoming.sort((a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0));
+      const start = this.current === null ? 0 : position.get(this.current) ?? 0;
+      const distance = (t: T) => ((position.get(t) ?? 0) - start + this.all.length) % this.all.length;
+      this.upcoming.sort((a, b) => distance(a) - distance(b));
     }
   }
 

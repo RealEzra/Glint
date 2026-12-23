@@ -22,7 +22,9 @@ import java.io.ByteArrayOutputStream
 class GlintMediaBridge(
   private val activity: MainActivity,
   private val shizuku: ShizukuManager,
-  private val visualizer: AudioVisualizerCapture
+  private val visualizer: AudioVisualizerCapture,
+  private val library: LocalLibrary,
+  private val player: LocalPlaybackClient
 ) {
   private val context: Context = activity.applicationContext
   private var lastTrackKey: String = ""
@@ -64,7 +66,9 @@ class GlintMediaBridge(
     return try {
       val mgr = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
         ?: return null
+      // Glint's own player reports to the page directly
       val controllers = mgr.getActiveSessions(componentName())
+        .filter { it.packageName != context.packageName }
       if (controllers.isEmpty()) return null
 
       // 1. Prefer whichever session is actively playing
@@ -338,6 +342,59 @@ class GlintMediaBridge(
 
   @JavascriptInterface
   fun readAudioVisualizerFrame(): String = visualizer.readFrame()
+
+  // ---- Local music ----
+
+  @JavascriptInterface
+  fun getMusicPermissionState(): String = if (library.hasPermission()) "granted" else "denied"
+
+  /** Asks for access, then tells the page with a "glint-music-permission" event. */
+  @JavascriptInterface
+  fun requestMusicPermission() {
+    activity.runOnUiThread { activity.requestMusicPermission(library) }
+  }
+
+  @JavascriptInterface
+  fun requestLocalLibrary(requestId: Int, includeShort: Boolean) {
+    library.load(includeShort) { batches, error ->
+      val detail = JSONObject().put("id", requestId).put("batches", batches)
+      if (error != null) detail.put("error", error)
+      activity.sendToPage("glint-local-library", detail)
+    }
+  }
+
+  @JavascriptInterface
+  fun readLocalLibraryBatch(index: Int): String = library.batch(index)
+
+  @JavascriptInterface
+  fun requestLocalCover(requestId: Int, mediaId: Double) {
+    library.cover(mediaId.toLong()) { bitmap ->
+      val detail = JSONObject().put("id", requestId)
+      bitmap?.let(::encodeBitmapDataUrl)?.let { detail.put("url", it) }
+      activity.sendToPage("glint-local-cover", detail)
+    }
+  }
+
+  @JavascriptInterface
+  fun startLocalPlayback(json: String) {
+    player.sendTracks("start", json)
+  }
+
+  @JavascriptInterface
+  fun addLocalTracks(json: String, next: Boolean) {
+    player.sendTracks(if (next) "playNext" else "append", json)
+  }
+
+  @JavascriptInterface
+  fun controlLocalPlayback(action: String, value: String) {
+    player.send(action, value)
+  }
+
+  @JavascriptInterface
+  fun getLocalPlaybackJson(): String = player.playbackJson(readVolumePercent())
+
+  @JavascriptInterface
+  fun getLocalQueueJson(): String = player.queueJson
 
   // ---- Shizuku Privileged Execution Bridge ----
 

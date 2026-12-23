@@ -21,11 +21,12 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PlaybackToolsDialog } from "@/components/player/PlaybackToolsDialog";
+import { FavoriteButton } from "@/components/library/FavoriteButton";
 import { PlayPauseButton } from "@/components/player/PlayPauseButton";
 import { PlayerThemePanel } from "@/components/player/PlayerThemePanel";
 import { TrackNotesDialog } from "@/components/shared/TrackNotesDialog";
 import { getCompactCoverShapeClass } from "@/lib/coverShape";
-import { isAndroidRuntime, openExternalUrl } from "@/lib/runtime";
+import { canPlayLocal, isAndroidRuntime, openExternalUrl } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
@@ -51,6 +52,9 @@ export function PlayerBar() {
   const progressMs = usePlayerStore((s) => s.progressMs);
   const volumePercent = usePlayerStore((s) => s.volumePercent);
   const shuffle = usePlayerStore((s) => s.shuffle);
+  const localActive = usePlayerStore((s) => s.localActive);
+  // On Android, shuffle and repeat only work for Glint's own music
+  const canReorder = !isAndroidRuntime() || localActive;
   const repeat = usePlayerStore((s) => s.repeat);
   const actionError = usePlayerStore((s) => s.actionError);
   const clearActionError = usePlayerStore((s) => s.clearActionError);
@@ -107,6 +111,7 @@ export function PlayerBar() {
           </div>
         </button>
 
+        {canPlayLocal() && <FavoriteButton />}
         <PlayPauseButton isPlaying={isPlaying} onClick={togglePlay} size="sm" />
       </div>
 
@@ -160,7 +165,7 @@ export function PlayerBar() {
 
         <div className="flex flex-col items-center gap-1.5">
           <div className="flex items-center gap-2">
-            {!isAndroidRuntime() && (
+            {canReorder && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -183,7 +188,7 @@ export function PlayerBar() {
             <Button variant="ghost" size="icon-sm" className="m3-tonal-btn" onClick={nextTrack}>
               <SkipForward className="h-4 w-4" />
             </Button>
-            {!isAndroidRuntime() && (
+            {canReorder && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -222,6 +227,7 @@ export function PlayerBar() {
         </div>
 
         <div className="flex items-center justify-end gap-1">
+          {canPlayLocal() && <FavoriteButton />}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon-sm" onClick={() => setToolsOpen(true)} className={cn(hasActiveTool && "text-primary")}>

@@ -1,8 +1,11 @@
 package com.ezra.glint
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.webkit.WebView
 import androidx.activity.SystemBarStyle
@@ -17,6 +20,8 @@ import org.json.JSONObject
 class MainActivity : TauriActivity() {
   private lateinit var shizukuManager: ShizukuManager
   private val visualizer by lazy { AudioVisualizerCapture(applicationContext) }
+  private val player by lazy { LocalPlaybackClient(applicationContext) { sendToPage("glint-local-playback") } }
+  private val library by lazy { LocalLibrary(applicationContext) }
   private val windowPrefs by lazy { getSharedPreferences("glint_window", Context.MODE_PRIVATE) }
   private var webView: WebView? = null
   private var fullscreen = true
@@ -65,6 +70,29 @@ class MainActivity : TauriActivity() {
     applySystemBars()
   }
 
+  /** Sends an event to the page. Safe to call from any thread. */
+  fun sendToPage(event: String, detail: JSONObject? = null) {
+    runOnUiThread {
+      webView?.evaluateJavascript("window.dispatchEvent(new CustomEvent('$event',{detail:$detail}))", null)
+    }
+  }
+
+  fun requestMusicPermission(library: LocalLibrary) {
+    val asked = windowPrefs.getBoolean("music_asked", false)
+    val couldAsk = shouldShowRequestPermissionRationale(library.permission)
+    windowPrefs.edit().putBoolean("music_asked", true).apply()
+    requestPermissions(arrayOf(library.permission)) {
+      // Android stops showing its prompt after two refusals, so only its settings can help then
+      val blocked = asked && !couldAsk && !shouldShowRequestPermissionRationale(library.permission)
+      if (!library.hasPermission() && blocked) {
+        startActivity(
+          Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+        )
+      }
+      sendToPage("glint-music-permission")
+    }
+  }
+
   fun setDockMode(enabled: Boolean) {
     dockMode = enabled
     applySystemBars()
@@ -110,6 +138,9 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onDestroy() {
+    player.release()
+    library.close()
+    webView = null
     visualizer.stop()
     if (::shizukuManager.isInitialized) {
       shizukuManager.destroy()
@@ -120,10 +151,11 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     this.webView = webView
+    player.reconnect()
     if (!::shizukuManager.isInitialized) {
       shizukuManager = ShizukuManager(this)
       shizukuManager.init()
     }
-    webView.addJavascriptInterface(GlintMediaBridge(this, shizukuManager, visualizer), "__GLINT_ANDROID__")
+    webView.addJavascriptInterface(GlintMediaBridge(this, shizukuManager, visualizer, library, player), "__GLINT_ANDROID__")
   }
 }

@@ -16,6 +16,7 @@ import { ObsWidgetRenderer } from "@/components/obs/ObsWidgetRenderer";
 import { DeskThingPlayer } from "@/components/deskthing/DeskThingPlayer";
 import { DemoDeviceStage, DemoSwitcher, type DemoSurface } from "@/components/demo/DemoSwitcher";
 import { HomeView } from "@/components/views/HomeView";
+import { LibraryView } from "@/components/views/LibraryView";
 import { LyricsView } from "@/components/views/LyricsView";
 import { StatsView } from "@/components/views/StatsView";
 import { SettingsView } from "@/components/views/SettingsView";
@@ -26,7 +27,7 @@ import {
   hydrateQueryCache,
 } from "@/lib/cache/queryCachePersistence";
 import { buildDemoListeningHistory } from "@/lib/demo/demoData";
-import { getAndroidBridge, isAndroidRuntime, isDemoMode, isTauriRuntime } from "@/lib/runtime";
+import { canPlayLocal, getAndroidBridge, isAndroidRuntime, isDemoMode, isTauriRuntime } from "@/lib/runtime";
 import { applyDynamicAlbumColor, extractDominantColor } from "@/lib/theme/dynamicColor";
 import {
   ACCENT_PRESETS,
@@ -38,6 +39,7 @@ import {
   useAppStore,
 } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
+import { useLibraryStore } from "@/store/libraryStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 const queryClient = new QueryClient({
@@ -173,6 +175,11 @@ function MainShell() {
       .catch(() => {
         // ignore if Soloist is not installed or unavailable
       });
+  }, []);
+
+  // Load the saved music library, then look for new files
+  useEffect(() => {
+    if (canPlayLocal()) void useLibraryStore.getState().init();
   }, []);
 
   // Initialize Web Demo Mode (seed realistic stats history + start simulated audio FFT)
@@ -412,6 +419,8 @@ function MainShell() {
         return <SettingsView initialTab="deskthing" />;
       case "lyrics":
         return <LyricsView />;
+      case "library":
+        return <LibraryView page={route.page ?? { kind: "songs" }} />;
       case "stats":
         return <StatsView />;
       case "settings":

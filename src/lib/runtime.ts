@@ -44,6 +44,18 @@ export interface AndroidMediaBridge {
   startAudioVisualizer?: () => boolean;
   stopAudioVisualizer?: () => void;
   readAudioVisualizerFrame?: () => string;
+  getMusicPermissionState?: () => "granted" | "denied";
+  requestMusicPermission?: () => void;
+  /** Answers with a "glint-local-library" event, then the batches can be read. */
+  requestLocalLibrary?: (requestId: number, includeShort: boolean) => void;
+  readLocalLibraryBatch?: (index: number) => string;
+  /** Answers with a "glint-local-cover" event. */
+  requestLocalCover?: (requestId: number, mediaId: number) => void;
+  startLocalPlayback?: (json: string) => void;
+  addLocalTracks?: (json: string, next: boolean) => void;
+  controlLocalPlayback?: (action: string, value: string) => void;
+  getLocalPlaybackJson?: () => string;
+  getLocalQueueJson?: () => string;
   setAppIcon?: (iconId: string) => boolean;
   getShizukuStatusJson?: () => string;
   requestShizukuPermission?: () => boolean;
@@ -107,6 +119,11 @@ export function isMainWindow(): boolean {
   } catch {
     return false;
   }
+}
+
+/** Whether this window can play music files itself: the desktop main window, or the Android app. */
+export function canPlayLocal(): boolean {
+  return isMainWindow() || Boolean(getAndroidBridge()?.startLocalPlayback);
 }
 
 export function getAndroidBridge(): AndroidMediaBridge | null {

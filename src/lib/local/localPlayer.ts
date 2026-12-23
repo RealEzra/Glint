@@ -1,25 +1,7 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { loadLocalCover } from "@/lib/local/covers";
 import { LocalQueue, type LocalRepeat } from "@/lib/local/localQueue";
-
-export interface LocalTrack {
-  path: string;
-  title: string;
-  artist: string;
-  album: string;
-  durationMs: number;
-}
-
-export interface LocalPlayerState {
-  current: LocalTrack | null;
-  upcoming: LocalTrack[];
-  history: LocalTrack[];
-  isPlaying: boolean;
-  positionMs: number;
-  durationMs: number;
-  volume: number;
-  shuffle: boolean;
-  repeat: LocalRepeat;
-}
+import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
 
 interface LocalPlayerCallbacks {
   onChange: (state: LocalPlayerState) => void;
@@ -27,44 +9,9 @@ interface LocalPlayerCallbacks {
 }
 
 const VOLUME_KEY = "glint_local_volume";
-const COVER_SIZE = 384;
 
-const coverCache = new Map<string, Promise<string | null>>();
-
-/** Cover art as a small data URL, so the OBS and LAN pages can show it too. */
-export function loadLocalCover(track: LocalTrack): Promise<string | null> {
-  const key = track.album ? `${track.artist}|${track.album}` : track.path;
-  let cover = coverCache.get(key);
-  if (!cover) {
-    cover = invoke<string | null>("get_local_cover", { path: track.path })
-      .then((url) => (url ? shrinkImage(url) : null))
-      .catch(() => null);
-    coverCache.set(key, cover);
-    if (coverCache.size > 200) coverCache.delete(coverCache.keys().next().value!);
-  }
-  return cover;
-}
-
-function shrinkImage(url: string): Promise<string | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, COVER_SIZE / Math.max(img.width, img.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(img.width * scale));
-      canvas.height = Math.max(1, Math.round(img.height * scale));
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return resolve(null);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL("image/jpeg", 0.85));
-    };
-    img.onerror = () => resolve(null);
-    img.src = url;
-  });
-}
-
-/** Plays local audio files. Lives in the main window only. */
-export class LocalPlayer {
+/** Plays local audio files on desktop. Lives in the main window only. */
+export class LocalPlayer implements LocalPlayerApi {
   private queue = new LocalQueue<LocalTrack>();
   private audio = new Audio();
   private callbacks: LocalPlayerCallbacks;
@@ -101,12 +48,20 @@ export class LocalPlayer {
     };
   }
 
-  play(tracks: LocalTrack[]) {
-    if (this.queue.load(tracks)) this.playCurrent();
+  // The queue tells entries apart by object, so each one gets its own copy
+
+  play(tracks: LocalTrack[], { startIndex, shuffle }: PlayOptions = {}) {
+    if (shuffle !== undefined) this.queue.shuffle = shuffle;
+    if (this.queue.load(tracks.map((t) => ({ ...t })), startIndex)) void this.playCurrent();
   }
 
   append(tracks: LocalTrack[]) {
-    this.queue.append(tracks);
+    this.queue.append(tracks.map((t) => ({ ...t })));
+    this.emit();
+  }
+
+  playNext(tracks: LocalTrack[]) {
+    this.queue.playNext(tracks.map((t) => ({ ...t })));
     this.emit();
   }
 
@@ -134,11 +89,11 @@ export class LocalPlayer {
 
   previous() {
     if (this.audio.currentTime > 4 || !this.queue.previous()) this.seek(0);
-    else this.playCurrent();
+    else void this.playCurrent();
   }
 
   jumpTo(index: number) {
-    if (this.queue.jumpTo(index)) this.playCurrent();
+    if (this.queue.jumpTo(index)) void this.playCurrent();
   }
 
   removeAt(index: number) {
@@ -177,7 +132,7 @@ export class LocalPlayer {
 
   private advance(auto: boolean) {
     if (this.queue.next(auto)) {
-      this.playCurrent();
+      void this.playCurrent();
       return;
     }
     // End of the queue: stay on the last track, paused at the start
@@ -186,16 +141,24 @@ export class LocalPlayer {
     this.seek(0);
   }
 
-  private playCurrent() {
+  private async playCurrent() {
     const track = this.queue.current;
     if (!track) return;
     this.releaseBlob();
     this.triedBlob = false;
     this.wantsPlay = true;
-    this.audio.src = convertFileSrc(track.path);
-    this.startAudio();
+    // Silence the previous song while the new file is being opened
+    this.audio.pause();
     this.publishMetadata(track);
     this.emit();
+    try {
+      await invoke("prepare_local_track", { path: track.path });
+    } catch {
+      // The load error below reports it
+    }
+    if (this.queue.current !== track) return;
+    this.audio.src = convertFileSrc(track.path);
+    if (this.wantsPlay) this.startAudio();
   }
 
   private startAudio() {
@@ -228,7 +191,7 @@ export class LocalPlayer {
     }
 
     this.callbacks.onError(`Can't play “${track.title}”. The file is missing or its format isn't supported.`);
-    if (this.queue.discardCurrent()) this.playCurrent();
+    if (this.queue.discardCurrent()) void this.playCurrent();
     else {
       this.stop();
       this.callbacks.onChange(this.state());

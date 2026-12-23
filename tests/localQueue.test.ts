@@ -70,4 +70,30 @@ describe("LocalQueue", () => {
     expect(q.discardCurrent()).toBe("b");
     expect(q.discardCurrent()).toBeNull();
   });
+
+  test("starts at a chosen track and can go back to earlier ones", () => {
+    const q = new LocalQueue<string>(() => 0);
+    expect(q.load([..."abcd"], 2)).toBe("c");
+    expect(up(q)).toBe("d");
+    expect(q.previous()).toBe("b");
+  });
+
+  test("shuffling from a chosen track keeps it first and still plays everything", () => {
+    const q = new LocalQueue<string>(() => 0);
+    q.shuffle = true;
+    expect(q.load([..."abcd"], 2)).toBe("c");
+    expect([...q.upcoming].sort().join("")).toBe("abd");
+    q.setShuffle(false);
+    expect(up(q)).toBe("dab");
+  });
+
+  test("play next goes right after the current track, also when repeating", () => {
+    const q = make("abc");
+    q.next();
+    q.playNext(["x", "y"]);
+    expect(up(q)).toBe("xyc");
+    q.repeat = "context";
+    for (let i = 0; i < 4; i++) q.next();
+    expect([q.current, ...q.upcoming].join("")).toBe("abxyc");
+  });
 });

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { FileAudio, FolderOpen, Loader2, Square } from "lucide-react";
+import { FileAudio, FolderOpen, Library, Loader2, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 /** Opens audio files and folders on this computer. Desktop main window only. */
@@ -11,6 +12,8 @@ export function LocalMusicSection({ className }: { className?: string }) {
   const pickLocalMedia = usePlayerStore((s) => s.pickLocalMedia);
   const openLocalPaths = usePlayerStore((s) => s.openLocalPaths);
   const stopLocal = usePlayerStore((s) => s.stopLocal);
+
+  const navigate = useAppStore((s) => s.navigate);
 
   const [busy, setBusy] = useState(false);
   const [dropping, setDropping] = useState(false);
@@ -55,10 +58,14 @@ export function LocalMusicSection({ className }: { className?: string }) {
           <p className="text-xs text-muted-foreground">
             {localActive
               ? "Playing local files. Anything you add goes to the end of Up Next."
-              : "Open files or folders, or drop them here. Supports MP3, M4A, FLAC, OGG, Opus, and WAV."}
+              : "Play files or folders once without saving them, or drop them here. Add folders to your library to keep them."}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" className="rounded-full" onClick={() => navigate({ type: "library" })}>
+            <Library className="h-3.5 w-3.5" />
+            Library
+          </Button>
           {busy && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
           <Button size="sm" variant="secondary" className="rounded-full" disabled={busy} onClick={() => void run(() => pickLocalMedia(false))}>
             <FileAudio className="h-3.5 w-3.5" />

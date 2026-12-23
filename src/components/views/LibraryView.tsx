@@ -1,0 +1,598 @@
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertCircle, ChevronRight, FolderCog, FolderPlus, Heart, ListMusic, Loader2, Music, Pencil, Play, Plus,
+  RefreshCw, Search, Shuffle, Trash2, X,
+} from "lucide-react";
+import { LocalCover } from "@/components/library/LocalCover";
+import { NameDialog } from "@/components/library/NameDialog";
+import { SongList, type SongEntry } from "@/components/library/SongList";
+import { SongMenu } from "@/components/library/SongMenu";
+import { useTrackFinder } from "@/components/library/useLibrary";
+import { VirtualRows } from "@/components/library/VirtualRows";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import {
+  buildAlbums, buildArtists, byAlbumOrder, compareText, songMatcher, sortSongs, textMatches,
+  type LibraryAlbum, type LibraryArtist, type SongSort,
+} from "@/lib/local/libraryIndex";
+import type { TrackRef } from "@/lib/local/playlists";
+import type { LocalTrack } from "@/lib/local/types";
+import { isAndroidRuntime } from "@/lib/runtime";
+import { cn } from "@/lib/utils";
+import { useAppStore, type LibraryPage } from "@/store/appStore";
+import { useLibraryStore } from "@/store/libraryStore";
+import { usePlayerStore } from "@/store/playerStore";
+
+const TABS = [
+  { kind: "songs", label: "Songs" },
+  { kind: "albums", label: "Albums" },
+  { kind: "artists", label: "Artists" },
+  { kind: "playlists", label: "Playlists" },
+] as const;
+
+const SORTS: { id: SongSort; label: string }[] = [
+  { id: "title", label: "Title" },
+  { id: "artist", label: "Artist" },
+  { id: "album", label: "Album" },
+  { id: "added", label: "Recently added" },
+  { id: "duration", label: "Length" },
+];
+
+const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+function totalTime(tracks: { durationMs: number }[]): string {
+  const minutes = Math.round(tracks.reduce((sum, t) => sum + t.durationMs, 0) / 60_000);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
+}
+
+type NewPlaylist = (tracks: LocalTrack[]) => void;
+
+export function LibraryView({ page }: { page: LibraryPage }) {
+  const navigate = useAppStore((s) => s.navigate);
+  const { tracks, folders, status, progress, error, clearError, addFolders, refresh, requestAndroidAccess } = useLibraryStore();
+  const createPlaylist = useLibraryStore((s) => s.createPlaylist);
+  const localHeld = usePlayerStore((s) => s.localHeld);
+  const resumeLocal = usePlayerStore((s) => s.resumeLocal);
+  const isAndroid = isAndroidRuntime();
+
+  const [query, setQuery] = useState("");
+  const search = useDeferredValue(query.trim());
+  const [manageOpen, setManageOpen] = useState(false);
+  const [naming, setNaming] = useState<LocalTrack[] | null>(null);
+
+  const albums = useMemo(() => buildAlbums(tracks), [tracks]);
+  const artists = useMemo(() => buildArtists(tracks), [tracks]);
+
+  // Pages share one scroll area, so start each at the top
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const pageId = JSON.stringify(page);
+  useLayoutEffect(() => {
+    rootRef.current?.closest("[data-radix-scroll-area-viewport]")?.scrollTo(0, 0);
+  }, [pageId]);
+
+  const isTab = TABS.some((t) => t.kind === page.kind);
+  const busy = status === "loading" || status === "scanning";
+  const newPlaylist: NewPlaylist = setNaming;
+
+  const renderPage = () => {
+    if (page.kind === "playlists") return <PlaylistsPage search={search} onNew={() => setNaming([])} />;
+    if (page.kind === "playlist") return <PlaylistPage key={pageId} id={page.id} onNewPlaylist={newPlaylist} />;
+    if (status === "needs-permission") return <AndroidAccess onAllow={requestAndroidAccess} />;
+    if (tracks.length === 0) {
+      if (busy || status === "idle") return <Empty icon={Loader2} spin title={status === "scanning" ? "Reading your music..." : "Loading your library..."} />;
+      return isAndroid ? (
+        <Empty icon={Music} title="No music found on this phone" text="Add songs to your phone, then tap Refresh.">
+          <Button size="sm" onClick={() => void refresh()}><RefreshCw /> Refresh</Button>
+        </Empty>
+      ) : (
+        <Empty
+          icon={Music}
+          title={folders.length > 0 ? "No music in your folders yet" : "Add your music"}
+          text="Choose a folder and Glint remembers the songs inside. Supports MP3, M4A, FLAC, OGG, Opus, and WAV."
+        >
+          <Button size="sm" onClick={() => void addFolders()}><FolderPlus /> Add folder</Button>
+        </Empty>
+      );
+    }
+    switch (page.kind) {
+      case "songs":
+        return <SongsPage tracks={tracks} search={search} onNewPlaylist={newPlaylist} />;
+      case "albums":
+        return <AlbumGrid albums={search ? albums.filter((a) => textMatches(search, a.title, a.artist)) : albums} />;
+      case "artists":
+        return <ArtistList artists={search ? artists.filter((a) => textMatches(search, a.name)) : artists} />;
+      case "album":
+        return <AlbumPage album={albums.find((a) => a.key === page.key)} onNewPlaylist={newPlaylist} />;
+      case "artist":
+        return <ArtistPage artist={artists.find((a) => a.key === page.key)} onNewPlaylist={newPlaylist} />;
+    }
+  };
+
+  return (
+    <div ref={rootRef} className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
+      {isTab && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">Library</h1>
+              <p className="text-sm text-muted-foreground" aria-live="polite">
+                {status === "scanning" && progress && progress.total > 0
+                  ? `Checking files: ${progress.done.toLocaleString()} of ${progress.total.toLocaleString()}`
+                  : `${count(tracks.length, "song")} · ${count(albums.length, "album")} · ${count(artists.length, "artist")}`}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {busy && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+              {!isAndroid && (
+                <Button size="sm" variant="secondary" className="rounded-full" disabled={busy} onClick={() => void addFolders()}>
+                  <FolderPlus /> Add folder
+                </Button>
+              )}
+              <Button size="sm" variant="ghost" className="rounded-full" onClick={() => setManageOpen(true)}>
+                <FolderCog /> Manage
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div role="tablist" aria-label="Library" className="grid grid-cols-4 rounded-lg bg-muted p-1 sm:inline-grid">
+              {TABS.map((tab) => (
+                <button
+                  key={tab.kind}
+                  type="button"
+                  role="tab"
+                  aria-selected={page.kind === tab.kind}
+                  onClick={() => navigate({ type: "library", page: { kind: tab.kind } })}
+                  className={cn(
+                    "cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm",
+                    page.kind === tab.kind ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Search library"
+                placeholder={`Search ${page.kind}`}
+                className="pl-9 pr-9"
+              />
+              {query && (
+                <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground">
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {localHeld && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-primary/10 px-4 py-2.5 text-sm">
+          <span>Another app is playing. Your music is paused.</span>
+          <Button size="sm" className="rounded-full" onClick={resumeLocal}><Play className="fill-current" /> Resume</Button>
+        </div>
+      )}
+      {error && (
+        <div role="alert" className="flex items-center gap-2 rounded-2xl bg-destructive/15 px-4 py-2.5 text-sm text-destructive">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1 break-words">{error}</span>
+          <button type="button" aria-label="Dismiss" onClick={clearError} className="cursor-pointer"><X className="h-4 w-4" /></button>
+        </div>
+      )}
+
+      {renderPage()}
+
+      {manageOpen && <ManageDialog onClose={() => setManageOpen(false)} />}
+      {naming && (
+        <NameDialog
+          title="New playlist"
+          action="Create"
+          onClose={() => setNaming(null)}
+          onSubmit={(name) => {
+            const id = createPlaylist(name, naming);
+            if (naming.length === 0) navigate({ type: "library", page: { kind: "playlist", id } });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Empty({ icon: Icon, spin, title, text, children }: {
+  icon: typeof Music; spin?: boolean; title: string; text?: string; children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed px-6 py-16 text-center">
+      <Icon className={cn("h-8 w-8 text-muted-foreground", spin && "animate-spin")} />
+      <div>
+        <p className="font-semibold">{title}</p>
+        {text && <p className="mx-auto max-w-md pt-1 text-sm text-muted-foreground">{text}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function AndroidAccess({ onAllow }: { onAllow: () => void }) {
+  return (
+    <Empty
+      icon={Music}
+      title="Play the music on this phone"
+      text="Glint needs Android's music permission to list your songs. They stay on your phone, and Glint never changes or uploads them."
+    >
+      <Button size="sm" onClick={onAllow}>Allow access</Button>
+    </Empty>
+  );
+}
+
+/** Play and Shuffle for a whole list. */
+function PlayButtons({ tracks }: { tracks: LocalTrack[] }) {
+  const playLocalTracks = usePlayerStore((s) => s.playLocalTracks);
+  const playable = tracks.filter((t) => !t.missing);
+  return (
+    <>
+      <Button size="sm" className="rounded-full" disabled={playable.length === 0} onClick={() => void playLocalTracks(playable, { shuffle: false })}>
+        <Play className="fill-current" /> Play
+      </Button>
+      <Button size="sm" variant="secondary" className="rounded-full" disabled={playable.length === 0} onClick={() => void playLocalTracks(playable, { shuffle: true })}>
+        <Shuffle /> Shuffle
+      </Button>
+    </>
+  );
+}
+
+const asEntries = (tracks: LocalTrack[]): SongEntry[] => tracks.map((track) => ({ track }));
+
+function SongsPage({ tracks, search, onNewPlaylist }: { tracks: LocalTrack[]; search: string; onNewPlaylist: NewPlaylist }) {
+  const [sort, setSort] = useState<SongSort>(() => (localStorage.getItem("glint_library_sort") as SongSort) || "title");
+  const sorted = useMemo(() => sortSongs(tracks, sort), [tracks, sort]);
+  const shown = useMemo(() => (search ? sorted.filter(songMatcher(search)) : sorted), [sorted, search]);
+  const entries = useMemo(() => asEntries(shown), [shown]);
+
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <PlayButtons tracks={shown} />
+        <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="hidden sm:inline">Sort by</span>
+          <select
+            value={SORTS.some((s) => s.id === sort) ? sort : "title"}
+            aria-label="Sort by"
+            onChange={(e) => {
+              setSort(e.target.value as SongSort);
+              localStorage.setItem("glint_library_sort", e.target.value);
+            }}
+            className="h-8 cursor-pointer rounded-lg border bg-background px-2 text-xs text-foreground"
+          >
+            {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </select>
+        </label>
+      </div>
+      {shown.length > 0 ? <SongList songs={entries} onNewPlaylist={onNewPlaylist} /> : <NoMatch search={search} />}
+    </>
+  );
+}
+
+function NoMatch({ search }: { search: string }) {
+  return <p className="py-12 text-center text-sm text-muted-foreground">Nothing matches “{search}”.</p>;
+}
+
+function AlbumGrid({ albums }: { albums: LibraryAlbum[] }) {
+  const navigate = useAppStore((s) => s.navigate);
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!ref.current) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+
+  const columns = Math.max(2, Math.floor(width / 170));
+  const gap = 12;
+  const rowHeight = Math.floor((width - gap * (columns - 1)) / columns) + 58;
+
+  return (
+    <div ref={ref}>
+      {albums.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No albums to show.</p>}
+      {width > 0 && (
+        <VirtualRows
+          count={Math.ceil(albums.length / columns)}
+          rowHeight={rowHeight}
+          renderRow={(row) => (
+            <div className="grid" style={{ gap, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+              {albums.slice(row * columns, (row + 1) * columns).map((album) => (
+                <button
+                  key={album.key}
+                  type="button"
+                  onClick={() => navigate({ type: "library", page: { kind: "album", key: album.key } })}
+                  className="group min-w-0 cursor-pointer text-left"
+                >
+                  <LocalCover track={album.tracks[0]} className="aspect-square w-full rounded-2xl text-2xl transition-opacity group-hover:opacity-85" />
+                  <span className="block truncate pt-1.5 text-sm font-medium">{album.title}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{album.artist}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        />
+      )}
+    </div>
+  );
+}
+
+function ArtistList({ artists }: { artists: LibraryArtist[] }) {
+  const navigate = useAppStore((s) => s.navigate);
+  if (artists.length === 0) return <p className="py-12 text-center text-sm text-muted-foreground">No artists to show.</p>;
+  return (
+    <VirtualRows
+      count={artists.length}
+      rowHeight={60}
+      renderRow={(i) => {
+        const artist = artists[i];
+        if (!artist) return null;
+        return (
+          <button
+            type="button"
+            onClick={() => navigate({ type: "library", page: { kind: "artist", key: artist.key } })}
+            className="flex h-[56px] w-full cursor-pointer items-center gap-3 rounded-xl px-2 text-left hover:bg-accent/60"
+          >
+            <LocalCover track={artist.tracks[0]} className="h-10 w-10 rounded-full" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{artist.name}</span>
+              <span className="block text-xs text-muted-foreground">
+                {artist.albumCount > 0 && `${count(artist.albumCount, "album")} · `}{count(artist.tracks.length, "song")}
+              </span>
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          </button>
+        );
+      }}
+    />
+  );
+}
+
+function PageHeader({ cover, kind, title, detail, children }: {
+  cover: React.ReactNode; kind: string; title: string; detail: string; children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-end gap-4 sm:gap-5">
+      {cover}
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{kind}</p>
+        <h1 className="line-clamp-2 break-words text-xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+        <p className="text-xs text-muted-foreground sm:text-sm">{detail}</p>
+        <div className="flex flex-wrap items-center gap-2 pt-1">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+const HEADER_COVER = "h-28 w-28 rounded-2xl text-3xl shadow-lg sm:h-44 sm:w-44";
+
+function Gone({ what }: { what: string }) {
+  const navigate = useAppStore((s) => s.navigate);
+  return (
+    <Empty icon={Music} title={`This ${what} isn't in your library anymore`}>
+      <Button size="sm" onClick={() => navigate({ type: "library", page: { kind: "songs" } })}>Open library</Button>
+    </Empty>
+  );
+}
+
+function AlbumPage({ album, onNewPlaylist }: { album: LibraryAlbum | undefined; onNewPlaylist: NewPlaylist }) {
+  const entries = useMemo(() => asEntries(album?.tracks ?? []), [album]);
+  if (!album) return <Gone what="album" />;
+  return (
+    <>
+      <PageHeader
+        cover={<LocalCover track={album.tracks[0]} className={HEADER_COVER} />}
+        kind="Album"
+        title={album.title}
+        detail={[album.artist, album.year || null, count(album.tracks.length, "song"), totalTime(album.tracks)].filter(Boolean).join(" · ")}
+      >
+        <PlayButtons tracks={album.tracks} />
+        <SongMenu tracks={album.tracks} label={album.title} onNewPlaylist={onNewPlaylist} />
+      </PageHeader>
+      <SongList songs={entries} numbered onNewPlaylist={onNewPlaylist} />
+    </>
+  );
+}
+
+function ArtistPage({ artist, onNewPlaylist }: { artist: LibraryArtist | undefined; onNewPlaylist: NewPlaylist }) {
+  const albums = useMemo(() => (artist ? buildAlbums(artist.tracks).sort((a, b) => b.year - a.year || compareText(a.title, b.title)) : []), [artist]);
+  const entries = useMemo(() => {
+    const tracks = [...albums.flatMap((a) => a.tracks), ...(artist?.tracks.filter((t) => !t.album).sort(byAlbumOrder) ?? [])];
+    return asEntries(tracks);
+  }, [albums, artist]);
+  if (!artist) return <Gone what="artist" />;
+  return (
+    <>
+      <PageHeader
+        cover={<LocalCover track={artist.tracks[0]} className={cn(HEADER_COVER, "rounded-full")} />}
+        kind="Artist"
+        title={artist.name}
+        detail={`${count(artist.tracks.length, "song")} · ${totalTime(artist.tracks)}`}
+      >
+        <PlayButtons tracks={entries.map((e) => e.track)} />
+        <SongMenu tracks={entries.map((e) => e.track)} label={artist.name} onNewPlaylist={onNewPlaylist} />
+      </PageHeader>
+      {albums.length > 0 && <AlbumGrid albums={albums} />}
+      <h2 className="pt-2 text-base font-bold tracking-tight">Songs</h2>
+      <SongList songs={entries} onNewPlaylist={onNewPlaylist} />
+    </>
+  );
+}
+
+function PlaylistsPage({ search, onNew }: { search: string; onNew: () => void }) {
+  const navigate = useAppStore((s) => s.navigate);
+  const finder = useTrackFinder();
+  const favorites = useLibraryStore((s) => s.favorites);
+  const playlists = useLibraryStore((s) => s.playlists);
+  const rows: { id: string | null; name: string; tracks: TrackRef[] }[] = [{ id: null, name: "Favorites", tracks: favorites }, ...playlists];
+
+  return (
+    <div className="space-y-1">
+      <Button size="sm" variant="secondary" className="mb-2 rounded-full" onClick={onNew}><Plus /> New playlist</Button>
+      {rows.filter((p) => !search || textMatches(search, p.name)).map((p) => (
+        <button
+          key={p.id ?? "favorites"}
+          type="button"
+          onClick={() => navigate({ type: "library", page: { kind: "playlist", id: p.id } })}
+          className="flex h-[60px] w-full cursor-pointer items-center gap-3 rounded-xl px-2 text-left hover:bg-accent/60"
+        >
+          <PlaylistCover favorites={p.id === null} track={p.tracks.length > 0 ? finder.find(p.tracks[0]) : null} className="h-11 w-11" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">{p.name}</span>
+            <span className="block text-xs text-muted-foreground">{count(p.tracks.length, "song")}</span>
+          </span>
+          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function PlaylistCover({ favorites, track, className }: { favorites: boolean; track: LocalTrack | null; className: string }) {
+  if (track && !favorites) return <LocalCover track={track} className={className} />;
+  const Icon = favorites ? Heart : ListMusic;
+  return (
+    <div className={cn("flex shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary", className)}>
+      <Icon className={cn("h-[40%] w-[40%]", favorites && "fill-current")} />
+    </div>
+  );
+}
+
+function PlaylistPage({ id, onNewPlaylist }: { id: string | null; onNewPlaylist: NewPlaylist }) {
+  const navigate = useAppStore((s) => s.navigate);
+  const finder = useTrackFinder();
+  const favorites = useLibraryStore((s) => s.favorites);
+  const playlist = useLibraryStore((s) => s.playlists.find((p) => p.id === id));
+  const { renamePlaylist, deletePlaylist, removeFromPlaylist, movePlaylistTrack } = useLibraryStore.getState();
+  const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
+
+  const refs = id === null ? favorites : playlist?.tracks;
+  const entries = useMemo<SongEntry[]>(
+    () => finder.resolve(refs ?? []).map(({ ref, track }) => (track ? { track } : { track: ref, lost: true })),
+    [finder, refs]
+  );
+  if (!refs) return <Gone what="playlist" />;
+
+  const name = playlist?.name ?? "Favorites";
+  const found = entries.filter((e) => !e.lost).map((e) => e.track);
+  return (
+    <>
+      <PageHeader
+        cover={<PlaylistCover favorites={id === null} track={found[0] ?? null} className={HEADER_COVER} />}
+        kind="Playlist"
+        title={name}
+        detail={`${count(refs.length, "song")} · ${totalTime(refs)}`}
+      >
+        <PlayButtons tracks={found} />
+        {playlist && (
+          <>
+            <Button size="sm" variant="ghost" className="rounded-full" onClick={() => setDialog("rename")}><Pencil /> Rename</Button>
+            <Button size="sm" variant="ghost" className="rounded-full" onClick={() => setDialog("delete")}><Trash2 /> Delete</Button>
+          </>
+        )}
+      </PageHeader>
+
+      {entries.length > 0 ? (
+        <SongList
+          songs={entries}
+          onNewPlaylist={onNewPlaylist}
+          onRemove={(index) => removeFromPlaylist(id, index)}
+          onMove={(from, to) => movePlaylistTrack(id, from, to)}
+        />
+      ) : (
+        <Empty
+          icon={id === null ? Heart : ListMusic}
+          title={id === null ? "No favorites yet" : "This playlist is empty"}
+          text="Open the ••• menu next to any song to add it here."
+        >
+          <Button size="sm" onClick={() => navigate({ type: "library", page: { kind: "songs" } })}>Browse songs</Button>
+        </Empty>
+      )}
+
+      {dialog === "rename" && playlist && (
+        <NameDialog title="Rename playlist" initial={name} action="Rename" onClose={() => setDialog(null)} onSubmit={(next) => renamePlaylist(playlist.id, next)} />
+      )}
+      {dialog === "delete" && playlist && (
+        <Dialog open onOpenChange={(open) => !open && setDialog(null)}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle>Delete “{name}”?</DialogTitle>
+              <DialogDescription>This removes the playlist. Your music files aren't deleted.</DialogDescription>
+            </DialogHeader>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setDialog(null)}>Cancel</Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  navigate({ type: "library", page: { kind: "playlists" } });
+                  deletePlaylist(playlist.id);
+                }}
+              >
+                Delete playlist
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function ManageDialog({ onClose }: { onClose: () => void }) {
+  const { folders, status, includeShort, addFolders, removeFolder, refresh, setIncludeShort } = useLibraryStore();
+  const isAndroid = isAndroidRuntime();
+  const busy = status === "loading" || status === "scanning";
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Manage library</DialogTitle>
+          <DialogDescription>
+            {isAndroid
+              ? "Glint lists the music Android finds on this phone."
+              : "Glint checks these folders each time it opens. Removing one doesn't delete any files."}
+          </DialogDescription>
+        </DialogHeader>
+        {isAndroid ? (
+          <label className="flex items-center justify-between gap-4 text-sm">
+            <span>
+              <span className="block font-medium">Show short clips</span>
+              <span className="block text-xs text-muted-foreground">Include audio under 30 seconds.</span>
+            </span>
+            <Switch checked={includeShort} onCheckedChange={setIncludeShort} aria-label="Show short clips" />
+          </label>
+        ) : (
+          <ul className="max-h-64 space-y-1.5 overflow-y-auto">
+            {folders.length === 0 && <li className="text-sm text-muted-foreground">No folders yet.</li>}
+            {folders.map((folder) => (
+              <li key={folder} className="flex items-center gap-2 rounded-xl border px-3 py-2">
+                <span className="min-w-0 flex-1 break-all text-xs">{folder}</span>
+                <Button variant="ghost" size="icon-sm" disabled={busy} aria-label={`Remove ${folder}`} onClick={() => void removeFolder(folder)}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => void refresh()}>
+            <RefreshCw className={cn(busy && "animate-spin")} /> {isAndroid ? "Refresh" : "Rescan"}
+          </Button>
+          {!isAndroid && <Button size="sm" disabled={busy} onClick={() => void addFolders()}><FolderPlus /> Add folder</Button>}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
