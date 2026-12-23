@@ -54,6 +54,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Dock mode", keywords: "screen awake on stand charging landscape brightness do not disturb notifications", tab: "system", id: "setting-dock-mode", only: "android" },
   { label: "Volume of each app", keywords: "shizuku mixer sound output bluetooth codec", tab: "system", id: "setting-app-volume", only: "android" },
   { label: "Check for updates", keywords: "version upgrade", tab: "system", id: "setting-automatic-updates", only: "desktop" },
+  { label: "Changelog", keywords: "whats what's new release notes version history changes about", tab: "system", id: "setting-changelog" },
   { label: "Get test versions", keywords: "beta dev prerelease channel early updates", tab: "system", id: "setting-include-dev-prereleases", only: "desktop" },
   { label: "Keyboard shortcuts", keywords: "hotkeys global keys change rebind turn off", tab: "system", id: "setting-hotkeys", only: "desktop" },
   { label: "Stats for nerds", keywords: "song details metadata bpm key credits codec bitrate fps counter frame rate", tab: "system", id: "setting-nerd-stats" },

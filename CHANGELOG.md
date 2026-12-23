@@ -1,0 +1,70 @@
+# Changelog
+
+What's new in each version of Glint. The app shows this file too, so write it for the people who use Glint.
+
+## Unreleased
+
+### New
+- **Stats for nerds:** see a song's audio quality, BPM, key, and credits from its file, and a frame rate counter for the visualizers. Turn it on in **Settings > System**.
+- **Smoother visualizers:** choose 30 or 60 frames per second, or as many as your screen can show, in **Settings > Visualizer**.
+- **What's new:** Glint shows what changed after an update. You can find every version in **Settings > System**.
+
+### Improved
+- Stats count the time you really listened, instead of the whole song.
+- Songs on repeat count each time they play.
+- Listening history has no limit anymore. It used to keep the last 2,000 plays.
+- Websites can't use Glint's local server anymore. If a phone or other screen can't connect, open Glint by the computer's IP address.
+
+### Fixed
+- Plays could go missing from Stats after a restart.
+- Late-night listening could count toward the wrong day.
+
+## 0.3.1 - 2026-12-23
+
+### New
+- **A new mini widget:** bar, card, and large layouts with a see-through background. It snaps to screen edges, has a right-click menu, and can let clicks pass through.
+- **Your own shortcuts:** change or turn off the media shortcuts in **Settings > System**. They now start as `Ctrl+Alt+P` and `Ctrl+Alt` with the arrow keys.
+- **Up next panel:** see and edit the queue from the player bar.
+- **Better library search:** search songs, albums, artists, and playlists at once.
+
+### Improved
+- Play songs again from Recently played.
+- Button text is readable on every accent color.
+- Screen readers announce song changes.
+
+### Fixed
+- The taskbar icon follows the music again.
+- Glint finds updates more reliably, with fewer error messages.
+
+## 0.3.0 - 2026-12-23
+
+### New
+- **Settings search:** find any setting by typing what you're looking for.
+- **Connect with a QR code:** scan it to open Glint on your phone.
+- **Dock mode on Android:** open the player when the phone starts charging, with landscape, brightness, and Do Not Disturb options.
+- **Volume of each app on Android:** needs Shizuku and Android 13 or later.
+
+### Improved
+- Settings are sorted into sections, and each can be reset.
+- Every Ambient layout has the same tools, and they fade out when you're not using them.
+- Home starts with what's playing, what's next, and your library.
+- Glint follows your system's reduced motion setting.
+- Glint asks before clearing stats or deleting a playlist.
+
+### Fixed
+- Lyrics show on the Car Thing while it follows the Glint app.
+
+## 0.2.0 - 2026-12-23
+
+### New
+- **Music library:** browse, search, and play your own music on desktop and Android, with favorites and playlists.
+- **Open files and folders:** play music on desktop without adding it to the library.
+- **Edit the Spotify queue:** play, move, and remove songs through Soloist.
+- **Visualizers on Android**, plus a landscape layout and full screen.
+
+### Improved
+- Volume stays the same across the main window, mini widget, and Soloist.
+
+## 0.1.0 - 2026-12-22
+
+The first version of Glint: an ambient player, synced lyrics, visualizers, listening stats, a mini widget, and overlays for OBS and DeskThing.

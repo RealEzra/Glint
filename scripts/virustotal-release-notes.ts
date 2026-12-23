@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { parseChangelog, releaseMarkdown, releasesFor } from "../src/lib/changelog";
 
 const VT_BASE = "https://www.virustotal.com/api/v3";
 const FREE_TIER_DELAY_MS = 16_000; // 4 req/min safe pacing
@@ -22,6 +23,15 @@ function parseArgs(): Args {
     else if (argv[i] === "--out" && argv[i + 1]) out = argv[++i];
   }
   return { tag, dir, out };
+}
+
+/** This version's part of CHANGELOG.md. */
+function changes(tag: string): string[] {
+  const version = tag.replace(/^v/, "");
+  if (!/^\d+\.\d+\.\d+/.test(version)) return [];
+  const all = parseChangelog(readFileSync(join(import.meta.dir, "../CHANGELOG.md"), "utf8"));
+  const release = releasesFor(all, version).find((r) => r.version === version || r.version === version.split("-")[0]);
+  return release ? [releaseMarkdown(release), ""] : [];
 }
 
 function sleep(ms: number): Promise<void> {
@@ -238,6 +248,7 @@ async function main() {
     "",
     "Media player for desktop and phone — [glintmedia.app](https://glintmedia.app) · [Live Web Demo](https://demo.glintmedia.app)",
     "",
+    ...changes(tag),
     "### Security Scans & SHA-256 Checksums",
     "",
   ];

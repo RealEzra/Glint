@@ -21,6 +21,7 @@ import { LibraryView } from "@/components/views/LibraryView";
 import { LyricsView } from "@/components/views/LyricsView";
 import { StatsView } from "@/components/views/StatsView";
 import { SettingsView } from "@/components/views/SettingsView";
+import { WhatsNew } from "@/components/shared/ChangelogDialog";
 import { NowPlayingStatus } from "@/components/shared/NowPlayingStatus";
 import { applyShortcuts } from "@/components/settings/ShortcutsCard";
 import { buildGlintLogoSvgString } from "@/components/shared/GlintLogo";
@@ -481,6 +482,7 @@ function MainShell() {
       <PlayerBar />
       <MobileNav />
       <AmbientNowPlaying />
+      <WhatsNew />
 
       {demoMode && (demoSurface === "deskthing" || demoSurface === "mobile" || demoSurface === "obs") && (
         <DemoDeviceStage surface={demoSurface} />

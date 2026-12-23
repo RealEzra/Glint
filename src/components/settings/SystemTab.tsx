@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChartNoAxesColumn, Database, Download, Loader2, Maximize2, RefreshCw, Trash2 } from "lucide-react";
+import { ChartNoAxesColumn, Database, Download, Loader2, Maximize2, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { version as appVersion } from "../../../package.json";
 import { SettingRow, SwitchRow } from "@/components/settings/controls";
 import { SectionReset, SettingsCard } from "@/components/settings/SettingsCard";
 import { ShortcutsCard } from "@/components/settings/ShortcutsCard";
 import { PhoneCards } from "@/components/settings/PhoneCards";
+import { FullChangelog } from "@/components/shared/ChangelogDialog";
 import { Button } from "@/components/ui/button";
 import { MoreOptions } from "@/components/ui/more-options";
 import { clearPersistedCache, getPersistedCacheCount } from "@/lib/cache/queryCachePersistence";
@@ -37,8 +38,19 @@ export function SystemTab() {
       {!isAndroid && <ShortcutsCard />}
       <NerdCard />
       <StorageCard />
+      {isAndroid && <SettingsCard icon={Sparkles} title={`Glint ${appVersion}`}><ChangelogRow /></SettingsCard>}
       <SectionReset section="system" name="System" />
     </>
+  );
+}
+
+function ChangelogRow() {
+  const [open, setOpen] = useState(false);
+  return (
+    <SettingRow id="setting-changelog" label="Changelog" desc="What's new in this version and the ones before it.">
+      <Button variant="outline" size="sm" className="shrink-0" onClick={() => setOpen(true)}><Sparkles /> See what's new</Button>
+      {open && <FullChangelog onClose={() => setOpen(false)} />}
+    </SettingRow>
   );
 }
 
@@ -118,6 +130,7 @@ function UpdatesCard() {
         checked={devUpdates}
         onChange={setDevUpdates}
       />
+      <ChangelogRow />
     </SettingsCard>
   );
 }
