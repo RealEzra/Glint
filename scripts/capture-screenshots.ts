@@ -106,7 +106,7 @@ async function capture(port: string, shot: Shot) {
     width: shot.width, height: shot.height, deviceScaleFactor: shot.scale, mobile: false,
   });
   await send("Page.addScriptToEvaluateOnNewDocument", {
-    source: `localStorage.setItem("glint_companion_prefs_v1", ${JSON.stringify(JSON.stringify(shot.prefs ?? {}))});`,
+    source: `localStorage.setItem("glint_companion_prefs_v1", ${JSON.stringify(JSON.stringify({ ambientAutoHide: false, ...shot.prefs }))});`,
   });
   const query = shot.view ? `?view=${shot.view}` : "";
   await send("Page.navigate", { url: `http://127.0.0.1:${server.port}/${query}` });
