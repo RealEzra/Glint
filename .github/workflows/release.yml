@@ -177,10 +177,16 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
 
-      - name: Setup Rust with Android targets
+      - name: Setup Rust with Android arm64 target
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          targets: aarch64-linux-android
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: "android-aarch64"
 
       - name: Install frontend dependencies
         run: bun install
@@ -196,15 +202,15 @@ jobs:
             echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
           fi
 
-      - name: Build Android Release APK
+      - name: Build Android Release APK (arm64)
         env:
           NDK_HOME: "${{ env.ANDROID_HOME }}/ndk/27.2.12479018"
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          bun run tauri android build --apk
-          APK_PATH=$(find src-tauri/gen/android/app/build/outputs/apk -name "*universal*release*.apk" | head -n 1)
+          bun run tauri android build --apk --target aarch64
+          APK_PATH=$(find src-tauri/gen/android/app/build/outputs/apk -name "*release*.apk" | head -n 1)
           if [ -z "$APK_PATH" ]; then
             APK_PATH=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
           fi
