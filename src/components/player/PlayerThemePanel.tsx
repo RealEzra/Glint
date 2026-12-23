@@ -53,7 +53,12 @@ export function PlayerThemePanel({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      // Closing hides the focused control, so hand focus back to the button that opened the panel
+      if (panelRef.current?.contains(document.activeElement)) {
+        document.querySelector<HTMLElement>("[data-theme-morph-trigger='true']")?.focus();
+      }
+      onClose();
     };
     const onPointerDown = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
@@ -80,7 +85,7 @@ export function PlayerThemePanel({
       ref={panelRef}
       data-open={open ? "true" : "false"}
       data-placement={placement}
-      aria-hidden={!open}
+      inert={!open}
       className={cn(
         "theme-morph-panel glass-panel absolute right-4 z-40 w-[390px] max-w-[calc(100vw-2rem)] max-h-[82vh] overflow-y-auto p-4 shadow-2xl",
         placement === "top-right"
@@ -106,7 +111,7 @@ export function PlayerThemePanel({
             >
               {theme === "dark" ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
             </Button>
-            <Button
+            <Button aria-label="Theme & Player Style"
               variant="ghost"
               size="icon-sm"
               className="h-7 w-7 rounded-full"
@@ -119,7 +124,7 @@ export function PlayerThemePanel({
 
         {/* UI Style (9 Design Languages) */}
         <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Design Theme
           </p>
           <div className="grid grid-cols-3 gap-1">
@@ -130,7 +135,7 @@ export function PlayerThemePanel({
                 title={s.desc}
                 onClick={() => setUiStyle(s.id)}
                 className={cn(
-                  "rounded-lg border px-2 py-1.5 text-[11px] font-semibold cursor-pointer transition-colors truncate",
+                  "rounded-lg border px-2 py-1.5 text-xs font-semibold cursor-pointer transition-colors truncate",
                   uiStyle === s.id
                     ? "border-primary bg-primary/15 text-foreground"
                     : "border-border/70 text-muted-foreground hover:bg-accent/50"
@@ -148,7 +153,7 @@ export function PlayerThemePanel({
             <span className="font-medium">
               {uiStyle === "material" ? "Dynamic Album Colors" : "Adaptive Player Controls"}
             </span>
-            <Switch
+            <Switch aria-label={uiStyle === "material" ? "Dynamic Album Colors" : "Adaptive Player Controls"}
               checked={uiStyle === "material" ? dynamicColors : adaptiveControls}
               onCheckedChange={(v) =>
                 uiStyle === "material" ? setDynamicColors(v) : setAdaptiveControls(v)
@@ -167,7 +172,7 @@ export function PlayerThemePanel({
                   className="h-5 w-6 cursor-pointer rounded border border-border bg-transparent p-0"
                 />
               )}
-              <Switch
+              <Switch aria-label="Custom Theme Override"
                 checked={customTheme.enabled}
                 onCheckedChange={(v) => setCustomTheme({ enabled: v })}
               />
@@ -199,7 +204,7 @@ export function PlayerThemePanel({
 
         {/* Album Cover Shape */}
         <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Album Cover Shape
           </p>
           <div className="grid grid-cols-5 gap-1">
@@ -209,7 +214,7 @@ export function PlayerThemePanel({
                 type="button"
                 onClick={() => setCoverShape(shape)}
                 className={cn(
-                  "rounded-lg border py-1.5 text-[11px] font-medium capitalize cursor-pointer transition-colors",
+                  "rounded-lg border py-1.5 text-xs font-medium capitalize cursor-pointer transition-colors",
                   coverShape === shape
                     ? "border-primary bg-primary/15 text-foreground"
                     : "border-border/70 text-muted-foreground hover:bg-accent/50"
@@ -223,7 +228,7 @@ export function PlayerThemePanel({
 
         {/* Widget Style */}
         <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Widget Style
           </p>
           <div className="grid grid-cols-2 gap-1.5">
@@ -241,7 +246,7 @@ export function PlayerThemePanel({
                 type="button"
                 onClick={() => setWidgetLayout(w.id)}
                 className={cn(
-                  "rounded-lg border px-2 py-1.5 text-[11px] font-medium cursor-pointer transition-colors",
+                  "rounded-lg border px-2 py-1.5 text-xs font-medium cursor-pointer transition-colors",
                   widgetLayout === w.id
                     ? "border-primary bg-primary/15 text-foreground"
                     : "border-border/70 text-muted-foreground hover:bg-accent/50"
@@ -256,7 +261,7 @@ export function PlayerThemePanel({
         {/* Animations & Lyric Pills */}
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Animations
             </span>
             <div className="inline-flex rounded-lg bg-muted p-0.5">
@@ -266,7 +271,7 @@ export function PlayerThemePanel({
                   type="button"
                   onClick={() => setAnimationPreset(p)}
                   className={cn(
-                    "rounded-md px-2 py-0.5 text-[11px] font-medium capitalize cursor-pointer",
+                    "rounded-md px-2 py-0.5 text-xs font-medium capitalize cursor-pointer",
                     animationPreset === p ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
                   )}
                 >
@@ -281,7 +286,7 @@ export function PlayerThemePanel({
               type="button"
               onClick={() => setPillSingleLyric(!pillSingleLyric)}
               className={cn(
-                "rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer",
+                "rounded-full border px-2.5 py-1 text-xs font-medium cursor-pointer",
                 pillSingleLyric
                   ? "border-primary bg-primary/15 text-primary"
                   : "border-border/70 text-muted-foreground"
@@ -293,7 +298,7 @@ export function PlayerThemePanel({
               type="button"
               onClick={() => setAnimateWidgetLyrics(!animateWidgetLyrics)}
               className={cn(
-                "rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer",
+                "rounded-full border px-2.5 py-1 text-xs font-medium cursor-pointer",
                 animateWidgetLyrics
                   ? "border-primary bg-primary/15 text-primary"
                   : "border-border/70 text-muted-foreground"
@@ -306,7 +311,7 @@ export function PlayerThemePanel({
               onClick={() =>
                 setIdleIndicator((idleIndicator === "ellipsis" ? "eq" : "ellipsis") as IdleIndicator)
               }
-              className="rounded-full border border-border/70 px-2.5 py-1 text-[11px] font-medium text-foreground cursor-pointer"
+              className="rounded-full border border-border/70 px-2.5 py-1 text-xs font-medium text-foreground cursor-pointer"
             >
               Idle: {idleIndicator === "ellipsis" ? "•••" : "EQ"}
             </button>

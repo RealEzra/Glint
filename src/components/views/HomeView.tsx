@@ -1,12 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  BarChart3,
   ExternalLink,
   Headphones,
   Loader2,
-  Maximize2,
-  Mic2,
-  PictureInPicture2,
   Pin,
   Play,
   Plus,
@@ -18,12 +14,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AmbientBackdrop } from "@/components/shared/AmbientBackdrop";
+import { LibraryShortcuts, NowPlayingSection, WelcomeSection } from "@/components/views/HomeSections";
 import { LocalMusicSection } from "@/components/views/LocalMusicSection";
 import { getCoverShapeClass } from "@/lib/coverShape";
 import {
+  canPlayLocal,
   getAndroidBridge,
   getShizukuStatus,
   isAndroidRuntime,
+  isDemoMode,
   isMainWindow,
   openExternalUrl,
   parseShizukuExec,
@@ -42,8 +41,6 @@ function getGreeting(): string {
 
 export function HomeView() {
   const navigate = useAppStore((s) => s.navigate);
-  const setAmbientOpen = useAppStore((s) => s.setAmbientOpen);
-  const setMiniMode = useAppStore((s) => s.setMiniMode);
   const dynamicColors = useAppStore((s) => s.dynamicColors);
   const uiStyle = useAppStore((s) => s.uiStyle);
   const coverShape = useAppStore((s) => s.coverShape);
@@ -62,7 +59,16 @@ export function HomeView() {
   const pinnedCollections = useExtrasStore((s) => s.pinnedCollections);
   const pinSpotifyLink = useExtrasStore((s) => s.pinSpotifyLink);
   const unpinCollection = useExtrasStore((s) => s.unpinCollection);
-  const recentLocal = [...history].reverse().slice(0, 10);
+  const recentLocal = useMemo(() => {
+    const latest = new Map<string, (typeof history)[number]>();
+    for (let i = history.length - 1; i >= 0 && latest.size < 5; i--) {
+      if (!latest.has(history[i].trackId)) latest.set(history[i].trackId, history[i]);
+    }
+    return [...latest.values()];
+  }, [history]);
+
+  const welcomeDone = useAppStore((s) => s.welcomeDone);
+  const showWelcome = !welcomeDone && history.length === 0 && canPlayLocal() && !isDemoMode();
 
   const [demoTitle, setDemoTitle] = useState("Blinding Lights");
   const [demoArtist, setDemoArtist] = useState("The Weeknd");
@@ -85,6 +91,7 @@ export function HomeView() {
   };
 
   const isGlass = uiStyle === "glass";
+  const panel = isGlass ? "glass-panel" : "border bg-card shadow-sm";
 
   return (
     <div className="relative min-h-full overflow-hidden">
@@ -114,7 +121,7 @@ export function HomeView() {
         <div className="pt-1">
           <h1 className="text-2xl sm:text-4xl font-bold tracking-tight">{getGreeting()}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Ambient player, live lyrics, and widgets for whatever&apos;s playing.
+            {track ? "Here's what's on." : "Play something, and it shows up here."}
           </p>
         </div>
 
@@ -147,7 +154,11 @@ export function HomeView() {
           </section>
         )}
 
-        {!track && (
+        {showWelcome && <WelcomeSection className={panel} />}
+
+        <NowPlayingSection className={panel} />
+
+        {!track && !showWelcome && (
           <section className={cn("rounded-3xl p-5 sm:p-6 space-y-4", isGlass ? "glass-panel" : "border bg-card shadow-sm")}>
             <div className="flex items-start gap-3.5">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary">
@@ -192,27 +203,63 @@ export function HomeView() {
           </section>
         )}
 
-        {isMainWindow() && <LocalMusicSection className={isGlass ? "glass-panel" : "border bg-card shadow-sm"} />}
+        {canPlayLocal() && <LibraryShortcuts className={panel} />}
 
-        {/* Pinned Playlists & Albums (Zero-Quota 1-Click Soloist Launch) */}
+        {isMainWindow() && <LocalMusicSection className={panel} />}
+
+        {/* Recently played */}
+        <section className={cn("space-y-3", isGlass && "glass-panel rounded-3xl p-4 sm:p-5")}>
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-lg font-semibold tracking-tight">Recently played</h2>
+            {recentLocal.length > 0 && (
+              <Button variant="ghost" size="sm" onClick={() => navigate({ type: "stats" })}>
+                See all stats
+              </Button>
+            )}
+          </div>
+          {recentLocal.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-8 text-center text-muted-foreground">
+              <Headphones className="h-8 w-8 opacity-40" />
+              <p className="text-sm">Songs you play for 20 seconds or more show up here. The list stays on this device.</p>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              {recentLocal.map((item, idx) => (
+                <div key={`${item.trackId}-${idx}`} className="flex items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-accent/50">
+                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
+                    {item.albumArt ? <img src={item.albumArt} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">♪</div>}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{item.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{item.artist}</p>
+                  </div>
+                  <span className="text-xs tabular-nums text-muted-foreground">{formatDuration(item.durationMs)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Pinned Spotify links */}
         <section className={cn("rounded-3xl p-4 sm:p-5 space-y-4", isGlass ? "glass-panel" : "border bg-card shadow-sm")}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-2 text-base font-bold tracking-tight">
                 <Pin className="h-4 w-4 text-primary" />
-                Pinned Playlists &amp; Albums
+                Pinned from Spotify
               </h2>
               <p className="text-xs text-muted-foreground">
                 {isAndroid
-                  ? "Paste any Spotify playlist, album, artist, or track link to open it in 1 tap."
-                  : "Paste any Spotify playlist, album, artist, or track link to launch in 1 click on Soloist (zero API quota)."}
+                  ? "Paste a Spotify link to keep it one tap away."
+                  : "Paste a Spotify link to keep it one click away."}
               </p>
             </div>
             <form onSubmit={handlePinSubmit} className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[320px]">
               <Input
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
-                placeholder="Paste Spotify playlist or album URL..."
+                aria-label="Spotify link"
+                placeholder="Playlist, album or song link"
                 className="h-8 text-xs flex-1"
               />
               <Button type="submit" size="sm" className="h-8 rounded-full px-3.5 text-xs shrink-0" disabled={pinning}>
@@ -224,11 +271,7 @@ export function HomeView() {
 
           {pinError && <p className="text-xs text-destructive">{pinError}</p>}
 
-          {pinnedCollections.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-border/70 px-4 py-6 text-center text-xs text-muted-foreground">
-              No pinned playlists or albums yet. Copy a share link from Spotify and paste it above!
-            </p>
-          ) : (
+          {pinnedCollections.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {pinnedCollections.map((item) => (
                 <div
@@ -262,7 +305,7 @@ export function HomeView() {
 
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold leading-tight">{item.title}</p>
-                    <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span className="mt-0.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                       {item.kind}
                     </span>
                   </div>
@@ -316,120 +359,31 @@ export function HomeView() {
           )}
         </section>
 
-        {/* Feature Launch Strip */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {[
-            ...(!isAndroid
-              ? [
-                  {
-                    title: "OBS Widget Studio",
-                    desc: "5 transparent Browser Source layouts",
-                    icon: Tv,
-                    grad: "from-emerald-500 to-teal-600",
-                    border: "hover:border-emerald-400/50",
-                    onClick: () => navigate({ type: "obs" }),
-                  },
-                  {
-                    title: "DeskThing (800×480)",
-                    desc: "Car Thing touch UI & local API",
-                    icon: Tablet,
-                    grad: "from-sky-500 to-indigo-600",
-                    border: "hover:border-sky-400/50",
-                    onClick: () => navigate({ type: "deskthing" }),
-                  },
-                ]
-              : []),
-            {
-              title: "Karaoke Lyrics",
-              desc: "Word-by-word sweep & lyric cards",
-              icon: Mic2,
-              grad: "from-violet-500 to-fuchsia-600",
-              border: "hover:border-violet-400/50",
-              onClick: () => navigate({ type: "lyrics" }),
-            },
-            {
-              title: "Ambient Fullscreen",
-              desc: "Glass panels & album-art glow",
-              icon: Maximize2,
-              grad: "from-rose-500 to-orange-500",
-              border: "hover:border-rose-400/50",
-              onClick: () => setAmbientOpen(true),
-            },
-            ...(!isAndroid
-              ? [
-                  {
-                    title: "Mini Glass Widget",
-                    desc: "Always-on-top floating lyric bar",
-                    icon: PictureInPicture2,
-                    grad: "from-amber-500 to-yellow-600",
-                    border: "hover:border-amber-400/50",
-                    onClick: () => setMiniMode(true),
-                  },
-                ]
-              : []),
-            {
-              title: "Stats",
-              desc: "100% local listening stats",
-              icon: BarChart3,
-              grad: "from-pink-500 to-rose-600",
-              border: "hover:border-pink-400/50",
-              onClick: () => navigate({ type: "stats" }),
-            },
-          ].map((card) => (
-            <button
-              key={card.title}
-              type="button"
-              onClick={card.onClick}
-              className={cn(
-                "group rounded-2xl p-4 text-left transition-all hover:scale-[1.01] hover:shadow-lg cursor-pointer",
-                isGlass ? `glass-panel ${card.border}` : "border bg-card hover:bg-accent/50"
-              )}
-            >
-              <div className="flex items-center gap-3.5">
-                <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-md", card.grad)}>
-                  <card.icon className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="font-semibold text-sm">{card.title}</p>
-                  <p className="text-xs text-muted-foreground truncate">{card.desc}</p>
-                </div>
-              </div>
-            </button>
-          ))}
-        </section>
-
-        {/* Recent Local Sessions */}
-        <section className={cn("space-y-3", isGlass && "glass-panel rounded-3xl p-4 sm:p-5")}>
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-lg font-semibold tracking-tight">Recent Sessions</h2>
-            {recentLocal.length > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => navigate({ type: "stats" })}>
-                View All Stats
-              </Button>
-            )}
-          </div>
-          {recentLocal.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-8 text-center text-muted-foreground">
-              <Headphones className="h-8 w-8 opacity-40" />
-              <p className="text-sm">Songs played for 20+ seconds are logged locally here.</p>
-            </div>
-          ) : (
-            <div className="space-y-1">
-              {recentLocal.map((item, idx) => (
-                <div key={`${item.trackId}-${idx}`} className="flex items-center gap-3 rounded-xl px-2.5 py-2 hover:bg-accent/50">
-                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
-                    {item.albumArt ? <img src={item.albumArt} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">♪</div>}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{item.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">{item.artist}</p>
-                  </div>
-                  <span className="text-xs tabular-nums text-muted-foreground">{formatDuration(item.durationMs)}</span>
-                </div>
+        {/* These have no place in the sidebar, unlike Lyrics, Stats and Ambient */}
+        {!isAndroid && (
+          <section aria-label="Other screens" className="space-y-3">
+            <h2 className="px-1 text-lg font-semibold tracking-tight">Show it on other screens</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                { title: "Stream overlay", desc: "Show the current song in OBS", icon: Tv, onClick: () => navigate({ type: "obs" }) },
+                { title: "Phone, tablet or Car Thing", desc: "Open Glint on another device", icon: Tablet, onClick: () => navigate({ type: "deskthing" }) },
+              ].map((card) => (
+                <button
+                  key={card.title}
+                  type="button"
+                  onClick={card.onClick}
+                  className={cn("flex cursor-pointer items-center gap-3.5 rounded-2xl p-4 text-left hover:bg-accent/50", panel)}
+                >
+                  <card.icon className="h-6 w-6 shrink-0 text-primary" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">{card.title}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{card.desc}</span>
+                  </span>
+                </button>
               ))}
             </div>
-          )}
-        </section>
+          </section>
+        )}
       </div>
     </div>
   );

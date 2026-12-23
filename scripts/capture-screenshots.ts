@@ -24,7 +24,7 @@ interface Shot {
 const SHOTS: Shot[] = [
   { name: "ambient", view: "ambient", width: 1280, height: 800, scale: 1.5, prefs: { uiStyle: "glass", backgroundEffect: "aurora" } },
   { name: "library", view: "library", width: 1280, height: 800, scale: 1.5, setup: `await click("Play Docking Sequence by Velvet Circuit"); await click("Albums")` },
-  { name: "lyrics", view: "library", width: 1280, height: 800, scale: 1.5, setup: `await click("Play Golden Hour Horizon by Solstice Club"); await click("Karaoke Lyrics")` },
+  { name: "lyrics", view: "library", width: 1280, height: 800, scale: 1.5, setup: `await click("Play Golden Hour Horizon by Solstice Club"); await click("Karaoke Lyrics")`, scrollToTop: true },
   { name: "visualizer", view: "ambient", width: 1280, height: 800, scale: 1.5, prefs: { uiStyle: "liquid", backgroundEffect: "matrix" } },
   { name: "stats", view: "stats", width: 1280, height: 800, scale: 1.5 },
   { name: "phone-library", view: "library", width: 390, height: 844, scale: 2, setup: `await click("Play Butter and Brass by Saffron Avenue")` },

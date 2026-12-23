@@ -154,7 +154,7 @@ export function DeskThingView({ embedded = false }: { embedded?: boolean }) {
               <p className="text-xs font-medium text-muted-foreground">{ep.label}</p>
               <div className="flex items-center gap-2 rounded-xl border bg-muted/40 px-3 py-1.5">
                 <code className="flex-1 truncate text-xs font-mono">{ep.url}</code>
-                <Button variant="ghost" size="icon-sm" onClick={() => copy(ep.key, ep.url)}>
+                <Button title="Copy address" variant="ghost" size="icon-sm" onClick={() => copy(ep.key, ep.url)}>
                   {copiedKey === ep.key ? (
                     <Check className="h-3.5 w-3.5 text-primary" />
                   ) : (

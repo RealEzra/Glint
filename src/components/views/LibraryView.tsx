@@ -10,6 +10,7 @@ import { SongMenu } from "@/components/library/SongMenu";
 import { useTrackFinder } from "@/components/library/useLibrary";
 import { VirtualRows } from "@/components/library/VirtualRows";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -527,27 +528,16 @@ function PlaylistPage({ id, onNewPlaylist }: { id: string | null; onNewPlaylist:
         <NameDialog title="Rename playlist" initial={name} action="Rename" onClose={() => setDialog(null)} onSubmit={(next) => renamePlaylist(playlist.id, next)} />
       )}
       {dialog === "delete" && playlist && (
-        <Dialog open onOpenChange={(open) => !open && setDialog(null)}>
-          <DialogContent className="max-w-sm">
-            <DialogHeader>
-              <DialogTitle>Delete “{name}”?</DialogTitle>
-              <DialogDescription>This removes the playlist. Your music files aren't deleted.</DialogDescription>
-            </DialogHeader>
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setDialog(null)}>Cancel</Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => {
-                  navigate({ type: "library", page: { kind: "playlists" } });
-                  deletePlaylist(playlist.id);
-                }}
-              >
-                Delete playlist
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+        <ConfirmDialog
+          title={`Delete “${name}”?`}
+          description="This removes the playlist. Your music files aren't deleted."
+          action="Delete playlist"
+          onClose={() => setDialog(null)}
+          onConfirm={() => {
+            navigate({ type: "library", page: { kind: "playlists" } });
+            deletePlaylist(playlist.id);
+          }}
+        />
       )}
     </>
   );

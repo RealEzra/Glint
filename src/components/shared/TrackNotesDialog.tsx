@@ -80,10 +80,10 @@ export function TrackNotesDialog({ track, open, onOpenChange }: TrackNotesDialog
                         className="flex min-w-0 flex-1 items-center gap-2 text-left hover:text-primary cursor-pointer"
                       >
                         <Play className="h-3 w-3 shrink-0 fill-current text-primary" />
-                        <span className="font-mono text-[11px] text-primary">{formatDuration(bm.timeMs)}</span>
+                        <span className="font-mono text-xs text-primary">{formatDuration(bm.timeMs)}</span>
                         <span className="truncate">{bm.label}</span>
                       </button>
-                      <button
+                      <button title="Remove bookmark"
                         type="button"
                         onClick={() => removeBookmark(track.id, bm.id)}
                         className="text-muted-foreground hover:text-destructive cursor-pointer"

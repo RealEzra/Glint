@@ -19,7 +19,7 @@ import { SingleLineKaraoke } from "@/components/shared/SingleLineKaraoke";
 import { VinylRecord } from "@/components/shared/VinylRecord";
 import { getCoverShapeClass } from "@/lib/coverShape";
 import { isTauriRuntime } from "@/lib/runtime";
-import { cn } from "@/lib/utils";
+import { cn, formatDuration } from "@/lib/utils";
 import {
   UI_STYLE_OPTIONS,
   type CoverShape,
@@ -73,10 +73,10 @@ export function MiniPlayerView({ onExit }: MiniPlayerViewProps) {
         {customizeOpen ? (
           <div className="flex h-full flex-col justify-between gap-2 overflow-y-auto">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
+              <span className="text-xs font-bold uppercase tracking-wider text-primary">
                 Mini Style &amp; Shape
               </span>
-              <Button
+              <Button aria-label="Mini Style & Shape"
                 variant="ghost"
                 size="icon-sm"
                 className="h-6 w-6 rounded-full"
@@ -93,7 +93,7 @@ export function MiniPlayerView({ onExit }: MiniPlayerViewProps) {
                   type="button"
                   onClick={() => setUiStyle(opt.id)}
                   className={cn(
-                    "rounded-md border px-1 py-1 text-[10px] font-semibold truncate cursor-pointer",
+                    "rounded-md border px-1 py-1 text-xs font-semibold truncate cursor-pointer",
                     uiStyle === opt.id
                       ? "border-primary bg-primary/20 text-foreground"
                       : "border-white/10 text-muted-foreground hover:bg-white/10"
@@ -111,7 +111,7 @@ export function MiniPlayerView({ onExit }: MiniPlayerViewProps) {
                   type="button"
                   onClick={() => setCoverShape(shape)}
                   className={cn(
-                    "rounded-md border py-1 text-[10px] font-medium capitalize cursor-pointer",
+                    "rounded-md border py-1 text-xs font-medium capitalize cursor-pointer",
                     coverShape === shape
                       ? "border-primary bg-primary/20 text-foreground"
                       : "border-white/10 text-muted-foreground hover:bg-white/10"
@@ -165,7 +165,7 @@ export function MiniPlayerView({ onExit }: MiniPlayerViewProps) {
                   <div className="mt-0.5 min-h-[16px]">
                     <SingleLineKaraoke
                       animate={animateWidgetLyrics}
-                      className="text-[11px] font-semibold text-primary justify-start"
+                      className="text-xs font-semibold text-primary justify-start"
                     />
                   </div>
                 )}
@@ -203,7 +203,7 @@ export function MiniPlayerView({ onExit }: MiniPlayerViewProps) {
             </div>
 
             <div className="space-y-1.5 pt-1">
-              <Slider
+              <Slider aria-label="Seek" aria-valuetext={formatDuration(progressMs)}
                 wavy={isPlaying}
                 value={[progressMs]}
                 max={track?.durationMs || 100}
@@ -214,7 +214,7 @@ export function MiniPlayerView({ onExit }: MiniPlayerViewProps) {
 
               <div className="flex items-center justify-between gap-2">
                 <div className="w-20 flex items-center gap-1.5">
-                  <button
+                  <button title={volumePercent === 0 ? "Unmute" : "Mute"}
                     type="button"
                     onClick={toggleMute}
                     className="text-muted-foreground hover:text-foreground cursor-pointer"
@@ -225,7 +225,7 @@ export function MiniPlayerView({ onExit }: MiniPlayerViewProps) {
                       <Volume2 className="h-3.5 w-3.5" />
                     )}
                   </button>
-                  <Slider
+                  <Slider aria-label="Volume"
                     value={[volumePercent]}
                     max={100}
                     step={1}
@@ -235,10 +235,10 @@ export function MiniPlayerView({ onExit }: MiniPlayerViewProps) {
                 </div>
 
                 <div className="flex items-center justify-center gap-1.5">
-                  <Button variant="ghost" size="icon-sm" className="h-7 w-7 rounded-full" onClick={previousTrack}>
+                  <Button title="Previous" variant="ghost" size="icon-sm" className="h-7 w-7 rounded-full" onClick={previousTrack}>
                     <SkipBack className="h-3.5 w-3.5" />
                   </Button>
-                  <Button
+                  <Button title={isPlaying ? "Pause" : "Play"}
                     size="icon-sm"
                     data-playing={isPlaying ? "true" : "false"}
                     className="m3-play-fab h-8 w-8 rounded-full"
@@ -250,7 +250,7 @@ export function MiniPlayerView({ onExit }: MiniPlayerViewProps) {
                       <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
                     )}
                   </Button>
-                  <Button variant="ghost" size="icon-sm" className="h-7 w-7 rounded-full" onClick={nextTrack}>
+                  <Button title="Next" variant="ghost" size="icon-sm" className="h-7 w-7 rounded-full" onClick={nextTrack}>
                     <SkipForward className="h-3.5 w-3.5" />
                   </Button>
                 </div>

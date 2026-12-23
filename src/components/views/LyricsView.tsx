@@ -33,12 +33,12 @@ export function LyricsView() {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <div className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-background/40 px-2 py-0.5 text-[11px] tabular-nums">
-                  <button type="button" onClick={() => setLyricsOffsetMs(lyricsOffsetMs - 100)} className="px-1.5 py-0.5 hover:text-primary cursor-pointer">−</button>
-                  <button type="button" onClick={() => setLyricsOffsetMs(0)} className="min-w-[44px] text-center text-muted-foreground hover:text-foreground cursor-pointer">
+                <div className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-background/40 px-2 py-0.5 text-xs tabular-nums">
+                  <button type="button" aria-label="Decrease lyrics offset by 100 ms" title="Decrease lyrics offset" onClick={() => setLyricsOffsetMs(lyricsOffsetMs - 100)} className="px-1.5 py-0.5 hover:text-primary cursor-pointer">−</button>
+                  <button type="button" title="Reset lyrics offset" onClick={() => setLyricsOffsetMs(0)} className="min-w-[44px] text-center text-muted-foreground hover:text-foreground cursor-pointer">
                     {lyricsOffsetMs >= 0 ? `+${lyricsOffsetMs}` : lyricsOffsetMs}ms
                   </button>
-                  <button type="button" onClick={() => setLyricsOffsetMs(lyricsOffsetMs + 100)} className="px-1.5 py-0.5 hover:text-primary cursor-pointer">+</button>
+                  <button type="button" aria-label="Increase lyrics offset by 100 ms" title="Increase lyrics offset" onClick={() => setLyricsOffsetMs(lyricsOffsetMs + 100)} className="px-1.5 py-0.5 hover:text-primary cursor-pointer">+</button>
                 </div>
 
                 <Button variant="secondary" size="sm" className="rounded-full" onClick={() => setCardOpen(true)} disabled={!track}>

@@ -234,7 +234,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           <Volume2 className="h-4 w-4 text-muted-foreground" />
         )}
       </Button>
-      <Slider
+      <Slider aria-label="Volume"
         value={[volumePercent]}
         max={100}
         step={1}
@@ -258,7 +258,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           <Shuffle className="h-4 w-4" />
         </Button>
       )}
-      <Button
+      <Button title="Previous"
         variant="ghost"
         size="icon"
         className={cn("m3-tonal-btn rounded-full", compactBtns ? "h-10 w-10" : "h-11 w-11")}
@@ -272,7 +272,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
         size={compactBtns ? "md" : "lg"}
         className="shadow-lg"
       />
-      <Button
+      <Button title="Next"
         variant="ghost"
         size="icon"
         className={cn("m3-tonal-btn rounded-full", compactBtns ? "h-10 w-10" : "h-11 w-11")}
@@ -297,7 +297,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
 
   const renderQueuePanel = () => (
     <aside
-      aria-hidden={!queueOpen}
+      inert={!queueOpen}
       data-open={queueOpen ? "true" : "false"}
       className={cn(
         "queue-morph-panel relative hidden lg:flex h-full max-h-[72vh] shrink-0 overflow-hidden rounded-3xl transition-[width,margin,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width,opacity,transform]",
@@ -373,7 +373,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                     </Button>
                   </div>
                   {queueFeedback && (
-                    <p className="text-[11px] text-primary">{queueFeedback}</p>
+                    <p className="text-xs text-primary">{queueFeedback}</p>
                   )}
                 </form>
               )}
@@ -413,7 +413,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-medium">{item.title}</p>
-                          <p className="truncate text-[11px] text-foreground/60">{item.artist}</p>
+                          <p className="truncate text-xs text-foreground/60">{item.artist}</p>
                         </div>
                         {item.uri && (
                           <div className="flex items-center gap-1">
@@ -489,7 +489,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                   }
                   getAndroidBridge()?.openNotificationAccessSettings();
                 }}
-                className="ml-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground cursor-pointer"
+                className="ml-1 rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground cursor-pointer"
               >
                 Grant Access
               </button>
@@ -498,7 +498,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           {isAndroid && audioHud?.badge && (
             <div
               title={audioHud.privileged ? "Shizuku Hardware Audio Signal" : "Audio Output"}
-              className="glass-panel hidden sm:flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[10px] font-semibold text-primary/95 opacity-85"
+              className="glass-panel hidden sm:flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-xs font-semibold text-primary/95 opacity-85"
             >
               <span>{audioHud.badge}</span>
             </div>
@@ -595,15 +595,15 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                     <Mic2 className="h-3.5 w-3.5 text-primary" />
                     Synced Lyrics
                   </span>
-                  <span className="text-[10px] font-bold uppercase text-primary">
+                  <span className="text-xs font-bold uppercase text-primary">
                     {lyricsOpen ? "On" : "Off"}
                   </span>
                 </button>
               )}
 
               <div className="flex items-center justify-between rounded-xl bg-white/[0.04] px-3 py-1.5">
-                <span className="text-[11px] text-muted-foreground">Lyrics Sync</span>
-                <div className="flex items-center gap-1 tabular-nums text-[11px]">
+                <span className="text-xs text-muted-foreground">Lyrics Sync</span>
+                <div className="flex items-center gap-1 tabular-nums text-xs">
                   <button
                     type="button"
                     className="rounded-md px-1.5 py-0.5 hover:bg-white/10 cursor-pointer"
@@ -651,7 +651,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                     Up Next Queue
                   </span>
                   {queue.length > 0 && (
-                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold tabular-nums">
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-bold tabular-nums">
                       {queue.length}
                     </span>
                   )}
@@ -671,7 +671,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                   <AudioWaveform className="h-3.5 w-3.5 text-primary" />
                   Visualizer Studio
                 </span>
-                <span className="text-[10px] capitalize text-muted-foreground">
+                <span className="text-xs capitalize text-muted-foreground">
                   {backgroundEffect}
                 </span>
               </button>
@@ -736,7 +736,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                   type="button"
                   onClick={() => (visualizerActive ? stopVisualizer() : void startVisualizer())}
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold cursor-pointer",
+                    "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer",
                     visualizerActive
                       ? "border-primary bg-primary/15 text-primary"
                       : "border-border/70 text-muted-foreground hover:bg-accent/50"
@@ -744,7 +744,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                 >
                   {visualizerActive ? "Live Audio On" : "Enable Audio"}
                 </button>
-                <Button
+                <Button aria-label="Live Visualizer Studio"
                   variant="ghost"
                   size="icon-sm"
                   className="h-7 w-7 rounded-full"
@@ -766,7 +766,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                   title={fx.desc}
                   onClick={() => setBackgroundEffect(fx.id)}
                   className={cn(
-                    "rounded-lg border py-1.5 px-1 text-[10px] font-medium cursor-pointer transition-colors truncate",
+                    "rounded-lg border py-1.5 px-1 text-xs font-medium cursor-pointer transition-colors truncate",
                     backgroundEffect === fx.id
                       ? "border-primary bg-primary/15 text-foreground"
                       : "border-border/70 text-muted-foreground hover:bg-accent/50"
@@ -777,18 +777,18 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
               ))}
             </div>
 
-            {visualizerError && <p className="text-[11px] text-amber-500">{visualizerError}</p>}
+            {visualizerError && <p className="text-xs text-amber-500">{visualizerError}</p>}
 
             {backgroundEffect !== "aurora" && (
-              <div className="space-y-2 rounded-2xl border border-border/60 bg-background/30 p-3 text-[11px]">
+              <div className="space-y-2 rounded-2xl border border-border/60 bg-background/30 p-3 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold uppercase tracking-wider text-muted-foreground text-[10px]">
+                  <span className="font-semibold uppercase tracking-wider text-muted-foreground text-xs">
                     Realtime Tuning
                   </span>
                   <button
                     type="button"
                     onClick={resetVisualizerOptions}
-                    className="inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     <RotateCcw className="h-3 w-3" />
                     Reset
@@ -800,7 +800,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                       <span>Speed</span>
                       <span className="tabular-nums">{visualizerOptions.speed.toFixed(1)}×</span>
                     </div>
-                    <Slider
+                    <Slider aria-label="Speed"
                       value={[visualizerOptions.speed]}
                       min={0.3}
                       max={2.4}
@@ -813,7 +813,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                       <span>Intensity</span>
                       <span className="tabular-nums">{visualizerOptions.intensity.toFixed(1)}×</span>
                     </div>
-                    <Slider
+                    <Slider aria-label="Intensity"
                       value={[visualizerOptions.intensity]}
                       min={0.3}
                       max={2.4}
@@ -826,7 +826,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                       <span>Density</span>
                       <span className="tabular-nums">{visualizerOptions.density.toFixed(1)}×</span>
                     </div>
-                    <Slider
+                    <Slider aria-label="Density"
                       value={[visualizerOptions.density]}
                       min={0.4}
                       max={2.0}
@@ -839,7 +839,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                       <span>Glow</span>
                       <span className="tabular-nums">{Math.round(visualizerOptions.glow * 100)}%</span>
                     </div>
-                    <Slider
+                    <Slider aria-label="Glow"
                       value={[visualizerOptions.glow]}
                       min={0.3}
                       max={1.5}
@@ -862,7 +862,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                       type="button"
                       onClick={() => setVisualizerOptions({ colorMode: m.id })}
                       className={cn(
-                        "rounded-md border py-1 text-[10px] font-medium cursor-pointer",
+                        "rounded-md border py-1 text-xs font-medium cursor-pointer",
                         visualizerOptions.colorMode === m.id
                           ? "border-primary bg-primary/15 text-foreground"
                           : "border-border/70 text-muted-foreground"
@@ -877,13 +877,13 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
             )}
 
             {backgroundEffect === "spectrum" && (
-              <div className="space-y-2 rounded-2xl border border-border/60 bg-background/30 p-3 text-[11px]">
+              <div className="space-y-2 rounded-2xl border border-border/60 bg-background/30 p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold uppercase tracking-wider text-muted-foreground text-[10px]">
+                  <span className="font-semibold uppercase tracking-wider text-muted-foreground text-xs">
                     Spectrum EQ Options
                   </span>
                   {eqPreset === "custom" && (
-                    <span className="text-[10px] font-semibold text-primary">Custom Curve</span>
+                    <span className="text-xs font-semibold text-primary">Custom Curve</span>
                   )}
                 </div>
                 <div className="grid grid-cols-5 gap-1">
@@ -901,7 +901,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                       type="button"
                       onClick={() => setEqStyle(s.id)}
                       className={cn(
-                        "rounded-lg border py-1 text-[11px] font-medium cursor-pointer transition-colors",
+                        "rounded-lg border py-1 text-xs font-medium cursor-pointer transition-colors",
                         eqStyle === s.id
                           ? "border-primary bg-primary/15 text-foreground"
                           : "border-border/70 text-muted-foreground hover:bg-accent/50"
@@ -918,7 +918,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                       type="button"
                       onClick={() => setEqPreset(id)}
                       className={cn(
-                        "rounded-lg border py-1 text-[10px] font-medium cursor-pointer transition-colors truncate px-1",
+                        "rounded-lg border py-1 text-xs font-medium cursor-pointer transition-colors truncate px-1",
                         eqPreset === id
                           ? "border-primary bg-primary/15 text-foreground"
                           : "border-border/70 text-muted-foreground hover:bg-accent/50"
@@ -933,7 +933,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                     type="button"
                     onClick={() => setEqMirrored(!eqMirrored)}
                     className={cn(
-                      "rounded-full border px-2.5 py-0.5 text-[10px] font-medium cursor-pointer",
+                      "rounded-full border px-2.5 py-0.5 text-xs font-medium cursor-pointer",
                       eqMirrored
                         ? "border-primary bg-primary/15 text-primary"
                         : "border-border/70 text-muted-foreground"
@@ -945,7 +945,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                     type="button"
                     onClick={() => setEqPeakCaps(!eqPeakCaps)}
                     className={cn(
-                      "rounded-full border px-2.5 py-0.5 text-[10px] font-medium cursor-pointer",
+                      "rounded-full border px-2.5 py-0.5 text-xs font-medium cursor-pointer",
                       eqPeakCaps
                         ? "border-primary bg-primary/15 text-primary"
                         : "border-border/70 text-muted-foreground"
@@ -960,7 +960,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                       const next = sizes[(sizes.indexOf(eqBarCount) + 1) % sizes.length];
                       setEqBarCount(next);
                     }}
-                    className="rounded-full border border-border/70 px-2.5 py-0.5 text-[10px] font-medium text-foreground cursor-pointer"
+                    className="rounded-full border border-border/70 px-2.5 py-0.5 text-xs font-medium text-foreground cursor-pointer"
                   >
                     Bars: {eqBarCount}
                   </button>
@@ -1026,7 +1026,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
               )}
 
               <div className="space-y-1.5 pt-1">
-                <Slider
+                <Slider aria-label="Seek" aria-valuetext={formatDuration(progressMs)}
                   wavy={isPlaying}
                   value={[progressMs]}
                   max={track?.durationMs || 100}
@@ -1034,7 +1034,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                   onValueChange={([v]) => setProgressPreview(v)}
                   onValueCommit={([v]) => seek(v)}
                 />
-                <div className="flex justify-between text-[11px] tabular-nums text-foreground/60">
+                <div className="flex justify-between text-xs tabular-nums text-foreground/60">
                   <span>{formatDuration(progressMs)}</span>
                   <span>{formatDuration(track?.durationMs)}</span>
                 </div>
@@ -1042,7 +1042,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
 
               <div className="flex flex-wrap items-center justify-center md:justify-between gap-4 pt-1">
                 <div className="flex items-center gap-4">
-                  <Button
+                  <Button title="Previous"
                     variant="ghost"
                     size="icon"
                     className="m3-tonal-btn h-[58px] w-[58px] rounded-full border border-white/15 bg-white/10 hover:bg-white/20"
@@ -1056,7 +1056,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                     size="lg"
                     className="h-[72px] w-[72px] shadow-xl"
                   />
-                  <Button
+                  <Button title="Next"
                     variant="ghost"
                     size="icon"
                     className="m3-tonal-btn h-[58px] w-[58px] rounded-full border border-white/15 bg-white/10 hover:bg-white/20"
@@ -1110,8 +1110,8 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                 {renderTransport(true)}
               </div>
               <div className="space-y-1">
-                <Slider wavy={isPlaying} value={[progressMs]} max={track?.durationMs || 100} step={1000} onValueChange={([v]) => setProgressPreview(v)} onValueCommit={([v]) => seek(v)} />
-                <div className="flex items-center justify-between gap-3 text-[11px] tabular-nums text-foreground/70">
+                <Slider aria-label="Seek" aria-valuetext={formatDuration(progressMs)} wavy={isPlaying} value={[progressMs]} max={track?.durationMs || 100} step={1000} onValueChange={([v]) => setProgressPreview(v)} onValueCommit={([v]) => seek(v)} />
+                <div className="flex items-center justify-between gap-3 text-xs tabular-nums text-foreground/70">
                   <span>{formatDuration(progressMs)}</span>
                   {renderVolumeControl("w-28 sm:w-32")}
                   <span>{formatDuration(track?.durationMs)}</span>
@@ -1190,7 +1190,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
               )}
 
               <div className="space-y-2">
-                <Slider wavy={isPlaying} value={[progressMs]} max={track?.durationMs || 100} step={1000} onValueChange={([v]) => setProgressPreview(v)} onValueCommit={([v]) => seek(v)} />
+                <Slider aria-label="Seek" aria-valuetext={formatDuration(progressMs)} wavy={isPlaying} value={[progressMs]} max={track?.durationMs || 100} step={1000} onValueChange={([v]) => setProgressPreview(v)} onValueCommit={([v]) => seek(v)} />
                 <div className="flex justify-between text-xs tabular-nums text-foreground/70">
                   <span>{formatDuration(progressMs)}</span>
                   <span>{formatDuration(track?.durationMs)}</span>
@@ -1201,9 +1201,9 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
 
               <div className="flex w-full items-center justify-between gap-4 border-t border-white/10 pt-3">
                 <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="icon-sm" onClick={() => setToolsOpen(true)}><Timer className="h-4 w-4" /></Button>
-                  {track && <Button variant="ghost" size="icon-sm" onClick={() => setNotesOpen(true)}><StickyNote className="h-4 w-4" /></Button>}
-                  {track && <Button variant="ghost" size="icon-sm" onClick={() => openExternalUrl(track.spotifySearchUrl)}><ExternalLink className="h-4 w-4" /></Button>}
+                  <Button title="Sleep timer, A–B loop and focus" variant="ghost" size="icon-sm" onClick={() => setToolsOpen(true)}><Timer className="h-4 w-4" /></Button>
+                  {track && <Button title="Notes and bookmarks" variant="ghost" size="icon-sm" onClick={() => setNotesOpen(true)}><StickyNote className="h-4 w-4" /></Button>}
+                  {track && <Button title="Search track" variant="ghost" size="icon-sm" onClick={() => openExternalUrl(track.spotifySearchUrl)}><ExternalLink className="h-4 w-4" /></Button>}
                 </div>
                 {renderVolumeControl("w-36")}
               </div>
@@ -1238,7 +1238,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                   isPlaying ? "translate-y-3 opacity-0" : "translate-y-0 opacity-100"
                 )}
               >
-                <span className="rounded-full bg-black/55 px-3 py-1 text-[11px] font-medium tracking-wide text-white/90 backdrop-blur-md">
+                <span className="rounded-full bg-black/55 px-3 py-1 text-xs font-medium tracking-wide text-white/90 backdrop-blur-md">
                   Paused
                 </span>
               </div>
@@ -1264,7 +1264,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                   isPlaying ? "translate-y-3 opacity-0" : "translate-y-0 opacity-100"
                 )}
               >
-                <span className="rounded-full bg-black/55 px-3 py-1 text-[11px] font-medium tracking-wide text-white/90 backdrop-blur-md">
+                <span className="rounded-full bg-black/55 px-3 py-1 text-xs font-medium tracking-wide text-white/90 backdrop-blur-md">
                   Paused
                 </span>
               </div>
@@ -1278,7 +1278,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
           </div>
 
           <div className="w-full space-y-2">
-            <Slider wavy={isPlaying} value={[progressMs]} max={track?.durationMs || 100} step={1000} onValueChange={([v]) => setProgressPreview(v)} onValueCommit={([v]) => seek(v)} />
+            <Slider aria-label="Seek" aria-valuetext={formatDuration(progressMs)} wavy={isPlaying} value={[progressMs]} max={track?.durationMs || 100} step={1000} onValueChange={([v]) => setProgressPreview(v)} onValueCommit={([v]) => seek(v)} />
             <div className="flex justify-between text-xs tabular-nums text-foreground/70">
               <span>{formatDuration(progressMs)}</span>
               <span>{formatDuration(track?.durationMs)}</span>
@@ -1289,22 +1289,22 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
 
           <div className="flex w-full items-center justify-between gap-4 border-t border-white/10 pt-3">
             <div className="flex items-center gap-1">
-              <Button variant="ghost" size="icon-sm" onClick={() => setToolsOpen(true)}><Timer className="h-4 w-4" /></Button>
-              {track && <Button variant="ghost" size="icon-sm" onClick={() => setNotesOpen(true)}><StickyNote className="h-4 w-4" /></Button>}
-              {track && <Button variant="ghost" size="icon-sm" onClick={() => openExternalUrl(track.spotifySearchUrl)}><ExternalLink className="h-4 w-4" /></Button>}
+              <Button title="Sleep timer, A–B loop and focus" variant="ghost" size="icon-sm" onClick={() => setToolsOpen(true)}><Timer className="h-4 w-4" /></Button>
+              {track && <Button title="Notes and bookmarks" variant="ghost" size="icon-sm" onClick={() => setNotesOpen(true)}><StickyNote className="h-4 w-4" /></Button>}
+              {track && <Button title="Search track" variant="ghost" size="icon-sm" onClick={() => openExternalUrl(track.spotifySearchUrl)}><ExternalLink className="h-4 w-4" /></Button>}
             </div>
 
             <div className="flex w-32 items-center gap-2">
-              <Button variant="ghost" size="icon-sm" onClick={toggleMute}>
+              <Button title={volumePercent === 0 ? "Unmute" : "Mute"} variant="ghost" size="icon-sm" onClick={toggleMute}>
                 {volumePercent === 0 ? <VolumeX className="h-4 w-4 text-muted-foreground" /> : <Volume2 className="h-4 w-4 text-muted-foreground" />}
               </Button>
-              <Slider value={[volumePercent]} max={100} step={1} onValueChange={([v]) => setVolumePreview(v)} onValueCommit={([v]) => setVolume(v)} />
+              <Slider aria-label="Volume" value={[volumePercent]} max={100} step={1} onValueChange={([v]) => setVolumePreview(v)} onValueCommit={([v]) => setVolume(v)} />
             </div>
           </div>
         </div>
 
         <div
-          aria-hidden={!lyricsOpen}
+          inert={!lyricsOpen}
           className={cn(
             "relative flex shrink-0 overflow-hidden rounded-3xl transition-[width,height,margin,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width,opacity,transform]",
             lyricsOpen
@@ -1346,7 +1346,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
               <h3 className="text-sm font-semibold uppercase tracking-wider text-foreground/80">
                 Up Next
               </h3>
-              <Button
+              <Button aria-label="Up Next"
                 variant="ghost"
                 size="icon-sm"
                 className="h-7 w-7 rounded-full"

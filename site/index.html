@@ -38,9 +38,9 @@
           </div>
         </a>
 
-        <nav class="nav-links">
-          <a href="#features">Features</a>
+        <nav class="nav-links" id="navLinks" aria-label="Main">
           <a href="#screenshots">Screenshots</a>
+          <a href="#features">Features</a>
           <a href="#platforms">Every Screen</a>
           <a href="#downloads">Download</a>
           <a href="https://github.com/RealEzra/Glint" target="_blank" rel="noreferrer">GitHub</a>
@@ -51,6 +51,9 @@
             Launch Demo
             <span aria-hidden="true">↗</span>
           </a>
+          <button type="button" id="menuButton" class="menu-button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
         </div>
       </div>
     </header>
@@ -64,9 +67,8 @@
             <span class="gradient-text">beautifully displayed.</span>
           </h1>
           <p class="hero-lead">
-            Play your own music, or let Glint follow Spotify, TIDAL, VLC, Apple Music, and more.
-            Synced karaoke lyrics, 10 design themes, audio-reactive visualizers, a DeskThing
-            plugin, and OBS overlays.
+            Synced lyrics, visuals and album art for whatever you’re playing. Use your own music,
+            or let Glint follow Spotify, TIDAL, VLC and more.
           </p>
 
           <div class="hero-actions">
@@ -74,135 +76,22 @@
               Download Glint
             </a>
             <a href="https://demo.glintmedia.app" class="btn btn-glass btn-lg">
-              Try Interactive Web Demo ↗
+              Try it in your browser ↗
             </a>
           </div>
 
           <div class="hero-meta">
-            <span id="releaseBadge" class="meta-pill">Open Source · Tauri v2</span>
+            <span id="releaseBadge" class="meta-pill">Latest release</span>
             <span class="meta-dot">•</span>
-            <span>Windows · Linux · macOS · Android · DeskThing</span>
+            <span>Free and open source</span>
+            <span class="meta-dot">•</span>
+            <span>Windows, macOS, Linux and Android</span>
           </div>
         </div>
 
-        <!-- Interactive Mini Preview Card -->
-        <div class="hero-stage">
-          <div class="preview-shell glass-card" id="previewCard" data-theme="glass">
-            <div class="preview-top">
-              <div class="preview-source">
-                <span class="eq-mini" aria-hidden="true">
-                  <span></span><span></span><span></span>
-                </span>
-                <span>Live Preview</span>
-              </div>
-              <div class="theme-dots" role="group" aria-label="Preview accent color">
-                <button type="button" class="swatch active" data-accent="#1db954" style="--c:#1db954" aria-label="Emerald"></button>
-                <button type="button" class="swatch" data-accent="#8b5cf6" style="--c:#8b5cf6" aria-label="Violet"></button>
-                <button type="button" class="swatch" data-accent="#f43f5e" style="--c:#f43f5e" aria-label="Rose"></button>
-                <button type="button" class="swatch" data-accent="#0ea5e9" style="--c:#0ea5e9" aria-label="Sky"></button>
-                <button type="button" class="swatch" data-accent="#f59e0b" style="--c:#f59e0b" aria-label="Amber"></button>
-              </div>
-            </div>
-
-            <div class="preview-body">
-              <div class="vinyl-disc" aria-hidden="true">
-                <div class="vinyl-grooves"></div>
-                <div class="vinyl-label">
-                  <span>♪</span>
-                </div>
-                <div class="vinyl-hole"></div>
-              </div>
-
-              <div class="preview-info">
-                <div class="preview-badge">TIDAL · LIVE AUDIO</div>
-                <h2 class="preview-title">Midnight Telemetry</h2>
-                <p class="preview-artist">Neon Arcade — Afterhours Synth</p>
-                <div class="preview-lyric">
-                  <span>Every bassline paints the horizon violet</span>
-                </div>
-                <div class="preview-progress">
-                  <div class="preview-progress-fill"></div>
-                </div>
-                <div class="preview-times">
-                  <span>1:24</span>
-                  <span>3:34</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="preview-bars" aria-hidden="true" id="previewBars"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Features Grid -->
-      <section id="features" class="section container">
-        <div class="section-head">
-          <h2>Everything your media player is missing</h2>
-          <p>Lightweight native Rust backend paired with an expressive, customizable UI.</p>
-        </div>
-
-        <div class="feature-grid">
-          <article class="feature-card glass-card">
-            <div class="feature-icon">🎨</div>
-            <h3>10 Themes, 5 Widget Layouts</h3>
-            <p>
-              Switch live between Classic Open, Studio Glass, Material You (M3), Liquid Glass,
-              Tactile Hardware, Neubrutalism, Neumorphism, Retro Hi-Fi, Swiss, and Fluent, or make
-              your own. Colors follow your album art, and the vinyl layout has a tonearm you can
-              drag to scrub.
-            </p>
-          </article>
-
-          <article class="feature-card glass-card">
-            <div class="feature-icon">🌊</div>
-            <h3>Audio Visualizers &amp; Builder</h3>
-            <p>
-              Native Windows WASAPI &amp; Linux PipeWire FFT loopback driving Spectrum EQ, Wave,
-              Rings, Embers, Radial, Starfield, Neon Grid, Plasma Orb, and a multi-layer Custom
-              Visualizer Studio with JSON import/export.
-            </p>
-          </article>
-
-          <article class="feature-card glass-card">
-            <div class="feature-icon">🎤</div>
-            <h3>Word-by-Word Karaoke Lyrics</h3>
-            <p>
-              Automatic synced lyrics via LRCLIB with smooth word-level sweep, instrumental
-              interludes, single-line widget karaoke, and inline ±0.2s offset adjustment inside the
-              Ambient player.
-            </p>
-          </article>
-
-          <article class="feature-card glass-card">
-            <div class="feature-icon">💿</div>
-            <h3>Your Own Music Library</h3>
-            <p>
-              Add your music folders, then browse and search by song, album, or artist. Make
-              playlists, save favorites, and rearrange what's up next. On Android, your music keeps
-              playing with the screen off.
-            </p>
-          </article>
-
-          <article class="feature-card glass-card">
-            <div class="feature-icon">📊</div>
-            <h3>100% Local Listening Stats</h3>
-            <p>
-              Track listening minutes, day streaks, peak hours, 14-day trend curves, day-of-week
-              distribution, Top Tracks, and Top Artists locally — zero accounts or API limits.
-            </p>
-          </article>
-
-          <article class="feature-card glass-card">
-            <div class="feature-icon">⚡</div>
-            <h3>Works With Any Media Player</h3>
-            <p>
-              Hooks straight into Windows SMTC &amp; Linux MPRIS for Spotify, TIDAL, VLC, Windows
-              Media Player, Apple Music, and browsers — plus optional built-in Spotify Soloist
-              management for live queues and instant seek.
-            </p>
-          </article>
-        </div>
+        <a href="https://demo.glintmedia.app/?view=ambient" class="hero-shot">
+          <img src="./screenshots/ambient.webp" width="1920" height="1200" fetchpriority="high" alt="Glint filling the screen with album art, playback controls and synced lyrics" />
+        </a>
       </section>
 
       <!-- Screenshots -->
@@ -212,7 +101,7 @@
           <p>Real screenshots from the web demo, with sample music. Click one to try it yourself.</p>
         </div>
 
-        <div class="shots">
+        <div class="shots" tabindex="0" role="group" aria-label="Screenshots">
           <div class="shot-row">
             <a href="https://demo.glintmedia.app/?view=library" class="shot ">
               <img src="./screenshots/library.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="Glint library showing a grid of eight album covers, with the player bar below" />
@@ -246,6 +135,70 @@
         </div>
       </section>
 
+      <!-- Features Grid -->
+      <section id="features" class="section container">
+        <div class="section-head">
+          <h2>Everything your media player is missing</h2>
+          <p>Glint works alongside the apps you already play music with.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card glass-card">
+            <div class="feature-icon" aria-hidden="true">🎤</div>
+            <h3>Sing along, word by word</h3>
+            <p>
+              Lyrics find themselves and light up in time with the song. If they run early or late,
+              nudge them into place.
+            </p>
+          </article>
+
+          <article class="feature-card glass-card">
+            <div class="feature-icon" aria-hidden="true">💿</div>
+            <h3>Your own music, in one place</h3>
+            <p>
+              Add your music folders, then browse, search, make playlists and save favorites. On
+              Android, your songs keep playing with the screen off.
+            </p>
+          </article>
+
+          <article class="feature-card glass-card">
+            <div class="feature-icon" aria-hidden="true">🌊</div>
+            <h3>Visuals that move with your music</h3>
+            <p>
+              Waves, rings, stars, a neon grid and more react to the music on Windows, Linux and
+              Android. You can also build your own.
+            </p>
+          </article>
+
+          <article class="feature-card glass-card">
+            <div class="feature-icon" aria-hidden="true">🎨</div>
+            <h3>Make it look like yours</h3>
+            <p>
+              Pick from 10 themes and 5 player layouts. Colors follow your album art, or choose your
+              own.
+            </p>
+          </article>
+
+          <article class="feature-card glass-card">
+            <div class="feature-icon" aria-hidden="true">⚡</div>
+            <h3>Works with the player you use</h3>
+            <p>
+              On Windows, Linux and Android, Glint follows Spotify, TIDAL, VLC and other players,
+              with nothing to sign in to.
+            </p>
+          </article>
+
+          <article class="feature-card glass-card">
+            <div class="feature-icon" aria-hidden="true">📊</div>
+            <h3>See how you listen</h3>
+            <p>
+              Your top songs, top artists, streaks and busiest hours. Your listening history stays on
+              your device.
+            </p>
+          </article>
+        </div>
+      </section>
+
       <!-- Multi-screen showcase -->
       <section id="platforms" class="section container">
         <div class="section-head">
@@ -257,10 +210,10 @@
           <div class="platform-card glass-card">
             <img class="platform-shot" src="./screenshots/ambient.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="Full-screen ambient player with album art and synced lyrics" />
             <span class="tag">Desktop &amp; LAN</span>
-            <h3>Ambient Fullscreen &amp; Web Companion</h3>
+            <h3>A second monitor, tablet or phone</h3>
             <p>
-              Open <code>http://&lt;LAN_IP&gt;:4190/</code> on any tablet, laptop, or phone on your
-              network for a full-bleed ambient player with zero extra installs.
+              Fill a spare screen with album art and lyrics. Any device on your network can show it
+              in a browser, with nothing to install.
             </p>
             <a href="https://demo.glintmedia.app/?view=ambient" class="link-arrow">Try Ambient in Demo →</a>
           </div>
@@ -268,11 +221,10 @@
           <div class="platform-card glass-card">
             <img class="platform-shot" src="./screenshots/deskthing.webp" width="1200" height="720" loading="lazy" decoding="async" alt="Glint on an 800 by 480 Car Thing screen" />
             <span class="tag">800×480 Car Thing</span>
-            <h3>DeskThing v0.11+ Native Plugin</h3>
+            <h3>A Car Thing on your desk</h3>
             <p>
-              Ships as <code>glint-deskthing.zip</code> with all 10 themes, 5 widget layouts,
-              swipe-down quick controls, native DeskThing volume integration, and scroll-wheel
-              track skipping.
+              A plugin for DeskThing 0.11 or newer. Use every theme and layout, and skip songs or
+              change the volume from the device.
             </p>
             <a href="https://demo.glintmedia.app/?view=deskthing" class="link-arrow">Try DeskThing Simulator →</a>
           </div>
@@ -280,10 +232,10 @@
           <div class="platform-card glass-card">
             <img class="platform-shot" src="./screenshots/obs.webp" width="1344" height="812" loading="lazy" decoding="async" alt="Now playing overlay on a stream preview" />
             <span class="tag">Streaming</span>
-            <h3>OBS Browser Source Studio</h3>
+            <h3>Your stream</h3>
             <p>
-              Transparent <code>/obs</code> overlay with 8 layouts, 8 surface themes, 4 fonts,
-              entrance animations, fixed non-jumping lyric sizing, and crisp zoom scaling.
+              Show the current song and its lyrics in OBS. Choose from 8 layouts and 8 styles, then
+              add it as a browser source.
             </p>
             <a href="https://demo.glintmedia.app/?view=obs" class="link-arrow">Try OBS Preview →</a>
           </div>
@@ -311,6 +263,12 @@
             </a>
           </div>
 
+          <ul class="trust">
+            <li>Free and <a href="https://github.com/RealEzra/Glint">open source</a> (MIT)</li>
+            <li>No Glint account needed</li>
+            <li>Listening history stays on your device</li>
+          </ul>
+
           <div class="channel-row">
             <div class="channel-switch" role="group" aria-label="Release channel">
               <button type="button" class="channel-btn" data-channel="stable" aria-pressed="true">Stable</button>
@@ -333,7 +291,7 @@
             </a>
             <div data-platform="macos" class="dl-card">
               <span class="dl-os">macOS</span>
-              <span class="dl-format">Disk Image (.dmg). M1 or newer is Apple Silicon.</span>
+              <span class="dl-format">Plays your own music. Can’t follow other apps yet. M1 or newer is Apple Silicon.</span>
               <a
                 data-mac="macArm"
                 data-label="Apple Silicon"
@@ -370,7 +328,7 @@
               class="dl-card"
             >
               <span class="dl-os">Android</span>
-              <span class="dl-format">APK Package</span>
+              <span class="dl-format">APK for Android 7 or newer</span>
               <span class="dl-cta">Download →</span>
             </a>
             <a

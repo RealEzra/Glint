@@ -43,7 +43,7 @@ export function Sidebar() {
         <GlintLogo size={32} className="shrink-0 rounded-lg shadow-sm" />
         <div className="min-w-0">
           <span className="font-semibold tracking-tight block leading-none">Glint</span>
-          <span className="text-[10px] text-muted-foreground">Media Companion</span>
+          <span className="mt-1 block text-xs leading-none text-muted-foreground">Media Companion</span>
         </div>
       </div>
 
@@ -69,7 +69,7 @@ export function Sidebar() {
       <Separator />
 
       <div className="px-4 pt-3 pb-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Display Modes
         </span>
       </div>
@@ -96,7 +96,7 @@ export function Sidebar() {
       </div>
 
       <div className="border-t px-4 py-2.5">
-        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span
             className={cn(
               "h-2 w-2 shrink-0 rounded-full",

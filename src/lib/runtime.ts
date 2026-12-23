@@ -143,6 +143,11 @@ export function isAndroidRuntime(): boolean {
   return false;
 }
 
+/** macOS has no way for Glint to read what other apps play. */
+export function canFollowOtherApps(): boolean {
+  return !/Mac/.test(navigator.platform);
+}
+
 export function isDemoMode(): boolean {
   if (isTauriRuntime()) return false;
   const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;

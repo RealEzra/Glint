@@ -400,6 +400,10 @@ interface PersistedPrefs {
   dynamicColors: boolean;
   adaptiveControls: boolean;
   ambientMotion: boolean;
+  /** Hold back motion when the system asks for less of it. */
+  followSystemMotion: boolean;
+  /** The first-launch choices were used or closed. */
+  welcomeDone: boolean;
   glassIntensity: GlassIntensity;
   coverShape: CoverShape;
   widgetLayout: WidgetLayout;
@@ -477,6 +481,8 @@ const DEFAULT_PREFS: PersistedPrefs = {
   eqStyle: "bars",
   eqPreset: "flat",
   eqBands: [1.0, 1.0, 1.0, 1.0, 1.0],
+  followSystemMotion: true,
+  welcomeDone: false,
   eqBarCount: 32,
   eqMirrored: true,
   eqPeakCaps: true,
@@ -584,6 +590,8 @@ function getContrastingForeground(hex: string): string {
   return lum > 0.52 ? "#111116" : "#fafafa";
 }
 
+const systemMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
 function applyAppearanceToDocument(
   prefs: Pick<
     PersistedPrefs,
@@ -595,13 +603,16 @@ function applyAppearanceToDocument(
     | "dynamicColors"
     | "adaptiveControls"
     | "customTheme"
+    | "followSystemMotion"
   >
 ) {
   const root = document.documentElement;
   root.classList.toggle("dark", prefs.theme === "dark");
   root.dataset.glass = prefs.glassIntensity;
   root.dataset.style = prefs.uiStyle;
-  root.dataset.motion = prefs.animationPreset;
+  const reduceMotion = prefs.followSystemMotion && systemMotion.matches;
+  root.dataset.reduceMotion = String(reduceMotion);
+  root.dataset.motion = reduceMotion ? "minimal" : prefs.animationPreset;
 
   const ct = prefs.customTheme;
   if (ct.enabled) {
@@ -669,6 +680,8 @@ interface AppStore extends PersistedPrefs {
   setDynamicColors: (enabled: boolean) => void;
   setAdaptiveControls: (enabled: boolean) => void;
   setAmbientMotion: (enabled: boolean) => void;
+  setFollowSystemMotion: (enabled: boolean) => void;
+  finishWelcome: () => void;
   setGlassIntensity: (intensity: GlassIntensity) => void;
   setCoverShape: (shape: CoverShape) => void;
   setWidgetLayout: (layout: WidgetLayout) => void;
@@ -757,6 +770,8 @@ export const useAppStore = create<AppStore>((set, get) => {
       dynamicColors: patch.dynamicColors ?? state.dynamicColors,
       adaptiveControls: patch.adaptiveControls ?? state.adaptiveControls,
       ambientMotion: patch.ambientMotion ?? state.ambientMotion,
+      followSystemMotion: patch.followSystemMotion ?? state.followSystemMotion,
+      welcomeDone: patch.welcomeDone ?? state.welcomeDone,
       glassIntensity: patch.glassIntensity ?? state.glassIntensity,
       coverShape: patch.coverShape ?? state.coverShape,
       widgetLayout: patch.widgetLayout ?? state.widgetLayout,
@@ -851,6 +866,8 @@ export const useAppStore = create<AppStore>((set, get) => {
     setDynamicColors: (dynamicColors) => updatePrefs({ dynamicColors }),
     setAdaptiveControls: (adaptiveControls) => updatePrefs({ adaptiveControls }),
     setAmbientMotion: (ambientMotion) => updatePrefs({ ambientMotion }),
+    setFollowSystemMotion: (followSystemMotion) => updatePrefs({ followSystemMotion }),
+    finishWelcome: () => updatePrefs({ welcomeDone: true }),
     setGlassIntensity: (glassIntensity) => updatePrefs({ glassIntensity }),
     setCoverShape: (coverShape) => updatePrefs({ coverShape }),
     setWidgetLayout: (widgetLayout) => updatePrefs({ widgetLayout }),
@@ -1024,7 +1041,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       if (!found) return null;
       return JSON.stringify(found, null, 2);
     },
-    resetCustomizations: () => updatePrefs(DEFAULT_PREFS),
+    resetCustomizations: () => updatePrefs({ ...DEFAULT_PREFS, welcomeDone: get().welcomeDone }),
 
     setAmbientOpen: (ambientOpen) => set({ ambientOpen }),
     setMiniMode: (miniMode) => {
@@ -1038,6 +1055,8 @@ export const useAppStore = create<AppStore>((set, get) => {
     setActiveAccentHex: (activeAccentHex) => set({ activeAccentHex }),
   };
 });
+
+systemMotion.addEventListener("change", () => applyAppearanceToDocument(useAppStore.getState()));
 
 // Keep customizations (themes, accents, cover shape, visualizers) synced in real time across main & mini windows
 if (typeof window !== "undefined") {
