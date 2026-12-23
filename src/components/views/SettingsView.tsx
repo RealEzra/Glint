@@ -1,3 +1,4 @@
+import { version as appVersion } from "../../../package.json";
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useQueryClient } from "@tanstack/react-query";
@@ -271,7 +272,7 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
     try {
       const version = await invoke<string | null>("check_for_update", { channel });
       if (!version) {
-        setUpdateStatus(`You are up to date on the ${channel} channel (v0.1.0).`);
+        setUpdateStatus(`You are up to date on the ${channel} channel (v${appVersion}).`);
       } else {
         setUpdateStatus(`Downloading v${version} (${channel})...`);
         const installed = await invoke<boolean>("install_update", { channel });
@@ -1705,7 +1706,7 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
               <Database className="h-4 w-4 text-primary" />
               Local Cache &amp; Updates
             </CardTitle>
-            <Badge variant="secondary">{cachedCount} cached · v0.1.0</Badge>
+            <Badge variant="secondary">{cachedCount} cached · v{appVersion}</Badge>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
