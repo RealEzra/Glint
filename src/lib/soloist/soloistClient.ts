@@ -9,6 +9,7 @@ export interface SoloistParsedTrack {
   coverUrl: string | null;
   durationMs: number;
   queueSource?: string;
+  queueUid?: string;
 }
 
 export interface SoloistPlaybackSnapshot {
@@ -19,6 +20,8 @@ export interface SoloistPlaybackSnapshot {
   shuffle?: boolean;
   repeat?: "off" | "context" | "track";
   track?: SoloistParsedTrack | null;
+  /** Set for explicit track-change events, as opposed to general state updates. */
+  trackChanged?: boolean;
   queue?: SoloistParsedTrack[];
   previousTracks?: SoloistParsedTrack[];
   deviceName?: string;
@@ -252,6 +255,9 @@ export function parseSoloistQueueEntry(entry: any): SoloistParsedTrack | null {
   if (typeof entry.source === "string") {
     parsed.queueSource = entry.source;
   }
+  if (typeof entry.uid === "string") {
+    parsed.queueUid = entry.uid;
+  }
   return parsed;
 }
 
@@ -278,8 +284,6 @@ export class SoloistClient {
 
       ws.onopen = () => {
         this.callbacks.onStatus("connected");
-        // Request the initial Up Next queue from Soloist
-        this.sendCommand("get_queue", { limit: 25 });
       };
 
       ws.onmessage = (event) => {
@@ -371,7 +375,7 @@ export class SoloistClient {
     if (msg.item !== undefined) {
       snap.track = parseSoloistItem(msg.item);
       if (type === "track_changed") {
-        this.sendCommand("get_queue", { limit: 25 });
+        snap.trackChanged = true;
       }
     } else if (msg.track !== undefined) {
       snap.track = parseSoloistItem(msg.track);

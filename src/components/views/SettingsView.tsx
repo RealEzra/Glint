@@ -1,3 +1,4 @@
+import { version as appVersion } from "../../../package.json";
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useQueryClient } from "@tanstack/react-query";
@@ -37,6 +38,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EqualizerBars } from "@/components/shared/EqualizerBars";
+import { VisualizerColorInputs } from "@/components/shared/VisualizerColorInputs";
 import { CustomVisualizerStudio } from "@/components/shared/CustomVisualizerStudio";
 import { GlintLogo } from "@/components/shared/GlintLogo";
 import { DeskThingView } from "@/components/views/DeskThingView";
@@ -149,6 +151,8 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
   const setAppIconUseThemeColor = useAppStore((s) => s.setAppIconUseThemeColor);
   const appIconColor = useAppStore((s) => s.appIconColor);
   const setAppIconColor = useAppStore((s) => s.setAppIconColor);
+  const androidFullscreen = useAppStore((s) => s.androidFullscreen);
+  const setAndroidFullscreen = useAppStore((s) => s.setAndroidFullscreen);
   const shizukuDockMode = useAppStore((s) => s.shizukuDockMode);
   const setShizukuDockMode = useAppStore((s) => s.setShizukuDockMode);
   const shizukuDockDnd = useAppStore((s) => s.shizukuDockDnd);
@@ -268,7 +272,7 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
     try {
       const version = await invoke<string | null>("check_for_update", { channel });
       if (!version) {
-        setUpdateStatus(`You are up to date on the ${channel} channel (v0.1.0).`);
+        setUpdateStatus(`You are up to date on the ${channel} channel (v${appVersion}).`);
       } else {
         setUpdateStatus(`Downloading v${version} (${channel})...`);
         const installed = await invoke<boolean>("install_update", { channel });
@@ -689,22 +693,24 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <AudioWaveform className="h-4 w-4 text-primary" />
-              System Audio Visualizer (Desktop Loopback)
+              System Audio Visualizer
             </CardTitle>
             <Badge variant={visualizerActive ? "default" : "secondary"}>
               {visualizerActive ? "Live" : "Off"}
             </Badge>
           </div>
           <CardDescription>
-            Optional generic desktop audio spectrum analyzer (works with any audio playing on your PC). Drives live FFT EQ bars and bass-reactive ambient pulses locally in memory — never records or stores audio.
+            Optional audio spectrum analyzer that works with any audio playing on this device. Drives live FFT EQ bars and bass-reactive ambient pulses locally in memory — never records or stores audio.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm font-medium">Desktop Audio Loopback</p>
+              <p className="text-sm font-medium">{isAndroid ? "Playing Audio" : "Desktop Audio Loopback"}</p>
               <p className="text-xs text-muted-foreground">
-                {isTauriRuntime()
+                {isAndroid
+                  ? "Reads the audio your apps are playing. Android calls this microphone access, but Glint never uses the microphone."
+                  : isTauriRuntime()
                   ? "Captures your default desktop audio output for live beat reactivity."
                   : 'Pick a screen or tab and check "Share system audio" to enable live beat reactivity.'}
               </p>
@@ -884,24 +890,7 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
                     </button>
                   ))}
                 </div>
-                {visualizerOptions.colorMode === "custom" && (
-                  <div className="flex items-center gap-2">
-                    {visualizerOptions.customColors.map((hex, idx) => (
-                      <input
-                        key={idx}
-                        type="color"
-                        aria-label={`Visualizer color ${idx + 1}`}
-                        value={hex}
-                        onChange={(e) => {
-                          const next = [...visualizerOptions.customColors] as [string, string, string];
-                          next[idx] = e.target.value;
-                          setVisualizerOptions({ customColors: next });
-                        }}
-                        className="h-6 w-7 cursor-pointer rounded border border-border bg-transparent p-0"
-                      />
-                    ))}
-                  </div>
-                )}
+                <VisualizerColorInputs />
               </div>
             </div>
           )}
@@ -1025,6 +1014,26 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
+          {isAndroid && (
+            <>
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium">Full Screen</p>
+                  <p className="text-xs text-muted-foreground">
+                    Hide the status and navigation bars. Swipe from the top or bottom edge to show them.
+                  </p>
+                </div>
+                <Switch
+                  aria-label="Full Screen"
+                  checked={androidFullscreen}
+                  onCheckedChange={setAndroidFullscreen}
+                />
+              </div>
+
+              <Separator />
+            </>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {UI_STYLE_OPTIONS.map((s) => {
               const selected = uiStyle === s.id;
@@ -1433,8 +1442,8 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
 
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-medium">No-Lyrics Preview Indicator</p>
-              <p className="text-xs text-muted-foreground">Show either pulsing ellipsis (•••) or EQ bars when no lyrics are active.</p>
+              <p className="text-sm font-medium">Lyric Gap Indicator</p>
+              <p className="text-xs text-muted-foreground">Show pulsing dots (•••) or EQ bars during instrumental gaps in a song.</p>
             </div>
             <div className="inline-flex rounded-lg bg-muted p-1">
               {(
@@ -1697,7 +1706,7 @@ export function SettingsView({ initialTab = "general" }: { initialTab?: Settings
               <Database className="h-4 w-4 text-primary" />
               Local Cache &amp; Updates
             </CardTitle>
-            <Badge variant="secondary">{cachedCount} cached · v0.1.0</Badge>
+            <Badge variant="secondary">{cachedCount} cached · v{appVersion}</Badge>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">

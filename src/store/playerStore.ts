@@ -1,13 +1,19 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { emit, listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
 import { DEMO_TRACKS, type DemoTrack } from "@/lib/demo/demoData";
-import { getAndroidBridge, isDemoMode, isTauriRuntime } from "@/lib/runtime";
+import { AndroidPlayer, canPlayOnAndroid } from "@/lib/local/androidPlayer";
+import { loadLocalCover } from "@/lib/local/covers";
+import { LocalPlayer } from "@/lib/local/localPlayer";
+import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
+import { canPlayLocal, getAndroidBridge, isDemoMode, isMainWindow, isTauriRuntime } from "@/lib/runtime";
 import {
   SoloistClient,
   type SoloistConnectionStatus,
   type SoloistParsedTrack,
 } from "@/lib/soloist/soloistClient";
+import { VolumeHold } from "@/lib/soloist/volumeHold";
+import { SoloistQueueManager } from "@/lib/soloist/queueManager";
 
 export interface NativeMediaState {
   active: boolean;
@@ -25,6 +31,7 @@ export interface CompanionTrack {
   id: string;
   uri?: string;
   queueSource?: string;
+  queueUid?: string;
   title: string;
   artist: string;
   album: string;
@@ -97,6 +104,7 @@ function toCompanionTrack(t: SoloistParsedTrack): CompanionTrack {
     id: t.id,
     uri: t.uri || undefined,
     queueSource: t.queueSource,
+    queueUid: t.queueUid,
     title: t.title,
     artist: t.artist,
     album: t.album,
@@ -125,10 +133,47 @@ async function fetchSpotifyOembedCover(spotifyUrl: string): Promise<string | nul
   }
 }
 
+/** Playback commands sent to the main window by the mini player, global shortcuts, and LAN devices. */
+interface ControlCommand {
+  action:
+    | "toggle_play"
+    | "next"
+    | "previous"
+    | "seek"
+    | "set_volume"
+    | "toggle_shuffle"
+    | "cycle_repeat";
+  positionMs?: number;
+  volume?: number;
+}
+
+/** What the mini player needs to mirror local playback, which only exists in the main window. */
+type LocalMirror = Pick<
+  PlayerStore,
+  "localActive" | "isPlaying" | "progressMs" | "volumePercent" | "shuffle" | "repeat" | "sourceLabel"
+> & {
+  /** Left out while unchanged, because it includes the cover image. */
+  track?: CompanionTrack | null;
+};
+
+const LOCAL_SOURCE_LABEL = "Local Files";
+/** Rows sent to the queue panel. Everything after them still plays. */
+const LOCAL_QUEUE_ROWS = 50;
+
+let localPlayer: LocalPlayerApi | null = null;
+const localCovers = new Map<string, string>();
+let lastMirroredTrack: CompanionTrack | null | undefined;
+let lastMirrorAt = 0;
+
 let activeSoloist: SoloistClient | null = null;
 let lastVolumeSentAt = 0;
 let volumeIgnoreEchoUntil = 0;
 let volumePendingTimer = 0;
+let lastMediaOwner = "";
+/** Mini window: true while the main window has Spotify silenced to skip a track. */
+let mainHoldsVolume = false;
+/** Survives a crash or lost connection, so Spotify is never left silent. */
+const HELD_VOLUME_KEY = "glint_held_volume";
 let lastNativeTrackId = "";
 let lastNativeRawPosMs = -1;
 
@@ -153,6 +198,10 @@ interface PlayerStore {
   nextLyric: string;
   actionError: string | null;
   androidNeedsPermission: boolean;
+  /** True while Glint itself is playing files from this computer. */
+  localActive: boolean;
+  /** Android: another app is playing and shown, but Glint's own queue is still waiting. */
+  localHeld: boolean;
 
   clearActionError: () => void;
   startNativeWatcher: () => () => void;
@@ -182,6 +231,19 @@ interface PlayerStore {
   refreshQueue: () => void;
   addToQueue: (uriOrUrl: string) => { ok: boolean; error?: string };
   playTrackUri: (uri: string) => void;
+  /** Plays an Up Next entry while keeping the rest of the queue. */
+  playQueueItem: (index: number) => void;
+  removeFromQueue: (index: number) => void;
+  moveInQueue: (from: number, to: number) => void;
+  /** Both return a message to show if nothing could be opened. */
+  pickLocalMedia: (folder: boolean) => Promise<string | null>;
+  /** Replaces the queue with these songs. */
+  playLocalTracks: (tracks: LocalTrack[], options?: PlayOptions) => Promise<void>;
+  /** Adds songs to the queue, or plays them when nothing local is loaded. */
+  queueLocalTracks: (tracks: LocalTrack[], where: "next" | "end") => Promise<void>;
+  resumeLocal: () => void;
+  openLocalPaths: (paths: string[]) => Promise<string | null>;
+  stopLocal: () => void;
 }
 
 const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = {
@@ -192,7 +254,7 @@ const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = {
 
 export const usePlayerStore = create<PlayerStore>((set, get) => {
   const pushSoloistStateToRustServer = () => {
-    if (!isTauriRuntime()) return;
+    if (!isMainWindow()) return;
     const s = get();
     const t = s.track;
     invoke("sync_overlay_media", {
@@ -211,6 +273,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   };
 
   const applyNativeState = (native: NativeMediaState) => {
+    if (get().localActive) return;
     // When Spotify Soloist is actively connected and providing a track, prefer Soloist
     if (get().soloistStatus === "connected" && get().track) return;
 
@@ -261,6 +324,318 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     });
   };
 
+  const pushVolume = (v: number) => {
+    if (isDemoMode() || controlLocal({ action: "set_volume", volume: v })) return;
+    // While Spotify is silenced, a new volume is applied when the sound comes back
+    if (volumeHold.setVolume(v)) return;
+    if (mainHoldsVolume) {
+      emit("glint-control", { action: "set_volume", volume: v }).catch(() => {});
+      return;
+    }
+    const androidBridge = getAndroidBridge();
+    if (androidBridge) {
+      androidBridge.setVolume(v);
+    } else if (activeSoloist?.isConnected()) {
+      activeSoloist.sendCommand("set_volume", { volume: v });
+    } else if (isTauriRuntime()) {
+      invoke("media_set_volume", { volumePercent: v }).catch(() => {});
+    } else {
+      const host = window.location.hostname || "127.0.0.1";
+      void fetch(`http://${host}:${get().serverPort || 4190}/api/control`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set_volume", volume: v }),
+      }).catch(() => {});
+    }
+  };
+
+  /** Sends a command to local playback. Returns false if local playback is not active. */
+  const controlLocal = (cmd: ControlCommand): boolean => {
+    if (!get().localActive) return false;
+    if (!localPlayer) {
+      // Mini window: the player lives in the main window
+      emit("glint-control", cmd).catch(() => {});
+      return true;
+    }
+    switch (cmd.action) {
+      case "toggle_play":
+        localPlayer.toggle();
+        break;
+      case "next":
+        localPlayer.next();
+        break;
+      case "previous":
+        localPlayer.previous();
+        break;
+      case "seek":
+        localPlayer.seek(cmd.positionMs ?? 0);
+        break;
+      case "set_volume":
+        localPlayer.setVolume(cmd.volume ?? 80);
+        break;
+      case "toggle_shuffle":
+        localPlayer.toggleShuffle();
+        break;
+      case "cycle_repeat":
+        localPlayer.setRepeat(NEXT_REPEAT[localPlayer.state().repeat]);
+        break;
+    }
+    return true;
+  };
+
+  const localToCompanion = (t: LocalTrack, durationMs = t.durationMs): CompanionTrack => ({
+    id: makeTrackId(t.title, t.artist),
+    queueUid: t.path,
+    title: t.title,
+    artist: t.artist,
+    album: t.album,
+    coverUrl: localCovers.get(t.path) || null,
+    durationMs,
+    spotifySearchUrl: `https://open.spotify.com/search/${encodeURIComponent(`${t.title} ${t.artist}`)}`,
+  });
+
+  /** Loads missing covers for the current track and the visible queue, then redraws once. */
+  let coversLoading = false;
+  const loadLocalCovers = async (tracks: LocalTrack[]) => {
+    if (coversLoading) return;
+    coversLoading = true;
+    for (const [i, t] of tracks.entries()) {
+      if (localCovers.has(t.path)) continue;
+      localCovers.set(t.path, (await loadLocalCover(t)) ?? "");
+      if (!get().localActive) break;
+      if (localPlayer && (i === 0 || i === tracks.length - 1 || i % 8 === 0)) applyLocalState(localPlayer.state());
+    }
+    coversLoading = false;
+    if (localPlayer && get().localActive) applyLocalState(localPlayer.state());
+  };
+
+  const mirrorLocalState = (force = false) => {
+    const s = get();
+    const now = Date.now();
+    const trackChanged = s.track !== lastMirroredTrack;
+    if (!force && !trackChanged && now - lastMirrorAt < 900) return;
+    lastMirrorAt = now;
+    lastMirroredTrack = s.track;
+    const { localActive, isPlaying, progressMs, volumePercent, shuffle, repeat, sourceLabel } = s;
+    const mirror: LocalMirror = { localActive, isPlaying, progressMs, volumePercent, shuffle, repeat, sourceLabel };
+    if (force || trackChanged) mirror.track = s.track;
+    emit("glint-local-state", mirror).catch(() => {});
+    pushSoloistStateToRustServer();
+  };
+
+  const applyLocalState = (s: LocalPlayerState) => {
+    if (!get().localActive) return;
+    if (!s.current) {
+      get().stopLocal();
+      return;
+    }
+    const prev = get();
+    const upcoming = s.upcoming.slice(0, LOCAL_QUEUE_ROWS);
+    const next = localToCompanion(s.current, s.durationMs);
+    // Keep the same object while nothing changed, so position updates stay cheap
+    const sameTrack =
+      prev.track?.queueUid === next.queueUid &&
+      prev.track?.coverUrl === next.coverUrl &&
+      prev.track?.durationMs === next.durationMs;
+    const now = Date.now();
+    set({
+      track: sameTrack ? prev.track : next,
+      queue: upcoming.map((t) => localToCompanion(t)),
+      previousTracks: s.history.slice(-6).reverse().map((t) => localToCompanion(t)),
+      isPlaying: s.isPlaying,
+      shuffle: s.shuffle,
+      repeat: s.repeat,
+      volumePercent: s.volume,
+      progressMs: s.positionMs,
+      progressUpdatedAt: now,
+      authoritativeSyncAt: now,
+      sourceLabel: LOCAL_SOURCE_LABEL,
+    });
+    const changed =
+      !sameTrack || prev.isPlaying !== s.isPlaying || prev.volumePercent !== s.volume ||
+      prev.shuffle !== s.shuffle || prev.repeat !== s.repeat;
+    if (isMainWindow()) mirrorLocalState(changed);
+    if ([s.current, ...upcoming].some((t) => !localCovers.has(t.path))) {
+      void loadLocalCovers([s.current, ...upcoming]);
+    }
+  };
+
+  /** Android's player, once it's needed. */
+  let lastPlaybackError: number | null = null;
+  const androidPlayer = (): AndroidPlayer => {
+    if (!(localPlayer instanceof AndroidPlayer)) localPlayer = new AndroidPlayer();
+    return localPlayer as AndroidPlayer;
+  };
+
+  /** Follows Android's media service, which may have moved on or stopped while the page was asleep. */
+  const syncAndroidPlayer = (otherAppPlaying: boolean) => {
+    const player = androidPlayer();
+    const playback = player.sync();
+    if (playback.errorId !== lastPlaybackError) {
+      // An error from before the page opened is old news
+      if (playback.error && lastPlaybackError !== null) set({ actionError: playback.error });
+      lastPlaybackError = playback.errorId;
+    }
+    const held =
+      playback.active && !playback.isPlaying && (get().localHeld || (playback.yielded && otherAppPlaying));
+    const wasActive = get().localActive;
+    const active = playback.active && !held;
+    if (get().localHeld !== held) set({ localHeld: held });
+    if (active) {
+      if (!wasActive) set({ localActive: true });
+      applyLocalState(player.state());
+    } else if (wasActive) {
+      returnToOtherSource();
+    }
+  };
+
+  /** Shows whatever Soloist or the system is playing after local playback ends. */
+  const returnToOtherSource = () => {
+    set({
+      localActive: false,
+      track: null,
+      queue: [],
+      previousTracks: [],
+      isPlaying: false,
+      shuffle: false,
+      repeat: "off",
+      progressMs: 0,
+      sourceLabel: "Waiting for media...",
+    });
+    if (activeSoloist?.isConnected()) {
+      activeSoloist.sendCommand("get_state");
+      queueManager.refresh();
+    }
+    void get().syncNativeSession();
+    void syncSystemVolume();
+  };
+
+  const runControl = (cmd: ControlCommand) => {
+    const s = get();
+    switch (cmd.action) {
+      case "toggle_play":
+        return void s.togglePlay();
+      case "next":
+        return void s.nextTrack();
+      case "previous":
+        return void s.previousTrack();
+      case "seek":
+        return void s.seek(cmd.positionMs ?? 0);
+      case "set_volume":
+        return s.setVolume(cmd.volume ?? 80);
+      case "toggle_shuffle":
+        return s.toggleShuffle();
+      case "cycle_repeat":
+        return s.cycleRepeat();
+    }
+  };
+
+  /** Connects the main and mini windows. Returns a cleanup function. */
+  const linkWindows = () => {
+    const pending = isMainWindow()
+      ? [
+          listen<ControlCommand>("glint-control", (e) => runControl(e.payload)),
+          listen("glint-local-request", () => {
+            if (get().localActive) mirrorLocalState(true);
+          }),
+        ]
+      : [
+          listen<boolean>("glint-volume-hold", (e) => {
+            mainHoldsVolume = e.payload;
+            volumeIgnoreEchoUntil = Date.now() + 1000;
+          }),
+          listen<LocalMirror>("glint-local-state", (e) => {
+            const wasActive = get().localActive;
+            if (!e.payload.localActive) {
+              if (wasActive) returnToOtherSource();
+              return;
+            }
+            // Joined mid-song without the track: ask for a full update
+            if (!wasActive && !e.payload.track) {
+              emit("glint-local-request").catch(() => {});
+              return;
+            }
+            const now = Date.now();
+            const { volumePercent, ...rest } = e.payload;
+            set({
+              ...rest,
+              ...(now >= volumeIgnoreEchoUntil ? { volumePercent } : {}),
+              progressUpdatedAt: now,
+              authoritativeSyncAt: now,
+            });
+          }),
+        ];
+    if (!isMainWindow()) {
+      void Promise.all(pending).then(() => emit("glint-local-request")).catch(() => {});
+    }
+    return () => pending.forEach((p) => void p.then((unlisten) => unlisten()).catch(() => {}));
+  };
+
+  /** Reads the system volume, unless something else owns the slider right now. */
+  const syncSystemVolume = async () => {
+    if (!isTauriRuntime() || getAndroidBridge()) return;
+    const systemOwnsSlider = () =>
+      !get().localActive && !activeSoloist?.isConnected() && Date.now() >= volumeIgnoreEchoUntil;
+    if (!systemOwnsSlider()) return;
+    try {
+      const vol = await invoke<number>("media_get_volume");
+      if (!Number.isFinite(vol) || !systemOwnsSlider()) return;
+      const clamped = Math.max(0, Math.min(100, Math.round(vol)));
+      if (clamped !== get().volumePercent) set({ volumePercent: clamped });
+    } catch {
+      // volume is unavailable on this platform
+    }
+  };
+
+  /** Tells the Rust side who controls playback, so its OS media watcher does not overwrite it. */
+  const syncMediaOwner = () => {
+    if (!isMainWindow()) return;
+    const owner = get().localActive
+      ? "local"
+      : get().soloistStatus === "connected" && get().track
+      ? "soloist"
+      : "system";
+    if (owner === lastMediaOwner) return;
+    lastMediaOwner = owner;
+    invoke("set_media_owner", { owner }).catch(() => {});
+  };
+
+  const volumeHold = new VolumeHold({
+    send: (command, extra) => activeSoloist?.sendCommand(command, extra) ?? false,
+    save: (v) => {
+      if (v === null) localStorage.removeItem(HELD_VOLUME_KEY);
+      else localStorage.setItem(HELD_VOLUME_KEY, String(v));
+    },
+    load: () => {
+      const saved = localStorage.getItem(HELD_VOLUME_KEY);
+      return saved === null ? null : Number(saved);
+    },
+  });
+
+  /** Silences Spotify without the volume sliders moving. */
+  const setSpotifyMuted = (muted: boolean) => {
+    if (!isMainWindow()) return;
+    if (!muted) volumeHold.release();
+    else if (!get().localActive) volumeHold.hold(get().volumePercent);
+    else return;
+    emit("glint-volume-hold", muted).catch(() => {});
+  };
+
+  const queueManager = new SoloistQueueManager({
+    setMuted: setSpotifyMuted,
+    remainingMs: () => {
+      const s = get();
+      if (!s.isPlaying || !s.track || s.repeat === "track" || s.localActive) return null;
+      return Math.max(0, s.track.durationMs - s.progressMs - (Date.now() - s.progressUpdatedAt));
+    },
+    autoSkip: isMainWindow(),
+    send: (command, extra) => activeSoloist?.sendCommand(command, extra) ?? false,
+    onChange: (visible) => {
+      if (!get().localActive) set({ queue: visible.map(toCompanionTrack) });
+    },
+    onError: (actionError) => set({ actionError }),
+  });
+
   return {
     track: null,
     queue: [],
@@ -282,6 +657,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     nextLyric: "",
     actionError: null,
     androidNeedsPermission: false,
+    localActive: false,
+    localHeld: false,
 
     clearActionError: () => set({ actionError: null }),
 
@@ -303,13 +680,32 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
 
       activeSoloist = new SoloistClient(resolvedUrl, {
         onStatus: (status, message) => {
+          const wasConnected = get().soloistStatus === "connected";
           set({
             soloistStatus: status,
             soloistError: message ?? null,
-            ...(status === "connected" ? { sourceLabel: "Spotify Soloist" } : {}),
+            ...(status === "connected" && !get().localActive ? { sourceLabel: "Spotify Soloist" } : {}),
           });
+          if (status === "connected") {
+            if (isMainWindow()) volumeHold.resume();
+            queueManager.refresh();
+          } else if (wasConnected) {
+            queueManager.reset();
+            if (!get().localActive) set({ queue: [], previousTracks: [] });
+            // Hand the display and volume slider back to the system
+            void syncSystemVolume();
+            void get().syncNativeSession();
+          }
+          syncMediaOwner();
         },
         onUpdate: (snap) => {
+          if (get().localActive) {
+            if (snap.volume !== undefined) volumeHold.handleReport(snap.volume);
+            // Keep the Spotify queue current in the background, but leave the display alone
+            if (snap.queue !== undefined) queueManager.handleQueue(snap.queue);
+            if (snap.track?.uri) queueManager.handleTrack(snap.track.uri, snap.trackChanged ?? false);
+            return;
+          }
           const prevTrack = get().track;
           const patch: Partial<PlayerStore> = {};
           if (snap.track !== undefined) {
@@ -346,7 +742,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
             }
           }
           if (snap.queue !== undefined) {
-            patch.queue = snap.queue.map(toCompanionTrack);
+            queueManager.handleQueue(snap.queue);
           }
           if (snap.previousTracks !== undefined) {
             patch.previousTracks = snap.previousTracks.map(toCompanionTrack);
@@ -358,7 +754,12 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
             patch.progressUpdatedAt = now;
             patch.authoritativeSyncAt = now;
           }
-          if (snap.volume !== undefined && Date.now() >= volumeIgnoreEchoUntil) {
+          if (
+            snap.volume !== undefined &&
+            !volumeHold.handleReport(snap.volume) &&
+            !mainHoldsVolume &&
+            Date.now() >= volumeIgnoreEchoUntil
+          ) {
             patch.volumePercent = snap.volume;
           }
           if (snap.shuffle !== undefined) patch.shuffle = snap.shuffle;
@@ -367,6 +768,12 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
           else patch.sourceLabel = "Spotify Soloist";
 
           set(patch);
+          if (snap.track?.uri) {
+            queueManager.handleTrack(snap.track.uri, snap.trackChanged ?? false);
+            if (snap.trackChanged) queueManager.refresh();
+          }
+          queueManager.handlePlayback();
+          syncMediaOwner();
           pushSoloistStateToRustServer();
         },
       });
@@ -381,8 +788,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       set({
         soloistStatus: "disconnected",
         soloistError: null,
-        queue: [],
-        previousTracks: [],
+        ...(get().localActive ? {} : { queue: [], previousTracks: [] }),
       });
     },
 
@@ -458,6 +864,10 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
             ) {
               set({ volumePercent: parsed.volumePercent });
             }
+            if (canPlayOnAndroid()) {
+              syncAndroidPlayer(Boolean(parsed.isPlaying));
+              if (get().localActive) return;
+            }
             if (needsPerm) {
               set({
                 track: null,
@@ -473,9 +883,11 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         };
         pollAndroid();
         const id = window.setInterval(pollAndroid, 600);
+        window.addEventListener("glint-local-playback", pollAndroid);
         return () => {
           cancelled = true;
           window.clearInterval(id);
+          window.removeEventListener("glint-local-playback", pollAndroid);
         };
       }
 
@@ -520,13 +932,10 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         .then((port) => set({ serverPort: port }))
         .catch(() => {});
 
-      invoke<number>("media_get_volume")
-        .then((vol) => {
-          if (typeof vol === "number" && Number.isFinite(vol)) {
-            set({ volumePercent: Math.max(0, Math.min(100, Math.round(vol))) });
-          }
-        })
-        .catch(() => {});
+      syncMediaOwner();
+      const unlinkWindows = linkWindows();
+      void syncSystemVolume();
+      const volumeTimer = window.setInterval(() => void syncSystemVolume(), 2000);
 
       void get().syncNativeSession();
       let unlisten: (() => void) | null = null;
@@ -537,6 +946,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       });
 
       return () => {
+        window.clearInterval(volumeTimer);
+        unlinkWindows();
         unlisten?.();
       };
     },
@@ -587,29 +998,6 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       const now = Date.now();
       volumeIgnoreEchoUntil = now + 450;
       set({ volumePercent: clamped });
-      const pushVolume = (v: number) => {
-        if (isDemoMode()) return;
-        const androidBridge = getAndroidBridge();
-        if (androidBridge) {
-          androidBridge.setVolume(v);
-          return;
-        }
-        if (activeSoloist?.isConnected()) {
-          activeSoloist.sendCommand("set_volume", { volume: v });
-          return;
-        }
-        if (isTauriRuntime()) {
-          invoke("media_set_volume", { volumePercent: v }).catch(() => {});
-        } else {
-          const host = window.location.hostname || "127.0.0.1";
-          void fetch(`http://${host}:${get().serverPort || 4190}/api/control`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "set_volume", volume: v }),
-          }).catch(() => {});
-        }
-      };
-
       if (now - lastVolumeSentAt >= 90) {
         lastVolumeSentAt = now;
         window.clearTimeout(volumePendingTimer);
@@ -635,6 +1023,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     },
 
     togglePlay: async () => {
+      if (controlLocal({ action: "toggle_play" })) return;
       const nextPlaying = !get().isPlaying;
       set({ isPlaying: nextPlaying, progressUpdatedAt: Date.now() });
 
@@ -669,6 +1058,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     },
 
     nextTrack: async () => {
+      if (controlLocal({ action: "next" })) return;
       if (isDemoMode()) {
         const curIdx = Math.max(0, DEMO_TRACKS.findIndex((d) => d.id === get().track?.id));
         const nextIdx = get().shuffle
@@ -704,6 +1094,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         return;
       }
       if (activeSoloist?.isConnected()) {
+        queueManager.beforeSkip();
         activeSoloist.sendCommand("skip_next");
         return;
       }
@@ -725,6 +1116,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     },
 
     previousTrack: async () => {
+      if (controlLocal({ action: "previous" })) return;
       if (isDemoMode()) {
         if (get().progressMs > 4000) {
           set({ progressMs: 0, progressUpdatedAt: Date.now() });
@@ -785,7 +1177,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       const clamped = Math.max(0, Math.floor(positionMs));
       const now = Date.now();
       set({ progressMs: clamped, progressUpdatedAt: now, authoritativeSyncAt: now });
-      if (isDemoMode()) return;
+      if (isDemoMode() || controlLocal({ action: "seek", positionMs: clamped })) return;
       const androidBridge = getAndroidBridge();
       if (androidBridge) {
         androidBridge.seekMs(clamped);
@@ -819,29 +1211,11 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       lastVolumeSentAt = now;
       window.clearTimeout(volumePendingTimer);
       set({ volumePercent: clamped, ...(clamped > 0 ? { previousVolume: clamped } : {}) });
-      if (isDemoMode()) return;
-      const androidBridge = getAndroidBridge();
-      if (androidBridge) {
-        androidBridge.setVolume(clamped);
-        return;
-      }
-      if (activeSoloist?.isConnected()) {
-        activeSoloist.sendCommand("set_volume", { volume: clamped });
-        return;
-      }
-      if (isTauriRuntime()) {
-        invoke("media_set_volume", { volumePercent: clamped }).catch(() => {});
-      } else {
-        const host = window.location.hostname || "127.0.0.1";
-        void fetch(`http://${host}:${get().serverPort || 4190}/api/control`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "set_volume", volume: clamped }),
-        }).catch(() => {});
-      }
+      pushVolume(clamped);
     },
 
     toggleShuffle: () => {
+      if (controlLocal({ action: "toggle_shuffle" })) return;
       const next = !get().shuffle;
       set({ shuffle: next });
       if (activeSoloist?.isConnected()) {
@@ -850,17 +1224,17 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     },
 
     cycleRepeat: () => {
+      if (controlLocal({ action: "cycle_repeat" })) return;
       const next = NEXT_REPEAT[get().repeat];
       set({ repeat: next });
       if (activeSoloist?.isConnected()) {
-        activeSoloist.sendCommand("set_repeat", { mode: next });
+        activeSoloist.sendCommand("set_repeat_context", { enabled: next === "context" });
+        activeSoloist.sendCommand("set_repeat_track", { enabled: next === "track" });
       }
     },
 
     refreshQueue: () => {
-      if (activeSoloist?.isConnected()) {
-        activeSoloist.sendCommand("get_queue", { limit: 25 });
-      }
+      if (activeSoloist?.isConnected()) queueManager.refresh();
     },
 
     addToQueue: (uriOrUrl) => {
@@ -873,9 +1247,97 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       }
       activeSoloist.sendCommand("add_to_queue", { uri });
       window.setTimeout(() => {
-        activeSoloist?.sendCommand("get_queue", { limit: 25 });
+        queueManager.refresh();
       }, 350);
       return { ok: true };
+    },
+
+    playQueueItem: (index) => {
+      const item = get().queue[index];
+      if (!item) return;
+      set({ actionError: null });
+      if (get().localActive) localPlayer?.jumpTo(index);
+      else if (isDemoMode()) get().playTrackUri(item.uri ?? "");
+      else if (activeSoloist?.isConnected()) queueManager.jumpTo(index);
+    },
+
+    removeFromQueue: (index) => {
+      if (get().localActive) localPlayer?.removeAt(index);
+      else if (activeSoloist?.isConnected()) queueManager.remove(index);
+    },
+
+    moveInQueue: (from, to) => {
+      set({ actionError: null });
+      if (get().localActive) localPlayer?.move(from, to);
+      else if (activeSoloist?.isConnected()) void queueManager.move(from, to);
+    },
+
+    pickLocalMedia: async (folder) => {
+      try {
+        const paths = await invoke<string[]>("pick_local_media", { folder });
+        return paths.length > 0 ? await get().openLocalPaths(paths) : null;
+      } catch (err) {
+        return String(err);
+      }
+    },
+
+    openLocalPaths: async (paths) => {
+      if (!isMainWindow()) return null;
+      try {
+        const tracks = await invoke<LocalTrack[]>("load_local_media", { paths });
+        if (tracks.length === 0) return "No supported audio files found.";
+        await get().queueLocalTracks(tracks, "end");
+        return null;
+      } catch (err) {
+        return String(err);
+      }
+    },
+
+    playLocalTracks: async (tracks, options) => {
+      if (!canPlayLocal() || tracks.length === 0) return;
+      if (getAndroidBridge()) {
+        // Android pauses other apps by itself, and the service reports back when it starts
+        set({ actionError: null, localHeld: false });
+        androidPlayer().play(tracks, options);
+        return;
+      }
+      // Pause whatever else is playing first
+      if (!get().localActive && get().isPlaying) await get().togglePlay();
+      localPlayer ??= new LocalPlayer({
+        onChange: applyLocalState,
+        onError: (actionError) => set({ actionError }),
+      });
+      set({ localActive: true, actionError: null });
+      localPlayer.play(tracks, options);
+      syncMediaOwner();
+    },
+
+    queueLocalTracks: async (tracks, where) => {
+      if (!localPlayer || !(get().localActive || get().localHeld)) {
+        await get().playLocalTracks(tracks);
+      } else if (where === "next") {
+        localPlayer.playNext(tracks);
+      } else {
+        localPlayer.append(tracks);
+      }
+    },
+
+    resumeLocal: () => {
+      if (get().localHeld) localPlayer?.toggle();
+    },
+
+    stopLocal: () => {
+      if (getAndroidBridge()) {
+        localPlayer?.stop();
+        return;
+      }
+      if (!get().localActive) return;
+      set({ localActive: false });
+      localPlayer?.stop();
+      localCovers.clear();
+      returnToOtherSource();
+      syncMediaOwner();
+      mirrorLocalState(true);
     },
 
     playTrackUri: (uri) => {

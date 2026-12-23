@@ -1,6 +1,7 @@
 #![cfg_attr(not(desktop), allow(dead_code))]
 
-use crate::media::{self, NativeMediaState};
+use crate::media::NativeMediaState;
+use crate::{control_playback, ControlRequest};
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -19,14 +20,6 @@ pub struct OverlayState {
     pub next_lyric: String,
     pub accent_hex: String,
     pub ui_style: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ControlRequest {
-    action: String,
-    position_ms: Option<u64>,
-    volume: Option<u8>,
 }
 
 const OBS_HTML: &str = r##"<!doctype html>
@@ -705,14 +698,7 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle, shared: Arc<RwLock<O
             }
             let result = serde_json::from_slice::<ControlRequest>(&body_bytes)
                 .map_err(|e| e.to_string())
-                .and_then(|cmd| match cmd.action.as_str() {
-                    "toggle_play" => media::toggle_play(),
-                    "next" => media::next_track(),
-                    "previous" => media::previous_track(),
-                    "seek" => media::seek_ms(cmd.position_ms.unwrap_or(0)),
-                    "set_volume" => media::set_volume(cmd.volume.unwrap_or(80)),
-                    _ => Err("Unknown action".into()),
-                });
+                .and_then(|cmd| control_playback(&app, cmd));
             match result {
                 Ok(()) => write_response(&mut stream, "200 OK", "application/json", r#"{"ok":true}"#),
                 Err(e) => {

@@ -1,3 +1,4 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 export interface ShizukuStatus {
@@ -38,6 +39,23 @@ export interface AndroidMediaBridge {
   previousTrack: () => boolean;
   seekMs: (positionMs: number) => boolean;
   setVolume: (percent: number) => boolean;
+  getAudioPermissionState?: () => "granted" | "pending" | "denied";
+  requestAudioPermission?: () => void;
+  startAudioVisualizer?: () => boolean;
+  stopAudioVisualizer?: () => void;
+  readAudioVisualizerFrame?: () => string;
+  getMusicPermissionState?: () => "granted" | "denied";
+  requestMusicPermission?: () => void;
+  /** Answers with a "glint-local-library" event, then the batches can be read. */
+  requestLocalLibrary?: (requestId: number, includeShort: boolean) => void;
+  readLocalLibraryBatch?: (index: number) => string;
+  /** Answers with a "glint-local-cover" event. */
+  requestLocalCover?: (requestId: number, mediaId: number) => void;
+  startLocalPlayback?: (json: string) => void;
+  addLocalTracks?: (json: string, next: boolean) => void;
+  controlLocalPlayback?: (action: string, value: string) => void;
+  getLocalPlaybackJson?: () => string;
+  getLocalQueueJson?: () => string;
   setAppIcon?: (iconId: string) => boolean;
   getShizukuStatusJson?: () => string;
   requestShizukuPermission?: () => boolean;
@@ -47,6 +65,8 @@ export interface AndroidMediaBridge {
   shizukuSetDoNotDisturb?: (enabled: boolean) => string;
   shizukuGetAudioHudJson?: () => string;
   shizukuExecJson?: (command: string) => string;
+  getSafeAreaJson?: () => string;
+  setFullscreen?: (enabled: boolean, lightTheme: boolean) => void;
   setImmersiveDockMode?: (enabled: boolean, toggleDnd: boolean) => boolean;
 }
 
@@ -89,6 +109,21 @@ declare global {
 
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+/** True only in the desktop app's main window, not the mini player, a browser, or Android. */
+export function isMainWindow(): boolean {
+  if (!isTauriRuntime() || isAndroidRuntime()) return false;
+  try {
+    return getCurrentWindow().label === "main";
+  } catch {
+    return false;
+  }
+}
+
+/** Whether this window can play music files itself: the desktop main window, or the Android app. */
+export function canPlayLocal(): boolean {
+  return isMainWindow() || Boolean(getAndroidBridge()?.startLocalPlayback);
 }
 
 export function getAndroidBridge(): AndroidMediaBridge | null {

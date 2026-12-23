@@ -1,0 +1,293 @@
+package com.ezra.glint
+
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.MediaStore
+import androidx.annotation.OptIn
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.Executors
+
+/**
+ * Plays Glint's queue inside LocalPlaybackService. The player only ever holds the current and the
+ * next song, and the full order stays in `queue`. Everything runs on the main thread unless noted.
+ */
+@OptIn(UnstableApi::class)
+class LocalPlayback(
+  private val player: Player,
+  /** Called with the new state whenever there is something new to show. */
+  private val onState: (Bundle) -> Unit,
+  private val onStop: () -> Unit
+) {
+  private class Entry(val uid: String, val json: JSONObject)
+
+  private val main = Handler(Looper.getMainLooper())
+  /** Reads long track lists off the main thread, and keeps commands in order. */
+  private val commands = Executors.newSingleThreadExecutor()
+
+  private val queue = LocalQueue<Entry>()
+  private var nextUid = 1L
+  private var yielded = false
+  private var errorId = 0
+  private var error = ""
+
+  private var queueJson = ""
+  private val sendState = Runnable { onState(state()) }
+
+  /** For the media session: its buttons follow Glint's queue, not the two loaded songs. */
+  val sessionPlayer: Player = object : ForwardingPlayer(player) {
+    override fun seekToNext() = this@LocalPlayback.next()
+    override fun seekToNextMediaItem() = this@LocalPlayback.next()
+    override fun seekToPrevious() = this@LocalPlayback.previous()
+    override fun seekToPreviousMediaItem() = this@LocalPlayback.previous()
+  }
+
+  // ---- Commands ----
+
+  /** `value` is what the action needs, or a file for long track lists. */
+  fun run(action: String, value: String) = commands.execute {
+    when (action) {
+      // {tracks, startIndex (-1 for none), shuffle (or null to leave it)}
+      "start" -> {
+        val request = JSONObject(readFile(value))
+        val entries = readEntries(request.getJSONArray("tracks"))
+        val startIndex = request.optInt("startIndex", -1)
+        val shuffle = if (request.isNull("shuffle")) null else request.getBoolean("shuffle")
+        main.post {
+          if (queue.load(entries, startIndex, shuffle) != null) playCurrent()
+          publishQueue()
+        }
+      }
+      "append", "playNext" -> {
+        val entries = readEntries(JSONArray(readFile(value)))
+        main.post {
+          if (action == "playNext") queue.playNext(entries) else queue.append(entries)
+          queueEdited()
+        }
+      }
+      else -> main.post { control(action, value) }
+    }
+  }
+
+  private fun readFile(path: String): String {
+    val file = File(path)
+    return file.readText().also { file.delete() }
+  }
+
+  /** Only called on the `commands` thread. */
+  private fun readEntries(tracks: JSONArray): List<Entry> =
+    List(tracks.length()) { Entry((nextUid++).toString(), tracks.getJSONObject(it)) }
+
+  private fun control(action: String, value: String) {
+    fun upcomingIndex(uid: String) = queue.upcoming.indexOfFirst { it.uid == uid }
+    when (action) {
+      "stop" -> stop()
+      "toggle" -> if (isPlaying()) player.pause() else resume()
+      "next" -> next()
+      "previous" -> previous()
+      "seek" -> value.toLongOrNull()?.let { player.seekTo(it) }
+      "jump" -> if (queue.jumpTo(upcomingIndex(value)) != null) {
+        playCurrent()
+        publishQueue()
+      }
+      "remove" -> {
+        queue.removeAt(upcomingIndex(value))
+        queueEdited()
+      }
+      "move" -> {
+        val (from, to) = value.split(",").map(::upcomingIndex).takeIf { it.size == 2 } ?: return
+        queue.move(from, to)
+        queueEdited()
+      }
+      "shuffle" -> {
+        queue.changeShuffle(value == "true")
+        queueEdited()
+      }
+      "repeat" -> {
+        queue.repeat = value
+        player.repeatMode = if (value == "track") Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        queueEdited()
+      }
+    }
+  }
+
+  fun stop() {
+    queue.clear()
+    yielded = false
+    player.stop()
+    player.clearMediaItems()
+    publishQueue()
+    onStop()
+  }
+
+  fun release() {
+    main.removeCallbacksAndMessages(null)
+    commands.shutdownNow()
+    player.removeListener(listener)
+    player.release()
+  }
+
+  // ---- Playback ----
+
+  private fun playCurrent() {
+    val current = queue.current ?: return
+    player.setMediaItems(listOfNotNull(current, queue.peekNext()).map(::mediaItem), 0, 0L)
+    player.prepare()
+    player.play()
+  }
+
+  private fun resume() {
+    if (player.playbackState == Player.STATE_IDLE) player.prepare()
+    player.play()
+  }
+
+  private fun next() {
+    if (queue.next() == null) return
+    playCurrent()
+    publishQueue()
+  }
+
+  private fun previous() {
+    if (player.currentPosition > RESTART_AFTER_MS || queue.previous() == null) {
+      player.seekTo(0)
+      return
+    }
+    playCurrent()
+    publishQueue()
+  }
+
+  /** Makes sure the song waiting in the player is the one that's really next. */
+  private fun queueEdited() {
+    val next = queue.peekNext()
+    val waiting = if (player.mediaItemCount > 1) player.getMediaItemAt(1).mediaId else null
+    if (waiting != next?.uid) {
+      if (player.mediaItemCount > 1) player.removeMediaItems(1, player.mediaItemCount)
+      if (next != null) player.addMediaItem(mediaItem(next))
+    }
+    publishQueue()
+  }
+
+  private fun mediaItem(entry: Entry): MediaItem {
+    val track = entry.json
+    val mediaId = track.optLong("mediaId", 0)
+    val uri = if (mediaId > 0) {
+      MediaStore.Audio.Media.EXTERNAL_CONTENT_URI.buildUpon().appendPath(mediaId.toString()).build()
+    } else {
+      Uri.fromFile(File(track.getString("path")))
+    }
+    return MediaItem.Builder()
+      .setMediaId(entry.uid)
+      .setUri(uri)
+      .setMediaMetadata(
+        MediaMetadata.Builder()
+          .setTitle(track.optString("title"))
+          .setArtist(track.optString("artist"))
+          .setAlbumTitle(track.optString("album"))
+          .build()
+      )
+      .build()
+  }
+
+  private val listener = object : Player.Listener {
+    override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+      if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) return
+      queue.next()
+      player.removeMediaItem(0)
+      queueEdited()
+    }
+
+    override fun onPlaybackStateChanged(state: Int) {
+      if (state != Player.STATE_ENDED) return
+      // The queue is finished: wait at the start of the last song
+      player.pause()
+      player.seekTo(0)
+    }
+
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+      yielded = !playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
+    }
+
+    override fun onPlayerError(e: PlaybackException) {
+      // The next song may fail while the player is moving on to it
+      if (player.currentMediaItemIndex > 0) queue.next()
+      val title = queue.current?.json?.optString("title").orEmpty()
+      val wasPlaying = player.playWhenReady
+      queue.discardCurrent()
+      if (queue.current != null) {
+        playCurrent()
+        if (!wasPlaying) player.pause()
+      } else {
+        player.clearMediaItems()
+      }
+      publishQueue()
+      fail("Couldn't play “$title”. The file may be damaged, moved, or in a format this phone doesn't support.")
+    }
+
+    override fun onEvents(player: Player, events: Player.Events) = publish()
+  }
+
+  private fun fail(message: String) {
+    errorId++
+    error = message
+    publish()
+  }
+
+  // ---- State for the page ----
+
+  private fun isPlaying(): Boolean = player.isPlaying ||
+    // Loading a song still counts, or the play button would flicker between songs
+    (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING &&
+      player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE)
+
+  fun state(): Bundle = Bundle().apply {
+    putBoolean("active", queue.current != null)
+    putBoolean("isPlaying", isPlaying())
+    putBoolean("advancing", player.isPlaying)
+    putBoolean("yielded", yielded)
+    putLong("positionMs", player.currentPosition.coerceAtLeast(0))
+    putLong("takenAt", SystemClock.elapsedRealtime())
+    putLong("durationMs", player.duration.coerceAtLeast(0))
+    putBoolean("shuffle", queue.shuffle)
+    putString("repeat", queue.repeat)
+    putInt("errorId", errorId)
+    putString("error", error)
+    putString("queue", queueJson)
+  }
+
+  /** Several changes in a row are sent once. */
+  private fun publish() {
+    main.removeCallbacks(sendState)
+    main.post(sendState)
+  }
+
+  private fun publishQueue() {
+    fun json(entry: Entry) = JSONObject().put("uid", entry.uid).put("track", entry.json)
+    queueJson = JSONObject()
+      .put("current", queue.current?.let(::json) ?: JSONObject.NULL)
+      .put("upcoming", JSONArray(queue.upcoming.take(UPCOMING_SHOWN).map(::json)))
+      .put("history", JSONArray(queue.history.takeLast(HISTORY_SHOWN).map(::json)))
+      .toString()
+    publish()
+  }
+
+  init {
+    player.addListener(listener)
+    publishQueue()
+  }
+
+  private companion object {
+    const val UPCOMING_SHOWN = 50
+    const val HISTORY_SHOWN = 6
+    const val RESTART_AFTER_MS = 4000L
+  }
+}

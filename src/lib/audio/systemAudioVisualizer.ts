@@ -1,7 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
-import { isDemoMode, isTauriRuntime } from "@/lib/runtime";
+import { androidFftToBands, decodeAndroidFrame } from "@/lib/audio/androidFft";
+import { getAndroidBridge, isAndroidRuntime, isDemoMode, isTauriRuntime } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
 
 function getEqBandGain(bandIdx: number, totalBands: number, eqBands: number[]): number {
@@ -59,6 +60,18 @@ const BAND_RANGES: [number, number][] = [
   [94, 120],
 ];
 
+/** Asks for the permission Android requires to read playing audio, and waits for the answer. */
+async function ensureAndroidAudioPermission(): Promise<boolean> {
+  const bridge = getAndroidBridge();
+  if (!bridge?.getAudioPermissionState || !bridge.requestAudioPermission) return false;
+  if (bridge.getAudioPermissionState() === "granted") return true;
+  bridge.requestAudioPermission();
+  while (bridge.getAudioPermissionState() === "pending") {
+    await new Promise((resolve) => window.setTimeout(resolve, 200));
+  }
+  return bridge.getAudioPermissionState() === "granted";
+}
+
 interface AudioVisualizerStore {
   active: boolean;
   error: string | null;
@@ -81,6 +94,7 @@ function cleanupAudio() {
     usingNativeLoopback = false;
     invoke("stop_audio_visualizer").catch(() => {});
   }
+  getAndroidBridge()?.stopAudioVisualizer?.();
   if (rafId) {
     window.cancelAnimationFrame(rafId);
     rafId = 0;
@@ -149,6 +163,49 @@ export const useAudioVisualizerStore = create<AudioVisualizerStore>((set, get) =
       };
       startMs = performance.now();
       rafId = window.requestAnimationFrame(tickDemo);
+      set({ active: true, error: null });
+      return;
+    }
+
+    if (isAndroidRuntime()) {
+      const bridge = getAndroidBridge();
+      if (!(await ensureAndroidAudioPermission())) {
+        set({
+          active: false,
+          error:
+            "Glint needs Android's microphone permission to read playing audio. It never records from the microphone. If no prompt appears, allow it in Android's app settings.",
+        });
+        return;
+      }
+      if (!bridge?.startAudioVisualizer?.() || !bridge.readAudioVisualizerFrame) {
+        set({ active: false, error: "This device doesn't let apps read playing audio." });
+        return;
+      }
+
+      let smoothed = new Array<number>(16).fill(0);
+      const tickAndroid = (now: number) => {
+        rafId = window.requestAnimationFrame(tickAndroid);
+        if (now - lastEmitAt < 32) return;
+        lastEmitAt = now;
+        const decoded = decodeAndroidFrame(bridge.readAudioVisualizerFrame!());
+        const levels = decoded
+          ? androidFftToBands(decoded.fft, decoded.sampleRateHz)
+          : new Array<number>(16).fill(0);
+        // Rise quickly, fall slowly
+        smoothed = smoothed.map((prev, i) => {
+          const keep = levels[i] > prev ? 0.22 : 0.7;
+          return prev * keep + levels[i] * (1 - keep);
+        });
+        const sens = get().sensitivity;
+        const eqBands = useAppStore.getState().eqBands;
+        const bands = smoothed.map((v, i) =>
+          v <= 0.001 ? 0 : Math.min(1, Math.tanh(v * sens * getEqBandGain(i, 16, eqBands) * 1.25))
+        );
+        const bass = Math.min(1, ((bands[0] + bands[1] + bands[2]) / 3) * 1.15);
+        const energy = bands.reduce((a, b) => a + b, 0) / bands.length;
+        for (const fn of listeners) fn({ bands, bass, energy });
+      };
+      rafId = window.requestAnimationFrame(tickAndroid);
       set({ active: true, error: null });
       return;
     }

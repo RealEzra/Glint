@@ -4,12 +4,19 @@ import { isTauriRuntime } from "@/lib/runtime";
 
 export type SettingsTab = "general" | "soloist" | "obs" | "deskthing";
 
+export type LibraryPage =
+  | { kind: "songs" | "albums" | "artists" | "playlists" }
+  | { kind: "album" | "artist"; key: string }
+  /** A null ID means favorites. */
+  | { kind: "playlist"; id: string | null };
+
 export type RouteView =
   | { type: "home" }
   | { type: "obs" }
   | { type: "deskthing" }
   | { type: "lyrics" }
   | { type: "stats" }
+  | { type: "library"; page?: LibraryPage }
   | { type: "settings"; tab?: SettingsTab };
 
 export type AppIconId =
@@ -445,6 +452,7 @@ interface PersistedPrefs {
   appIcon: AppIconId;
   appIconUseThemeColor: boolean;
   appIconColor: string;
+  androidFullscreen: boolean;
   shizukuDockMode: boolean;
   shizukuDockDnd: boolean;
 }
@@ -453,7 +461,7 @@ const STORAGE_KEY_PREFS = "glint_companion_prefs_v1";
 
 const DEFAULT_PREFS: PersistedPrefs = {
   theme: "dark",
-  uiStyle: "glass",
+  uiStyle: "material",
   accent: "emerald",
   dynamicColors: true,
   adaptiveControls: true,
@@ -508,6 +516,7 @@ const DEFAULT_PREFS: PersistedPrefs = {
   appIcon: "radial-halo",
   appIconUseThemeColor: true,
   appIconColor: "#1db954",
+  androidFullscreen: true,
   shizukuDockMode: false,
   shizukuDockDnd: false,
 };
@@ -716,6 +725,7 @@ interface AppStore extends PersistedPrefs {
   setAppIcon: (icon: AppIconId) => void;
   setAppIconUseThemeColor: (useTheme: boolean) => void;
   setAppIconColor: (hex: string) => void;
+  setAndroidFullscreen: (enabled: boolean) => void;
   setShizukuDockMode: (enabled: boolean) => void;
   setShizukuDockDnd: (enabled: boolean) => void;
   setVisualizerOptions: (patch: Partial<VisualizerOptions>) => void;
@@ -797,6 +807,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       appIcon: patch.appIcon ?? state.appIcon,
       appIconUseThemeColor: patch.appIconUseThemeColor ?? state.appIconUseThemeColor,
       appIconColor: patch.appIconColor ?? state.appIconColor,
+      androidFullscreen: patch.androidFullscreen ?? state.androidFullscreen,
       shizukuDockMode: patch.shizukuDockMode ?? state.shizukuDockMode,
       shizukuDockDnd: patch.shizukuDockDnd ?? state.shizukuDockDnd,
     };
@@ -915,6 +926,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     setAppIcon: (appIcon) => updatePrefs({ appIcon }),
     setAppIconUseThemeColor: (appIconUseThemeColor) => updatePrefs({ appIconUseThemeColor }),
     setAppIconColor: (appIconColor) => updatePrefs({ appIconColor }),
+    setAndroidFullscreen: (androidFullscreen) => updatePrefs({ androidFullscreen }),
     setShizukuDockMode: (shizukuDockMode) => updatePrefs({ shizukuDockMode }),
     setShizukuDockDnd: (shizukuDockDnd) => updatePrefs({ shizukuDockDnd }),
     setVisualizerOptions: (patch) => {

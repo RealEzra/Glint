@@ -1,6 +1,6 @@
 package com.ezra.glint
 
-import android.app.Activity
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -16,15 +16,15 @@ import android.provider.Settings
 import android.util.Base64
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
 class GlintMediaBridge(
-  private val activity: Activity,
-  private val shizuku: ShizukuManager
+  private val activity: MainActivity,
+  private val shizuku: ShizukuManager,
+  private val visualizer: AudioVisualizerCapture,
+  private val library: LocalLibrary,
+  private val player: LocalPlaybackClient
 ) {
   private val context: Context = activity.applicationContext
   private var lastTrackKey: String = ""
@@ -66,7 +66,9 @@ class GlintMediaBridge(
     return try {
       val mgr = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
         ?: return null
+      // Glint's own player reports to the page directly
       val controllers = mgr.getActiveSessions(componentName())
+        .filter { it.packageName != context.packageName }
       if (controllers.isEmpty()) return null
 
       // 1. Prefer whichever session is actively playing
@@ -305,6 +307,95 @@ class GlintMediaBridge(
     }
   }
 
+  // ---- Audio Visualizer ----
+
+  @Volatile private var audioPermissionPending = false
+
+  /** "granted", "pending" while the system prompt is open, or "denied". */
+  @JavascriptInterface
+  fun getAudioPermissionState(): String = when {
+    visualizer.hasPermission() -> "granted"
+    audioPermissionPending -> "pending"
+    else -> "denied"
+  }
+
+  @JavascriptInterface
+  fun requestAudioPermission() {
+    if (visualizer.hasPermission() || audioPermissionPending) return
+    audioPermissionPending = true
+    activity.runOnUiThread {
+      try {
+        activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO)) {
+          audioPermissionPending = false
+        }
+      } catch (_: Throwable) {
+        audioPermissionPending = false
+      }
+    }
+  }
+
+  @JavascriptInterface
+  fun startAudioVisualizer(): Boolean = visualizer.start()
+
+  @JavascriptInterface
+  fun stopAudioVisualizer() = visualizer.stop()
+
+  @JavascriptInterface
+  fun readAudioVisualizerFrame(): String = visualizer.readFrame()
+
+  // ---- Local music ----
+
+  @JavascriptInterface
+  fun getMusicPermissionState(): String = if (library.hasPermission()) "granted" else "denied"
+
+  /** Asks for access, then tells the page with a "glint-music-permission" event. */
+  @JavascriptInterface
+  fun requestMusicPermission() {
+    activity.runOnUiThread { activity.requestMusicPermission(library) }
+  }
+
+  @JavascriptInterface
+  fun requestLocalLibrary(requestId: Int, includeShort: Boolean) {
+    library.load(includeShort) { batches, error ->
+      val detail = JSONObject().put("id", requestId).put("batches", batches)
+      if (error != null) detail.put("error", error)
+      activity.sendToPage("glint-local-library", detail)
+    }
+  }
+
+  @JavascriptInterface
+  fun readLocalLibraryBatch(index: Int): String = library.batch(index)
+
+  @JavascriptInterface
+  fun requestLocalCover(requestId: Int, mediaId: Double) {
+    library.cover(mediaId.toLong()) { bitmap ->
+      val detail = JSONObject().put("id", requestId)
+      bitmap?.let(::encodeBitmapDataUrl)?.let { detail.put("url", it) }
+      activity.sendToPage("glint-local-cover", detail)
+    }
+  }
+
+  @JavascriptInterface
+  fun startLocalPlayback(json: String) {
+    player.sendTracks("start", json)
+  }
+
+  @JavascriptInterface
+  fun addLocalTracks(json: String, next: Boolean) {
+    player.sendTracks(if (next) "playNext" else "append", json)
+  }
+
+  @JavascriptInterface
+  fun controlLocalPlayback(action: String, value: String) {
+    player.send(action, value)
+  }
+
+  @JavascriptInterface
+  fun getLocalPlaybackJson(): String = player.playbackJson(readVolumePercent())
+
+  @JavascriptInterface
+  fun getLocalQueueJson(): String = player.queueJson
+
   // ---- Shizuku Privileged Execution Bridge ----
 
   @JavascriptInterface
@@ -332,20 +423,24 @@ class GlintMediaBridge(
   fun shizukuExecJson(command: String): String = shizuku.exec(command).toString()
 
   @JavascriptInterface
+  fun getSafeAreaJson(): String = activity.safeAreaJson
+
+  @JavascriptInterface
+  fun setFullscreen(enabled: Boolean, lightTheme: Boolean) {
+    activity.runOnUiThread { activity.setFullscreen(enabled, lightTheme) }
+  }
+
+  @JavascriptInterface
   fun setImmersiveDockMode(enabled: Boolean, toggleDnd: Boolean): Boolean {
     return try {
       activity.runOnUiThread {
         val window = activity.window
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
         if (enabled) {
           window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-          controller.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-          controller.hide(WindowInsetsCompat.Type.systemBars())
         } else {
           window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-          controller.show(WindowInsetsCompat.Type.systemBars())
         }
+        activity.setDockMode(enabled)
       }
       if (toggleDnd && shizuku.hasPermission()) {
         shizuku.setDoNotDisturb(enabled)

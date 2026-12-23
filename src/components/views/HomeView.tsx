@@ -18,11 +18,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AmbientBackdrop } from "@/components/shared/AmbientBackdrop";
+import { LocalMusicSection } from "@/components/views/LocalMusicSection";
 import { getCoverShapeClass } from "@/lib/coverShape";
 import {
   getAndroidBridge,
   getShizukuStatus,
   isAndroidRuntime,
+  isMainWindow,
   openExternalUrl,
   parseShizukuExec,
 } from "@/lib/runtime";
@@ -189,6 +191,8 @@ export function HomeView() {
             )}
           </section>
         )}
+
+        {isMainWindow() && <LocalMusicSection className={isGlass ? "glass-panel" : "border bg-card shadow-sm"} />}
 
         {/* Pinned Playlists & Albums (Zero-Quota 1-Click Soloist Launch) */}
         <section className={cn("rounded-3xl p-4 sm:p-5 space-y-4", isGlass ? "glass-panel" : "border bg-card shadow-sm")}>

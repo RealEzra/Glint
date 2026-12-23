@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Mic2, Music2 } from "lucide-react";
+import { Mic2, Music2 } from "lucide-react";
+import { PulsingDots } from "@/components/shared/PulsingDots";
 import { useLyrics } from "@/hooks/useLyrics";
 import type { LyricLine } from "@/lib/lyrics/lrclib";
 import { cn } from "@/lib/utils";
@@ -240,7 +241,7 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
   if (isLoading) {
     return (
       <div className={cn("flex flex-col items-center justify-center gap-3 py-16 text-muted-foreground", className)}>
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <PulsingDots label="Searching for lyrics" className="text-primary" />
         <p className="text-xs">Searching lyrics for {track.title}...</p>
       </div>
     );

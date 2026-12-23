@@ -16,6 +16,7 @@ import { ObsWidgetRenderer } from "@/components/obs/ObsWidgetRenderer";
 import { DeskThingPlayer } from "@/components/deskthing/DeskThingPlayer";
 import { DemoDeviceStage, DemoSwitcher, type DemoSurface } from "@/components/demo/DemoSwitcher";
 import { HomeView } from "@/components/views/HomeView";
+import { LibraryView } from "@/components/views/LibraryView";
 import { LyricsView } from "@/components/views/LyricsView";
 import { StatsView } from "@/components/views/StatsView";
 import { SettingsView } from "@/components/views/SettingsView";
@@ -26,7 +27,7 @@ import {
   hydrateQueryCache,
 } from "@/lib/cache/queryCachePersistence";
 import { buildDemoListeningHistory } from "@/lib/demo/demoData";
-import { getAndroidBridge, isAndroidRuntime, isDemoMode, isTauriRuntime } from "@/lib/runtime";
+import { canPlayLocal, getAndroidBridge, isAndroidRuntime, isDemoMode, isTauriRuntime } from "@/lib/runtime";
 import { applyDynamicAlbumColor, extractDominantColor } from "@/lib/theme/dynamicColor";
 import {
   ACCENT_PRESETS,
@@ -38,6 +39,7 @@ import {
   useAppStore,
 } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
+import { useLibraryStore } from "@/store/libraryStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 const queryClient = new QueryClient({
@@ -76,6 +78,12 @@ function MainShell() {
   const appIconUseThemeColor = useAppStore((s) => s.appIconUseThemeColor);
   const appIconColor = useAppStore((s) => s.appIconColor);
 
+  // Android: hide the system bars, or keep their icons readable against the theme when they're shown
+  const androidFullscreen = useAppStore((s) => s.androidFullscreen);
+  useEffect(() => {
+    getAndroidBridge()?.setFullscreen?.(androidFullscreen, theme === "light");
+  }, [androidFullscreen, theme]);
+
   // Keep browser favicon, desktop taskbar/tray icon, and Android launcher icon synced with chosen Glint logo & color
   const lastAndroidIconRef = useRef<string | null>(null);
   useEffect(() => {
@@ -99,7 +107,7 @@ function MainShell() {
       return;
     }
 
-    // Desktop (Windows / Linux / macOS): rasterize live colored SVG to 64x64 RGBA and update taskbar + tray icon
+    // Desktop (Windows / Linux / macOS): rasterize live colored SVG to 128x128 RGBA and update taskbar + tray icon
     if (!isTauriRuntime() || isAndroidRuntime()) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
@@ -110,7 +118,7 @@ function MainShell() {
         URL.revokeObjectURL(blobUrl);
         if (cancelled) return;
         try {
-          const size = 64;
+          const size = 128;
           const canvas = document.createElement("canvas");
           canvas.width = size;
           canvas.height = size;
@@ -169,15 +177,17 @@ function MainShell() {
       });
   }, []);
 
+  // Load the saved music library, then look for new files
+  useEffect(() => {
+    if (canPlayLocal()) void useLibraryStore.getState().init();
+  }, []);
+
   // Initialize Web Demo Mode (seed realistic stats history + start simulated audio FFT)
   useEffect(() => {
     if (!demoMode) return;
     if (useExtrasStore.getState().listeningHistory.length === 0) {
       const seed = buildDemoListeningHistory();
       useExtrasStore.setState({ listeningHistory: seed });
-    }
-    if (useAppStore.getState().backgroundEffect === "aurora") {
-      useAppStore.getState().setBackgroundEffect("spectrum");
     }
     void useAudioVisualizerStore.getState().start();
   }, [demoMode]);
@@ -409,6 +419,8 @@ function MainShell() {
         return <SettingsView initialTab="deskthing" />;
       case "lyrics":
         return <LyricsView />;
+      case "library":
+        return <LibraryView page={route.page ?? { kind: "songs" }} />;
       case "stats":
         return <StatsView />;
       case "settings":
@@ -419,7 +431,7 @@ function MainShell() {
   };
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-background pl-[var(--safe-left)] pr-[var(--safe-right)] text-foreground">
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -637,6 +649,8 @@ function StandaloneMiniMode() {
   const track = usePlayerStore((s) => s.track);
   const startNativeWatcher = usePlayerStore((s) => s.startNativeWatcher);
   const tickProgress = usePlayerStore((s) => s.tickProgress);
+  const soloistEnabled = useAppStore((s) => s.soloistEnabled);
+  const soloistWsUrl = useAppStore((s) => s.soloistWsUrl);
 
   useEffect(() => {
     const stopWatcher = startNativeWatcher();
@@ -646,6 +660,14 @@ function StandaloneMiniMode() {
       window.clearInterval(id);
     };
   }, [startNativeWatcher, tickProgress]);
+
+  // The mini window has its own store, so it needs its own Soloist connection to share volume and playback
+  useEffect(() => {
+    if (!soloistEnabled) return;
+    const { connectSoloist, disconnectSoloist } = usePlayerStore.getState();
+    connectSoloist(soloistWsUrl);
+    return () => disconnectSoloist();
+  }, [soloistEnabled, soloistWsUrl]);
 
   useEffect(() => {
     let cancelled = false;

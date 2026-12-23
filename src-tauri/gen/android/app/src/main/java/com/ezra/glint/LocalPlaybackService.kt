@@ -1,0 +1,114 @@
+package com.ezra.glint
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.Bundle
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+
+/**
+ * Keeps Glint's music playing in the background, with lock screen and headset controls. It has its
+ * own process, because Tauri ends the app's process when the user swipes Glint away.
+ * LocalPlaybackClient is the app's side of it.
+ */
+@OptIn(UnstableApi::class)
+class LocalPlaybackService : MediaSessionService() {
+  private var session: MediaSession? = null
+  private var playback: LocalPlayback? = null
+
+  override fun onCreate() {
+    super.onCreate()
+    val audio = AudioAttributes.Builder()
+      .setUsage(C.USAGE_MEDIA)
+      .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+      .build()
+    // Lets files without a seek table, such as some MP3s, still seek
+    val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
+    val player = ExoPlayer.Builder(this, DefaultMediaSourceFactory(this, extractors))
+      .setAudioAttributes(audio, true)
+      .setHandleAudioBecomingNoisy(true)
+      .setWakeMode(C.WAKE_MODE_LOCAL)
+      .build()
+    val openGlint = PendingIntent.getActivity(
+      this,
+      0,
+      Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+    val playback = LocalPlayback(
+      player,
+      onState = { session?.broadcastCustomCommand(STATE, it) },
+      onStop = ::stopSelf
+    )
+    this.playback = playback
+    session = MediaSession.Builder(this, playback.sessionPlayer)
+      .setSessionActivity(openGlint)
+      .setCallback(callback)
+      .build()
+  }
+
+  override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+  private val callback = object : MediaSession.Callback {
+    override fun onConnect(
+      session: MediaSession,
+      controller: MediaSession.ControllerInfo
+    ): MediaSession.ConnectionResult {
+      if (controller.packageName != packageName) return super.onConnect(session, controller)
+      val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+        .add(STATE)
+        .add(CONTROL)
+        .build()
+      return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+        .setAvailableSessionCommands(commands)
+        .build()
+    }
+
+    override fun onPostConnect(session: MediaSession, controller: MediaSession.ControllerInfo) {
+      if (controller.packageName != packageName) return
+      playback?.let { session.sendCustomCommand(controller, STATE, it.state()) }
+    }
+
+    override fun onCustomCommand(
+      session: MediaSession,
+      controller: MediaSession.ControllerInfo,
+      customCommand: SessionCommand,
+      args: Bundle
+    ): ListenableFuture<SessionResult> {
+      if (customCommand != CONTROL) return super.onCustomCommand(session, controller, customCommand, args)
+      playback?.run(args.getString("action").orEmpty(), args.getString("value").orEmpty())
+      return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+    }
+  }
+
+  /** Swiping Glint away keeps music playing, but ends it if it was paused. */
+  override fun onTaskRemoved(rootIntent: Intent?) {
+    if (session?.player?.playWhenReady != true) playback?.stop()
+  }
+
+  override fun onDestroy() {
+    session?.release()
+    session = null
+    playback?.release()
+    playback = null
+    super.onDestroy()
+  }
+
+  companion object {
+    /** To the app: the latest state. */
+    val STATE = SessionCommand("glint.STATE", Bundle.EMPTY)
+    /** From the app: an "action" and its "value". */
+    val CONTROL = SessionCommand("glint.CONTROL", Bundle.EMPTY)
+  }
+}

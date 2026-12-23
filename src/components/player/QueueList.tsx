@@ -1,0 +1,116 @@
+import { useRef } from "react";
+import { ChevronDown, ChevronUp, Play, Trash2 } from "lucide-react";
+import { DragHandle } from "@/components/shared/DragHandle";
+import { Button } from "@/components/ui/button";
+import { useDragReorder } from "@/hooks/useDragReorder";
+import { cn, formatDuration } from "@/lib/utils";
+import { usePlayerStore } from "@/store/playerStore";
+
+interface QueueListProps {
+  /** Whether tracks can be moved and removed. */
+  editable: boolean;
+  onPlay?: () => void;
+  className?: string;
+}
+
+export function QueueList({ editable, onPlay, className }: QueueListProps) {
+  const queue = usePlayerStore((s) => s.queue);
+  const playQueueItem = usePlayerStore((s) => s.playQueueItem);
+  const removeFromQueue = usePlayerStore((s) => s.removeFromQueue);
+  const moveInQueue = usePlayerStore((s) => s.moveInQueue);
+
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const indexAt = (clientY: number) => {
+    const rows = Array.from(listRef.current?.children ?? []);
+    const idx = rows.findIndex((row) => clientY < row.getBoundingClientRect().bottom);
+    return idx === -1 ? rows.length - 1 : idx;
+  };
+  const reorder = useDragReorder(indexAt, moveInQueue);
+
+  return (
+    <div ref={listRef} className={cn("space-y-1.5", className)}>
+      {queue.map((item, idx) => (
+        <div
+          key={`${item.queueUid ?? item.id}-${idx}`}
+          className={cn(
+            "group flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/5 px-3 py-2 hover:bg-white/10 transition-colors",
+            reorder.isDragged(idx) && "opacity-50",
+            reorder.isTarget(idx) && "border-primary bg-primary/10"
+          )}
+        >
+          {editable ? (
+            <DragHandle className="-ml-1" {...reorder.handleProps(idx)} />
+          ) : (
+            <span className="w-5 text-center text-xs tabular-nums text-muted-foreground">{idx + 1}</span>
+          )}
+          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted/40">
+            {item.coverUrl ? (
+              <img src={item.coverUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">♪</div>
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <p className="truncate text-sm font-medium">{item.title}</p>
+              {item.queueSource === "queue" && (
+                <span className="shrink-0 rounded-full bg-primary/20 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                  Queued
+                </span>
+              )}
+            </div>
+            <p className="truncate text-xs text-foreground/70">
+              {item.artist}
+              {item.durationMs > 0 && ` · ${formatDuration(item.durationMs)}`}
+            </p>
+          </div>
+          {editable && (
+            <div className="flex shrink-0 flex-col">
+              <button
+                type="button"
+                aria-label={`Move ${item.title} up`}
+                disabled={idx === 0}
+                onClick={() => moveInQueue(idx, idx - 1)}
+                className="flex h-4 w-6 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-25 cursor-pointer"
+              >
+                <ChevronUp className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-label={`Move ${item.title} down`}
+                disabled={idx === queue.length - 1}
+                onClick={() => moveInQueue(idx, idx + 1)}
+                className="flex h-4 w-6 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-25 cursor-pointer"
+              >
+                <ChevronDown className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="h-7 w-7 shrink-0 rounded-full opacity-75 group-hover:opacity-100"
+            title="Play now"
+            onClick={() => {
+              playQueueItem(idx);
+              onPlay?.();
+            }}
+          >
+            <Play className="h-3.5 w-3.5 fill-current" />
+          </Button>
+          {editable && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="h-7 w-7 shrink-0 rounded-full opacity-75 group-hover:opacity-100"
+              title="Remove from queue"
+              onClick={() => removeFromQueue(idx)}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}

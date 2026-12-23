@@ -1,16 +1,36 @@
 package com.ezra.glint
 
+import android.content.Context
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.webkit.WebView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import org.json.JSONObject
 
 class MainActivity : TauriActivity() {
   private lateinit var shizukuManager: ShizukuManager
+  private val visualizer by lazy { AudioVisualizerCapture(applicationContext) }
+  private val player by lazy { LocalPlaybackClient(applicationContext) { sendToPage("glint-local-playback") } }
+  private val library by lazy { LocalLibrary(applicationContext) }
+  private val windowPrefs by lazy { getSharedPreferences("glint_window", Context.MODE_PRIVATE) }
+  private var webView: WebView? = null
+  private var fullscreen = true
+  private var dockMode = false
+
+  /** Space the page must keep clear of bars and the camera cutout, in CSS pixels. */
+  @Volatile
+  var safeAreaJson: String = "{}"
+    private set
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge(
@@ -18,6 +38,9 @@ class MainActivity : TauriActivity() {
       navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
     )
     super.onCreate(savedInstanceState)
+    // Remembered natively so the bars don't flash before the page loads
+    fullscreen = windowPrefs.getBoolean("fullscreen", true)
+    applySystemBars()
 
     shizukuManager = ShizukuManager(this)
     shizukuManager.init()
@@ -29,14 +52,96 @@ class MainActivity : TauriActivity() {
         val bars = insets.getInsets(
           WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
         )
-        view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+        // The page draws behind the bars and cutout, and pads its own content
+        publishSafeArea(bars, view.resources.displayMetrics.density)
         insets
       }
       ViewCompat.requestApplyInsets(rootView)
     }
   }
 
+  fun setFullscreen(enabled: Boolean, lightTheme: Boolean) {
+    fullscreen = enabled
+    windowPrefs.edit().putBoolean("fullscreen", enabled).apply()
+    WindowCompat.getInsetsController(window, window.decorView).apply {
+      isAppearanceLightStatusBars = lightTheme
+      isAppearanceLightNavigationBars = lightTheme
+    }
+    applySystemBars()
+  }
+
+  /** Sends an event to the page. Safe to call from any thread. */
+  fun sendToPage(event: String, detail: JSONObject? = null) {
+    runOnUiThread {
+      webView?.evaluateJavascript("window.dispatchEvent(new CustomEvent('$event',{detail:$detail}))", null)
+    }
+  }
+
+  fun requestMusicPermission(library: LocalLibrary) {
+    val asked = windowPrefs.getBoolean("music_asked", false)
+    val couldAsk = shouldShowRequestPermissionRationale(library.permission)
+    windowPrefs.edit().putBoolean("music_asked", true).apply()
+    requestPermissions(arrayOf(library.permission)) {
+      // Android stops showing its prompt after two refusals, so only its settings can help then
+      val blocked = asked && !couldAsk && !shouldShowRequestPermissionRationale(library.permission)
+      if (!library.hasPermission() && blocked) {
+        startActivity(
+          Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+        )
+      }
+      sendToPage("glint-music-permission")
+    }
+  }
+
+  fun setDockMode(enabled: Boolean) {
+    dockMode = enabled
+    applySystemBars()
+  }
+
+  private fun applySystemBars() {
+    val controller = WindowCompat.getInsetsController(window, window.decorView)
+    if (fullscreen || dockMode) {
+      controller.systemBarsBehavior =
+        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      controller.hide(WindowInsetsCompat.Type.systemBars())
+    } else {
+      controller.show(WindowInsetsCompat.Type.systemBars())
+    }
+  }
+
+  private fun publishSafeArea(insets: Insets, density: Float) {
+    val json = JSONObject()
+      .put("top", insets.top / density)
+      .put("right", insets.right / density)
+      .put("bottom", insets.bottom / density)
+      .put("left", insets.left / density)
+      .toString()
+    if (json == safeAreaJson) return
+    safeAreaJson = json
+    webView?.evaluateJavascript("window.dispatchEvent(new Event('glint-safe-area'))", null)
+  }
+
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    // Some phones bring the bars back after a system dialog or app switch
+    if (hasFocus) applySystemBars()
+  }
+
+  override fun onPause() {
+    visualizer.onPause()
+    super.onPause()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    visualizer.onResume()
+  }
+
   override fun onDestroy() {
+    player.release()
+    library.close()
+    webView = null
+    visualizer.stop()
     if (::shizukuManager.isInitialized) {
       shizukuManager.destroy()
     }
@@ -45,10 +150,12 @@ class MainActivity : TauriActivity() {
 
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
+    this.webView = webView
+    player.reconnect()
     if (!::shizukuManager.isInitialized) {
       shizukuManager = ShizukuManager(this)
       shizukuManager.init()
     }
-    webView.addJavascriptInterface(GlintMediaBridge(this, shizukuManager), "__GLINT_ANDROID__")
+    webView.addJavascriptInterface(GlintMediaBridge(this, shizukuManager, visualizer, library, player), "__GLINT_ANDROID__")
   }
 }

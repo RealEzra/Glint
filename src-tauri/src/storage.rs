@@ -1,0 +1,55 @@
+//! Small JSON files in the app data folder, written so a crash can't leave them half finished.
+
+use serde::{de::DeserializeOwned, Serialize};
+use std::path::Path;
+
+/// Returns the default when the file is missing. A damaged file is kept next to it as `*.damaged`.
+pub fn read_json<T: DeserializeOwned + Default>(path: &Path) -> Result<T, String> {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(T::default()),
+        // Don't treat a locked or unreadable file as empty, or the next save would wipe it
+        Err(e) => return Err(format!("Couldn't read {}: {e}", path.display())),
+    };
+    serde_json::from_slice(&bytes).or_else(|_| {
+        std::fs::rename(path, path.with_extension("json.damaged"))
+            .map_err(|e| format!("Couldn't set aside damaged {}: {e}", path.display()))?;
+        Ok(T::default())
+    })
+}
+
+pub fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
+    use std::io::Write;
+    let save = || -> std::io::Result<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let temp = path.with_extension("json.tmp");
+        let mut file = std::fs::File::create(&temp)?;
+        file.write_all(&serde_json::to_vec(value)?)?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&temp, path)
+    };
+    save().map_err(|e| format!("Couldn't save {}: {e}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saves_replaces_and_recovers() {
+        let dir = std::env::temp_dir().join(format!("glint-storage-test-{}", std::process::id()));
+        let path = dir.join("list.json");
+        assert_eq!(read_json::<Vec<u32>>(&path).unwrap(), Vec::<u32>::new());
+        write_json(&path, &vec![1, 2]).unwrap();
+        write_json(&path, &vec![3]).unwrap();
+        assert_eq!(read_json::<Vec<u32>>(&path).unwrap(), [3]);
+
+        std::fs::write(&path, b"[3, 4").unwrap();
+        assert_eq!(read_json::<Vec<u32>>(&path).unwrap(), Vec::<u32>::new());
+        assert_eq!(std::fs::read(dir.join("list.json.damaged")).unwrap(), b"[3, 4");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

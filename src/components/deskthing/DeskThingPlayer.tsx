@@ -12,6 +12,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import { isAndroidRuntime } from "@/lib/runtime";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Slider } from "@/components/ui/slider";
@@ -36,9 +37,11 @@ import { usePlayerStore } from "@/store/playerStore";
 interface DeskThingPlayerProps {
   className?: string;
   forcePortrait?: boolean;
+  /** Shows playback controls even if they are turned off for DeskThing. */
+  forceControls?: boolean;
 }
 
-export function DeskThingPlayer({ className, forcePortrait = false }: DeskThingPlayerProps) {
+export function DeskThingPlayer({ className, forcePortrait = false, forceControls = false }: DeskThingPlayerProps) {
   const uiStyle = useAppStore((s) => s.uiStyle);
   const setUiStyle = useAppStore((s) => s.setUiStyle);
   const coverShape = useAppStore((s) => s.coverShape);
@@ -73,6 +76,9 @@ export function DeskThingPlayer({ className, forcePortrait = false }: DeskThingP
   const toggleMute = usePlayerStore((s) => s.toggleMute);
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
   const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
+  const localActive = usePlayerStore((s) => s.localActive);
+  // On Android, shuffle and repeat only work for Glint's own music
+  const canReorder = !isAndroidRuntime() || localActive;
 
   const [trayOpen, setTrayOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -100,7 +106,7 @@ export function DeskThingPlayer({ className, forcePortrait = false }: DeskThingP
   }, [forcePortrait]);
 
   const isPortrait = forcePortrait || containerPortrait;
-  const showControls = isPortrait || showDeskThingControls;
+  const showControls = isPortrait || showDeskThingControls || forceControls;
 
   const handleSwipeStart = (clientY: number) => {
     swipeStartYRef.current = clientY;
@@ -163,15 +169,17 @@ export function DeskThingPlayer({ className, forcePortrait = false }: DeskThingP
 
   const renderTransport = (compactBtns = false) => (
     <div className="flex items-center justify-center gap-2">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        data-active={shuffle ? "true" : "false"}
-        className={cn("m3-toggle-btn h-8 w-8 rounded-full", shuffle && "text-primary")}
-        onClick={toggleShuffle}
-      >
-        <Shuffle className="h-3.5 w-3.5" />
-      </Button>
+      {canReorder && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          data-active={shuffle ? "true" : "false"}
+          className={cn("m3-toggle-btn h-8 w-8 rounded-full", shuffle && "text-primary")}
+          onClick={toggleShuffle}
+        >
+          <Shuffle className="h-3.5 w-3.5" />
+        </Button>
+      )}
       <Button
         variant="secondary"
         size="icon"
@@ -194,19 +202,21 @@ export function DeskThingPlayer({ className, forcePortrait = false }: DeskThingP
       >
         <SkipForward className={compactBtns ? "h-4 w-4" : "h-5 w-5"} />
       </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        data-active={repeat !== "off" ? "true" : "false"}
-        className={cn("m3-toggle-btn h-8 w-8 rounded-full", repeat !== "off" && "text-primary")}
-        onClick={cycleRepeat}
-      >
-        {repeat === "track" ? (
-          <Repeat1 className="h-3.5 w-3.5" />
-        ) : (
-          <Repeat className="h-3.5 w-3.5" />
-        )}
-      </Button>
+      {canReorder && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          data-active={repeat !== "off" ? "true" : "false"}
+          className={cn("m3-toggle-btn h-8 w-8 rounded-full", repeat !== "off" && "text-primary")}
+          onClick={cycleRepeat}
+        >
+          {repeat === "track" ? (
+            <Repeat1 className="h-3.5 w-3.5" />
+          ) : (
+            <Repeat className="h-3.5 w-3.5" />
+          )}
+        </Button>
+      )}
     </div>
   );
 
@@ -553,10 +563,10 @@ export function DeskThingPlayer({ className, forcePortrait = false }: DeskThingP
                       {track?.title ?? "Waiting for media..."}
                     </h1>
                     <p className="truncate text-xs text-foreground/75">
-                      {track?.artist ?? "Play a song on your PC"}
+                      {track?.artist ?? "Play any song to begin"}
                     </p>
                   </div>
-                  {showDeskThingControls && renderTransport(true)}
+                  {showControls && renderTransport(true)}
                 </div>
                 {renderTimeline()}
               </div>
@@ -581,7 +591,7 @@ export function DeskThingPlayer({ className, forcePortrait = false }: DeskThingP
                     {track?.title ?? "Waiting for media..."}
                   </h1>
                   <p className="truncate text-sm sm:text-base text-foreground/75 mt-0.5">
-                    {track?.artist ?? "Play a song on your PC"}
+                    {track?.artist ?? "Play any song to begin"}
                   </p>
                   {track?.album && (
                     <p className="truncate text-xs text-muted-foreground mt-0.5">{track.album}</p>
@@ -599,7 +609,7 @@ export function DeskThingPlayer({ className, forcePortrait = false }: DeskThingP
 
                 <div className="mt-auto space-y-3">
                   {renderTimeline()}
-                  {showDeskThingControls && renderTransport(false)}
+                  {showControls && renderTransport(false)}
                 </div>
               </div>
             </div>
@@ -615,7 +625,7 @@ export function DeskThingPlayer({ className, forcePortrait = false }: DeskThingP
                     {track?.title ?? "Waiting for media..."}
                   </h1>
                   <p className="truncate text-xs sm:text-sm text-foreground/75 mt-0.5">
-                    {track?.artist ?? "Play a song on your PC"}
+                    {track?.artist ?? "Play any song to begin"}
                   </p>
                   {track?.album && (
                     <p className="truncate text-[11px] text-muted-foreground mt-0.5">
@@ -627,7 +637,7 @@ export function DeskThingPlayer({ className, forcePortrait = false }: DeskThingP
 
               <div className="mt-auto space-y-2.5 sm:space-y-3 pt-3 sm:pt-4">
                 {renderTimeline()}
-                {showDeskThingControls && renderTransport(false)}
+                {showControls && renderTransport(false)}
               </div>
             </div>
 

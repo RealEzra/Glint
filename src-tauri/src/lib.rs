@@ -1,6 +1,12 @@
 mod audio;
+#[cfg(desktop)]
+mod library;
 mod media;
+mod playlists;
 mod server;
+mod storage;
+#[cfg(target_os = "windows")]
+mod taskbar_icon;
 #[cfg(desktop)]
 mod soloist;
 
@@ -13,7 +19,6 @@ use std::sync::{Arc, RwLock};
 #[cfg(desktop)]
 use std::time::Duration;
 use tauri::{AppHandle, State};
-#[cfg(desktop)]
 use tauri::{Emitter, Manager};
 
 #[cfg(desktop)]
@@ -24,6 +29,67 @@ use tauri::{
 };
 
 struct SharedOverlay(Arc<RwLock<OverlayState>>);
+/// Who controls playback right now. The OS media watcher only publishes state for `System`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MediaOwner {
+    #[default]
+    System,
+    Soloist,
+    Local,
+}
+#[derive(Default)]
+pub struct SharedMediaOwner(RwLock<MediaOwner>);
+
+impl SharedMediaOwner {
+    pub fn get(&self) -> MediaOwner {
+        self.0.read().map(|o| *o).unwrap_or_default()
+    }
+    #[cfg(desktop)]
+    fn set(&self, owner: MediaOwner) {
+        if let Ok(mut guard) = self.0.write() {
+            *guard = owner;
+        }
+    }
+}
+
+/// A playback command from a shortcut, the tray menu, or a LAN device.
+#[derive(Clone, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ControlRequest {
+    action: String,
+    position_ms: Option<u64>,
+    volume: Option<u8>,
+}
+
+impl ControlRequest {
+    #[cfg(desktop)]
+    fn new(action: &str) -> Self {
+        Self { action: action.into(), position_ms: None, volume: None }
+    }
+}
+
+/// Runs a command on whichever player is in control: the OS media session, or the main window
+/// when it is playing through Soloist or local files.
+pub fn control_playback(app: &AppHandle, cmd: ControlRequest) -> Result<(), String> {
+    let known = ["toggle_play", "next", "previous", "seek", "set_volume"];
+    if !known.contains(&cmd.action.as_str()) {
+        return Err("Unknown action".into());
+    }
+    if app.state::<SharedMediaOwner>().get() != MediaOwner::System
+        && app.get_webview_window("main").is_some()
+    {
+        return app.emit_to("main", "glint-control", cmd).map_err(|e| e.to_string());
+    }
+    match cmd.action.as_str() {
+        "toggle_play" => media::toggle_play(),
+        "next" => media::next_track(),
+        "previous" => media::previous_track(),
+        "seek" => media::seek_ms(cmd.position_ms.unwrap_or(0)),
+        _ => media::set_volume(cmd.volume.unwrap_or(80)),
+    }
+}
+
 struct SharedVisualizer(Arc<VisualizerController>);
 #[cfg(desktop)]
 struct SharedSoloist(Arc<SoloistManager>);
@@ -111,6 +177,12 @@ async fn get_media_session() -> NativeMediaState {
     })
     .await
     .unwrap_or_default()
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+fn set_media_owner(state: State<'_, SharedMediaOwner>, owner: MediaOwner) {
+    state.set(owner);
 }
 
 #[tauri::command]
@@ -384,6 +456,11 @@ async fn set_app_icon(
         let img = tauri::image::Image::new_owned(rgba, width, height);
         if let Some(win) = app_handle.get_webview_window("main") {
             let _ = win.set_icon(img.clone());
+            // Tauri only sets the small title-bar icon on Windows; the taskbar uses the big one
+            #[cfg(target_os = "windows")]
+            if let Ok(hwnd) = win.hwnd() {
+                taskbar_icon::set(hwnd.0 as isize, img.rgba(), width, height);
+            }
         }
         if let Some(mini) = app_handle.get_webview_window("mini") {
             let _ = mini.set_icon(img.clone());
@@ -417,8 +494,10 @@ fn start_media_watcher(app: AppHandle, shared: Arc<RwLock<OverlayState>>) {
 
         loop {
             let state = media::read_media_state(&mut last_key, &mut last_cover);
-            if let Ok(mut guard) = shared.write() {
-                guard.media = state.clone();
+            if app.state::<SharedMediaOwner>().get() == MediaOwner::System {
+                if let Ok(mut guard) = shared.write() {
+                    guard.media = state.clone();
+                }
             }
             if last_state.as_ref() != Some(&state) {
                 let _ = app.emit("media-session-update", state.clone());
@@ -433,12 +512,14 @@ fn start_media_watcher(app: AppHandle, shared: Arc<RwLock<OverlayState>>) {
 pub fn run() {
     let shared_overlay = Arc::new(RwLock::new(OverlayState {
         accent_hex: "#1db954".to_string(),
-        ui_style: "glass".to_string(),
+        ui_style: "material".to_string(),
         ..Default::default()
     }));
 
     let builder = tauri::Builder::default()
         .manage(SharedOverlay(Arc::clone(&shared_overlay)))
+        .manage(SharedMediaOwner::default())
+        .manage(playlists::PlaylistLock::default())
         .manage(SharedVisualizer(Arc::new(VisualizerController::default())))
         .plugin(tauri_plugin_opener::init());
 
@@ -449,10 +530,12 @@ pub fn run() {
         let watcher_state = Arc::clone(&shared_overlay);
         builder
             .manage(SharedSoloist(soloist_mgr))
+            .manage(library::SharedLibrary(Arc::default()))
             .invoke_handler(tauri::generate_handler![
                 get_companion_port,
                 get_lan_ip,
                 get_media_session,
+                set_media_owner,
                 sync_overlay_media,
                 sync_overlay_meta,
                 media_toggle_play,
@@ -470,8 +553,19 @@ pub fn run() {
                 get_soloist_status,
                 download_soloist,
                 start_soloist,
-                stop_soloist
+                stop_soloist,
+                library::pick_local_media,
+                library::load_local_media,
+                library::prepare_local_track,
+                library::get_local_cover,
+                library::library_load,
+                library::library_add_folders,
+                library::library_remove_folder,
+                library::library_rescan,
+                playlists::load_playlists,
+                playlists::save_playlists
             ])
+            .plugin(tauri_plugin_dialog::init())
             .plugin(tauri_plugin_process::init())
             .plugin(tauri_plugin_updater::Builder::new().build())
             .plugin(
@@ -483,27 +577,16 @@ pub fn run() {
                         }
                         if shortcut.mods.contains(Modifiers::CONTROL | Modifiers::SHIFT) {
                             let app_handle = app.clone();
-                            match shortcut.key {
-                                Code::Space => {
-                                    std::thread::spawn(move || {
-                                        let _ = media::toggle_play();
-                                        let _ = app_handle.emit("glint-global-hotkey", "toggle_play");
-                                    });
-                                }
-                                Code::ArrowRight => {
-                                    std::thread::spawn(move || {
-                                        let _ = media::next_track();
-                                        let _ = app_handle.emit("glint-global-hotkey", "next");
-                                    });
-                                }
-                                Code::ArrowLeft => {
-                                    std::thread::spawn(move || {
-                                        let _ = media::previous_track();
-                                        let _ = app_handle.emit("glint-global-hotkey", "previous");
-                                    });
-                                }
-                                _ => {}
-                            }
+                            let action = match shortcut.key {
+                                Code::Space => "toggle_play",
+                                Code::ArrowRight => "next",
+                                Code::ArrowLeft => "previous",
+                                _ => return,
+                            };
+                            std::thread::spawn(move || {
+                                let _ = control_playback(&app_handle, ControlRequest::new(action));
+                                let _ = app_handle.emit("glint-global-hotkey", action);
+                            });
                         }
                     })
                     .build(),
@@ -540,13 +623,15 @@ pub fn run() {
                             }
                         }
                         "toggle_play" => {
-                            std::thread::spawn(|| {
-                                let _ = media::toggle_play();
+                            let app = app.clone();
+                            std::thread::spawn(move || {
+                                let _ = control_playback(&app, ControlRequest::new("toggle_play"));
                             });
                         }
                         "next" => {
-                            std::thread::spawn(|| {
-                                let _ = media::next_track();
+                            let app = app.clone();
+                            std::thread::spawn(move || {
+                                let _ = control_playback(&app, ControlRequest::new("next"));
                             });
                         }
                         "quit" => app.exit(0),
@@ -590,7 +675,9 @@ pub fn run() {
         set_app_icon,
         set_mini_mode,
         start_audio_visualizer,
-        stop_audio_visualizer
+        stop_audio_visualizer,
+        playlists::load_playlists,
+        playlists::save_playlists
     ]);
 
     builder

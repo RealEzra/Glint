@@ -21,11 +21,12 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PlaybackToolsDialog } from "@/components/player/PlaybackToolsDialog";
+import { FavoriteButton } from "@/components/library/FavoriteButton";
 import { PlayPauseButton } from "@/components/player/PlayPauseButton";
 import { PlayerThemePanel } from "@/components/player/PlayerThemePanel";
 import { TrackNotesDialog } from "@/components/shared/TrackNotesDialog";
 import { getCompactCoverShapeClass } from "@/lib/coverShape";
-import { isAndroidRuntime, openExternalUrl } from "@/lib/runtime";
+import { canPlayLocal, isAndroidRuntime, openExternalUrl } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
@@ -51,6 +52,9 @@ export function PlayerBar() {
   const progressMs = usePlayerStore((s) => s.progressMs);
   const volumePercent = usePlayerStore((s) => s.volumePercent);
   const shuffle = usePlayerStore((s) => s.shuffle);
+  const localActive = usePlayerStore((s) => s.localActive);
+  // On Android, shuffle and repeat only work for Glint's own music
+  const canReorder = !isAndroidRuntime() || localActive;
   const repeat = usePlayerStore((s) => s.repeat);
   const actionError = usePlayerStore((s) => s.actionError);
   const clearActionError = usePlayerStore((s) => s.clearActionError);
@@ -68,7 +72,7 @@ export function PlayerBar() {
   const progressPct = track?.durationMs ? Math.min(100, (progressMs / track.durationMs) * 100) : 0;
 
   return (
-    <footer className="m3-player-bar relative z-20 shrink-0 border-t border-white/10 bg-card/65 backdrop-blur-2xl">
+    <footer className="m3-player-bar relative z-20 shrink-0 border-t border-white/10 bg-card/65 md:pb-[var(--safe-bottom)] backdrop-blur-2xl">
       <div className="md:hidden h-0.5 w-full bg-secondary overflow-hidden">
         <div className="h-full bg-primary transition-[width] duration-300" style={{ width: `${progressPct}%` }} />
       </div>
@@ -107,6 +111,7 @@ export function PlayerBar() {
           </div>
         </button>
 
+        {canPlayLocal() && <FavoriteButton />}
         <PlayPauseButton isPlaying={isPlaying} onClick={togglePlay} size="sm" />
       </div>
 
@@ -160,20 +165,22 @@ export function PlayerBar() {
 
         <div className="flex flex-col items-center gap-1.5">
           <div className="flex items-center gap-2">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  data-active={shuffle ? "true" : "false"}
-                  className={cn("m3-toggle-btn", shuffle && "text-primary")}
-                  onClick={toggleShuffle}
-                >
-                  <Shuffle className="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{shuffle ? "Shuffle On" : "Shuffle Off"}</TooltipContent>
-            </Tooltip>
+            {canReorder && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    data-active={shuffle ? "true" : "false"}
+                    className={cn("m3-toggle-btn", shuffle && "text-primary")}
+                    onClick={toggleShuffle}
+                  >
+                    <Shuffle className="h-3.5 w-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{shuffle ? "Shuffle On" : "Shuffle Off"}</TooltipContent>
+              </Tooltip>
+            )}
             <Button variant="ghost" size="icon-sm" className="m3-tonal-btn" onClick={previousTrack}>
               <SkipBack className="h-4 w-4" />
             </Button>
@@ -181,22 +188,24 @@ export function PlayerBar() {
             <Button variant="ghost" size="icon-sm" className="m3-tonal-btn" onClick={nextTrack}>
               <SkipForward className="h-4 w-4" />
             </Button>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  data-active={repeat !== "off" ? "true" : "false"}
-                  className={cn("m3-toggle-btn", repeat !== "off" && "text-primary")}
-                  onClick={cycleRepeat}
-                >
-                  {repeat === "track" ? <Repeat1 className="h-3.5 w-3.5" /> : <Repeat className="h-3.5 w-3.5" />}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                {repeat === "track" ? "Repeat One" : repeat === "context" ? "Repeat All" : "Repeat Off"}
-              </TooltipContent>
-            </Tooltip>
+            {canReorder && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    data-active={repeat !== "off" ? "true" : "false"}
+                    className={cn("m3-toggle-btn", repeat !== "off" && "text-primary")}
+                    onClick={cycleRepeat}
+                  >
+                    {repeat === "track" ? <Repeat1 className="h-3.5 w-3.5" /> : <Repeat className="h-3.5 w-3.5" />}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {repeat === "track" ? "Repeat One" : repeat === "context" ? "Repeat All" : "Repeat Off"}
+                </TooltipContent>
+              </Tooltip>
+            )}
           </div>
           <div className="flex w-full max-w-md items-center gap-2">
             <span className="w-9 text-right text-[11px] tabular-nums text-muted-foreground">
@@ -218,6 +227,7 @@ export function PlayerBar() {
         </div>
 
         <div className="flex items-center justify-end gap-1">
+          {canPlayLocal() && <FavoriteButton />}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon-sm" onClick={() => setToolsOpen(true)} className={cn(hasActiveTool && "text-primary")}>
