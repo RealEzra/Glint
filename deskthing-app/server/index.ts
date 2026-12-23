@@ -547,12 +547,7 @@ async function pollGlintCompanionFallback() {
       lastCompanionTrackKey = trackKey;
       state.lyrics = [];
       broadcastState();
-      const lines = await fetchLyricsCached(
-        state.track.title,
-        state.track.artist,
-        state.track.album,
-        state.track.durationMs
-      );
+      const lines = await fetchLyricsForTrack(state.track);
       if (lastCompanionTrackKey === trackKey) {
         state.lyrics = lines;
         broadcastState();
