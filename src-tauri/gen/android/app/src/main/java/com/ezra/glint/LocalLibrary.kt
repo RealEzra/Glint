@@ -20,6 +20,7 @@ import java.util.concurrent.Executors
 class LocalLibrary(private val context: Context) {
   private val listing = Executors.newSingleThreadExecutor()
   private val covers = Executors.newFixedThreadPool(3)
+  private val files = Executors.newSingleThreadExecutor()
   @Volatile private var batches: List<String> = emptyList()
 
   val permission: String =
@@ -52,7 +53,19 @@ class LocalLibrary(private val context: Context) {
     )
   }
 
+  /** Answers from a background thread with JSON about what's inside a song, or null. */
+  fun songFile(path: String, lyrics: Boolean, done: (JSONObject?) -> Unit) = files.execute {
+    done(
+      try {
+        SongFileProvider.read(context, path, lyrics)?.let(::JSONObject)
+      } catch (_: Exception) {
+        null
+      }
+    )
+  }
+
   fun close() {
+    files.shutdownNow()
     listing.shutdownNow()
     covers.shutdownNow()
   }

@@ -32,6 +32,8 @@ class MainActivity : TauriActivity() {
   // This type keeps the file name as it is. Others can get a second extension.
   private val filePicker =
     registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> writeFile(uri) }
+  private val lyricsFolderPicker =
+    registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> useLyricsFolder(uri) }
   private var webView: WebView? = null
   private var fullscreen = true
   private var dock: DockOptions? = null
@@ -124,6 +126,27 @@ class MainActivity : TauriActivity() {
 
   private fun sendFileResult(result: String) =
     sendToPage("glint-file-saved", JSONObject().put("result", result))
+
+  fun chooseLyricsFolder() = runOnUiThread {
+    try {
+      lyricsFolderPicker.launch(LyricsFolder.musicFolder)
+    } catch (_: Throwable) {
+      sendLyricsFolderResult("error") // no app on this phone can choose a folder
+    }
+  }
+
+  private fun useLyricsFolder(uri: Uri?) {
+    if (uri == null) return sendLyricsFolderResult("cancelled")
+    val chosen = try {
+      LyricsFolder.choose(this, uri)
+    } catch (_: SecurityException) {
+      false
+    }
+    sendLyricsFolderResult(if (chosen) "chosen" else "error")
+  }
+
+  private fun sendLyricsFolderResult(result: String) =
+    sendToPage("glint-lyrics-folder", JSONObject().put("result", result))
 
   fun requestMusicPermission(library: LocalLibrary) {
     val asked = windowPrefs.getBoolean("music_asked", false)

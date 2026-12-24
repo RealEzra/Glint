@@ -105,7 +105,9 @@ In **Library > Playlists**, choose **Import** to open `.m3u` and `.m3u8` files f
 
 ### Your own lyrics
 
-On desktop, Glint looks for lyrics with your music before it asks LRCLIB. Put a `.lrc` file with the same name next to the song, such as `Song.flac` and `Song.lrc`, or save lyrics inside the music file. Synced lyrics in MP3 tags (SYLT) work too. If only LRCLIB has synced lyrics, Glint shows those.
+Glint looks for lyrics with your music before it asks LRCLIB. Put a `.lrc` file with the same name next to the song, such as `Song.flac` and `Song.lrc`, or save lyrics inside the music file. Synced lyrics in MP3 tags (SYLT) work too. If only LRCLIB has synced lyrics, Glint shows those.
+
+The Android app does the same for songs in its Library. Lyrics inside music files work right away. Android 10 and later hide `.lrc` files from music apps, so to use those, open **Library > Manage** and choose your music folder under **Lyrics files**. Glint can only read files in the folder you choose, and doesn't change them.
 
 The phone web player and Car Thing show the same lyrics while the desktop app is open, including the ones you picked or retimed there. For the Car Thing, install the newest `glint-deskthing.zip` too.
 

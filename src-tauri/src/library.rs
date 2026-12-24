@@ -13,7 +13,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::UNIX_EPOCH;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
-use tauri_plugin_dialog::DialogExt;
 
 const EXTENSIONS: &[&str] = &["mp3", "m4a", "flac", "ogg", "opus", "wav"];
 const MAX_FILES: usize = 100_000;
@@ -295,8 +294,10 @@ fn rescan(
 }
 
 /// Shows the system picker. Returns an empty list if the user cancels.
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn pick_local_media(window: WebviewWindow, folder: bool) -> Vec<String> {
+    use tauri_plugin_dialog::DialogExt;
     let dialog = window.dialog().file().set_parent(&window);
     let picked = if folder {
         dialog.blocking_pick_folders()
@@ -429,14 +430,14 @@ fn read_cover(path: &str) -> Option<String> {
 }
 
 /// Lyrics files are a few kilobytes, so anything this large is something else.
-const MAX_LYRICS_BYTES: u64 = 1_000_000;
+pub(crate) const MAX_LYRICS_BYTES: u64 = 1_000_000;
 
 #[derive(Serialize, Default, Debug, PartialEq)]
 pub struct LocalLyrics {
     /// From a .lrc file with the song's name, in the same folder.
-    file: Option<String>,
+    pub(crate) file: Option<String>,
     /// From inside the music file.
-    tags: Option<String>,
+    pub(crate) tags: Option<String>,
 }
 
 #[tauri::command]
@@ -462,20 +463,22 @@ fn read_lyrics(path: &Path) -> LocalLyrics {
         .find(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() <= MAX_LYRICS_BYTES))
         .and_then(|p| std::fs::read(p).ok())
         .map(|bytes| decode_text(&bytes));
-    let tags = lofty::read_from_path(path).ok().and_then(|mut tagged| {
-        // A file can have lyrics in several languages or tags, so take timed ones first
-        let mut all: Vec<String> = tagged
-            .tags()
-            .iter()
-            .flat_map(|tag| tag.get_strings(&ItemKey::Lyrics))
-            .filter(|text| !text.trim().is_empty())
-            .map(Into::into)
-            .collect();
-        all.extend(synced_frames(&mut tagged));
-        let timed = all.iter().position(|text| text.lines().any(|l| l.trim_start().starts_with("[0")));
-        (!all.is_empty()).then(|| all.swap_remove(timed.unwrap_or(0)))
-    });
+    let tags = lofty::read_from_path(path).ok().and_then(tag_lyrics);
     LocalLyrics { file: file.filter(|text| !text.trim().is_empty()), tags }
+}
+
+pub(crate) fn tag_lyrics(mut tagged: TaggedFile) -> Option<String> {
+    // A file can have lyrics in several languages or tags, so take timed ones first
+    let mut all: Vec<String> = tagged
+        .tags()
+        .iter()
+        .flat_map(|tag| tag.get_strings(&ItemKey::Lyrics))
+        .filter(|text| !text.trim().is_empty())
+        .map(Into::into)
+        .collect();
+    all.extend(synced_frames(&mut tagged));
+    let timed = all.iter().position(|text| text.lines().any(|l| l.trim_start().starts_with("[0")));
+    (!all.is_empty()).then(|| all.swap_remove(timed.unwrap_or(0)))
 }
 
 /// Lyrics with their own timing in an ID3 tag, as LRC text.
@@ -586,6 +589,10 @@ pub async fn get_track_details(
 
 fn read_details(path: &Path) -> Result<TrackDetails, String> {
     let tagged = lofty::read_from_path(path).map_err(|e| e.to_string())?;
+    Ok(describe(&tagged, stamp(path).1))
+}
+
+pub(crate) fn describe(tagged: &TaggedFile, size: u64) -> TrackDetails {
     let audio = tagged.properties();
     let mut details = TrackDetails {
         format: match tagged.file_type() {
@@ -602,7 +609,7 @@ fn read_details(path: &Path) -> Result<TrackDetails, String> {
         sample_rate: audio.sample_rate().filter(|r| *r > 0),
         bit_depth: audio.bit_depth(),
         channels: audio.channels(),
-        size: stamp(path).1,
+        size,
         ..Default::default()
     };
     if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
@@ -632,15 +639,15 @@ fn read_details(path: &Path) -> Result<TrackDetails, String> {
             .filter(|c| !c.names.is_empty())
             .collect();
     }
-    Ok(details)
+    details
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// A silent 16-bit mono WAV of the given length.
-    fn write_wav(path: &Path, seconds: u32) {
+    pub(crate) fn write_wav(path: &Path, seconds: u32) {
         let rate = 8000u32;
         let size = rate * seconds * 2;
         let mut b = Vec::new();
@@ -660,7 +667,7 @@ mod tests {
         std::fs::write(path, b).unwrap();
     }
 
-    fn temp(name: &str) -> PathBuf {
+    pub(crate) fn temp(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("glint-{name}-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir

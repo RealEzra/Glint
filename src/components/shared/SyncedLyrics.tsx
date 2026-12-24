@@ -3,9 +3,9 @@ import { Mic2, Music2, PencilLine } from "lucide-react";
 import { PulsingDots } from "@/components/shared/PulsingDots";
 import { Button } from "@/components/ui/button";
 import { useLyrics } from "@/hooks/useLyrics";
+import { canReadSongFiles, lyricsFileHint } from "@/lib/local/songFile";
 import { lyricsSourceName } from "@/lib/lyrics/localLyrics";
 import type { LyricLine } from "@/lib/lyrics/lrclib";
-import { isAndroidRuntime, isTauriRuntime } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -87,7 +87,7 @@ export function SyncedLyrics({ compact = false, className, onEdit }: SyncedLyric
   const volumePercent = usePlayerStore((s) => s.volumePercent);
   const seek = usePlayerStore((s) => s.seek);
   const setLiveLyrics = usePlayerStore((s) => s.setLiveLyrics);
-  const ownFile = usePlayerStore((s) => s.localActive) && isTauriRuntime() && !isAndroidRuntime();
+  const ownFile = usePlayerStore((s) => s.localActive) && canReadSongFiles();
 
   const lyricsSize = useAppStore((s) => s.lyricsSize);
   const lyricsOffsetMs = useAppStore((s) => s.lyricsOffsetMs);
@@ -295,7 +295,7 @@ export function SyncedLyrics({ compact = false, className, onEdit }: SyncedLyric
         <p className="text-sm font-medium text-foreground/80">{isHidden ? "Lyrics are hidden for this song" : "No lyrics found"}</p>
         {!isHidden && <p className="text-xs max-w-xs">We couldn’t find lyrics for “{track.title}” on LRCLIB.</p>}
         {onEdit && <Button variant="outline" size="sm" className="mt-2" onClick={onEdit}><PencilLine /> {isHidden ? "Change lyrics" : "Find or add lyrics"}</Button>}
-        {ownFile && !isHidden && <p className="text-xs max-w-xs">To add your own, put a .lrc file with the same name next to the song.</p>}
+        {ownFile && !isHidden && <p className="text-xs max-w-xs">{lyricsFileHint()}</p>}
       </div>
     );
   }

@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useQuery } from "@tanstack/react-query";
 import { COMPUTER_WAIT_MS, type ComputerLyrics, isSameSong } from "@/lib/lyrics/computerLyrics";
-import { type LocalLyricsText, pickLyrics, readLocalLyrics } from "@/lib/lyrics/localLyrics";
+import { canReadSongFiles, readSongLyrics } from "@/lib/local/songFile";
+import { pickLyrics, readLocalLyrics } from "@/lib/lyrics/localLyrics";
 import { fetchLyrics } from "@/lib/lyrics/lrclib";
 import { findSong, readChosen, shiftLyrics } from "@/lib/lyrics/songLyrics";
-import { isAndroidRuntime, isMainWindow, isTauriRuntime } from "@/lib/runtime";
+import { isMainWindow } from "@/lib/runtime";
 import { type CompanionTrack, usePlayerStore } from "@/store/playerStore";
 import { useSongLyricsStore } from "@/store/songLyricsStore";
 
@@ -18,12 +19,12 @@ function useOwnLyrics(track: Track, enabled: boolean) {
 
   // Local songs use their path as the queue ID
   const localActive = usePlayerStore((s) => s.localActive);
-  const path = localActive && isTauriRuntime() && !isAndroidRuntime() ? track?.queueUid : undefined;
+  const path = localActive && canReadSongFiles() ? track?.queueUid : undefined;
   const readsFile = Boolean(enabled && path && !chosen);
 
   const local = useQuery({
     queryKey: ["local-lyrics", path],
-    queryFn: async () => readLocalLyrics(await invoke<LocalLyricsText>("get_local_lyrics", { path })),
+    queryFn: async () => readLocalLyrics(await readSongLyrics(path!)),
     enabled: readsFile,
     // Files can be edited, so look again each time lyrics are opened
     staleTime: 0,

@@ -12,6 +12,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Smoother visualizers:** choose 30 or 60 frames per second, or as many as your screen can show, in **Settings > Visualizer**.
 - **Visualizers on the beat:** visualizers pulse with the song's beat while **React to the music** is on. Song details also shows an estimated BPM when the file and GetSongBPM don't have one. Turn the pulse off with **Follow the beat** in **Settings > Visualizer**.
 - **Your own lyrics:** songs you play from your computer can use a `.lrc` file with the same name in the same folder, or lyrics saved inside the music file, including synced lyrics in MP3 tags. They work offline.
+- **Song details and your own lyrics on Android:** see the audio quality, BPM, key, and credits of songs in your library, and use lyrics saved inside your music files. To use `.lrc` files next to your songs too, choose your music folder in **Library > Manage**.
 - **Backup and restore:** save your settings, playlists, favorites, notes, and listening history in one file, and bring them back on any computer or phone. Find it in **Settings > System**.
 - **Fix wrong lyrics:** pick another version, write or paste your own, or hide them. Timing is now saved for each song. Choose **Change lyrics** on the Lyrics page.
 - **Start with the computer and close to the tray:** open Glint when you sign in, and keep it running after you close the window. Both are off until you turn them on in **Settings > System**.

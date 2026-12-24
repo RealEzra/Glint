@@ -23,6 +23,12 @@ export interface AndroidMediaBridge {
   readLocalLibraryBatch?: (index: number) => string;
   /** Answers with a "glint-local-cover" event. */
   requestLocalCover?: (requestId: number, mediaId: number) => void;
+  /** Answers with a "glint-song-file" event. */
+  requestSongFile?: (requestId: number, path: string, lyrics: boolean) => void;
+  getLyricsFolderJson?: () => string;
+  /** Answers with a "glint-lyrics-folder" event. */
+  chooseLyricsFolder?: () => void;
+  forgetLyricsFolder?: () => void;
   startLocalPlayback?: (json: string) => void;
   addLocalTracks?: (json: string, next: boolean) => void;
   controlLocalPlayback?: (action: string, value: string) => void;
