@@ -7,9 +7,10 @@ import { isMainWindow } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
 
 const STATUS = {
-  shown: "Your current song is on your Discord profile.",
+  shown: "Discord has your current song. If you don't see it on your profile, turn on activity sharing in Discord's settings.",
   missing: "Discord isn't open on this computer. Glint keeps looking for it.",
-  idle: "Your status shows up when you play something.",
+  refused: "Discord didn't accept this song. Glint tries again with the next one.",
+  idle: "Nothing is playing. Paused songs don't show on Discord.",
 };
 
 export function DiscordCard() {

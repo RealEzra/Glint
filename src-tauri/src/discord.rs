@@ -87,7 +87,8 @@ impl<S: Read + Write> Discord<S> {
         Ok(discord)
     }
 
-    fn show(&mut self, song: &Song) -> io::Result<()> {
+    /// False when Discord doesn't accept this song. The connection still works then.
+    fn show(&mut self, song: &Song) -> io::Result<bool> {
         self.nonce += 1;
         let nonce = self.nonce.to_string();
         let args = json!({ "pid": std::process::id(), "activity": activity(song) });
@@ -97,11 +98,11 @@ impl<S: Read + Write> Discord<S> {
             if answer["nonce"] != nonce.as_str() {
                 continue;
             }
-            if answer["evt"] == "ERROR" {
-                // Only this song, so the connection stays
+            let refused = answer["evt"] == "ERROR";
+            if refused {
                 eprintln!("Discord status: {}", answer["data"]["message"]);
             }
-            return Ok(());
+            return Ok(!refused);
         }
     }
 
@@ -162,12 +163,13 @@ fn connect() -> io::Result<std::os::unix::net::UnixStream> {
 const IDLE: u8 = 0;
 const SHOWN: u8 = 1;
 const MISSING: u8 = 2;
+const REFUSED: u8 = 3;
 static STATE: AtomicU8 = AtomicU8::new(IDLE);
 
 /// Runs on its own thread, because Discord can take a while to answer.
-fn run(songs: Receiver<Option<Song>>) {
+fn run<S: Read + Write>(songs: Receiver<Option<Song>>, connect: impl Fn() -> io::Result<S>, report: impl Fn(u8)) {
     let mut wanted: Option<Song> = None;
-    let mut discord = None;
+    let mut discord: Option<Discord<S>> = None;
     let mut last_sent: Option<Instant> = None;
     loop {
         let next = if wanted.is_some() { songs.recv_timeout(REFRESH) } else { songs.recv().map_err(|_| RecvTimeoutError::Disconnected) };
@@ -187,24 +189,25 @@ fn run(songs: Receiver<Option<Song>>) {
         let Some(song) = &wanted else {
             // Discord takes the status down when the connection closes
             discord = None;
-            STATE.store(IDLE, Ordering::Relaxed);
+            report(IDLE);
             continue;
         };
         last_sent = Some(Instant::now());
         // The second try is for when Discord was restarted
-        let shown = (0..2).any(|_| {
-            let result = (|| {
-                if discord.is_none() {
-                    discord = Some(Discord::open(connect()?)?);
-                }
-                discord.as_mut().map_or(Ok(()), |d| d.show(song))
-            })();
-            if result.is_err() {
-                discord = None;
-            }
-            result.is_ok()
+        let shown = (0..2).find_map(|_| {
+            let mut open = match discord.take() {
+                Some(open) => open,
+                None => connect().and_then(Discord::open).ok()?,
+            };
+            let shown = open.show(song).ok()?;
+            discord = Some(open);
+            Some(shown)
         });
-        STATE.store(if shown { SHOWN } else { MISSING }, Ordering::Relaxed);
+        report(match shown {
+            Some(true) => SHOWN,
+            Some(false) => REFUSED,
+            None => MISSING,
+        });
     }
 }
 
@@ -217,7 +220,7 @@ pub fn set_discord_status(song: Option<Song>) {
     }
     let songs = SONGS.get_or_init(|| {
         let (sender, receiver) = channel();
-        std::thread::spawn(move || run(receiver));
+        std::thread::spawn(move || run(receiver, connect, |state| STATE.store(state, Ordering::Relaxed)));
         sender
     });
     let _ = songs.send(song);
@@ -228,6 +231,7 @@ pub fn get_discord_state() -> &'static str {
     match STATE.load(Ordering::Relaxed) {
         SHOWN => "shown",
         MISSING => "missing",
+        REFUSED => "refused",
         _ => "idle",
     }
 }
@@ -316,13 +320,37 @@ mod tests {
             (CLOSE, json!({ "message": "bye" })),
         ]))
         .unwrap();
-        discord.show(&song()).unwrap();
-        discord.show(&song()).unwrap();
+        assert!(discord.show(&song()).unwrap());
+        assert!(!discord.show(&song()).unwrap());
         assert!(discord.show(&song()).is_err());
         let frames = sent(&discord.stream);
         assert_eq!(frames[0], (HANDSHAKE, json!({ "v": 1, "client_id": CLIENT_ID })));
         assert_eq!(frames[1].1["args"]["activity"]["details"], "Song");
         assert_eq!(frames[2], (PONG, json!({ "n": 7 })));
+    }
+
+    #[test]
+    fn reports_what_happened_and_reconnects() {
+        let ready = (FRAME, json!({ "evt": "READY" }));
+        // Each connection answers once, then it's gone
+        let answers = [json!({ "nonce": "1", "evt": null }), json!({ "nonce": "1", "evt": "ERROR" })];
+        for (answer, expected) in answers.into_iter().zip([SHOWN, REFUSED]) {
+            let (songs, receiver) = channel();
+            let (states, seen) = channel();
+            let frames = [ready.clone(), (FRAME, answer)];
+            let thread = std::thread::spawn(move || run(receiver, || Ok(fake(&frames)), |state| states.send(state).unwrap()));
+            songs.send(Some(song())).unwrap();
+            assert_eq!(seen.recv().unwrap(), expected);
+            songs.send(None).unwrap();
+            assert_eq!(seen.recv().unwrap(), IDLE);
+            drop(songs);
+            thread.join().unwrap();
+        }
+        let (songs, receiver) = channel();
+        let (states, seen) = channel();
+        std::thread::spawn(move || run::<Fake>(receiver, || Err(io::ErrorKind::NotFound.into()), |state| states.send(state).unwrap()));
+        songs.send(Some(song())).unwrap();
+        assert_eq!(seen.recv().unwrap(), MISSING);
     }
 
     #[test]
