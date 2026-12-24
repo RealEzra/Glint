@@ -730,6 +730,7 @@ function ManageDialog({ onClose }: { onClose: () => void }) {
   const { folders, status, includeShort, addFolders, removeFolder, refresh, setIncludeShort } = useLibraryStore();
   const isAndroid = isAndroidRuntime();
   const busy = status === "loading" || status === "scanning";
+  const [removing, setRemoving] = useState<string | null>(null);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
@@ -755,12 +756,21 @@ function ManageDialog({ onClose }: { onClose: () => void }) {
             {folders.map((folder) => (
               <li key={folder} className="flex items-center gap-2 rounded-xl border px-3 py-2">
                 <span className="min-w-0 flex-1 break-all text-xs">{folder}</span>
-                <Button variant="ghost" size="icon-sm" disabled={busy} aria-label={`Remove ${folder}`} onClick={() => void removeFolder(folder)}>
+                <Button variant="ghost" size="icon-sm" disabled={busy} aria-label={`Remove ${folder}`} onClick={() => setRemoving(folder)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </li>
             ))}
           </ul>
+        )}
+        {removing !== null && (
+          <ConfirmDialog
+            title="Remove this folder?"
+            description={`Songs in ${removing} will leave your library. The files aren't deleted, and you can add the folder again.`}
+            action="Remove folder"
+            onClose={() => setRemoving(null)}
+            onConfirm={() => void removeFolder(removing)}
+          />
         )}
         <LyricsFolderRow />
         <div className="flex justify-end gap-2">

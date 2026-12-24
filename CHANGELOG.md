@@ -32,6 +32,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - Stats count the time you really listened, instead of the whole song.
 - Songs on repeat count each time they play.
 - Listening history has no limit anymore. It used to keep the last 2,000 plays.
+- Glint asks before removing a folder from your library.
 - Websites can't use Glint's local server anymore. If a phone or other screen can't connect, open Glint by the computer's IP address.
 
 ### Fixed
