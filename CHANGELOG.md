@@ -28,6 +28,9 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Lyrics in Latin letters:** sing along to Japanese, Korean, Chinese, Cyrillic, and Greek songs with the words spelled out below the lyrics or instead of them. It works offline. Turn it on in **Settings > Lyrics**.
 - **Continue your last queue:** after a restart, pick up your library songs where you stopped, with the same queue. Choose **Continue** in your library, or press play when nothing else is playing.
 - **Clear, undo, and save Up next:** clear the songs up next from your library, take back a change, or save the queue as a playlist.
+- **Select several songs:** hold a song on your phone, or click with Ctrl or Shift on a computer, then play, queue, favorite, or remove the songs together, or add them to a playlist.
+- **Browse by genre:** find your music by genre in **Library > Genres**.
+- **Find things faster in big libraries:** jump to a letter in your songs, albums, artists, and genres, and sort albums by artist, year, or when you added them.
 - **What's new:** Glint shows what changed after an update. You can find every version in **Settings > System**.
 
 ### Improved

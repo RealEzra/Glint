@@ -1,16 +1,20 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
+const TOOLBAR_HEIGHT = 56;
+
 interface VirtualRowsProps {
   count: number;
   rowHeight: number;
   renderRow: (index: number) => React.ReactNode;
   /** Gives the parent a way to find the row under the pointer. */
   indexAtRef?: React.RefObject<((clientY: number) => number) | null>;
+  /** Gives the parent a way to scroll to a row, below a toolbar that stays in view. */
+  jumpRef?: React.RefObject<((index: number) => void) | null>;
 }
 
 /** Draws only the rows on screen. Scrolls with the page rather than in a box of its own. */
-export function VirtualRows({ count, rowHeight, renderRow, indexAtRef }: VirtualRowsProps) {
+export function VirtualRows({ count, rowHeight, renderRow, indexAtRef, jumpRef }: VirtualRowsProps) {
   const listRef = useRef<HTMLDivElement | null>(null);
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const [margin, setMargin] = useState(0);
@@ -42,6 +46,8 @@ export function VirtualRows({ count, rowHeight, renderRow, indexAtRef }: Virtual
       return Math.max(0, Math.min(count - 1, Math.floor((clientY - top) / rowHeight)));
     };
   }
+
+  if (jumpRef) jumpRef.current = (index) => scroller?.scrollTo({ top: margin + index * rowHeight - TOOLBAR_HEIGHT });
 
   return (
     <div ref={listRef} className="relative w-full" style={{ height: count * rowHeight }}>

@@ -28,9 +28,11 @@ interface SongMenuProps {
   /** Extra items at the end, such as "Remove from playlist". */
   children?: React.ReactNode;
   className?: string;
+  /** Called after songs were queued or added to a playlist. */
+  onDone?: () => void;
 }
 
-export function SongMenu({ tracks, label, onNewPlaylist, favorite, children, className }: SongMenuProps) {
+export function SongMenu({ tracks, label, onNewPlaylist, favorite, children, className, onDone }: SongMenuProps) {
   const allPlaylists = useLibraryStore((s) => s.playlists);
   // Smart playlists pick their own songs
   const playlists = allPlaylists.filter((p) => !p.rules);
@@ -50,13 +52,16 @@ export function SongMenu({ tracks, label, onNewPlaylist, favorite, children, cla
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem disabled={playable.length === 0} onSelect={() => void queueLocalTracks(playable, "next")}>
+        <DropdownMenuItem disabled={playable.length === 0} onSelect={() => { void queueLocalTracks(playable, "next"); onDone?.(); }}>
           <ListStart /> Play next
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={playable.length === 0} onSelect={() => void queueLocalTracks(playable, "end")}>
+        <DropdownMenuItem disabled={playable.length === 0} onSelect={() => { void queueLocalTracks(playable, "end"); onDone?.(); }}>
           <ListEnd /> Add to queue
         </DropdownMenuItem>
         <DropdownMenuSeparator />
+        {!single && (
+          <DropdownMenuItem onSelect={() => { addToPlaylist(null, tracks); onDone?.(); }}><Heart /> Add to favorites</DropdownMenuItem>
+        )}
         {single && favorite && (
           <DropdownMenuItem onSelect={() => toggleFavorite(single, favorite.saved)}>
             <Heart className={cn(favorite.on && "fill-current text-primary")} />
@@ -68,12 +73,12 @@ export function SongMenu({ tracks, label, onNewPlaylist, favorite, children, cla
             <ListPlus /> Add to playlist
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
-            <DropdownMenuItem onSelect={() => onNewPlaylist(tracks)}>
+            <DropdownMenuItem onSelect={() => { onNewPlaylist(tracks); onDone?.(); }}>
               <Plus /> New playlist
             </DropdownMenuItem>
             {playlists.length > 0 && <DropdownMenuSeparator />}
             {playlists.map((p) => (
-              <DropdownMenuItem key={p.id} onSelect={() => addToPlaylist(p.id, tracks)}>
+              <DropdownMenuItem key={p.id} onSelect={() => { addToPlaylist(p.id, tracks); onDone?.(); }}>
                 <span className="max-w-56 truncate">{p.name}</span>
               </DropdownMenuItem>
             ))}

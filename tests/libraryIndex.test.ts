@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildAlbums, buildArtists, songMatcher, sortSongs } from "../src/lib/local/libraryIndex";
+import { type AlbumSort, buildAlbums, buildArtists, buildGenres, findLetters, songMatcher, sortAlbums, sortSongs } from "../src/lib/local/libraryIndex";
 import type { LocalTrack } from "../src/lib/local/types";
 
 const song = (title: string, extra: Partial<LocalTrack> = {}): LocalTrack => ({
@@ -55,4 +55,34 @@ test("sorting counts numbers properly and puts new songs first", () => {
   const list = [song("Track 10", { addedAt: 1 }), song("track 2", { addedAt: 3 }), song("Alpha", { addedAt: 2 })];
   expect(titles(sortSongs(list, "title"))).toBe("Alpha,track 2,Track 10");
   expect(titles(sortSongs(list, "added"))).toBe("track 2,Alpha,Track 10");
+});
+
+describe("genres", () => {
+  test("puts a song in each of its genres, whatever their case", () => {
+    const genres = buildGenres([
+      song("a", { genre: "Rock; Indie", album: "X" }),
+      song("b", { genre: "rock" }),
+      song("c", { genre: "Rock\0rock" }),
+      song("d"),
+    ]);
+    expect(genres.map((g) => `${g.name}:${g.tracks.length}:${g.albumCount}`)).toEqual(["Indie:1:1", "Rock:3:1"]);
+  });
+});
+
+describe("sorting albums and finding letters", () => {
+  test("sorts by artist, year and when songs were added", () => {
+    const albums = buildAlbums([
+      song("1", { album: "B", artist: "Zed", year: 2001, addedAt: 5 }),
+      song("2", { album: "A", artist: "Yan", year: 1999, addedAt: 1 }),
+      song("3", { album: "A", artist: "Yan", year: 1999, addedAt: 9 }),
+      song("4", { album: "C", artist: "Yan", year: 1990 }),
+    ]);
+    const order = (sort: AlbumSort) => sortAlbums(albums, sort).map((a) => a.title).join("");
+    expect([order("title"), order("artist"), order("year"), order("added")]).toEqual(["ABC", "CAB", "BAC", "ABC"]);
+  });
+
+  test("ignores accents and opening quotes, and groups numbers", () => {
+    const names = ["(1999)", "7 Rings", "Ábel", "“Apple”", "Beta", "Жук", "中文", "日本"];
+    expect(findLetters(names).map((l) => l.letter + l.index)).toEqual(["#0", "A2", "B4", "Ж5", "漢6"]);
+  });
 });

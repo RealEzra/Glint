@@ -37,9 +37,10 @@ interface LibraryStore extends LibraryData, PlaylistFile {
   renamePlaylist: (id: string, name: string) => void;
   setRules: (id: string, rules: SmartRules) => void;
   deletePlaylist: (id: string) => void;
-  addToPlaylist: (id: string, tracks: LocalTrack[]) => void;
   /** `id` is null for favorites. */
-  removeFromPlaylist: (id: string | null, index: number) => void;
+  addToPlaylist: (id: string | null, tracks: LocalTrack[]) => void;
+  /** `id` is null for favorites. */
+  removeFromPlaylist: (id: string | null, indexes: number[]) => void;
   movePlaylistTrack: (id: string | null, from: number, to: number) => void;
 
   /** The saved playlists, for a backup. Throws when they couldn't be loaded. */
@@ -226,7 +227,10 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
 
     addToPlaylist: (id, tracks) => editTracks(id, (refs) => addRefs(refs, tracks)),
 
-    removeFromPlaylist: (id, index) => editTracks(id, (refs) => refs.filter((_, i) => i !== index)),
+    removeFromPlaylist: (id, indexes) => {
+      const removed = new Set(indexes);
+      editTracks(id, (refs) => refs.filter((_, i) => !removed.has(i)));
+    },
 
     movePlaylistTrack: (id, from, to) => editTracks(id, (refs) => moveItem(refs, from, to)),
 

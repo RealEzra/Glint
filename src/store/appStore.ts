@@ -13,8 +13,8 @@ import { SECTION_PREFS, type SettingsSection } from "@/lib/settingsSections";
 export type SettingsTab = "appearance" | "player" | "lyrics" | "visualizer" | "system" | "soloist" | "obs" | "deskthing";
 
 export type LibraryPage =
-  | { kind: "songs" | "albums" | "artists" | "playlists" }
-  | { kind: "album" | "artist"; key: string }
+  | { kind: "songs" | "albums" | "artists" | "genres" | "playlists" }
+  | { kind: "album" | "artist" | "genre"; key: string }
   /** A null ID means favorites. */
   | { kind: "playlist"; id: string | null };
 

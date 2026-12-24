@@ -2,6 +2,8 @@ import type { LocalTrack } from "@/lib/local/types";
 
 export type SongSort = "title" | "artist" | "album" | "added" | "duration";
 
+export type AlbumSort = "title" | "artist" | "year" | "added";
+
 export interface LibraryAlbum {
   key: string;
   title: string;
@@ -10,7 +12,8 @@ export interface LibraryAlbum {
   tracks: LocalTrack[];
 }
 
-export interface LibraryArtist {
+/** Songs that share an artist or a genre. */
+export interface LibraryGroup {
   key: string;
   name: string;
   tracks: LocalTrack[];
@@ -83,15 +86,67 @@ export function buildAlbums(tracks: LocalTrack[]): LibraryAlbum[] {
     .sort((a, b) => compareText(a.title, b.title) || compareText(a.artist, b.artist));
 }
 
-export function buildArtists(tracks: LocalTrack[]): LibraryArtist[] {
+export function buildArtists(tracks: LocalTrack[]): LibraryGroup[] {
   return [...groupBy(tracks, artistKey)]
     .map(([key, group]) => ({
       key,
       name: filedArtist(group[0]),
       tracks: group.sort((a, b) => (a.year ?? 0) - (b.year ?? 0) || compareText(a.album, b.album) || byAlbumOrder(a, b)),
-      albumCount: new Set(group.map(albumKey).filter(Boolean)).size,
+      albumCount: countAlbums(group),
     }))
     .sort((a, b) => compareText(a.name, b.name));
+}
+
+const countAlbums = (tracks: LocalTrack[]) => new Set(tracks.map(albumKey).filter(Boolean)).size;
+
+/** Files can name several genres, as in "Rock; Indie". The song is then in each of them. */
+export function buildGenres(tracks: LocalTrack[]): LibraryGroup[] {
+  const genres = new Map<string, { name: string; tracks: Set<LocalTrack> }>();
+  for (const track of tracks) {
+    for (const part of (track.genre ?? "").split(/[;\0]/)) {
+      const name = part.trim();
+      if (!name) continue;
+      const key = normalizeText(name);
+      const genre = genres.get(key);
+      if (genre) genre.tracks.add(track);
+      else genres.set(key, { name, tracks: new Set([track]) });
+    }
+  }
+  return [...genres]
+    .map(([key, { name, tracks: songs }]) => ({ key, name, tracks: sortSongs([...songs], "artist"), albumCount: countAlbums([...songs]) }))
+    .sort((a, b) => compareText(a.name, b.name));
+}
+
+export function sortAlbums(albums: LibraryAlbum[], sort: AlbumSort): LibraryAlbum[] {
+  const byTitle = (a: LibraryAlbum, b: LibraryAlbum) => compareText(a.title, b.title) || compareText(a.artist, b.artist);
+  if (sort === "title") return [...albums].sort(byTitle);
+  if (sort === "artist") return [...albums].sort((a, b) => compareText(a.artist, b.artist) || a.year - b.year || byTitle(a, b));
+  if (sort === "year") return [...albums].sort((a, b) => b.year - a.year || byTitle(a, b));
+  const added = new Map(albums.map((a) => [a, a.tracks.reduce((latest, t) => Math.max(latest, t.addedAt ?? 0), 0)]));
+  return [...albums].sort((a, b) => added.get(b)! - added.get(a)! || byTitle(a, b));
+}
+
+export interface Letter {
+  letter: string;
+  /** The first entry that starts with it. */
+  index: number;
+}
+
+function letterOf(name: string): string {
+  const first = normalizeText(name).match(/[^\s"'“‘(¿¡[]/u)?.[0] ?? "";
+  // There are thousands of these, so they share one place
+  if (/\p{Script=Han}/u.test(first)) return "漢";
+  return /\p{L}/u.test(first) ? first.toUpperCase() : "#";
+}
+
+/** Where each letter begins in a sorted list of names. */
+export function findLetters(names: string[]): Letter[] {
+  const letters = new Map<string, number>();
+  names.forEach((name, index) => {
+    const letter = letterOf(name);
+    if (!letters.has(letter)) letters.set(letter, index);
+  });
+  return [...letters].map(([letter, index]) => ({ letter, index }));
 }
 
 export function sortSongs(tracks: LocalTrack[], sort: SongSort): LocalTrack[] {

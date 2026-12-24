@@ -46,9 +46,9 @@
 29. [x] Return to the same place in a list after going back
 30. [x] Queue every match when playing from shortened search results
 31. [x] Bring back the last queue after a restart †
-32. [ ] Select several songs at once †
+32. [x] Select several songs at once †
 33. [x] Clear the queue, undo changes, and save it as a playlist †
-34. [ ] Browse by genre, sort albums, and jump to a letter †
+34. [x] Browse by genre, sort albums, and jump to a letter †
 
 # Players and lyrics
 35. [ ] Favorite songs and fix lyrics from Ambient †

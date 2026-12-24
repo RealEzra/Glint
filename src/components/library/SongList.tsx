@@ -1,8 +1,10 @@
 import { useRef } from "react";
-import { ArrowDown, ArrowUp, Heart, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, CircleCheck, Heart, Trash2 } from "lucide-react";
 import { LocalCover } from "@/components/library/LocalCover";
+import { SelectionBar } from "@/components/library/SelectionBar";
 import { SongMenu } from "@/components/library/SongMenu";
 import { useFavorites } from "@/components/library/useLibrary";
+import { useSongSelection } from "@/components/library/useSongSelection";
 import { VirtualRows } from "@/components/library/VirtualRows";
 import { DragHandle } from "@/components/shared/DragHandle";
 import { EqualizerBars } from "@/components/shared/EqualizerBars";
@@ -29,12 +31,13 @@ interface SongListProps {
   onNewPlaylist: (tracks: LocalTrack[]) => void;
   /** Shows track numbers instead of covers, for album pages. */
   numbered?: boolean;
+  jumpRef?: React.RefObject<((index: number) => void) | null>;
   /** Playlist editing. */
-  onRemove?: (index: number) => void;
+  onRemove?: (indexes: number[]) => void;
   onMove?: (from: number, to: number) => void;
 }
 
-export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onRemove, onMove }: SongListProps) {
+export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onRemove, onMove, jumpRef }: SongListProps) {
   const favorites = useFavorites();
   const toggleFavorite = useLibraryStore((s) => s.toggleFavorite);
   const playLocalTracks = usePlayerStore((s) => s.playLocalTracks);
@@ -43,6 +46,10 @@ export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onR
 
   const indexAt = useRef<((clientY: number) => number) | null>(null);
   const reorder = useDragReorder((y) => indexAt.current?.(y) ?? 0, (from, to) => onMove?.(from, to));
+
+  const shown = limit < songs.length ? songs.slice(0, limit) : songs;
+  const selection = useSongSelection(shown);
+  const { selecting } = selection;
 
   const playFrom = (index: number) => {
     const playable = songs.filter((s) => !s.lost && !s.track.missing);
@@ -63,19 +70,24 @@ export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onR
       <div
         className={cn(
           "group flex h-[56px] items-center gap-1 rounded-xl border border-transparent pl-2 pr-1 transition-colors hover:bg-accent/60",
-          current && "bg-primary/10",
+          (selecting ? selection.has(track) : current) && "bg-primary/10",
           reorder.isDragged(index) && "opacity-50",
           reorder.isTarget(index) && "border-primary bg-primary/10"
         )}
       >
-        {onMove && <DragHandle {...reorder.handleProps(index)} />}
+        {onMove && !selecting && <DragHandle {...reorder.handleProps(index)} />}
         <button
           type="button"
-          disabled={unavailable}
-          onClick={() => playFrom(index)}
-          aria-label={`Play ${track.title} by ${track.artist}`}
+          disabled={unavailable && !selecting}
+          {...selection.rowProps(index, () => playFrom(index))}
+          aria-label={`${selecting ? "Select" : "Play"} ${track.title} by ${track.artist}`}
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left disabled:cursor-default disabled:opacity-45"
         >
+          {selecting && (
+            <span className={cn("ml-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2", selection.has(track) ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/60")}>
+              {selection.has(track) && <Check className="h-3 w-3" strokeWidth={3.5} />}
+            </span>
+          )}
           {numbered ? (
             <span className="flex w-8 shrink-0 justify-center text-xs tabular-nums text-muted-foreground">
               {playing || track.trackNumber || "–"}
@@ -102,7 +114,7 @@ export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onR
             {track.durationMs > 0 && formatDuration(track.durationMs)}
           </span>
         </button>
-        {!lost && (
+        {!lost && !selecting && (
           <Button
             variant="ghost"
             size="icon-sm"
@@ -114,12 +126,16 @@ export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onR
             <Heart className={cn("h-4 w-4", saved && "fill-current")} />
           </Button>
         )}
-        {lost ? (
-          <Button variant="ghost" size="icon-sm" aria-label={`Remove ${track.title}`} className="h-8 w-8 rounded-full" onClick={() => onRemove?.(index)}>
+        {selecting ? null : lost ? (
+          <Button variant="ghost" size="icon-sm" aria-label={`Remove ${track.title}`} className="h-8 w-8 rounded-full" onClick={() => onRemove?.([index])}>
             <Trash2 className="h-4 w-4" />
           </Button>
         ) : (
           <SongMenu tracks={[track]} label={track.title} onNewPlaylist={onNewPlaylist} favorite={{ on: Boolean(saved), saved }}>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => selection.toggle(index)}>
+              <CircleCheck /> Select
+            </DropdownMenuItem>
             {onMove && onRemove && (
               <>
                 <DropdownMenuSeparator />
@@ -129,7 +145,7 @@ export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onR
                 <DropdownMenuItem disabled={index === songs.length - 1} onSelect={() => onMove(index, index + 1)}>
                   <ArrowDown /> Move down
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => onRemove(index)}>
+                <DropdownMenuItem onSelect={() => onRemove([index])}>
                   <Trash2 /> Remove from this list
                 </DropdownMenuItem>
               </>
@@ -140,5 +156,10 @@ export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onR
     );
   };
 
-  return <VirtualRows count={Math.min(songs.length, limit)} rowHeight={ROW_HEIGHT} renderRow={renderRow} indexAtRef={indexAt} />;
+  return (
+    <>
+      <VirtualRows count={shown.length} rowHeight={ROW_HEIGHT} renderRow={renderRow} indexAtRef={indexAt} jumpRef={jumpRef} />
+      {selecting && <SelectionBar selection={selection} total={shown.length} onNewPlaylist={onNewPlaylist} onRemove={onRemove} />}
+    </>
+  );
 }
