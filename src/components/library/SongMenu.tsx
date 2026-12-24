@@ -31,7 +31,9 @@ interface SongMenuProps {
 }
 
 export function SongMenu({ tracks, label, onNewPlaylist, favorite, children, className }: SongMenuProps) {
-  const playlists = useLibraryStore((s) => s.playlists);
+  const allPlaylists = useLibraryStore((s) => s.playlists);
+  // Smart playlists pick their own songs
+  const playlists = allPlaylists.filter((p) => !p.rules);
   const addToPlaylist = useLibraryStore((s) => s.addToPlaylist);
   const toggleFavorite = useLibraryStore((s) => s.toggleFavorite);
   const queueLocalTracks = usePlayerStore((s) => s.queueLocalTracks);

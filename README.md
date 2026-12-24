@@ -19,7 +19,7 @@ Glint is a media player for your own music and everything else you listen to. Pl
 
 - **Ambient player:** 10 design themes, 5 layouts, and colors that shift smoothly with the album art. Covers can spin as vinyl, with a tonearm you drag to scrub.
 - **Synced lyrics:** animated karaoke lyrics from [LRCLIB](https://lrclib.net), with timing adjustment for tracks that are slightly off. Your own `.lrc` files work too, and you can swap, edit, or retime the lyrics of any song.
-- **Music library:** browse, search, and play your own music on desktop and Android, with favorites, playlists, a queue, shuffle, and repeat. Plays MP3, M4A, FLAC, OGG, Opus, and WAV files.
+- **Music library:** browse, search, and play your own music on desktop and Android, with favorites, playlists, smart playlists that fill themselves, a queue, shuffle, and repeat. Plays MP3, M4A, FLAC, OGG, Opus, and WAV files.
 - **Mini widget:** a see-through player that floats over your other windows, as a thin bar, a card, or a large view with lyrics. It snaps to screen edges, and mouse clicks can pass through it.
 - **Visualizers:** 9 built-in effects driven by your system audio, plus a studio for building, importing, and exporting your own.
 - **Listening stats:** play counts, trends, top tracks, and top artists, all stored on your device.
@@ -85,6 +85,12 @@ These work while you use other apps. Change them or turn them off in **Settings 
 Open **Library** and choose **Add folder**. Glint remembers your folders and checks them for changes each time it opens. To pick up new files sooner, choose **Manage**, then **Rescan**. On Android, the Library lists all the music on your phone, except clips under 30 seconds. You can show those too under **Manage**.
 
 Use the **•••** menu on a song, album, or artist to play it next, add it to the queue, or add it to a playlist. Glint never changes or deletes your music files, and playlists stay on the device where you made them.
+
+### Smart playlists
+
+In **Library > Playlists**, choose **New smart playlist**. Start with a ready-made one, such as **Most played** or **Never played**, or set your own rules for artist, genre, year, plays, and when songs were added. The list updates as you play and add music. Plays come from your listening history, so they count from when you started using Glint.
+
+To keep a list as it is now, open its **•••** menu and add the songs to a normal playlist.
 
 ### Your own lyrics
 

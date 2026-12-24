@@ -1,13 +1,15 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertCircle, ArrowUpDown, ChevronRight, FolderCog, FolderPlus, Heart, ListMusic, Loader2, Music, Pencil, Play, Plus,
+  AlertCircle, ArrowUpDown, ChevronRight, FolderCog, FolderPlus, Heart, ListFilter, ListMusic, Loader2, Music, Pencil, Play, Plus,
   RefreshCw, Search, Shuffle, Trash2, X,
 } from "lucide-react";
 import { LocalCover } from "@/components/library/LocalCover";
 import { NameDialog } from "@/components/library/NameDialog";
+import { SmartPlaylistDialog } from "@/components/library/SmartPlaylistDialog";
 import { SongList, type SongEntry } from "@/components/library/SongList";
 import { SongMenu } from "@/components/library/SongMenu";
 import { useTrackFinder } from "@/components/library/useLibrary";
+import { useSmartSongs } from "@/components/library/useSmartSongs";
 import { VirtualRows } from "@/components/library/VirtualRows";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -68,6 +70,7 @@ export function LibraryView({ page }: { page: LibraryPage }) {
   const search = useDeferredValue(query.trim());
   const [manageOpen, setManageOpen] = useState(false);
   const [naming, setNaming] = useState<LocalTrack[] | null>(null);
+  const [smartOpen, setSmartOpen] = useState(false);
 
   const albums = useMemo(() => buildAlbums(tracks), [tracks]);
   const artists = useMemo(() => buildArtists(tracks), [tracks]);
@@ -88,7 +91,7 @@ export function LibraryView({ page }: { page: LibraryPage }) {
     if (search && tab && (tracks.length > 0 || tab === "playlists")) {
       return <SearchResults search={search} tab={tab} tracks={tracks} albums={albums} artists={artists} onNewPlaylist={newPlaylist} />;
     }
-    if (page.kind === "playlists") return <PlaylistsPage onNew={() => setNaming([])} />;
+    if (page.kind === "playlists") return <PlaylistsPage onNew={() => setNaming([])} onNewSmart={() => setSmartOpen(true)} />;
     if (page.kind === "playlist") return <PlaylistPage key={pageId} id={page.id} onNewPlaylist={newPlaylist} />;
     if (status === "needs-permission") return <AndroidAccess onAllow={requestAndroidAccess} />;
     if (tracks.length === 0) {
@@ -203,6 +206,12 @@ export function LibraryView({ page }: { page: LibraryPage }) {
       {renderPage()}
 
       {manageOpen && <ManageDialog onClose={() => setManageOpen(false)} />}
+      {smartOpen && (
+        <SmartPlaylistDialog
+          onClose={() => setSmartOpen(false)}
+          onSubmit={(name, rules) => navigate({ type: "library", page: { kind: "playlist", id: createPlaylist(name, [], rules) } })}
+        />
+      )}
       {naming && (
         <NameDialog
           title="New playlist"
@@ -498,18 +507,29 @@ interface PlaylistRow {
   id: string | null;
   name: string;
   tracks: TrackRef[];
+  smart?: boolean;
 }
 
 function useAllPlaylists(): PlaylistRow[] {
   const favorites = useLibraryStore((s) => s.favorites);
   const playlists = useLibraryStore((s) => s.playlists);
-  return useMemo(() => [{ id: null, name: "Favorites", tracks: favorites }, ...playlists], [favorites, playlists]);
+  const findSongs = useSmartSongs();
+  return useMemo(
+    () => [
+      { id: null, name: "Favorites", tracks: favorites },
+      ...playlists.map(({ id, name, tracks, rules }) => ({ id, name, tracks: rules ? findSongs(rules) : tracks, smart: Boolean(rules) })),
+    ],
+    [favorites, playlists, findSongs]
+  );
 }
 
-function PlaylistsPage({ onNew }: { onNew: () => void }) {
+function PlaylistsPage({ onNew, onNewSmart }: { onNew: () => void; onNewSmart: () => void }) {
   return (
     <div className="space-y-3">
-      <Button size="sm" variant="secondary" className="rounded-full" onClick={onNew}><Plus /> New playlist</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" className="rounded-full" onClick={onNew}><Plus /> New playlist</Button>
+        <Button size="sm" variant="secondary" className="rounded-full" onClick={onNewSmart}><ListFilter /> New smart playlist</Button>
+      </div>
       <PlaylistRows playlists={useAllPlaylists()} />
     </div>
   );
@@ -530,7 +550,7 @@ function PlaylistRows({ playlists }: { playlists: PlaylistRow[] }) {
           <PlaylistCover favorites={p.id === null} track={p.tracks.length > 0 ? finder.find(p.tracks[0]) : null} className="h-11 w-11" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium">{p.name}</span>
-            <span className="block text-xs text-muted-foreground">{count(p.tracks.length, "song")}</span>
+            <span className="block text-xs text-muted-foreground">{p.smart && "Smart playlist · "}{count(p.tracks.length, "song")}</span>
           </span>
           <ChevronRight className="h-4 w-4 text-muted-foreground" />
         </button>
@@ -554,13 +574,16 @@ function PlaylistPage({ id, onNewPlaylist }: { id: string | null; onNewPlaylist:
   const finder = useTrackFinder();
   const favorites = useLibraryStore((s) => s.favorites);
   const playlist = useLibraryStore((s) => s.playlists.find((p) => p.id === id));
-  const { renamePlaylist, deletePlaylist, removeFromPlaylist, movePlaylistTrack } = useLibraryStore.getState();
-  const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
+  const { renamePlaylist, setRules, deletePlaylist, removeFromPlaylist, movePlaylistTrack } = useLibraryStore.getState();
+  const [dialog, setDialog] = useState<"rename" | "rules" | "delete" | null>(null);
 
-  const refs = id === null ? favorites : playlist?.tracks;
+  const findSongs = useSmartSongs();
+  const rules = playlist?.rules;
+  const smart = rules && findSongs(rules);
+  const refs = id === null ? favorites : smart ?? playlist?.tracks;
   const entries = useMemo<SongEntry[]>(
-    () => finder.resolve(refs ?? []).map(({ ref, track }) => (track ? { track } : { track: ref, lost: true })),
-    [finder, refs]
+    () => (smart ? asEntries(smart) : finder.resolve(refs ?? []).map(({ ref, track }) => (track ? { track } : { track: ref, lost: true }))),
+    [finder, refs, smart]
   );
   if (!refs) return <Gone what="playlist" />;
 
@@ -570,26 +593,31 @@ function PlaylistPage({ id, onNewPlaylist }: { id: string | null; onNewPlaylist:
     <>
       <PageHeader
         cover={<PlaylistCover favorites={id === null} track={found[0] ?? null} className={HEADER_COVER} />}
-        kind="Playlist"
+        kind={smart ? "Smart playlist" : "Playlist"}
         title={name}
         detail={`${count(refs.length, "song")} · ${totalTime(refs)}`}
       >
         <PlayButtons tracks={found} />
         {playlist && (
           <>
-            <Button size="sm" variant="ghost" className="rounded-full" onClick={() => setDialog("rename")}><Pencil /> Rename</Button>
+            <Button size="sm" variant="ghost" className="rounded-full" onClick={() => setDialog(smart ? "rules" : "rename")}><Pencil /> {smart ? "Edit" : "Rename"}</Button>
             <Button size="sm" variant="ghost" className="rounded-full" onClick={() => setDialog("delete")}><Trash2 /> Delete</Button>
           </>
         )}
+        {smart && <SongMenu tracks={smart} label={name} onNewPlaylist={onNewPlaylist} />}
       </PageHeader>
 
       {entries.length > 0 ? (
         <SongList
           songs={entries}
           onNewPlaylist={onNewPlaylist}
-          onRemove={(index) => removeFromPlaylist(id, index)}
-          onMove={(from, to) => movePlaylistTrack(id, from, to)}
+          onRemove={smart ? undefined : (index) => removeFromPlaylist(id, index)}
+          onMove={smart ? undefined : (from, to) => movePlaylistTrack(id, from, to)}
         />
+      ) : smart ? (
+        <Empty icon={ListFilter} title="No songs match yet" text="Songs appear here by themselves when you play or add music that fits.">
+          <Button size="sm" onClick={() => setDialog("rules")}><Pencil /> Edit</Button>
+        </Empty>
       ) : (
         <Empty
           icon={id === null ? Heart : ListMusic}
@@ -602,6 +630,16 @@ function PlaylistPage({ id, onNewPlaylist }: { id: string | null; onNewPlaylist:
 
       {dialog === "rename" && playlist && (
         <NameDialog title="Rename playlist" initial={name} action="Rename" onClose={() => setDialog(null)} onSubmit={(next) => renamePlaylist(playlist.id, next)} />
+      )}
+      {dialog === "rules" && rules && (
+        <SmartPlaylistDialog
+          initial={{ name, rules }}
+          onClose={() => setDialog(null)}
+          onSubmit={(nextName, nextRules) => {
+            renamePlaylist(playlist.id, nextName);
+            setRules(playlist.id, nextRules);
+          }}
+        />
       )}
       {dialog === "delete" && playlist && (
         <ConfirmDialog

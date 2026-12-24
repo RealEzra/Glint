@@ -11,7 +11,7 @@
 8. [x] Use .lrc files and tag lyrics on the phone web player and Car Thing
 
 # Your music
-9. [ ] Smart playlists that fill themselves, such as most played or recently added
+9. [x] Smart playlists that fill themselves, such as most played or recently added
 10. [ ] Import and export M3U playlists
 11. [ ] Even out volume between songs (ReplayGain)
 12. [ ] A real equalizer and playback speed

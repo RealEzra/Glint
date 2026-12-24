@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { AppWindow, Heart, Library, ListMusic, Maximize2, Mic2, MonitorSmartphone, Music, SkipBack, SkipForward, X } from "lucide-react";
 import { LocalCover } from "@/components/library/LocalCover";
 import { useTrackFinder } from "@/components/library/useLibrary";
+import { useSmartSongs } from "@/components/library/useSmartSongs";
 import { PlayPauseButton } from "@/components/player/PlayPauseButton";
 import { Button } from "@/components/ui/button";
 import { getCoverShapeClass } from "@/lib/coverShape";
@@ -94,6 +95,7 @@ export function LibraryShortcuts({ className }: { className: string }) {
   const playlists = useLibraryStore((s) => s.playlists);
   const navigate = useAppStore((s) => s.navigate);
   const finder = useTrackFinder();
+  const findSongs = useSmartSongs();
   const recent = useMemo(() => [...playlists].sort((a, b) => b.createdAt - a.createdAt).slice(0, 2), [playlists]);
   if (!hasMusic) return null;
 
@@ -101,11 +103,12 @@ export function LibraryShortcuts({ className }: { className: string }) {
   const cards = [
     { key: "favorites", name: "Favorites", detail: songs(favorites.length), art: <Heart className="h-5 w-5 text-primary" />, page: { kind: "playlist" as const, id: null } },
     ...recent.map((p) => {
-      const cover = finder.resolve(p.tracks).find((r) => r.track)?.track;
+      const smart = p.rules && findSongs(p.rules);
+      const cover = smart ? smart[0] : finder.resolve(p.tracks).find((r) => r.track)?.track;
       return {
         key: p.id,
         name: p.name,
-        detail: songs(p.tracks.length),
+        detail: songs((smart ?? p.tracks).length),
         art: cover ? <LocalCover track={cover} className="h-full w-full rounded-none" /> : <ListMusic className="h-5 w-5 text-primary" />,
         page: { kind: "playlist" as const, id: p.id },
       };

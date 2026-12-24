@@ -2,6 +2,7 @@ import { compareNumbers } from "@/lib/changelog";
 import { type ChosenLyrics, MAX_SONG_OFFSET_MS, type SongLyrics, type SongLyricsMap } from "@/lib/lyrics/songLyrics";
 import type { ListeningRecord } from "@/lib/history/types";
 import { TrackFinder, type Playlist, type PlaylistFile, type TrackRef } from "@/lib/local/playlists";
+import { readRules } from "@/lib/local/smartPlaylists";
 import type { PinnedCollection, TrackBookmark, TrackNoteEntry } from "@/store/extrasStore";
 
 /** What a backup holds. Everything in it is checked by `parseBackup` before it's used. */
@@ -121,7 +122,10 @@ function readPlaylists(v: unknown): PlaylistFile {
     favorites: readRefs(file.favorites),
     playlists: list(file.playlists)
       .filter((p) => text(p.id))
-      .map((p): Playlist => ({ id: text(p.id), name: text(p.name) || "Playlist", createdAt: whole(p.createdAt), tracks: readRefs(p.tracks) })),
+      .map((p): Playlist => {
+        const rules = readRules(p.rules);
+        return { id: text(p.id), name: text(p.name) || "Playlist", createdAt: whole(p.createdAt), tracks: readRefs(p.tracks), ...(rules && { rules }) };
+      }),
   };
 }
 

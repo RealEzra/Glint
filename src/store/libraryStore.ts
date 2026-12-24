@@ -5,6 +5,7 @@ import { mergePlaylists } from "@/lib/backup/backup";
 import { DEMO_LIBRARY, DEMO_PLAYLISTS } from "@/lib/demo/demoLibrary";
 import { readAndroidLibrary } from "@/lib/local/androidLibrary";
 import { addRefs, moveItem, type Playlist, type PlaylistFile, type TrackRef } from "@/lib/local/playlists";
+import { readRules, type SmartRules } from "@/lib/local/smartPlaylists";
 import type { LocalTrack } from "@/lib/local/types";
 import { getAndroidBridge, isAndroidRuntime, isDemoMode } from "@/lib/runtime";
 
@@ -32,8 +33,9 @@ interface LibraryStore extends LibraryData, PlaylistFile {
   clearError: () => void;
 
   toggleFavorite: (track: LocalTrack, saved?: TrackRef) => void;
-  createPlaylist: (name: string, tracks?: LocalTrack[]) => string;
+  createPlaylist: (name: string, tracks?: LocalTrack[], rules?: SmartRules) => string;
   renamePlaylist: (id: string, name: string) => void;
+  setRules: (id: string, rules: SmartRules) => void;
   deletePlaylist: (id: string) => void;
   addToPlaylist: (id: string, tracks: LocalTrack[]) => void;
   /** `id` is null for favorites. */
@@ -61,7 +63,11 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
     if (playlistsLoaded) return Promise.resolve();
     loading ??= invoke<PlaylistFile>("load_playlists")
       .then((saved) => {
-        set(saved);
+        const playlists = saved.playlists.map(({ rules, ...p }) => {
+          const read = readRules(rules);
+          return read ? { ...p, rules: read } : p;
+        });
+        set({ favorites: saved.favorites, playlists });
         playlistsLoaded = true;
       })
       .finally(() => (loading = null));
@@ -196,12 +202,13 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
       );
     },
 
-    createPlaylist: (name, tracks = []) => {
+    createPlaylist: (name, tracks = [], rules) => {
       const playlist: Playlist = {
         id: crypto.randomUUID(),
         name: name.trim() || "New playlist",
         createdAt: Date.now(),
         tracks: addRefs([], tracks),
+        ...(rules && { rules }),
       };
       edit((s) => ({ playlists: [...s.playlists, playlist] }));
       return playlist.id;
@@ -211,6 +218,8 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
       if (!name.trim()) return;
       edit((s) => ({ playlists: s.playlists.map((p) => (p.id === id ? { ...p, name: name.trim() } : p)) }));
     },
+
+    setRules: (id, rules) => edit((s) => ({ playlists: s.playlists.map((p) => (p.id === id ? { ...p, rules } : p)) })),
 
     deletePlaylist: (id) => edit((s) => ({ playlists: s.playlists.filter((p) => p.id !== id) })),
 

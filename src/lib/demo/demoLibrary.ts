@@ -1,5 +1,6 @@
 import { DEMO_TRACKS, makeCoverSvg, type CoverMotif } from "@/lib/demo/demoData";
 import { toRef, type PlaylistFile } from "@/lib/local/playlists";
+import { NO_RULES } from "@/lib/local/smartPlaylists";
 import type { LocalTrack } from "@/lib/local/types";
 import type { LyricsResult } from "@/lib/lyrics/lrclib";
 
@@ -121,6 +122,10 @@ export const DEMO_PLAYLISTS: PlaylistFile = {
     {
       id: "demo-slow-morning", name: "Slow Morning", createdAt: 1_790_000_100_000,
       tracks: byTitle("Kitchen Radio", "Slow Rain Theory", "Evergreen", "Sunday Shoes", "Moss and Mirrors"),
+    },
+    {
+      id: "demo-recently-added", name: "Recently added", createdAt: 1_789_000_000_000,
+      tracks: [], rules: { ...NO_RULES, order: "added", limit: 25 },
     },
   ],
 };

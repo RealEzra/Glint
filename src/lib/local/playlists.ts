@@ -1,4 +1,5 @@
 import { normalizeText } from "@/lib/local/libraryIndex";
+import type { SmartRules } from "@/lib/local/smartPlaylists";
 import type { LocalTrack } from "@/lib/local/types";
 
 /** Enough detail to find a song again after its file moves. */
@@ -9,6 +10,8 @@ export interface Playlist {
   name: string;
   createdAt: number;
   tracks: TrackRef[];
+  /** Makes it a smart playlist, which finds its own songs. `tracks` stays empty. */
+  rules?: SmartRules;
 }
 
 export interface PlaylistFile {

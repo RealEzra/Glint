@@ -24,6 +24,9 @@ pub struct Playlist {
     name: String,
     created_at: u64,
     tracks: Vec<TrackRef>,
+    /// For smart playlists, which find their own songs. Only the app reads what's inside.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rules: Option<serde_json::Value>,
 }
 
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -56,4 +59,19 @@ pub fn save_playlists(
 ) -> Result<(), String> {
     let _guard = lock.0.lock().map_err(|e| e.to_string())?;
     storage::write_json(&file(&app)?, &data)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PlaylistFile;
+
+    #[test]
+    fn keeps_rules_and_reads_older_files() {
+        let saved = r#"{"favorites":[],"playlists":[
+            {"id":"a","name":"Old","createdAt":1,"tracks":[]},
+            {"id":"b","name":"Smart","createdAt":2,"tracks":[],"rules":{"order":"plays","limit":25}}]}"#;
+        let file: PlaylistFile = serde_json::from_str(saved).unwrap();
+        let written = serde_json::to_value(&file).unwrap();
+        assert_eq!(written, serde_json::from_str::<serde_json::Value>(saved).unwrap());
+    }
 }
