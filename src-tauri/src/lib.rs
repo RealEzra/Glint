@@ -338,6 +338,22 @@ async fn install_update(app: AppHandle, channel: String) -> Result<bool, String>
     }
 }
 
+/// Asks the system each time, since people can also change this in its own settings.
+#[cfg(desktop)]
+#[tauri::command]
+async fn get_autostart(app: AppHandle) -> Result<bool, String> {
+    use tauri_plugin_autostart::ManagerExt;
+    app.autolaunch().is_enabled().map_err(|e| e.to_string())
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+async fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
+    use tauri_plugin_autostart::ManagerExt;
+    let autostart = app.autolaunch();
+    if enabled { autostart.enable() } else { autostart.disable() }.map_err(|e| e.to_string())
+}
+
 #[cfg(desktop)]
 #[tauri::command]
 async fn set_app_icon(
@@ -429,6 +445,12 @@ pub fn run() {
         let soloist_mgr = Arc::new(SoloistManager::default());
         let server_state = Arc::clone(&shared_overlay);
         let watcher_state = Arc::clone(&shared_overlay);
+        // Opening Glint while it's in the tray brings its window back. `tauri dev` can still run next to an installed Glint.
+        let builder = if tauri::is_dev() {
+            builder
+        } else {
+            builder.plugin(tauri_plugin_single_instance::init(|app, _, _| widget::show_main(app)))
+        };
         builder
             .manage(SharedSoloist(soloist_mgr))
             .manage(widget::WidgetState::default())
@@ -453,6 +475,9 @@ pub fn run() {
                 install_update,
                 set_app_icon,
                 shortcuts::set_shortcuts,
+                get_autostart,
+                set_autostart,
+                widget::set_close_to_tray,
                 widget::set_mini_mode,
                 widget::configure_widget,
                 widget::set_widget_size,
@@ -481,6 +506,7 @@ pub fn run() {
                 discord::set_discord_status,
                 discord::get_discord_state
             ])
+            .plugin(tauri_plugin_autostart::Builder::new().build())
             .plugin(tauri_plugin_dialog::init())
             .plugin(tauri_plugin_process::init())
             .plugin(tauri_plugin_updater::Builder::new().build())
@@ -581,6 +607,13 @@ pub fn run() {
     ]);
 
     builder
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|_app, _event| {
+            // Clicking the Dock icon while the window is hidden
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { has_visible_windows: false, .. } = _event {
+                widget::show_main(_app);
+            }
+        });
 }

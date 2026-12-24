@@ -56,6 +56,8 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Check for updates", keywords: "version upgrade", tab: "system", id: "setting-automatic-updates", only: "desktop" },
   { label: "Changelog", keywords: "whats what's new release notes version history changes about", tab: "system", id: "setting-changelog" },
   { label: "Get test versions", keywords: "beta dev prerelease channel early updates", tab: "system", id: "setting-include-dev-prereleases", only: "desktop" },
+  { label: "Start with the computer", keywords: "autostart auto start launch startup boot login sign in open automatically", tab: "system", id: "setting-autostart", only: "desktop" },
+  { label: "Close to the tray", keywords: "background minimize hide keep running quit exit window menu bar", tab: "system", id: "setting-close-to-tray", only: "desktop" },
   { label: "Keyboard shortcuts", keywords: "hotkeys global keys change rebind turn off", tab: "system", id: "setting-hotkeys", only: "desktop" },
   { label: "Stats for nerds", keywords: "song details metadata musicbrainz online producer writer bpm key credits codec bitrate fps counter frame rate", tab: "system", id: "setting-nerd-stats" },
   { label: "ListenBrainz", keywords: "scrobble scrobbling last.fm lastfm listening history send plays account token", tab: "system", id: "setting-listenbrainz" },

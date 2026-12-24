@@ -80,6 +80,13 @@ These work while you use other apps. Change them or turn them off in **Settings 
 | `Ctrl+Alt+G` | Open or close the mini widget |
 | `Ctrl+Alt+K` | Let clicks pass through the mini widget, or stop |
 
+### Start with the computer and close to the tray (desktop)
+
+Both are off at first. Turn them on in **Settings > System**.
+
+- **Start with the computer** opens Glint when you sign in.
+- **Close to the tray** hides the window when you close it. Local music, the mini widget, overlays, and other screens keep working. Click the tray icon or open Glint again to bring the window back. To quit, choose **Quit Glint** in the tray icon's menu.
+
 ### Library
 
 Open **Library** and choose **Add folder**. Glint remembers your folders and checks them for changes each time it opens. To pick up new files sooner, choose **Manage**, then **Rescan**. On Android, the Library lists all the music on your phone, except clips under 30 seconds. You can show those too under **Manage**.
