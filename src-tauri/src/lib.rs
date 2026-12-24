@@ -412,7 +412,12 @@ fn start_media_watcher(app: AppHandle, shared: Arc<RwLock<OverlayState>>) {
         let mut last_state: Option<NativeMediaState> = None;
 
         loop {
-            let state = media::read_media_state(&mut last_key, &mut last_cover);
+            // One bad answer from the system shouldn't stop Glint from following other apps
+            let read = std::panic::AssertUnwindSafe(|| media::read_media_state(&mut last_key, &mut last_cover));
+            let Ok(state) = std::panic::catch_unwind(read) else {
+                std::thread::sleep(Duration::from_secs(2));
+                continue;
+            };
             if app.state::<SharedMediaOwner>().get() == MediaOwner::System {
                 if let Ok(mut guard) = shared.write() {
                     guard.media = state.clone();

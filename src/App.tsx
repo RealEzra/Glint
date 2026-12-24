@@ -21,6 +21,7 @@ import { LibraryView } from "@/components/views/LibraryView";
 import { LyricsView } from "@/components/views/LyricsView";
 import { StatsView } from "@/components/views/StatsView";
 import { SettingsView } from "@/components/views/SettingsView";
+import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { WhatsNew } from "@/components/shared/ChangelogDialog";
 import { NowPlayingStatus } from "@/components/shared/NowPlayingStatus";
 import { startDiscordStatus } from "@/lib/discordStatus";
@@ -496,15 +497,21 @@ function MainShell() {
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <TopBar />
           <ScrollArea className="flex-1">
-            <main id="content" tabIndex={-1} className="min-h-full pb-8 outline-none">{renderView()}</main>
+            <main id="content" tabIndex={-1} className="min-h-full pb-8 outline-none">
+              <ErrorBoundary resetKey={route}>{renderView()}</ErrorBoundary>
+            </main>
           </ScrollArea>
         </div>
       </div>
 
       {isMainWindow() && <ShareFavoriteWithWidget />}
-      <PlayerBar />
+      <ErrorBoundary resetKey={track?.id}>
+        <PlayerBar />
+      </ErrorBoundary>
       <MobileNav />
-      <AmbientNowPlaying />
+      <ErrorBoundary resetKey={ambientOpen} onClose={() => setAmbientOpen(false)}>
+        <AmbientNowPlaying />
+      </ErrorBoundary>
       <WhatsNew />
 
       {demoMode && (demoSurface === "deskthing" || demoSurface === "mobile" || demoSurface === "obs") && (
@@ -602,6 +609,15 @@ function StandaloneObsMode() {
       />
     </div>
   );
+}
+
+/** Viewers shouldn't see an error message on a stream, so the overlay goes away and comes back by itself. */
+function ReloadSoon() {
+  useEffect(() => {
+    const timer = window.setTimeout(() => window.location.reload(), 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return null;
 }
 
 function StandaloneDeskThingMode() {
@@ -823,15 +839,17 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={300}>
-        {effectiveMode === "obs" ? (
-          <StandaloneObsMode />
-        ) : effectiveMode === "mini" ? (
-          <StandaloneMiniMode />
-        ) : effectiveMode === "deskthing" ? (
-          <StandaloneDeskThingMode />
-        ) : (
-          <MainShell />
-        )}
+        <ErrorBoundary fallback={effectiveMode === "obs" ? <ReloadSoon /> : undefined}>
+          {effectiveMode === "obs" ? (
+            <StandaloneObsMode />
+          ) : effectiveMode === "mini" ? (
+            <StandaloneMiniMode />
+          ) : effectiveMode === "deskthing" ? (
+            <StandaloneDeskThingMode />
+          ) : (
+            <MainShell />
+          )}
+        </ErrorBoundary>
       </TooltipProvider>
     </QueryClientProvider>
   );

@@ -42,6 +42,7 @@ fn details(song: File, name: &str) -> Option<String> {
 
 #[cfg(target_os = "android")]
 mod bridge {
+    use crate::library;
     use jni::JNIEnv;
     use jni::objects::{JObject, JString};
     use jni::sys::{jint, jstring};
@@ -56,7 +57,7 @@ mod bridge {
 
     fn answer(env: &mut JNIEnv, name: &JString, read: impl FnOnce(&str) -> Option<String>) -> jstring {
         let Ok(name) = env.get_string(name).map(String::from) else { return std::ptr::null_mut() };
-        read(&name).and_then(|json| env.new_string(json).ok()).map_or(std::ptr::null_mut(), |s| s.into_raw())
+        library::unless_it_panics(|| read(&name)).and_then(|json| env.new_string(json).ok()).map_or(std::ptr::null_mut(), |s| s.into_raw())
     }
 
     #[unsafe(no_mangle)]

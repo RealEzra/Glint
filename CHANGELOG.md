@@ -42,6 +42,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - Shuffle and repeat no longer show where they did nothing, such as for music from other apps.
 - A note you were writing was lost when the next song started. Notes now stay on the song you opened them for, and save when you close them.
 - Back on Android closes menus and windows and goes back a page, instead of leaving Glint.
+- A problem on one page or in one music file no longer takes down all of Glint.
 - Space presses the button you moved to with the keyboard, instead of always playing or pausing. Shortcuts like **L** and **F** no longer go off while a menu or window is open.
 
 ## 0.3.1 - 2026-12-23

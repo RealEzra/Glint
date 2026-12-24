@@ -182,13 +182,22 @@ fn now() -> u64 {
     UNIX_EPOCH.elapsed().map(|d| d.as_secs()).unwrap_or(0)
 }
 
+/// Runs something that reads a music file. lofty can panic on damaged ones, and those count as unreadable.
+pub(crate) fn unless_it_panics<T>(read: impl FnOnce() -> Option<T>) -> Option<T> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(read)).ok().flatten()
+}
+
+fn open_song(path: &Path) -> Option<TaggedFile> {
+    unless_it_panics(|| lofty::read_from_path(path).ok())
+}
+
 fn read_track(path: &Path) -> LocalTrack {
     let file_name = path
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
     let (modified, size) = stamp(path);
-    let tagged = lofty::read_from_path(path).ok();
+    let tagged = open_song(path);
     let tag = tagged
         .as_ref()
         .and_then(|t| t.primary_tag().or_else(|| t.first_tag()));
@@ -461,7 +470,7 @@ pub async fn get_local_cover(
 }
 
 fn read_cover(path: &str) -> Option<String> {
-    let tagged = lofty::read_from_path(path).ok()?;
+    let tagged = open_song(Path::new(path))?;
     let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
     let picture = tag
         .get_picture_type(PictureType::CoverFront)
@@ -505,7 +514,7 @@ fn read_lyrics(path: &Path) -> LocalLyrics {
         .find(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() <= MAX_LYRICS_BYTES))
         .and_then(|p| std::fs::read(p).ok())
         .map(|bytes| decode_text(&bytes));
-    let tags = lofty::read_from_path(path).ok().and_then(tag_lyrics);
+    let tags = unless_it_panics(|| tag_lyrics(open_song(path)?));
     LocalLyrics { file: file.filter(|text| !text.trim().is_empty()), tags }
 }
 
@@ -630,7 +639,7 @@ pub async fn get_track_details(
 }
 
 fn read_details(path: &Path) -> Result<TrackDetails, String> {
-    let tagged = lofty::read_from_path(path).map_err(|e| e.to_string())?;
+    let tagged = open_song(path).ok_or("Glint can't read this file.")?;
     Ok(describe(&tagged, stamp(path).1))
 }
 
@@ -716,6 +725,12 @@ pub(crate) mod tests {
     }
 
     fn quiet(_: usize, _: usize) {}
+
+    #[test]
+    fn a_file_that_panics_counts_as_unreadable() {
+        assert_eq!(unless_it_panics(|| Some(1)), Some(1));
+        assert_eq!(unless_it_panics(|| -> Option<i32> { panic!("damaged file") }), None);
+    }
 
     fn titles(tracks: &[LocalTrack]) -> Vec<&str> {
         tracks.iter().map(|t| t.title.as_str()).collect()
