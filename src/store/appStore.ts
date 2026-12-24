@@ -431,6 +431,8 @@ export interface AppPrefs {
   nerdFps: boolean;
   /** Look up credits on MusicBrainz, and BPM and key on GetSongBPM. */
   nerdCredits: boolean;
+  /** Show the current song on Discord. */
+  discordStatus: boolean;
   customVisualizers: CustomVisualizerPreset[];
   activeCustomVisualizerId: string;
   customTheme: CustomThemeConfig;
@@ -522,6 +524,7 @@ const DEFAULT_PREFS: AppPrefs = {
   nerdStats: false,
   nerdFps: true,
   nerdCredits: false,
+  discordStatus: false,
   customVisualizers: DEFAULT_CUSTOM_VISUALIZERS,
   activeCustomVisualizerId: DEFAULT_CUSTOM_VISUALIZERS[0].id,
   customTheme: DEFAULT_CUSTOM_THEME,
@@ -768,6 +771,7 @@ interface AppStore extends AppPrefs {
   setVisualizerFps: (fps: VisualizerFps) => void;
   setNerdStats: (enabled: boolean) => void;
   setNerdCredits: (enabled: boolean) => void;
+  setDiscordStatus: (enabled: boolean) => void;
   setNerdFps: (enabled: boolean) => void;
   setEqStyle: (style: EqStyle) => void;
   setEqPreset: (preset: EqPreset) => void;
@@ -882,6 +886,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       nerdStats: patch.nerdStats ?? state.nerdStats,
       nerdFps: patch.nerdFps ?? state.nerdFps,
       nerdCredits: patch.nerdCredits ?? state.nerdCredits,
+      discordStatus: patch.discordStatus ?? state.discordStatus,
       customVisualizers: patch.customVisualizers ?? state.customVisualizers,
       activeCustomVisualizerId: patch.activeCustomVisualizerId ?? state.activeCustomVisualizerId,
       customTheme: patch.customTheme ?? state.customTheme,
@@ -1012,6 +1017,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     setNerdStats: (nerdStats) => updatePrefs({ nerdStats }),
     setNerdFps: (nerdFps) => updatePrefs({ nerdFps }),
     setNerdCredits: (nerdCredits) => updatePrefs({ nerdCredits }),
+    setDiscordStatus: (discordStatus) => updatePrefs({ discordStatus }),
     setEqStyle: (eqStyle) => updatePrefs({ eqStyle }),
     setEqPreset: (eqPreset) => {
       if (eqPreset === "custom") {

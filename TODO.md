@@ -2,7 +2,7 @@
 1. [x] Backup and restore for settings, notes, listening history and playlists
 2. [x] BPM, key and credits looked up online for Song details (off unless turned on)
 3. [ ] Scrobbling to Last.fm (ListenBrainz is done)
-4. [ ] Show the current song as your Discord status
+4. [x] Show the current song as your Discord status
 
 # Lyrics
 5. [ ] Pick different lyrics or fix wrong ones, with timing saved per song

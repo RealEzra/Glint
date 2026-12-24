@@ -8,6 +8,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Stats for nerds:** see a song's audio quality, BPM, key, and credits from its file, and a frame rate counter for the visualizers. Turn it on in **Settings > System**.
 - **BPM, key, and credits for more songs:** see a song's tempo and key from GetSongBPM, and who wrote, produced, and played on it from MusicBrainz. It works with music from other apps too. Turn on **Look up BPM, key and credits online** under Stats for nerds.
 - **ListenBrainz:** send the songs you play to your free ListenBrainz account. Plays wait safely while you're offline. Connect it in **Settings > System**.
+- **Discord status:** show the song you're playing on your Discord profile, with its cover and time. Turn it on in **Settings > System**.
 - **Smoother visualizers:** choose 30 or 60 frames per second, or as many as your screen can show, in **Settings > Visualizer**.
 - **Your own lyrics:** songs you play from your computer can use a `.lrc` file with the same name in the same folder, or lyrics saved inside the music file. They work offline.
 - **Backup and restore:** save your settings, playlists, favorites, notes, and listening history in one file, and bring them back on any computer or phone. Find it in **Settings > System**.

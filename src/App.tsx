@@ -23,6 +23,7 @@ import { StatsView } from "@/components/views/StatsView";
 import { SettingsView } from "@/components/views/SettingsView";
 import { WhatsNew } from "@/components/shared/ChangelogDialog";
 import { NowPlayingStatus } from "@/components/shared/NowPlayingStatus";
+import { startDiscordStatus } from "@/lib/discordStatus";
 import { applyShortcuts } from "@/components/settings/ShortcutsCard";
 import { buildGlintLogoSvgString } from "@/components/shared/GlintLogo";
 import { useAndroidDock } from "@/hooks/useAndroidDock";
@@ -331,6 +332,11 @@ function MainShell() {
   }, [startNativeWatcher, tickProgress]);
 
   useListeningLog();
+
+  const discordStatus = useAppStore((s) => s.discordStatus);
+  useEffect(() => {
+    if (discordStatus && isMainWindow()) return startDiscordStatus();
+  }, [discordStatus]);
 
   // Shortcuts that work in other apps
   const shortcutsOn = useAppStore((s) => s.shortcutsOn);

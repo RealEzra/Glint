@@ -1,5 +1,7 @@
 mod audio;
 #[cfg(desktop)]
+mod discord;
+#[cfg(desktop)]
 mod library;
 mod media;
 #[cfg(desktop)]
@@ -466,7 +468,9 @@ pub fn run() {
                 playlists::load_playlists,
                 playlists::save_playlists,
                 storage::save_backup,
-                musicbrainz::ask_musicbrainz
+                musicbrainz::ask_musicbrainz,
+                discord::set_discord_status,
+                discord::get_discord_state
             ])
             .plugin(tauri_plugin_dialog::init())
             .plugin(tauri_plugin_process::init())

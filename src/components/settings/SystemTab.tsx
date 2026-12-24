@@ -7,6 +7,7 @@ import { version as appVersion } from "../../../package.json";
 import { SettingRow, SwitchRow } from "@/components/settings/controls";
 import { SectionReset, SettingsCard } from "@/components/settings/SettingsCard";
 import { BackupCard } from "@/components/settings/BackupCard";
+import { DiscordCard } from "@/components/settings/DiscordCard";
 import { ScrobbleCard } from "@/components/settings/ScrobbleCard";
 import { ShortcutsCard } from "@/components/settings/ShortcutsCard";
 import { PhoneCards } from "@/components/settings/PhoneCards";
@@ -41,6 +42,7 @@ export function SystemTab() {
       {!isAndroid && <ShortcutsCard />}
       <NerdCard />
       <ScrobbleCard />
+      {!isAndroid && <DiscordCard />}
       <BackupCard />
       <StorageCard />
       {isAndroid && <SettingsCard icon={Sparkles} title={`Glint ${appVersion}`}><ChangelogRow /></SettingsCard>}

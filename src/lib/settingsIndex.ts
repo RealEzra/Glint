@@ -59,6 +59,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Keyboard shortcuts", keywords: "hotkeys global keys change rebind turn off", tab: "system", id: "setting-hotkeys", only: "desktop" },
   { label: "Stats for nerds", keywords: "song details metadata musicbrainz online producer writer bpm key credits codec bitrate fps counter frame rate", tab: "system", id: "setting-nerd-stats" },
   { label: "ListenBrainz", keywords: "scrobble scrobbling last.fm lastfm listening history send plays account token", tab: "system", id: "setting-listenbrainz" },
+  { label: "Discord status", keywords: "rich presence rpc listening to profile share activity", tab: "system", id: "setting-discord", only: "desktop" },
   { label: "Save a backup", keywords: "export back up copy settings playlists notes stats history file move computer", tab: "system", id: "setting-backup" },
   { label: "Restore a backup", keywords: "import load recover settings playlists notes stats history file move computer", tab: "system", id: "setting-restore" },
   { label: "Clear saved lyrics", keywords: "cached cache storage delete", tab: "system", id: "setting-clear-cached-lyrics" },
