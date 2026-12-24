@@ -15,7 +15,7 @@
 10. [x] Import and export M3U playlists
 11. [x] Even out volume between songs (ReplayGain)
 12. [x] A real equalizer and playback speed
-13. [ ] Gapless playback and crossfade on desktop
+13. [x] Gapless playback and crossfade on desktop
 
 # Visualizers and stats
 14. [x] Estimate BPM from the audio and sync visualizers to the beat

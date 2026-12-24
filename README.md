@@ -107,6 +107,10 @@ In **Library > Playlists**, choose **Import** to open `.m3u` and `.m3u8` files f
 
 Both are in **Settings > Player** and work for songs Glint plays itself, not for music from other apps. The equalizer has 10 bands and some presets. When you raise a band, Glint turns the whole song down a little so it can't distort. Speed goes from half to double and keeps the pitch. While a song plays, you can also change it from the player's **•••** menu.
 
+### Gapless playback and crossfade
+
+Songs from your library follow each other without a pause. On desktop, you can also fade them into each other for up to 12 seconds with **Blend songs together** in **Settings > Player**. Songs that follow each other on an album don't fade, since many albums are made to flow on their own. Skipping to another song always changes right away.
+
 ### Even volume between songs
 
 Some songs are mastered louder than others. In **Settings > Player**, set **Even out volume** to **By song**, or to **By album** to keep the quiet songs on an album quieter. Glint uses the ReplayGain values that programs such as foobar2000 or MusicBrainz Picard save in music files, and never changes the files. Songs without a value are turned down a little to match the rest. Glint doesn't raise quiet songs past full volume, so on Android, where you set the volume on the phone itself, songs are only turned down.

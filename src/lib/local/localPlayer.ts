@@ -1,9 +1,10 @@
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { loadLocalCover } from "@/lib/local/covers";
+import { Deck } from "@/lib/local/deck";
 import { LocalQueue, type LocalRepeat } from "@/lib/local/localQueue";
 import { Equalizer } from "@/lib/local/equalizer";
-import { evenedVolume, type ReplayGain } from "@/lib/local/replayGain";
+import { evenedVolume } from "@/lib/local/replayGain";
 import { DEFAULT_SOUND, type SoundSettings } from "@/lib/local/sound";
+import { crossfadeSeconds, crossfadeVolumes } from "@/lib/local/transitions";
 import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
 
 interface LocalPlayerCallbacks {
@@ -14,40 +15,53 @@ interface LocalPlayerCallbacks {
 /** Other webviews can lose the sound of files streamed by the asset protocol once it goes through the equalizer. */
 const EQUALIZER_CAN_STREAM = navigator.userAgent.includes("Windows");
 
+/** The next song is opened this long before it's needed. */
+const OPEN_EARLY_MS = 15_000;
+/** Without a crossfade, the last song gets this long to play its very end. */
+const FINISH_MS = 250;
+const FADE_STEP_MS = 40;
+
 const VOLUME_KEY = "glint_local_volume";
 
 /** Plays local audio files on desktop. Lives in the main window only. */
 export class LocalPlayer implements LocalPlayerApi {
   private queue = new LocalQueue<LocalTrack>();
-  private audio = new Audio();
+  /** The song that plays. */
+  private deck: Deck;
+  /** Holds the next song, or the last one while it fades out. */
+  private spare: Deck;
   private callbacks: LocalPlayerCallbacks;
-  private blobUrl: string | null = null;
-  private triedBlob = false;
   private wantsPlay = false;
-  /** What the listener picked, from 0 to 1. The audio element's own volume also has ReplayGain in it. */
+  /** What the listener picked, from 0 to 1. The audio elements' own volume also has ReplayGain in it. */
   private volume: number;
   private sound = DEFAULT_SOUND;
   /** Only made once it's turned on. */
   private equalizer: Equalizer | null = null;
-  private gain: ReplayGain | null = null;
+  /** Starts the next song on time. */
+  private startTimer: number | undefined;
+  private fadeTimer: number | undefined;
 
   constructor(callbacks: LocalPlayerCallbacks) {
     this.callbacks = callbacks;
     const saved = Number(localStorage.getItem(VOLUME_KEY) ?? 80);
     this.volume = Number.isFinite(saved) ? Math.max(0, Math.min(100, saved)) / 100 : 0.8;
-    this.applyVolume();
-    this.audio.preload = "auto";
-    for (const event of ["play", "pause", "timeupdate", "seeked", "durationchange"]) {
-      this.audio.addEventListener(event, () => this.emit());
-    }
-    this.audio.addEventListener("ended", () => this.advance(true));
-    this.audio.addEventListener("error", () => void this.handleError());
+    const makeDeck = () => new Deck({
+      onChange: (deck) => {
+        this.applyVolume();
+        if (deck !== this.deck) return;
+        this.watchEnd();
+        this.emit();
+      },
+      onEnd: (deck) => deck === this.deck && this.advance(true),
+      onFail: (deck) => deck === this.deck && this.skipBroken(),
+    });
+    this.deck = makeDeck();
+    this.spare = makeDeck();
     this.registerMediaKeys();
   }
 
   state(): LocalPlayerState {
     const { current, upcoming, history, shuffle, repeat } = this.queue;
-    const duration = this.audio.duration;
     return {
       current,
       upcoming,
@@ -55,8 +69,8 @@ export class LocalPlayer implements LocalPlayerApi {
       shuffle,
       repeat,
       isPlaying: Boolean(current) && this.wantsPlay,
-      positionMs: Math.floor(this.audio.currentTime * 1000),
-      durationMs: Number.isFinite(duration) && duration > 0 ? duration * 1000 : current?.durationMs ?? 0,
+      positionMs: Math.floor(this.deck.positionMs),
+      durationMs: this.deck.durationMs,
       volume: Math.round(this.volume * 100),
       speed: this.sound.speed,
     };
@@ -66,7 +80,7 @@ export class LocalPlayer implements LocalPlayerApi {
 
   play(tracks: LocalTrack[], { startIndex, shuffle }: PlayOptions = {}) {
     if (shuffle !== undefined) this.queue.shuffle = shuffle;
-    if (this.queue.load(tracks.map((t) => ({ ...t })), startIndex)) void this.playCurrent();
+    if (this.queue.load(tracks.map((t) => ({ ...t })), startIndex)) this.playCurrent();
   }
 
   append(tracks: LocalTrack[]) {
@@ -83,11 +97,10 @@ export class LocalPlayer implements LocalPlayerApi {
   stop() {
     this.wantsPlay = false;
     this.queue.clear();
-    this.audio.pause();
-    this.audio.removeAttribute("src");
-    this.audio.load();
+    this.settle();
+    this.deck.close();
+    this.spare.close();
     this.equalizer?.rest();
-    this.releaseBlob();
     if ("mediaSession" in navigator) navigator.mediaSession.metadata = null;
   }
 
@@ -103,12 +116,12 @@ export class LocalPlayer implements LocalPlayerApi {
   }
 
   previous() {
-    if (this.audio.currentTime > 4 || !this.queue.previous()) this.seek(0);
-    else void this.playCurrent();
+    if (this.deck.positionMs > 4000 || !this.queue.previous()) this.seek(0);
+    else this.playCurrent();
   }
 
   jumpTo(index: number) {
-    if (this.queue.jumpTo(index)) void this.playCurrent();
+    if (this.queue.jumpTo(index)) this.playCurrent();
   }
 
   removeAt(index: number) {
@@ -122,7 +135,8 @@ export class LocalPlayer implements LocalPlayerApi {
   }
 
   seek(positionMs: number) {
-    this.audio.currentTime = Math.max(0, positionMs / 1000);
+    this.settle();
+    this.deck.audio.currentTime = Math.max(0, positionMs / 1000);
     this.emit();
   }
 
@@ -136,26 +150,35 @@ export class LocalPlayer implements LocalPlayerApi {
   setSound(sound: SoundSettings) {
     this.sound = sound;
     this.applyVolume();
-    // A new song starts at the default speed
-    this.audio.defaultPlaybackRate = sound.speed;
-    this.audio.playbackRate = sound.speed;
+    for (const { audio } of [this.deck, this.spare]) {
+      // A new song starts at the default speed
+      audio.defaultPlaybackRate = sound.speed;
+      audio.playbackRate = sound.speed;
+    }
     if (sound.equalizer && !this.equalizer) this.addEqualizer();
     this.equalizer?.set(sound.equalizer);
+    this.watchEnd();
     this.emit();
   }
 
   private addEqualizer() {
+    this.settle();
+    this.spare.close();
     try {
-      // Without this, the webview silences files from the asset protocol
-      this.audio.crossOrigin = "anonymous";
-      this.equalizer = new Equalizer(this.audio);
+      this.equalizer = new Equalizer();
+      for (const deck of [this.deck, this.spare]) {
+        // Without this, the webview silences files from the asset protocol
+        deck.audio.crossOrigin = "anonymous";
+        deck.readsWhole = !EQUALIZER_CAN_STREAM;
+        this.equalizer.add(deck.audio);
+      }
     } catch (e) {
       console.warn("Couldn't start the equalizer:", e);
       return;
     }
-    const track = this.queue.current;
     // The song has to be opened again to allow it
-    if (track && this.audio.hasAttribute("src")) void this.load(track, this.audio.currentTime);
+    this.deck.reopen();
+    if (this.wantsPlay) this.equalizer.resume();
   }
 
   toggleShuffle() {
@@ -169,7 +192,9 @@ export class LocalPlayer implements LocalPlayerApi {
   }
 
   private applyVolume() {
-    this.audio.volume = evenedVolume(this.volume, this.sound.evenVolume, this.gain);
+    for (const { audio, gain, fade } of [this.deck, this.spare]) {
+      audio.volume = evenedVolume(this.volume, this.sound.evenVolume, gain) * fade;
+    }
   }
 
   private emit() {
@@ -178,7 +203,7 @@ export class LocalPlayer implements LocalPlayerApi {
 
   private advance(auto: boolean) {
     if (this.queue.next(auto)) {
-      void this.playCurrent();
+      this.playCurrent();
       return;
     }
     // End of the queue: stay on the last track, paused at the start
@@ -187,92 +212,110 @@ export class LocalPlayer implements LocalPlayerApi {
     this.seek(0);
   }
 
-  private async playCurrent() {
+  private playCurrent() {
     const track = this.queue.current;
     if (!track) return;
-    this.releaseBlob();
-    this.triedBlob = false;
+    this.settle();
     this.wantsPlay = true;
     // Silence the previous song while the new file is being opened
-    this.audio.pause();
+    this.deck.pause();
+    if (this.spare.track === track && this.spare.ready) {
+      this.swapDecks();
+      this.spare.close();
+    } else {
+      void this.deck.open(track);
+    }
+    this.startAudio();
     this.publishMetadata(track);
     this.emit();
-    let gain: ReplayGain | null = null;
-    try {
-      gain = await invoke<ReplayGain | null>("prepare_local_track", { path: track.path });
-    } catch {
-      // The load error below reports it
-    }
-    if (this.queue.current !== track) return;
-    this.gain = gain;
+  }
+
+  private swapDecks() {
+    [this.deck, this.spare] = [this.spare, this.deck];
     this.applyVolume();
-    await this.load(track);
-  }
-
-  private async load(track: LocalTrack, at = 0) {
-    if (this.equalizer && !EQUALIZER_CAN_STREAM) {
-      if (!(await this.loadBlob(track, at))) this.skipBroken(track);
-      return;
-    }
-    this.start(convertFileSrc(track.path), at);
-  }
-
-  private start(src: string, at = 0) {
-    this.audio.src = src;
-    if (at > 0) this.audio.currentTime = at;
-    if (this.wantsPlay) this.startAudio();
   }
 
   private pauseAudio() {
-    this.audio.pause();
+    this.settle();
+    this.deck.pause();
     this.equalizer?.rest();
   }
 
   private startAudio() {
     this.equalizer?.resume();
-    // Load failures arrive through the "error" event
-    this.audio.play().catch(() => {});
+    this.deck.play();
   }
 
-  private async handleError() {
-    const track = this.queue.current;
-    if (!track || !this.audio.hasAttribute("src")) return;
+  // ---- From one song to the next ----
 
-    // Linux webviews can refuse to stream from the asset protocol but still play a blob
-    if (!this.triedBlob && (await this.loadBlob(track))) return;
-    this.skipBroken(track);
-  }
+  /** Opens the next song near the end of this one, and starts it on time. */
+  private watchEnd() {
+    window.clearTimeout(this.startTimer);
+    const { track } = this.deck;
+    if (!this.wantsPlay || !track || track !== this.queue.current || this.fadeTimer !== undefined) return;
+    const leftMs = (this.deck.durationMs - this.deck.positionMs) / this.sound.speed;
+    if (leftMs > this.sound.crossfade * 1000 + OPEN_EARLY_MS) return;
 
-  /** Reads the whole file first. False when that isn't possible. */
-  private async loadBlob(track: LocalTrack, at = 0): Promise<boolean> {
-    this.triedBlob = true;
-    try {
-      const res = await fetch(convertFileSrc(track.path));
-      const blob = res.ok ? await res.blob() : null;
-      // Another song was picked in the meantime
-      if (this.queue.current !== track) return true;
-      if (!blob) return false;
-      this.releaseBlob();
-      this.blobUrl = URL.createObjectURL(blob);
-      this.start(this.blobUrl, at);
-      return true;
-    } catch {
-      return this.queue.current !== track;
+    const next = this.queue.peekNext(true);
+    if (this.spare.track !== next) {
+      // The queue may have changed since the last look
+      if (next) void this.spare.open(next);
+      else this.spare.close();
     }
+    if (!next || !this.spare.ready) return;
+    const fade = crossfadeSeconds(
+      this.sound.crossfade,
+      { track, seconds: this.deck.durationMs / 1000 / this.sound.speed },
+      { track: next, seconds: this.spare.durationMs / 1000 / this.sound.speed }
+    );
+    const waitMs = leftMs - fade * 1000;
+    // The position comes in a few times a second, so there's a closer look before the end
+    if (waitMs < 400) this.startTimer = window.setTimeout(() => this.blend(next, fade), Math.max(0, waitMs));
   }
 
-  private skipBroken(track: LocalTrack) {
+  /** Moves on while the last song still plays its end. */
+  private blend(next: LocalTrack, fadeSeconds: number) {
+    if (!this.wantsPlay || this.queue.peekNext(true) !== next || this.spare.track !== next || !this.spare.ready) return;
+    this.queue.next(true);
+    this.spare.fade = fadeSeconds > 0 ? 0 : 1;
+    this.swapDecks();
+    this.startAudio();
+    this.publishMetadata(next);
+
+    const startedAt = performance.now();
+    const lengthMs = fadeSeconds > 0 ? fadeSeconds * 1000 : FINISH_MS;
+    this.fadeTimer = window.setInterval(() => {
+      const part = (performance.now() - startedAt) / lengthMs;
+      if (part >= 1) return this.settle();
+      if (fadeSeconds <= 0) return;
+      const { ending, starting } = crossfadeVolumes(part);
+      this.spare.fade = ending;
+      this.deck.fade = starting;
+      this.applyVolume();
+    }, FADE_STEP_MS);
+    this.emit();
+  }
+
+  /** Ends a blend right away, leaving only the song that plays. */
+  private settle() {
+    window.clearTimeout(this.startTimer);
+    if (this.fadeTimer === undefined) return;
+    window.clearInterval(this.fadeTimer);
+    this.fadeTimer = undefined;
+    this.spare.close();
+    this.deck.fade = 1;
+    this.applyVolume();
+  }
+
+  private skipBroken() {
+    const track = this.queue.current;
+    if (!track) return;
     this.callbacks.onError(`Can't play “${track.title}”. The file is missing or its format isn't supported.`);
-    if (this.queue.discardCurrent()) void this.playCurrent();
+    if (this.queue.discardCurrent()) this.playCurrent();
     else {
       this.stop();
       this.callbacks.onChange(this.state());
     }
-  }
-
-  private releaseBlob() {
-    if (this.blobUrl) URL.revokeObjectURL(this.blobUrl);
-    this.blobUrl = null;
   }
 
   private publishMetadata(track: LocalTrack) {

@@ -17,6 +17,28 @@ describe("LocalQueue", () => {
     expect(q.current).toBe("b");
   });
 
+  test("looking ahead always matches what comes next", () => {
+    const q = new LocalQueue<string>();
+    q.shuffle = true;
+    q.repeat = "context";
+    q.load([..."abcde"]);
+    for (let i = 0; i < 23; i++) {
+      const ahead = q.peekNext()!;
+      expect(q.next()).toBe(ahead);
+    }
+    const last = make("ab");
+    last.next();
+    expect(last.peekNext()).toBeNull();
+    last.repeat = "context";
+    expect(last.peekNext()).toBe("a");
+    // A change to the queue also changes the next round
+    last.append(["c"]);
+    expect(last.peekNext()).toBe("c");
+    last.repeat = "track";
+    expect(last.peekNext(true)).toBe("b");
+    expect(last.peekNext()).toBe("c");
+  });
+
   test("goes back without losing the current track", () => {
     const q = make();
     q.next();

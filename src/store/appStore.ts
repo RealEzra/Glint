@@ -3,6 +3,7 @@ import { create } from "zustand";
 import type { VisualizerFps } from "@/lib/audio/frameStats";
 import type { EvenVolume } from "@/lib/local/replayGain";
 import { FLAT, readGains, readSpeed } from "@/lib/local/sound";
+import { readCrossfade } from "@/lib/local/transitions";
 import type { MiniLayout, MiniOpacity } from "@/lib/miniWidget";
 import { isMiniWindow, isTauriRuntime } from "@/lib/runtime";
 import { DEFAULT_SHORTCUTS, readShortcuts, type ShortcutAction, type Shortcuts } from "@/lib/shortcuts";
@@ -436,6 +437,8 @@ export interface AppPrefs {
   /** Changes the sound of songs from the library. The visualizer has its own, `eqBands`. */
   equalizerOn: boolean;
   equalizerGains: number[];
+  /** Seconds that songs from the library blend into each other on desktop. */
+  crossfade: number;
   /** Stats for nerds: adds song details to the player menus. */
   nerdStats: boolean;
   /** Shows the frame rate counter while Stats for nerds is on. */
@@ -542,6 +545,7 @@ const DEFAULT_PREFS: AppPrefs = {
   playbackSpeed: 1,
   equalizerOn: false,
   equalizerGains: FLAT,
+  crossfade: 0,
   discordStatus: false,
   closeToTray: false,
   customVisualizers: DEFAULT_CUSTOM_VISUALIZERS,
@@ -657,6 +661,7 @@ function fillPrefs(parsed: Partial<AppPrefs>): AppPrefs {
     shortcuts: readShortcuts(parsed.shortcuts),
     playbackSpeed: readSpeed(parsed.playbackSpeed),
     equalizerGains: readGains(parsed.equalizerGains),
+    crossfade: readCrossfade(parsed.crossfade),
     customVisualizers,
     activeCustomVisualizerId,
     eqBands:
@@ -797,6 +802,7 @@ interface AppStore extends AppPrefs {
   setPlaybackSpeed: (speed: number) => void;
   setEqualizerOn: (on: boolean) => void;
   setEqualizerGains: (gains: number[]) => void;
+  setCrossfade: (seconds: number) => void;
   setDiscordStatus: (enabled: boolean) => void;
   setNerdFps: (enabled: boolean) => void;
   setEqStyle: (style: EqStyle) => void;
@@ -918,6 +924,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       playbackSpeed: patch.playbackSpeed ?? state.playbackSpeed,
       equalizerOn: patch.equalizerOn ?? state.equalizerOn,
       equalizerGains: patch.equalizerGains ?? state.equalizerGains,
+      crossfade: patch.crossfade ?? state.crossfade,
       discordStatus: patch.discordStatus ?? state.discordStatus,
       closeToTray: patch.closeToTray ?? state.closeToTray,
       customVisualizers: patch.customVisualizers ?? state.customVisualizers,
@@ -1055,6 +1062,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     setPlaybackSpeed: (playbackSpeed) => updatePrefs({ playbackSpeed }),
     setEqualizerOn: (equalizerOn) => updatePrefs({ equalizerOn }),
     setEqualizerGains: (equalizerGains) => updatePrefs({ equalizerGains }),
+    setCrossfade: (crossfade) => updatePrefs({ crossfade }),
     setDiscordStatus: (discordStatus) => updatePrefs({ discordStatus }),
     setCloseToTray: (closeToTray) => updatePrefs({ closeToTray }),
     setEqStyle: (eqStyle) => updatePrefs({ eqStyle }),

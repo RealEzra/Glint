@@ -3,7 +3,7 @@ import { EQUALIZER_BANDS, EQUALIZER_Q, equalizerHeadroom, FLAT } from "@/lib/loc
 /** Long enough that moving a slider doesn't click. */
 const EASE_SECONDS = 0.02;
 
-/** Sends an audio element's sound through the equalizer. The element can't leave it again, so "off" is flat. */
+/** Changes the sound of the audio elements added to it. They can't leave it again, so "off" is flat. */
 export class Equalizer {
   private context = new AudioContext({ latencyHint: "playback" });
   private preamp = this.context.createGain();
@@ -11,9 +11,13 @@ export class Equalizer {
     (frequency) => new BiquadFilterNode(this.context, { type: "peaking", frequency, Q: EQUALIZER_Q, gain: 0 })
   );
 
-  constructor(audio: HTMLAudioElement) {
-    let last: AudioNode = this.context.createMediaElementSource(audio);
-    for (const node of [this.preamp, ...this.bands, this.context.destination]) last = last.connect(node);
+  constructor() {
+    let last: AudioNode = this.preamp;
+    for (const node of [...this.bands, this.context.destination]) last = last.connect(node);
+  }
+
+  add(audio: HTMLAudioElement) {
+    this.context.createMediaElementSource(audio).connect(this.preamp);
   }
 
   set(gains: number[] | null) {

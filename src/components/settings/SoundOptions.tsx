@@ -3,6 +3,8 @@ import { ChoiceGrid, Segmented, SettingRow, SliderRow, SwitchRow, type Choice } 
 import { Button } from "@/components/ui/button";
 import type { EvenVolume } from "@/lib/local/replayGain";
 import { EQUALIZER_BANDS, EQUALIZER_PRESETS, MAX_BAND_DB, MAX_SPEED, MIN_SPEED } from "@/lib/local/sound";
+import { MAX_CROSSFADE } from "@/lib/local/transitions";
+import { isAndroidRuntime } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
 
 const EVEN_VOLUME_OPTIONS: Choice<EvenVolume>[] = [
@@ -27,6 +29,7 @@ export function SoundOptions() {
       />
       {equalizerOn && <EqualizerBands />}
       <SpeedOption />
+      {!isAndroidRuntime() && <CrossfadeOption />}
       <SettingRow
         stacked
         id="setting-even-volume"
@@ -36,6 +39,21 @@ export function SoundOptions() {
         <Segmented label="Even out volume" options={EVEN_VOLUME_OPTIONS} value={mode} onChange={setMode} />
       </SettingRow>
     </>
+  );
+}
+
+function CrossfadeOption() {
+  const crossfade = useAppStore((s) => s.crossfade);
+  const setCrossfade = useAppStore((s) => s.setCrossfade);
+  return (
+    <SettingRow
+      stacked
+      id="setting-crossfade"
+      label="Blend songs together"
+      desc="Fades each song from your library into the next. Songs that follow each other on an album still play one after another without a pause."
+    >
+      <SliderRow label="Crossfade" value={crossfade} shown={crossfade === 0 ? "Off" : `${crossfade} s`} min={0} max={MAX_CROSSFADE} step={1} onChange={setCrossfade} />
+    </SettingRow>
   );
 }
 

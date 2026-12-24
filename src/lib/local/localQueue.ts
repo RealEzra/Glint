@@ -10,6 +10,8 @@ export class LocalQueue<T> {
   /** Every loaded track in its original order. */
   private all: T[] = [];
   private random: () => number;
+  /** The order after the last song while repeating, once something looked ahead to it. */
+  private nextLap: T[] | null = null;
 
   constructor(random: () => number = Math.random) {
     this.random = random;
@@ -18,6 +20,7 @@ export class LocalQueue<T> {
   /** Starts a new queue. With `startIndex`, that track plays first and the ones before it count as played. */
   load(tracks: T[], startIndex?: number): T | null {
     this.all = [...tracks];
+    this.nextLap = null;
     this.history = [];
     if (startIndex !== undefined && startIndex in tracks) {
       const before = tracks.slice(0, startIndex);
@@ -38,6 +41,7 @@ export class LocalQueue<T> {
 
   append(tracks: T[]) {
     this.all.push(...tracks);
+    this.nextLap = null;
     this.upcoming.push(...this.arrange(tracks));
   }
 
@@ -45,6 +49,7 @@ export class LocalQueue<T> {
   playNext(tracks: T[]) {
     const at = this.current === null ? -1 : this.all.indexOf(this.current);
     this.all.splice(at + 1, 0, ...tracks);
+    this.nextLap = null;
     this.upcoming.unshift(...tracks);
   }
 
@@ -57,16 +62,27 @@ export class LocalQueue<T> {
     if (auto && this.repeat === "track" && this.current) return this.current;
     if (this.upcoming.length === 0) {
       if (this.repeat !== "context") return null;
-      this.upcoming = this.arrange(this.all);
+      this.upcoming = this.nextLap ?? this.arrange(this.all);
     }
+    this.nextLap = null;
     if (this.current) this.history.push(this.current);
     this.current = this.upcoming.shift() ?? null;
     return this.current;
   }
 
+  /** The track `next()` would move to. */
+  peekNext(auto = false): T | null {
+    if (auto && this.repeat === "track" && this.current) return this.current;
+    if (this.upcoming.length > 0) return this.upcoming[0];
+    if (this.repeat !== "context") return null;
+    this.nextLap ??= this.arrange(this.all);
+    return this.nextLap[0] ?? null;
+  }
+
   previous(): T | null {
     const prev = this.history.pop();
     if (!prev) return null;
+    this.nextLap = null;
     if (this.current) this.upcoming.unshift(this.current);
     this.current = prev;
     return prev;
@@ -84,12 +100,15 @@ export class LocalQueue<T> {
 
   removeAt(index: number) {
     const [removed] = this.upcoming.splice(index, 1);
-    if (removed !== undefined) this.all = this.all.filter((t) => t !== removed);
+    if (removed === undefined) return;
+    this.all = this.all.filter((t) => t !== removed);
+    this.nextLap = null;
   }
 
   /** Drops the current track for good, e.g. because it cannot be played. */
   discardCurrent(): T | null {
     this.all = this.all.filter((t) => t !== this.current);
+    this.nextLap = null;
     this.current = null;
     return this.next();
   }
@@ -101,6 +120,7 @@ export class LocalQueue<T> {
 
   setShuffle(on: boolean) {
     this.shuffle = on;
+    this.nextLap = null;
     if (on) {
       this.upcoming = this.arrange(this.upcoming);
     } else {

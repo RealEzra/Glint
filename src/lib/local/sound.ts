@@ -7,9 +7,11 @@ export interface SoundSettings {
   speed: number;
   /** Decibels for each of EQUALIZER_BANDS, or null when the equalizer is off. */
   equalizer: number[] | null;
+  /** Seconds that songs blend into each other. Desktop only. */
+  crossfade: number;
 }
 
-export const DEFAULT_SOUND: SoundSettings = { evenVolume: "off", speed: 1, equalizer: null };
+export const DEFAULT_SOUND: SoundSettings = { evenVolume: "off", speed: 1, equalizer: null, crossfade: 0 };
 
 export const MIN_SPEED = 0.5;
 export const MAX_SPEED = 2;

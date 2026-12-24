@@ -20,6 +20,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Import and export playlists:** open M3U playlists from other players, and save yours for them. Find both in **Library > Playlists**.
 - **Equalizer:** change how songs from your library sound with 10 bands, or pick a preset such as **More bass** or **Vocals**. Find it in **Settings > Player**.
 - **Playback speed:** play songs from your library at half to double speed without changing their pitch. Find it in the player's **•••** menu or **Settings > Player**.
+- **No pause between songs:** songs from your library now follow each other without a gap on desktop. To fade them into each other instead, turn on **Blend songs together** in **Settings > Player**.
 - **Even out volume:** play loud and quiet songs from your library at about the same volume, using the ReplayGain values in their files. Turn it on in **Settings > Player**.
 - **Year in review:** see your listening time, top artists, top songs, and habits for any year on cards you can save or share as pictures. Open it from **Stats**.
 - **The same lyrics everywhere:** the phone web player and Car Thing show your `.lrc` files, lyrics from music files, and the lyrics and timing you chose for a song. For the Car Thing, update the Glint app in DeskThing too.

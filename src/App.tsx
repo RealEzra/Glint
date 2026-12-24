@@ -339,9 +339,12 @@ function MainShell() {
   const speed = useAppStore((s) => s.playbackSpeed);
   const equalizerOn = useAppStore((s) => s.equalizerOn);
   const equalizerGains = useAppStore((s) => s.equalizerGains);
+  // Pausing at the end of a song and A–B loops need the song to play until its end
+  const staysOnSong = useExtrasStore((s) => s.sleepEndOfTrack || (s.loopB !== null && s.loopTrackId === track?.id));
+  const crossfade = useAppStore((s) => (staysOnSong ? 0 : s.crossfade));
   useEffect(() => {
-    usePlayerStore.getState().setSound({ evenVolume, speed, equalizer: equalizerOn ? equalizerGains : null });
-  }, [evenVolume, speed, equalizerOn, equalizerGains]);
+    usePlayerStore.getState().setSound({ evenVolume, speed, equalizer: equalizerOn ? equalizerGains : null, crossfade });
+  }, [evenVolume, speed, equalizerOn, equalizerGains, crossfade]);
 
   const discordStatus = useAppStore((s) => s.discordStatus);
   useEffect(() => {
