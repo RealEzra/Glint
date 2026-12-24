@@ -931,6 +931,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
           if (cancelled) return;
           try {
             const res = await fetch(`${baseUrl}/api/state`);
+            // This device was removed, so the server now has the page to pair it again
+            if (res.status === 401) window.location.reload();
             if (!res.ok || cancelled) return;
             const data = (await res.json()) as {
               media?: NativeMediaState;

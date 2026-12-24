@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { Check, Copy, ExternalLink, RotateCcw, Tv } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -7,7 +8,8 @@ import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { ObsWidgetRenderer } from "@/components/obs/ObsWidgetRenderer";
-import { openExternalUrl } from "@/lib/runtime";
+import { SettingRow } from "@/components/settings/controls";
+import { isTauriRuntime, openExternalUrl } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import {
   type ObsAlign,
@@ -82,6 +84,7 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
 
   const serverPort = usePlayerStore((s) => s.serverPort);
   const [copied, setCopied] = useState(false);
+  const [remoteLink, setRemoteLink] = useState<"" | "copied" | "failed" | "offline">("");
   const [previewBg, setPreviewBg] = useState<PreviewBg>("checker");
 
   const params = new URLSearchParams({
@@ -114,6 +117,19 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
     await navigator.clipboard.writeText(obsUrl);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2000);
+  };
+
+  /** Each copy gets its own code, since a code works once. */
+  const copyRemoteLink = async () => {
+    try {
+      const lanIp = await invoke<string | null>("get_lan_ip");
+      if (!lanIp) return setRemoteLink("offline");
+      const code = await invoke<string>("create_pairing_link");
+      await navigator.clipboard.writeText(`http://${lanIp}:${serverPort}/obs?${params.toString()}#pair=${code}`);
+      setRemoteLink("copied");
+    } catch {
+      setRemoteLink("failed");
+    }
   };
 
   const previewBgClass =
@@ -242,6 +258,23 @@ export function ObsStudioView({ embedded = false }: { embedded?: boolean }) {
             In OBS Studio: <strong>Sources → + → Browser</strong> → paste the URL above, set width &amp;
             height to <strong>{currentLayoutMeta.size}</strong>, and leave Custom CSS blank (already transparent).
           </p>
+          {isTauriRuntime() && (
+            <>
+              <Separator />
+              <SettingRow
+                id="setting-obs-other-computer"
+                label="OBS on another computer"
+                desc="Copy this link and paste it into a Browser source there. It pairs that computer once, so use it within 10 minutes and don't share it."
+              >
+                <Button variant="outline" size="sm" className="shrink-0" onClick={() => void copyRemoteLink()}><Copy /> Copy link</Button>
+              </SettingRow>
+              <p role="status" className="text-xs text-muted-foreground empty:hidden">
+                {remoteLink === "copied" && "Link copied. Copy a new one if you need to pair again."}
+                {remoteLink === "failed" && "Couldn't copy the link. Try again."}
+                {remoteLink === "offline" && "Connect this computer to your network first."}
+              </p>
+            </>
+          )}
         </CardContent>
       </Card>
 

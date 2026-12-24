@@ -134,6 +134,8 @@ On desktop, you can also play music without adding it to the Library. On Home, c
 
 Keep Glint running while you stream. The overlay is served from `http://127.0.0.1:4190/obs`.
 
+If OBS runs on another computer, choose **Copy link** next to **OBS on another computer** instead, and paste that link into the Browser source there within 10 minutes. It pairs that OBS once, and other Browser sources in it work too. If the source shows a pairing page later, paste a new link, or right-click the source, choose **Interact**, and type the code from **Settings > Other screens**.
+
 ### Phones, tablets, and DeskThing
 
 While the desktop app is running, other devices on your network can open:
@@ -141,12 +143,14 @@ While the desktop app is running, other devices on your network can open:
 - `http://<your-computer-ip>:4190/` for the web player
 - `http://<your-computer-ip>:4190/deskthing/` for the Car Thing player
 
-The first address is also a QR code in **Settings > Other screens**, so you can scan it with your phone.
+Each device has to be paired once. Scan the QR code in **Settings > Other screens** with your phone and it's ready. If you typed the address instead, the page asks for the 6 digits shown next to the QR code. Codes work once and change every few minutes. Devices you used before pairing was added have to pair once too.
 
-To install Glint on a Car Thing, add `glint-deskthing.zip` to DeskThing Server 0.11 or later.
+The same page lists your paired devices, where you can remove them. A device also has to pair again when you clear its browser data, use another browser, or when your computer gets a new IP address.
+
+To install Glint on a Car Thing, add `glint-deskthing.zip` to DeskThing Server 0.11 or later. DeskThing on the same computer as Glint doesn't need pairing. DeskThing on another computer can't pair, so it only works with **Allow all devices without pairing** turned on.
 
 > [!WARNING]
-> Glint's local server has no password. Websites can't use it, but anyone on your network can see what's playing and control playback, so block port `4190` in your firewall on networks you don't trust.
+> Devices connect over plain HTTP, without encryption. Pairing keeps other people on your network from opening Glint, but someone who can spy on the network's traffic could see what's playing or copy a device's access. Block port `4190` in your firewall on networks you don't trust. With **Allow all devices without pairing** turned on, anyone on your network can see what's playing and control playback.
 
 ### Spotify Soloist
 

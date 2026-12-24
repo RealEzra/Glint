@@ -76,6 +76,9 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Start Soloist with Glint", keywords: "auto start launch", tab: "soloist", id: "setting-soloist-auto-start", only: "desktop" },
   { label: "Stream overlay", keywords: "obs widget browser source twitch layout font", tab: "obs", only: "desktop" },
   { label: "Phone or tablet", keywords: "lan address qr code other screens wifi connect", tab: "deskthing", only: "desktop" },
+  { label: "Paired devices", keywords: "pair code pairing phone tablet remove forget security password access", tab: "deskthing", id: "setting-paired-devices", only: "desktop" },
+  { label: "Allow all devices without pairing", keywords: "pair code turn off security password network", tab: "deskthing", id: "setting-allow-all-devices", only: "desktop" },
+  { label: "OBS on another computer", keywords: "stream overlay pair link second pc", tab: "obs", id: "setting-obs-other-computer", only: "desktop" },
   { label: "Car Thing", keywords: "deskthing screen", tab: "deskthing", only: "desktop" },
   { label: "DeskThing preview layout", keywords: "car thing", tab: "deskthing", id: "setting-deskthing-layout", only: "desktop" },
 ];

@@ -1,13 +1,24 @@
 #![cfg_attr(not(desktop), allow(dead_code))]
 
 use crate::media::NativeMediaState;
-use crate::{control_playback, ControlRequest};
+#[cfg(desktop)]
+use crate::{
+    control_playback,
+    pairing::{PairRequest, Refused, SharedPairing},
+    ControlRequest,
+};
 use serde::{Deserialize, Serialize};
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
+#[cfg(desktop)]
+use std::io::{BufRead, BufReader, Read};
+use std::io::Write;
+#[cfg(desktop)]
+use std::net::TcpListener;
+use std::net::TcpStream;
 use std::path::PathBuf;
+#[cfg(desktop)]
 use std::sync::{Arc, RwLock};
-use std::time::Duration;
+#[cfg(desktop)]
+use std::time::{Duration, Instant};
 use tauri::AppHandle;
 
 pub const COMPANION_SERVER_PORT: u16 = 4190;
@@ -141,6 +152,7 @@ const OBS_HTML: &str = r##"<!doctype html>
   </div>
 <script>
   const p = new URLSearchParams(location.search);
+  if (location.hash.startsWith("#pair=")) history.replaceState(null, "", location.pathname + location.search);
   const layout = p.get("layout") || "glass-pill";
   const theme = p.get("theme") || (layout === "material-card" ? "material" : "glass");
   const font = p.get("font") || "system";
@@ -190,6 +202,8 @@ const OBS_HTML: &str = r##"<!doctype html>
   async function poll() {
     try {
       const res = await fetch("/api/state");
+      // This device was removed, so show the page to pair it again
+      if (res.status === 401) return location.reload();
       const data = await res.json();
       const m = data.media || {};
       const accent = p.get("accent") || data.accentHex || "#1db954";
@@ -545,6 +559,8 @@ const DESKTHING_HTML: &str = r##"<!doctype html>
   async function poll() {
     try {
       const res = await fetch("/api/state");
+      // This device was removed, so show the page to pair it again
+      if (res.status === 401) return location.reload();
       const data = await res.json();
       const m = data.media || {};
       document.documentElement.style.setProperty("--accent", data.accentHex || "#1db954");
@@ -579,14 +595,16 @@ const DESKTHING_HTML: &str = r##"<!doctype html>
 </html>"##;
 
 fn write_response(stream: &mut TcpStream, status: &str, content_type: &str, body: &str) {
-    write_bytes_response(stream, status, content_type, body.as_bytes());
+    write_bytes_response(stream, status, content_type, "", body.as_bytes());
 }
 
-fn write_bytes_response(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]) {
+/// `headers` are extra lines, each with its line ending.
+fn write_bytes_response(stream: &mut TcpStream, status: &str, content_type: &str, headers: &str, body: &[u8]) {
     let header = format!(
-        "HTTP/1.1 {}\r\nContent-Type: {}\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {}\r\nContent-Type: {}\r\nCache-Control: no-store\r\n{}Content-Length: {}\r\nConnection: close\r\n\r\n",
         status,
         content_type,
+        headers,
         body.len()
     );
     let _ = stream.write_all(header.as_bytes());
@@ -687,9 +705,43 @@ fn is_trusted(host: &str, origin: Option<&str>) -> bool {
     private_name && origin.is_none_or(|o| o.strip_prefix("http://") == Some(host))
 }
 
-fn handle_connection(mut stream: TcpStream, app: AppHandle, shared: Arc<RwLock<OverlayState>>) {
+const PAIR_HTML: &str = include_str!("pair.html");
+const DEVICE_COOKIE: &str = "glint_device";
+
+/// A year. Each visit starts it again.
+fn device_cookie(token: &str) -> String {
+    format!("Set-Cookie: {DEVICE_COOKIE}={token}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax\r\n")
+}
+
+fn is_page(path: &str) -> bool {
+    matches!(path, "/" | "/index.html" | "/obs" | "/deskthing" | "/deskthing/" | "/deskthing/index.html")
+}
+
+/// Programs on this computer, like OBS and DeskThing, don't have to pair. The addresses come from the connection
+/// itself, and another device can't hold one with this computer's own address.
+#[cfg(desktop)]
+fn is_this_computer(stream: &TcpStream) -> bool {
+    let Ok(from) = stream.peer_addr() else {
+        return false;
+    };
+    let from = from.ip().to_canonical();
+    from.is_loopback() || stream.local_addr().is_ok_and(|to| to.ip().to_canonical() == from)
+}
+
+#[cfg(desktop)]
+struct Server {
+    overlay: Arc<RwLock<OverlayState>>,
+    pairing: SharedPairing,
+    control: Box<dyn Fn(ControlRequest) -> Result<(), String> + Send + Sync>,
+    /// A file of the web player, or of the DeskThing one when the first value is true.
+    asset: Box<dyn Fn(bool, &str) -> Option<(Vec<u8>, String)> + Send + Sync>,
+    is_this_computer: fn(&TcpStream) -> bool,
+}
+
+#[cfg(desktop)]
+fn handle_connection(mut stream: TcpStream, server: &Server) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
-    let mut reader = BufReader::new(&stream);
+    let mut reader = BufReader::new((&stream).take(128 * 1024));
 
     let mut request_line = String::new();
     if reader.read_line(&mut request_line).is_err() || request_line.is_empty() {
@@ -699,6 +751,8 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle, shared: Arc<RwLock<O
     let mut content_length: usize = 0;
     let mut host = String::new();
     let mut origin = None;
+    let mut agent = String::new();
+    let mut tokens = Vec::new();
     loop {
         let mut line = String::new();
         if reader.read_line(&mut line).is_err() || line == "\r\n" || line.is_empty() {
@@ -712,9 +766,17 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle, shared: Arc<RwLock<O
                 host = v.to_ascii_lowercase();
             } else if k.eq_ignore_ascii_case("origin") {
                 origin = Some(v.to_ascii_lowercase());
+            } else if k.eq_ignore_ascii_case("user-agent") {
+                agent = v.to_string();
+            } else if k.eq_ignore_ascii_case("cookie") {
+                let cookies = v.split(';').filter_map(|c| c.trim().split_once('='));
+                tokens.extend(cookies.filter(|(name, _)| *name == DEVICE_COOKIE).map(|(_, token)| token.to_string()));
             }
         }
     }
+    // Read before any answer, since closing with something unread can lose the answer
+    let mut body = vec![0u8; content_length];
+    let _ = reader.read_exact(&mut body);
 
     let mut parts = request_line.split_whitespace();
     let method = parts.next().unwrap_or("GET");
@@ -726,9 +788,42 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle, shared: Arc<RwLock<O
         return;
     }
 
+    let token = tokens.into_iter().find(|t| server.pairing.is_paired(t));
+    let is_allowed = token.is_some() || (server.is_this_computer)(&stream) || server.pairing.allows_all();
+
+    if (method, path) == ("POST", "/api/pair") {
+        let request = serde_json::from_slice::<PairRequest>(&body).unwrap_or_default();
+        let from = stream.peer_addr().map(|a| a.ip().to_canonical());
+        let result = match (is_allowed, from) {
+            // Nothing to do, so this keeps the code for another device
+            (true, _) => Ok(None),
+            (_, Ok(from)) => server.pairing.pair(&request, from, &agent, Instant::now()).map(Some),
+            _ => return,
+        };
+        let (status, headers, body) = match result {
+            Ok(token) => ("200 OK", token.map(|t| device_cookie(&t)).unwrap_or_default(), r#"{"ok":true}"#),
+            Err(Refused::Wrong) => ("403 Forbidden", String::new(), r#"{"ok":false,"error":"Wrong or expired code"}"#),
+            Err(Refused::TooManyTries) => ("429 Too Many Requests", String::new(), r#"{"ok":false,"error":"Too many wrong codes"}"#),
+            Err(Refused::NotSaved) => ("500 Internal Server Error", String::new(), r#"{"ok":false,"error":"Couldn't save this device"}"#),
+        };
+        write_bytes_response(&mut stream, status, "application/json", &headers, body.as_bytes());
+        return;
+    }
+
+    if !is_allowed {
+        if method == "GET" && is_page(path) {
+            write_response(&mut stream, "401 Unauthorized", "text/html; charset=utf-8", PAIR_HTML);
+        } else {
+            write_response(&mut stream, "401 Unauthorized", "application/json", r#"{"ok":false,"error":"Pair this device first"}"#);
+        }
+        return;
+    }
+    let cookie = token.filter(|_| is_page(path)).map(|t| device_cookie(&t)).unwrap_or_default();
+
     match (method, path) {
         ("GET", "/api/state") => {
-            let json = shared
+            let json = server
+                .overlay
                 .read()
                 .ok()
                 .and_then(|s| serde_json::to_string(&*s).ok())
@@ -736,17 +831,13 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle, shared: Arc<RwLock<O
             write_response(&mut stream, "200 OK", "application/json", &json);
         }
         ("GET", "/api/lyrics") => {
-            let json = shared.read().map_or_else(|_| "null".into(), |s| s.lyrics.to_string());
+            let json = server.overlay.read().map_or_else(|_| "null".into(), |s| s.lyrics.to_string());
             write_response(&mut stream, "200 OK", "application/json", &json);
         }
         ("POST", "/api/control") => {
-            let mut body_bytes = vec![0u8; content_length];
-            if content_length > 0 {
-                let _ = reader.read_exact(&mut body_bytes);
-            }
-            let result = serde_json::from_slice::<ControlRequest>(&body_bytes)
+            let result = serde_json::from_slice::<ControlRequest>(&body)
                 .map_err(|e| e.to_string())
-                .and_then(|cmd| control_playback(&app, cmd));
+                .and_then(|cmd| (server.control)(cmd));
             match result {
                 Ok(()) => write_response(&mut stream, "200 OK", "application/json", r#"{"ok":true}"#),
                 Err(e) => {
@@ -756,7 +847,7 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle, shared: Arc<RwLock<O
             }
         }
         ("GET", "/obs") => {
-            write_response(&mut stream, "200 OK", "text/html; charset=utf-8", OBS_HTML);
+            write_bytes_response(&mut stream, "200 OK", "text/html; charset=utf-8", &cookie, OBS_HTML.as_bytes());
         }
         ("GET", "/deskthing") => {
             // Redirect to /deskthing/ so relative ./assets/... URLs inside deskthing-app/dist/index.html resolve cleanly
@@ -764,31 +855,17 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle, shared: Arc<RwLock<O
             let _ = stream.write_all(redirect.as_bytes());
             let _ = stream.flush();
         }
-        ("GET", "/deskthing/") => {
-            if let Some((bytes, mime)) = resolve_deskthing_asset(&app, "index.html") {
-                write_bytes_response(&mut stream, "200 OK", &mime, &bytes);
+        ("GET", "/" | "/deskthing/") => {
+            if let Some((bytes, mime)) = (server.asset)(path != "/", "index.html") {
+                write_bytes_response(&mut stream, "200 OK", &mime, &cookie, &bytes);
             } else {
-                write_response(&mut stream, "200 OK", "text/html; charset=utf-8", DESKTHING_HTML);
-            }
-        }
-        ("GET", p) if p.starts_with("/deskthing/") => {
-            let sub = p.trim_start_matches("/deskthing/");
-            if let Some((bytes, mime)) = resolve_deskthing_asset(&app, sub) {
-                write_bytes_response(&mut stream, "200 OK", &mime, &bytes);
-            } else {
-                write_response(&mut stream, "404 Not Found", "text/plain; charset=utf-8", "Not Found");
-            }
-        }
-        ("GET", "/") => {
-            if let Some((bytes, mime)) = resolve_frontend_asset(&app, "index.html") {
-                write_bytes_response(&mut stream, "200 OK", &mime, &bytes);
-            } else {
-                write_response(&mut stream, "200 OK", "text/html; charset=utf-8", DESKTHING_HTML);
+                write_bytes_response(&mut stream, "200 OK", "text/html; charset=utf-8", &cookie, DESKTHING_HTML.as_bytes());
             }
         }
         ("GET", other) => {
-            if let Some((bytes, mime)) = resolve_frontend_asset(&app, other) {
-                write_bytes_response(&mut stream, "200 OK", &mime, &bytes);
+            let deskthing = other.strip_prefix("/deskthing/");
+            if let Some((bytes, mime)) = (server.asset)(deskthing.is_some(), deskthing.unwrap_or(other)) {
+                write_bytes_response(&mut stream, "200 OK", &mime, &cookie, &bytes);
             } else {
                 write_response(&mut stream, "404 Not Found", "text/plain; charset=utf-8", "Not Found");
             }
@@ -799,7 +876,17 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle, shared: Arc<RwLock<O
     }
 }
 
-pub fn start_companion_server(app: AppHandle, shared: Arc<RwLock<OverlayState>>) {
+#[cfg(desktop)]
+fn serve(listener: TcpListener, server: Server) {
+    let server = Arc::new(server);
+    for stream in listener.incoming().flatten() {
+        let server = Arc::clone(&server);
+        std::thread::spawn(move || handle_connection(stream, &server));
+    }
+}
+
+#[cfg(desktop)]
+pub fn start_companion_server(app: AppHandle, overlay: Arc<RwLock<OverlayState>>, pairing: SharedPairing) {
     std::thread::spawn(move || {
         // Bind on all interfaces so phones, tablets, and Car Thing on the LAN can connect
         let addr = format!("0.0.0.0:{}", COMPANION_SERVER_PORT);
@@ -808,17 +895,157 @@ pub fn start_companion_server(app: AppHandle, shared: Arc<RwLock<OverlayState>>)
         let Ok(listener) = listener else {
             return;
         };
-        for stream in listener.incoming().flatten() {
-            let state_ref = Arc::clone(&shared);
-            let app_ref = app.clone();
-            std::thread::spawn(move || handle_connection(stream, app_ref, state_ref));
-        }
+        let assets = app.clone();
+        serve(listener, Server {
+            overlay,
+            pairing,
+            control: Box::new(move |cmd| control_playback(&app, cmd)),
+            asset: Box::new(move |deskthing, path| {
+                if deskthing { resolve_deskthing_asset(&assets, path) } else { resolve_frontend_asset(&assets, path) }
+            }),
+            is_this_computer,
+        });
     });
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{is_trusted, OverlayState};
+    use super::*;
+    use crate::pairing::tests::TestPairing;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct TestServer {
+        port: u16,
+        pairing: TestPairing,
+        controls: Arc<AtomicUsize>,
+    }
+
+    /// A real server on a free port. Tests can only connect from this computer, so `network` treats them as another device.
+    fn start(name: &str, network: bool) -> TestServer {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let pairing = TestPairing::new(name);
+        let controls = Arc::new(AtomicUsize::new(0));
+        let mut overlay = OverlayState::default();
+        overlay.media.title = "Secret song".into();
+        overlay.set_lyrics(serde_json::json!({ "title": "Secret song" }));
+        let server = Server {
+            overlay: Arc::new(RwLock::new(overlay)),
+            pairing: Arc::clone(&pairing.0),
+            control: Box::new({
+                let controls = Arc::clone(&controls);
+                move |_| {
+                    controls.fetch_add(1, Ordering::SeqCst);
+                    Ok(())
+                }
+            }),
+            asset: Box::new(|_, path| Some((format!("file {path}").into_bytes(), "text/plain".into()))),
+            is_this_computer: if network { |_| false } else { is_this_computer },
+        };
+        std::thread::spawn(move || serve(listener, server));
+        TestServer { port, pairing, controls }
+    }
+
+    impl TestServer {
+        /// Returns the whole answer as text.
+        fn ask(&self, method: &str, path: &str, headers: &str, body: &str) -> String {
+            let mut stream = TcpStream::connect(("127.0.0.1", self.port)).unwrap();
+            let host = format!("127.0.0.1:{}", self.port);
+            write!(stream, "{method} {path} HTTP/1.1\r\nHost: {host}\r\n{headers}Content-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+            let mut answer = String::new();
+            stream.read_to_string(&mut answer).unwrap();
+            answer
+        }
+        fn get(&self, path: &str, headers: &str) -> String {
+            self.ask("GET", path, headers, "")
+        }
+        fn control(&self, headers: &str) -> String {
+            self.ask("POST", "/api/control", headers, r#"{"action":"next"}"#)
+        }
+        fn pair(&self, body: serde_json::Value) -> String {
+            self.ask("POST", "/api/pair", "", &body.to_string())
+        }
+    }
+
+    fn cookie_from(answer: &str) -> String {
+        let line = answer.lines().find(|l| l.starts_with("Set-Cookie: ")).expect("a cookie");
+        assert!(line.contains("; HttpOnly") && line.contains("; SameSite=Lax"));
+        format!("Cookie: other=1; {}\r\n", line["Set-Cookie: ".len()..].split(';').next().unwrap())
+    }
+
+    #[test]
+    fn unpaired_devices_only_get_the_pairing_page() {
+        let server = start("http-unpaired", true);
+        for path in ["/", "/index.html", "/obs?layout=vinyl", "/deskthing", "/deskthing/", "/?mode=obs"] {
+            let answer = server.get(path, "");
+            assert!(answer.starts_with("HTTP/1.1 401 ") && answer.contains("Pair this device with Glint"), "{path}");
+        }
+        for path in ["/api/state", "/api/lyrics", "/api/other", "/assets/index.js", "/deskthing/assets/index.js", "//", "/obs/"] {
+            for headers in ["", "Cookie: glint_device=\r\n", "Cookie: glint_device=nope\r\n", "X-Forwarded-For: 127.0.0.1\r\n"] {
+                let answer = server.get(path, headers);
+                assert!(answer.starts_with("HTTP/1.1 401 "), "{path}");
+                assert!(!answer.contains("Secret song") && !answer.contains("file "), "{path}");
+            }
+        }
+        assert!(server.control("").starts_with("HTTP/1.1 401 "));
+        assert_eq!(server.controls.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn a_device_pairs_and_can_be_removed() {
+        let server = start("http-paired", true);
+        let link = server.pairing.0.new_link(Instant::now()).unwrap();
+        let answer = server.pair(serde_json::json!({ "link": link }));
+        assert!(answer.starts_with("HTTP/1.1 200 "));
+        let cookie = cookie_from(&answer);
+
+        assert!(server.get("/api/state", &cookie).contains("Secret song"));
+        assert!(server.get("/api/lyrics", &cookie).contains("Secret song"));
+        assert!(server.get("/assets/index.js", &cookie).contains("file /assets/index.js"));
+        assert!(server.get("/deskthing/assets/a.js", &cookie).ends_with("file assets/a.js"));
+        assert!(server.control(&cookie).starts_with("HTTP/1.1 200 "));
+        assert_eq!(server.controls.load(Ordering::SeqCst), 1);
+        // Opening a page starts the cookie's year again
+        assert_eq!(cookie_from(&server.get("/", &cookie)), cookie);
+        assert!(server.get("/obs", &cookie).contains("Glint OBS Overlay"));
+        // Websites are still kept out
+        assert!(server.control(&format!("{cookie}Origin: http://example.com\r\n")).starts_with("HTTP/1.1 403 "));
+
+        assert!(server.pair(serde_json::json!({ "link": link })).starts_with("HTTP/1.1 403 "));
+        server.pairing.0.remove(None).unwrap();
+        assert!(server.get("/api/state", &cookie).starts_with("HTTP/1.1 401 "));
+        assert!(server.control(&cookie).starts_with("HTTP/1.1 401 "));
+        assert_eq!(server.controls.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn wrong_codes_are_limited_over_http() {
+        let server = start("http-guess", true);
+        server.pairing.0.info(Instant::now()).unwrap();
+        let statuses: Vec<_> = (0..7)
+            .map(|_| server.pair(serde_json::json!({ "code": "12345" }))["HTTP/1.1 ".len()..][..3].to_string())
+            .collect();
+        assert_eq!(statuses, ["403", "403", "403", "403", "403", "429", "429"]);
+        assert!(server.ask("POST", "/api/pair", "", "not json").starts_with("HTTP/1.1 429 "));
+        // The link still works
+        let link = server.pairing.0.new_link(Instant::now()).unwrap();
+        assert!(server.pair(serde_json::json!({ "link": link })).starts_with("HTTP/1.1 200 "));
+    }
+
+    #[test]
+    fn this_computer_and_everyone_allowed_need_no_pairing() {
+        let local = start("http-local", false);
+        assert!(local.get("/api/state", "").contains("Secret song"));
+        assert!(local.get("/obs", "").contains("Glint OBS Overlay"));
+        assert!(local.get("/deskthing", "").starts_with("HTTP/1.1 302 "));
+        assert!(local.control("").starts_with("HTTP/1.1 200 "));
+
+        let server = start("http-all", true);
+        server.pairing.0.set_allow_all(true).unwrap();
+        assert!(server.get("/api/state", "").contains("Secret song"));
+        server.pairing.0.set_allow_all(false).unwrap();
+        assert!(server.get("/api/state", "").starts_with("HTTP/1.1 401 "));
+    }
 
     #[test]
     fn says_when_lyrics_change() {

@@ -4,6 +4,7 @@ import { Car, Check, Copy, ExternalLink, MonitorSmartphone, Tablet } from "lucid
 import { DeskThingPlayer } from "@/components/deskthing/DeskThingPlayer";
 import { ChoiceGrid, SettingRow, SwitchRow } from "@/components/settings/controls";
 import { LAYOUT_OPTIONS } from "@/components/settings/options";
+import { PairedDevices, PairingCode, usePairing } from "@/components/settings/PairedDevices";
 import { LayoutPreview } from "@/components/settings/previews";
 import { SectionReset, SettingsCard } from "@/components/settings/SettingsCard";
 import { QrCode } from "@/components/shared/QrCode";
@@ -48,6 +49,7 @@ export function DeskThingView() {
   const setShowControls = useAppStore((s) => s.setShowDeskThingControls);
   const [lanIp, setLanIp] = useState<string | null>(null);
   const inApp = isTauriRuntime();
+  const pairing = usePairing(inApp);
 
   useEffect(() => {
     if (!inApp) return;
@@ -58,15 +60,16 @@ export function DeskThingView() {
 
   return (
     <>
-      <SettingsCard icon={MonitorSmartphone} title="Phone or tablet" desc="Show Glint on any device on the same Wi-Fi. There's nothing to install.">
+      <SettingsCard icon={MonitorSmartphone} title="Phone or tablet" desc="Show Glint on any device on the same Wi-Fi. There's nothing to install, and you pair each device once.">
         {lanIp ? (
           <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
-            <QrCode value={`${base}/`} label="Code that opens Glint on your phone" className="h-40 w-40 shrink-0 rounded-xl" />
+            <QrCode value={pairing.info && !pairing.info.allowAll ? `${base}/#pair=${pairing.info.link}` : `${base}/`} label="Code that opens Glint on your phone" className="h-40 w-40 shrink-0 rounded-xl" />
             <div className="w-full min-w-0 space-y-3">
               <p className="text-sm">Scan this with the device's camera, or type the address into its browser.</p>
               <AddressRow label="the address" url={`${base}/`} canOpen />
+              <PairingCode info={pairing.info} />
               <p className="text-xs text-muted-foreground">
-                If it doesn't load, check that both devices are on the same Wi-Fi and that your firewall allows Glint. Anyone on this network can open the address and control your music.
+                If it doesn't load, check that both devices are on the same Wi-Fi and that your firewall allows Glint.
               </p>
             </div>
           </div>
@@ -77,7 +80,9 @@ export function DeskThingView() {
         )}
       </SettingsCard>
 
-      <SettingsCard icon={Car} title="Car Thing" desc="Needs DeskThing 0.11 or newer on this computer.">
+      {inApp && <PairedDevices pairing={pairing} />}
+
+      <SettingsCard icon={Car} title="Car Thing" desc="Needs DeskThing 0.11 or newer on this computer. You don't have to pair it.">
         <ol className="list-decimal space-y-1.5 pl-5 text-sm">
           <li>Download <code className="text-xs">glint-deskthing.zip</code> from Glint's releases.</li>
           <li>In DeskThing, add it as an app.</li>
@@ -110,7 +115,7 @@ export function DeskThingView() {
         <SettingRow stacked label="Landscape view" desc="A light 800 × 480 page for small screens.">
           <AddressRow label="the landscape view address" url={`${base}/deskthing`} canOpen />
         </SettingRow>
-        <SettingRow stacked label="Current song and lyrics (GET)" desc="JSON for your own tools. The DeskThing app uses it when Soloist isn't running.">
+        <SettingRow stacked label="Current song and lyrics (GET)" desc="JSON for your own tools on this computer. The DeskThing app uses it when Soloist isn't running.">
           <AddressRow label="the current song address" url={`${base}/api/state`} />
         </SettingRow>
         <SettingRow stacked label="Playback control (POST)">

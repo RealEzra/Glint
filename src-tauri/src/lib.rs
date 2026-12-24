@@ -7,6 +7,8 @@ mod library;
 mod media;
 #[cfg(desktop)]
 mod musicbrainz;
+#[cfg(desktop)]
+mod pairing;
 mod playlists;
 mod server;
 #[cfg(desktop)]
@@ -505,6 +507,10 @@ pub fn run() {
                 playlists::load_playlists,
                 playlists::save_playlists,
                 storage::save_file,
+                pairing::get_pairing,
+                pairing::create_pairing_link,
+                pairing::remove_paired_devices,
+                pairing::set_allow_all_devices,
                 musicbrainz::ask_musicbrainz,
                 discord::set_discord_status,
                 discord::get_discord_state
@@ -519,7 +525,10 @@ pub fn run() {
                     .build(),
             )
             .setup(move |app| {
-                server::start_companion_server(app.handle().clone(), server_state);
+                let paired_devices = app.path().app_data_dir()?.join("paired-devices.json");
+                let pairing = Arc::new(pairing::Pairing::new(paired_devices));
+                app.manage(Arc::clone(&pairing));
+                server::start_companion_server(app.handle().clone(), server_state, pairing);
                 start_media_watcher(app.handle().clone(), watcher_state);
 
                 let show_item = MenuItem::with_id(app, "show", "Show or hide Glint", true, None::<&str>)?;
