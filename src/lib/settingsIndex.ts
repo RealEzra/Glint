@@ -57,7 +57,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Changelog", keywords: "whats what's new release notes version history changes about", tab: "system", id: "setting-changelog" },
   { label: "Get test versions", keywords: "beta dev prerelease channel early updates", tab: "system", id: "setting-include-dev-prereleases", only: "desktop" },
   { label: "Keyboard shortcuts", keywords: "hotkeys global keys change rebind turn off", tab: "system", id: "setting-hotkeys", only: "desktop" },
-  { label: "Stats for nerds", keywords: "song details metadata bpm key credits codec bitrate fps counter frame rate", tab: "system", id: "setting-nerd-stats" },
+  { label: "Stats for nerds", keywords: "song details metadata musicbrainz online producer writer bpm key credits codec bitrate fps counter frame rate", tab: "system", id: "setting-nerd-stats" },
   { label: "Save a backup", keywords: "export back up copy settings playlists notes stats history file move computer", tab: "system", id: "setting-backup" },
   { label: "Restore a backup", keywords: "import load recover settings playlists notes stats history file move computer", tab: "system", id: "setting-restore" },
   { label: "Clear saved lyrics", keywords: "cached cache storage delete", tab: "system", id: "setting-clear-cached-lyrics" },

@@ -12,6 +12,7 @@ import { PhoneCards } from "@/components/settings/PhoneCards";
 import { FullChangelog } from "@/components/shared/ChangelogDialog";
 import { Button } from "@/components/ui/button";
 import { MoreOptions } from "@/components/ui/more-options";
+import { canLookUpCredits } from "@/hooks/useOnlineCredits";
 import { clearPersistedCache, getPersistedCacheCount } from "@/lib/cache/queryCachePersistence";
 import { isAndroidRuntime, isTauriRuntime } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
@@ -61,6 +62,8 @@ function NerdCard() {
   const setOn = useAppStore((s) => s.setNerdStats);
   const fps = useAppStore((s) => s.nerdFps);
   const setFps = useAppStore((s) => s.setNerdFps);
+  const credits = useAppStore((s) => s.nerdCredits);
+  const setCredits = useAppStore((s) => s.setNerdCredits);
   return (
     <SettingsCard icon={ChartNoAxesColumn} title="Stats for nerds">
       <SwitchRow
@@ -70,6 +73,14 @@ function NerdCard() {
         checked={on}
         onChange={setOn}
       />
+      {on && canLookUpCredits() && (
+        <SwitchRow
+          label="Look up credits online"
+          desc="Shows who wrote, produced and played on a song. Opening Song details sends its title, artist, album, length and ISRC code to MusicBrainz."
+          checked={credits}
+          onChange={setCredits}
+        />
+      )}
       {on && (
         <SwitchRow
           label="Frame rate counter"

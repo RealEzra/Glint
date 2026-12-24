@@ -429,6 +429,8 @@ export interface AppPrefs {
   nerdStats: boolean;
   /** Shows the frame rate counter while Stats for nerds is on. */
   nerdFps: boolean;
+  /** Look up song credits on MusicBrainz. */
+  nerdCredits: boolean;
   customVisualizers: CustomVisualizerPreset[];
   activeCustomVisualizerId: string;
   customTheme: CustomThemeConfig;
@@ -519,6 +521,7 @@ const DEFAULT_PREFS: AppPrefs = {
   visualizerFps: "30",
   nerdStats: false,
   nerdFps: true,
+  nerdCredits: false,
   customVisualizers: DEFAULT_CUSTOM_VISUALIZERS,
   activeCustomVisualizerId: DEFAULT_CUSTOM_VISUALIZERS[0].id,
   customTheme: DEFAULT_CUSTOM_THEME,
@@ -764,6 +767,7 @@ interface AppStore extends AppPrefs {
   resetCustomTheme: () => void;
   setVisualizerFps: (fps: VisualizerFps) => void;
   setNerdStats: (enabled: boolean) => void;
+  setNerdCredits: (enabled: boolean) => void;
   setNerdFps: (enabled: boolean) => void;
   setEqStyle: (style: EqStyle) => void;
   setEqPreset: (preset: EqPreset) => void;
@@ -877,6 +881,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       visualizerFps: patch.visualizerFps ?? state.visualizerFps,
       nerdStats: patch.nerdStats ?? state.nerdStats,
       nerdFps: patch.nerdFps ?? state.nerdFps,
+      nerdCredits: patch.nerdCredits ?? state.nerdCredits,
       customVisualizers: patch.customVisualizers ?? state.customVisualizers,
       activeCustomVisualizerId: patch.activeCustomVisualizerId ?? state.activeCustomVisualizerId,
       customTheme: patch.customTheme ?? state.customTheme,
@@ -1006,6 +1011,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     setVisualizerFps: (visualizerFps) => updatePrefs({ visualizerFps }),
     setNerdStats: (nerdStats) => updatePrefs({ nerdStats }),
     setNerdFps: (nerdFps) => updatePrefs({ nerdFps }),
+    setNerdCredits: (nerdCredits) => updatePrefs({ nerdCredits }),
     setEqStyle: (eqStyle) => updatePrefs({ eqStyle }),
     setEqPreset: (eqPreset) => {
       if (eqPreset === "custom") {

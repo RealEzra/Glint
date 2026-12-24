@@ -1,11 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ExternalLink, Loader2, RotateCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { canLookUpCredits, useOnlineCredits } from "@/hooks/useOnlineCredits";
 import { useLyrics } from "@/hooks/useLyrics";
 import { lyricsSourceName } from "@/lib/lyrics/localLyrics";
 import { audioRows, creditRows, type DetailRow, tagRows, type TrackDetails } from "@/lib/local/trackDetails";
-import { isMainWindow } from "@/lib/runtime";
+import type { CreditedSong } from "@/lib/credits/musicbrainz";
+import { isMainWindow, openExternalUrl } from "@/lib/runtime";
 import { formatDuration } from "@/lib/utils";
+import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 interface TrackDetailsDialogProps {
@@ -38,6 +43,7 @@ function Details() {
     retry: false,
   });
   const lyrics = useLyrics(track);
+  const wantsCredits = useAppStore((s) => s.nerdCredits) && canLookUpCredits();
   if (!track) return null;
 
   const lyricsText = lyrics.isLoading
@@ -75,12 +81,58 @@ function Details() {
         </>
       )}
       {file.isError && <p role="alert" className="text-sm text-destructive">Glint couldn't read this file's details.</p>}
+      {/* The file may know the song's exact code, so it's read first */}
+      {wantsCredits && !file.isLoading && (
+        <OnlineCreditsSection
+          song={{ title: track.title, artist: track.artist, album: track.album, durationMs: track.durationMs, isrc: file.data?.isrc ?? null }}
+        />
+      )}
       {!path && (
         <p className="text-xs text-muted-foreground">
-          BPM, key, credits and audio quality come from the music file, so they only show for songs from your library or files you open in the desktop app.
+          BPM, key{wantsCredits ? "" : ", credits"} and audio quality come from the music file, so they only show for songs from your library or files you open in the desktop app.{!wantsCredits && canLookUpCredits() && " To look up credits for any song, go to Settings > System."}
         </p>
       )}
     </DialogContent>
+  );
+}
+
+function OnlineCreditsSection({ song }: { song: CreditedSong }) {
+  const online = useOnlineCredits(song, true);
+  const title = "Credits from MusicBrainz";
+  if (online.isFetching) {
+    return (
+      <section className="space-y-1.5" role="status">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Looking...</p>
+      </section>
+    );
+  }
+  if (online.isError) {
+    return (
+      <section className="space-y-1.5">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <div className="flex items-center justify-between gap-4">
+          <p role="alert" className="text-sm text-muted-foreground">{online.error instanceof Error ? online.error.message : String(online.error)}</p>
+          <Button variant="outline" size="sm" className="shrink-0" onClick={() => void online.refetch()}><RotateCw /> Try again</Button>
+        </div>
+      </section>
+    );
+  }
+  const found = online.data;
+  if (!found) return <Section title={title} rows={[]} empty="MusicBrainz has no sure match for this song." />;
+  const { credits, firstReleased, url } = found;
+  return (
+    <div className="space-y-2">
+      <Section
+        title={title}
+        rows={[
+          ...credits.map(({ role, names }): DetailRow => [role, names.join(", ")]),
+          ...(firstReleased ? [["First released", firstReleased] as DetailRow] : []),
+        ]}
+        empty="Nobody has added credits for this song yet."
+      />
+      <Button variant="outline" size="sm" onClick={() => void openExternalUrl(url)}><ExternalLink /> Open in MusicBrainz</Button>
+    </div>
   );
 }
 
