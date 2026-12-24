@@ -35,6 +35,7 @@ import {
   hydrateQueryCache,
 } from "@/lib/cache/queryCachePersistence";
 import { buildDemoListeningHistory } from "@/lib/demo/demoData";
+import { isKeyTaken } from "@/lib/playerKeys";
 import { canPlayLocal, getAndroidBridge, isAndroidRuntime, isDemoMode, isMainWindow, isMiniWindow, isTauriRuntime } from "@/lib/runtime";
 import { textOnCss } from "@/lib/theme/contrast";
 import { applyDynamicAlbumColor, extractDominantColor } from "@/lib/theme/dynamicColor";
@@ -380,11 +381,7 @@ function MainShell() {
   // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isTyping =
-        target &&
-        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
-      if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isKeyTaken(e)) return;
       // The widget has its own keys
       if (useAppStore.getState().miniMode) return;
 
@@ -683,6 +680,7 @@ function StandaloneDeskThingMode() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isKeyTaken(e)) return;
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
         togglePlay();
