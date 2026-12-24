@@ -7,6 +7,8 @@ import { AndroidPlayer, canPlayOnAndroid } from "@/lib/local/androidPlayer";
 import { loadLocalCover } from "@/lib/local/covers";
 import { LocalPlayer } from "@/lib/local/localPlayer";
 import { DEFAULT_SOUND, type SoundSettings } from "@/lib/local/sound";
+import { TrackFinder } from "@/lib/local/playlists";
+import { forgetQueue, loadQueue, type QueueOffer, readPosition, updateSnapshot } from "@/lib/local/savedQueue";
 import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
 import { type ComputerLyrics, fetchComputerLyrics } from "@/lib/lyrics/computerLyrics";
 import { canPlayLocal, getAndroidBridge, isDemoMode, isMainWindow, isTauriRuntime } from "@/lib/runtime";
@@ -17,6 +19,7 @@ import {
 } from "@/lib/soloist/soloistClient";
 import { VolumeHold } from "@/lib/soloist/volumeHold";
 import { SoloistQueueManager } from "@/lib/soloist/queueManager";
+import { useLibraryStore } from "@/store/libraryStore";
 
 export interface NativeMediaState {
   active: boolean;
@@ -42,6 +45,19 @@ export interface CompanionTrack {
   coverUrl: string | null;
   durationMs: number;
   spotifySearchUrl: string;
+}
+
+/** Waits until the saved library has been read. New files may still be looked for after that. */
+function libraryLoaded(): Promise<void> {
+  const loaded = () => !["idle", "loading"].includes(useLibraryStore.getState().status);
+  if (loaded()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const stop = useLibraryStore.subscribe(() => {
+      if (!loaded()) return;
+      stop();
+      resolve();
+    });
+  });
 }
 
 export function normalizeSpotifyTrackUri(input: string): string | null {
@@ -214,6 +230,10 @@ interface PlayerStore {
   localActive: boolean;
   /** Android: another app is playing and shown, but Glint's own queue is still waiting. */
   localHeld: boolean;
+  /** The last change to Up next can be taken back. */
+  canUndoQueue: boolean;
+  /** The queue of local songs from last time, while nothing local plays. */
+  savedQueue: QueueOffer | null;
 
   clearActionError: () => void;
   startNativeWatcher: () => () => void;
@@ -247,6 +267,15 @@ interface PlayerStore {
   playQueueItem: (index: number) => void;
   removeFromQueue: (index: number) => void;
   moveInQueue: (from: number, to: number) => void;
+  /** Empties Up next for local songs. */
+  clearQueue: () => void;
+  undoQueueEdit: () => void;
+  /** The local song playing now and everything after it. */
+  localUpNext: () => LocalTrack[];
+  /** Looks for a queue from last time. */
+  findSavedQueue: () => Promise<void>;
+  resumeSavedQueue: () => Promise<void>;
+  forgetSavedQueue: () => void;
   /** Both return a message to show if nothing could be opened. */
   pickLocalMedia: (folder: boolean) => Promise<string | null>;
   /** Replaces the queue with these songs. */
@@ -469,6 +498,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       isPlaying: s.isPlaying,
       shuffle: s.shuffle,
       repeat: s.repeat,
+      canUndoQueue: s.canUndo,
+      savedQueue: null,
       volumePercent: s.volume,
       speed: s.speed,
       progressMs: s.positionMs,
@@ -517,10 +548,23 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     }
   };
 
+  /** Pauses whatever else is playing and readies the player on desktop or in the demo. */
+  const takeOver = async (): Promise<LocalPlayerApi> => {
+    if (!get().localActive && get().isPlaying) await get().togglePlay();
+    localPlayer ??= isDemoMode() ? new DemoPlayer(applyLocalState) : new LocalPlayer({
+      onChange: applyLocalState,
+      onError: (actionError) => set({ actionError }),
+    });
+    localPlayer.setSound(sound);
+    set({ localActive: true, savedQueue: null, actionError: null });
+    return localPlayer;
+  };
+
   /** Shows whatever Soloist or the system is playing after local playback ends. */
   const returnToOtherSource = () => {
     set({
       localActive: false,
+      canUndoQueue: false,
       track: null,
       queue: [],
       previousTracks: [],
@@ -531,6 +575,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       speed: 1,
       sourceLabel: "Waiting for media...",
     });
+    if (!get().localHeld) void get().findSavedQueue();
     if (activeSoloist?.isConnected()) {
       activeSoloist.sendCommand("get_state");
       queueManager.refresh();
@@ -691,6 +736,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     androidNeedsPermission: false,
     localActive: false,
     localHeld: false,
+    canUndoQueue: false,
+    savedQueue: null,
 
     clearActionError: () => set({ actionError: null }),
 
@@ -1067,6 +1114,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
 
     togglePlay: async () => {
       if (controlLocal({ action: "toggle_play" })) return;
+      // With nothing else to play, carry on where the last queue stopped
+      if (!get().track && get().savedQueue) return get().resumeSavedQueue();
       const nextPlaying = !get().isPlaying;
       set({ isPlaying: nextPlaying, progressUpdatedAt: Date.now() });
 
@@ -1315,6 +1364,64 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       else if (activeSoloist?.isConnected()) void queueManager.move(from, to);
     },
 
+    clearQueue: () => {
+      if (get().localActive) localPlayer?.clearUpcoming();
+    },
+
+    undoQueueEdit: () => {
+      if (get().localActive) localPlayer?.undo();
+    },
+
+    localUpNext: () => (get().localActive && localPlayer?.upNext()) || [],
+
+    findSavedQueue: async () => {
+      const bridge = getAndroidBridge();
+      let offer: QueueOffer | null = null;
+      if (bridge) {
+        offer = JSON.parse(bridge.getQueueOfferJson?.() ?? "null") as QueueOffer | null;
+      } else if (isMainWindow()) {
+        const saved = await loadQueue();
+        if (saved) offer = { track: saved.songs[saved.current], upcoming: saved.upcoming.length };
+      }
+      if (!get().localActive && !get().localHeld) set({ savedQueue: offer });
+    },
+
+    resumeSavedQueue: async () => {
+      set({ savedQueue: null, actionError: null });
+      if (getAndroidBridge()) {
+        androidPlayer().resumeSaved();
+        return;
+      }
+      const saved = await loadQueue();
+      if (!saved) return;
+      await libraryLoaded();
+      const finder = new TrackFinder(useLibraryStore.getState().tracks);
+      // Files opened without the library have to be opened again before they may play
+      const others = saved.songs.filter((t) => !finder.find(t)).map((t) => t.path);
+      const opened = others.length > 0 ? await invoke<LocalTrack[]>("load_local_media", { paths: others }).catch(() => []) : [];
+      const byPath = new Map(opened.map((t) => [t.path, t]));
+      const queue = updateSnapshot(saved, (song) => {
+        const track = finder.find(song);
+        return track ? (track.missing ? null : track) : byPath.get(song.path) ?? null;
+      });
+      if (!queue) {
+        set({ actionError: "The songs from your last queue can't be found right now." });
+        return;
+      }
+      const samePlace = queue.songs[queue.current].title === saved.songs[saved.current].title;
+      const positionMs = samePlace ? readPosition(saved.songs[saved.current].path) : 0;
+      const player = await takeOver();
+      if (player instanceof LocalPlayer) player.restore(queue, positionMs);
+      syncMediaOwner();
+    },
+
+    forgetSavedQueue: () => {
+      set({ savedQueue: null });
+      const bridge = getAndroidBridge();
+      if (bridge) bridge.forgetSavedQueue?.();
+      else forgetQueue();
+    },
+
     pickLocalMedia: async (folder) => {
       try {
         const paths = await invoke<string[]>("pick_local_media", { folder });
@@ -1344,15 +1451,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         androidPlayer().play(tracks, options);
         return;
       }
-      // Pause whatever else is playing first
-      if (!get().localActive && get().isPlaying) await get().togglePlay();
-      localPlayer ??= isDemoMode() ? new DemoPlayer(applyLocalState) : new LocalPlayer({
-        onChange: applyLocalState,
-        onError: (actionError) => set({ actionError }),
-      });
-      localPlayer.setSound(sound);
-      set({ localActive: true, actionError: null });
-      localPlayer.play(tracks, options);
+      (await takeOver()).play(tracks, options);
       syncMediaOwner();
     },
 

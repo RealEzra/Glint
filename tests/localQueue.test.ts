@@ -119,3 +119,72 @@ describe("LocalQueue", () => {
     expect([q.current, ...q.upcoming].join("")).toBe("abxyc");
   });
 });
+
+describe("undo", () => {
+  test("puts removed, moved and cleared songs back, last change first", () => {
+    const q = make("abcde");
+    q.move(0, 2);
+    q.removeAt(3);
+    expect(up(q)).toBe("cdb");
+    q.clearUpcoming();
+    expect(up(q)).toBe("");
+    expect(q.current).toBe("a");
+    q.undo();
+    expect(up(q)).toBe("cdb");
+    q.undo();
+    expect(up(q)).toBe("cdbe");
+    q.undo();
+    expect(up(q)).toBe("bcde");
+    expect(q.canUndo).toBe(false);
+  });
+
+  test("finds the right place after songs have played", () => {
+    const q = make("abcde");
+    q.removeAt(2); // d
+    q.next();
+    q.undo();
+    expect(up(q)).toBe("cde");
+    q.move(0, 2); // c to the end
+    q.jumpTo(2); // and it plays
+    q.undo();
+    expect(up(q)).toBe("");
+    expect(q.current).toBe("c");
+  });
+
+  test("repeating follows a cleared and restored queue", () => {
+    const q = make("abc");
+    q.repeat = "context";
+    q.next();
+    q.clearUpcoming();
+    expect(q.next()).toBe("b");
+    q.append(["x"]);
+    q.undo();
+    expect(up(q)).toBe("cx");
+    q.next();
+    q.next();
+    expect([q.next(), q.next(), q.next(), q.next()].join("")).toBe("abcx");
+  });
+});
+
+describe("saving", () => {
+  test("a restored queue goes on exactly like the first one", () => {
+    const q = make("abcdef");
+    q.jumpTo(1);
+    q.move(0, 2);
+    q.removeAt(0);
+    q.shuffle = true;
+    q.repeat = "context";
+    const copy = new LocalQueue<string>(() => 0);
+    expect(copy.restore(JSON.parse(JSON.stringify(q.snapshot())))).toBe("c");
+    expect(copy.history.join("")).toBe("ab");
+    const play = (x: LocalQueue<string>) => Array.from({ length: 12 }, () => x.next()).join("");
+    expect(play(copy)).toBe(play(q));
+    copy.setShuffle(false);
+    q.setShuffle(false);
+    expect(up(copy)).toBe(up(q));
+  });
+
+  test("nothing to save without a current song", () => {
+    expect(new LocalQueue<string>().snapshot()).toBeNull();
+  });
+});

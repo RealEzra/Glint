@@ -214,7 +214,9 @@ function MainShell() {
 
   // Load the saved music library, then look for new files
   useEffect(() => {
-    if (canPlayLocal()) void useLibraryStore.getState().init();
+    if (!canPlayLocal()) return;
+    void useLibraryStore.getState().init();
+    void usePlayerStore.getState().findSavedQueue();
   }, []);
 
   // Initialize Web Demo Mode (seed realistic stats history + start simulated audio FFT)

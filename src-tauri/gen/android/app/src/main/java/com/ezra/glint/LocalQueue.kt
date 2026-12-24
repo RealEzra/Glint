@@ -19,6 +19,30 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
       nextLap = null
     }
 
+  /** A whole queue as plain data: songs once, in their original order, and positions in that list. */
+  class Snapshot<T>(
+    val songs: List<T>,
+    val history: List<Int>,
+    val current: Int,
+    val upcoming: List<Int>,
+    val shuffle: Boolean,
+    val repeat: String
+  )
+
+  /** Songs taken out of or moved within `upcoming`, with enough to put them back. */
+  private class Edit<T>(
+    val songs: List<T>,
+    val moved: Boolean,
+    /** The song that came right after them, which finds the place again once others have played. */
+    val before: T?,
+    val index: Int,
+    /** Every loaded track before the edit. */
+    val all: List<T>
+  )
+
+  private val edits = ArrayDeque<Edit<T>>()
+  val canUndo get() = edits.isNotEmpty()
+
   /** Every loaded track in its original order. */
   private var all: MutableList<T> = mutableListOf()
   /** The order for the next round, chosen early so its first song can be prepared. */
@@ -28,6 +52,7 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
   fun load(tracks: List<T>, startIndex: Int = -1, shuffle: Boolean? = null): T? {
     if (shuffle != null) this.shuffle = shuffle
     nextLap = null
+    edits.clear()
     all = tracks.toMutableList()
     history = mutableListOf()
     if (startIndex in tracks.indices) {
@@ -62,6 +87,54 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
 
   fun clear() {
     load(emptyList())
+  }
+
+  /** Empties `upcoming` and lets the current track finish. */
+  fun clearUpcoming() {
+    if (upcoming.isEmpty()) return
+    remember(upcoming, moved = false, before = null, index = 0)
+    nextLap = null
+    upcoming = mutableListOf()
+    // The songs before it go too, or repeating would bring them back
+    all = listOfNotNull(current).toMutableList()
+  }
+
+  /** Takes back the last removal, move or clearing. Songs that played since then stay played. */
+  fun undo() {
+    if (edits.isEmpty()) return
+    val edit = edits.removeAt(edits.size - 1)
+    nextLap = null
+    var songs = edit.songs
+    if (edit.moved) {
+      songs = songs.filter { song -> upcoming.any { it === song } }
+      upcoming.removeAll { here -> songs.any { it === here } }
+    } else {
+      // Songs added since then come after the ones that were there
+      val known = identitySet(edit.all)
+      all = (edit.all + all.filter { it !in known }).toMutableList()
+    }
+    val found = edit.before?.let { next -> upcoming.indexOfFirst { it === next } } ?: -1
+    upcoming.addAll(if (found >= 0) found else edit.index.coerceAtMost(upcoming.size), songs)
+  }
+
+  fun snapshot(): Snapshot<T>? {
+    val playing = current ?: return null
+    val position = java.util.IdentityHashMap<T, Int>()
+    all.forEachIndexed { i, track -> position[track] = i }
+    val songs = all.toMutableList()
+    // Songs that were taken out can still be in the history. Only the rest is worth keeping.
+    val played = history.takeLast(HISTORY_KEPT).mapNotNull { position[it] }
+    fun at(track: T) = position.getOrPut(track) { songs.add(track); songs.size - 1 }
+    return Snapshot(songs, played, at(playing), upcoming.map(::at), shuffle, repeat)
+  }
+
+  fun restore(saved: Snapshot<T>): T? {
+    load(saved.songs, saved.current, shuffle = false)
+    shuffle = saved.shuffle
+    repeat = saved.repeat
+    history = saved.history.map { saved.songs[it] }.toMutableList()
+    upcoming = saved.upcoming.map { saved.songs[it] }.toMutableList()
+    return current
   }
 
   /** The track `next()` would move to. */
@@ -101,6 +174,7 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
 
   fun removeAt(index: Int) {
     if (index !in upcoming.indices) return
+    remember(listOf(upcoming[index]), moved = false, before = upcoming.getOrNull(index + 1), index = index)
     nextLap = null
     val removed = upcoming.removeAt(index)
     all.removeAll { it === removed }
@@ -116,7 +190,8 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
   }
 
   fun move(from: Int, to: Int) {
-    if (from !in upcoming.indices || to !in upcoming.indices) return
+    if (from == to || from !in upcoming.indices || to !in upcoming.indices) return
+    remember(listOf(upcoming[from]), moved = true, before = upcoming.getOrNull(from + 1), index = from)
     upcoming.add(to, upcoming.removeAt(from))
   }
 
@@ -134,9 +209,22 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
     }
   }
 
+  private fun remember(songs: List<T>, moved: Boolean, before: T?, index: Int) {
+    edits.add(Edit(songs.toList(), moved, before, index, all.toList()))
+    if (edits.size > UNDO_LIMIT) edits.removeAt(0)
+  }
+
+  private fun identitySet(tracks: List<T>): Set<T> =
+    java.util.Collections.newSetFromMap(java.util.IdentityHashMap<T, Boolean>()).apply { addAll(tracks) }
+
   private fun arrange(tracks: List<T>): MutableList<T> =
     (if (shuffle) tracks.shuffled(random) else tracks).toMutableList()
 
   // Not removeFirst(): built against SDK 35+, that crashes on older phones
   private fun MutableList<T>.removeFirstItem(): T? = if (isEmpty()) null else removeAt(0)
+
+  private companion object {
+    const val UNDO_LIMIT = 20
+    const val HISTORY_KEPT = 1000
+  }
 }

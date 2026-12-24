@@ -16,9 +16,9 @@ export class DemoPlayer implements LocalPlayerApi {
   }
 
   state(): LocalPlayerState {
-    const { current, upcoming, history, shuffle, repeat } = this.queue;
+    const { current, upcoming, history, shuffle, repeat, canUndo } = this.queue;
     return {
-      current, upcoming, history, shuffle, repeat,
+      current, upcoming, history, shuffle, repeat, canUndo,
       isPlaying: this.playing,
       positionMs: this.positionMs,
       durationMs: current?.durationMs ?? 0,
@@ -77,6 +77,21 @@ export class DemoPlayer implements LocalPlayerApi {
   move(from: number, to: number) {
     this.queue.move(from, to);
     this.emit();
+  }
+
+  clearUpcoming() {
+    this.queue.clearUpcoming();
+    this.emit();
+  }
+
+  undo() {
+    this.queue.undo();
+    this.emit();
+  }
+
+  upNext(): LocalTrack[] {
+    const { current, upcoming } = this.queue;
+    return current ? [current, ...upcoming] : [];
   }
 
   seek(positionMs: number) {

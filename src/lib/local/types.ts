@@ -32,6 +32,8 @@ export interface LocalPlayerState {
   speed: number;
   shuffle: boolean;
   repeat: LocalRepeat;
+  /** The last change to Up next can be taken back. */
+  canUndo: boolean;
 }
 
 export interface PlayOptions {
@@ -54,6 +56,12 @@ export interface LocalPlayerApi {
   jumpTo(index: number): void;
   removeAt(index: number): void;
   move(from: number, to: number): void;
+  /** Empties Up next. The current song plays on. */
+  clearUpcoming(): void;
+  /** Takes back the last removal, move or clearing of Up next. */
+  undo(): void;
+  /** The current song and everything after it. On Android, `state()` only has the first of them. */
+  upNext(): LocalTrack[];
   seek(positionMs: number): void;
   setVolume(percent: number): void;
   setSound(sound: SoundSettings): void;

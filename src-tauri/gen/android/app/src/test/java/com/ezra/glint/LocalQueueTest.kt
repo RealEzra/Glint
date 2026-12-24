@@ -60,4 +60,39 @@ class LocalQueueTest {
     assertEquals("d", q.discardCurrent())
     assertEquals(listOf("a", "b", "x"), q.history)
   }
+
+  @Test
+  fun undoPutsSongsBackWhereTheyWere() {
+    val q = queue()
+    q.load(songs)
+    q.move(0, 2)
+    q.removeAt(3)
+    q.clearUpcoming()
+    assertEquals(emptyList<String>(), q.upcoming)
+    assertEquals("a", q.current)
+    q.undo()
+    assertEquals(listOf("c", "d", "b"), q.upcoming)
+    q.undo()
+    assertEquals(listOf("c", "d", "b", "e"), q.upcoming)
+    q.undo()
+    assertEquals(listOf("b", "c", "d", "e"), q.upcoming)
+    assertEquals(false, q.canUndo)
+    q.removeAt(2)
+    q.next()
+    q.undo()
+    assertEquals(listOf("c", "d", "e"), q.upcoming)
+  }
+
+  @Test
+  fun aRestoredQueueGoesOnTheSame() {
+    val q = queue()
+    q.load(songs)
+    q.repeat = "context"
+    q.jumpTo(1)
+    q.move(0, 1)
+    val copy = queue()
+    assertEquals("c", copy.restore(q.snapshot()!!))
+    assertEquals(q.history, copy.history)
+    assertEquals(List(12) { q.next() }, List(12) { copy.next() })
+  }
 }

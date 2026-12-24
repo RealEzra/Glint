@@ -13,6 +13,8 @@ mod musicbrainz;
 #[cfg(desktop)]
 mod pairing;
 mod playlists;
+#[cfg(desktop)]
+mod queue;
 mod server;
 #[cfg(desktop)]
 mod shortcuts;
@@ -532,6 +534,8 @@ pub fn run() {
                 library::library_rescan,
                 playlists::load_playlists,
                 playlists::save_playlists,
+                queue::load_queue,
+                queue::save_queue,
                 storage::save_file,
                 pairing::get_pairing,
                 pairing::create_pairing_link,

@@ -1,5 +1,6 @@
 import type { LocalRepeat } from "@/lib/local/localQueue";
 import { DEFAULT_SOUND, equalizerHeadroom, type SoundSettings } from "@/lib/local/sound";
+import { readSnapshot } from "@/lib/local/savedQueue";
 import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
 import { getAndroidBridge } from "@/lib/runtime";
 
@@ -29,6 +30,7 @@ interface QueueWindow {
   current: QueueEntry | null;
   upcoming: QueueEntry[];
   history: QueueEntry[];
+  canUndo?: boolean;
 }
 
 const IDLE: AndroidPlayback = {
@@ -83,7 +85,7 @@ export class AndroidPlayer implements LocalPlayerApi {
 
   state(): LocalPlayerState {
     const { isPlaying, positionMs, durationMs, volumePercent, speed, shuffle, repeat } = this.playback;
-    const { current, upcoming, history } = this.queue;
+    const { current, upcoming, history, canUndo } = this.queue;
     return {
       current: current?.track ?? null,
       upcoming: upcoming.map((e) => e.track),
@@ -95,6 +97,7 @@ export class AndroidPlayer implements LocalPlayerApi {
       speed,
       shuffle,
       repeat,
+      canUndo: canUndo ?? false,
     };
   }
 
@@ -102,6 +105,11 @@ export class AndroidPlayer implements LocalPlayerApi {
     getAndroidBridge()?.startLocalPlayback?.(
       JSON.stringify({ tracks: tracks.map(slim), startIndex: startIndex ?? -1, shuffle: shuffle ?? null, sound: soundForService(this.sound) })
     );
+  }
+
+  /** Carries on with the queue the service saved last time. */
+  resumeSaved() {
+    getAndroidBridge()?.resumeSavedQueue?.(JSON.stringify({ sound: soundForService(this.sound) }));
   }
 
   append(tracks: LocalTrack[]) {
@@ -141,6 +149,25 @@ export class AndroidPlayer implements LocalPlayerApi {
   move(from: number, to: number) {
     const { upcoming } = this.queue;
     if (upcoming[from] && upcoming[to]) this.send("move", `${upcoming[from].uid},${upcoming[to].uid}`);
+  }
+
+  clearUpcoming() {
+    this.send("clear");
+  }
+
+  undo() {
+    this.send("undo");
+  }
+
+  upNext(): LocalTrack[] {
+    try {
+      const saved = readSnapshot(JSON.parse(getAndroidBridge()!.getSavedQueueJson!()));
+      if (saved) return [saved.current, ...saved.upcoming].map((i) => saved.songs[i]);
+    } catch {
+      // The songs on screen are still right
+    }
+    const { current, upcoming } = this.state();
+    return current ? [current, ...upcoming] : [];
   }
 
   seek(positionMs: number) {

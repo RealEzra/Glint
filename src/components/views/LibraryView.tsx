@@ -4,6 +4,7 @@ import {
   AlertCircle, ArrowUpDown, ChevronRight, FileUp, FolderCog, FolderPlus, Heart, ListFilter, ListMusic, Loader2, Music, Pencil, Play, Plus,
   RefreshCw, Search, Shuffle, Trash2, X,
 } from "lucide-react";
+import { ContinueQueue } from "@/components/library/ContinueQueue";
 import { ImportPlaylists } from "@/components/library/ImportPlaylists";
 import { LocalCover } from "@/components/library/LocalCover";
 import { NameDialog } from "@/components/library/NameDialog";
@@ -204,6 +205,7 @@ export function LibraryView({ page }: { page: LibraryPage }) {
           <Button size="sm" className="rounded-full" onClick={resumeLocal}><Play className="fill-current" /> Resume</Button>
         </div>
       )}
+      {isTab && <ContinueQueue />}
       {error && (
         <div role="alert" className="flex items-center gap-2 rounded-2xl bg-destructive/15 px-4 py-2.5 text-sm text-destructive">
           <AlertCircle className="h-4 w-4 shrink-0" />

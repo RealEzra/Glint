@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { FileAudio, FolderOpen, Library, Loader2, Square } from "lucide-react";
+import { ContinueQueue } from "@/components/library/ContinueQueue";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
@@ -83,6 +84,7 @@ export function LocalMusicSection({ className }: { className?: string }) {
           )}
         </div>
       </div>
+      <ContinueQueue className="mt-3" />
       {message && <p className="pt-2 text-xs text-destructive">{message}</p>}
     </section>
   );

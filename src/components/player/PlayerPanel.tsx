@@ -23,8 +23,10 @@ export function PlayerPanel({ label, open, onClose, placement = "bottom-right", 
     if (!open) return;
     const openedFrom = document.activeElement as HTMLElement | null;
     panelRef.current?.focus({ preventScroll: true });
+    // A window opened from the panel, such as one that asks for a name, closes first
+    const covered = () => document.querySelector("[role=dialog][data-state=open]") !== null;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (e.key !== "Escape" || e.defaultPrevented || covered()) return;
       // Only this panel closes, not the player behind it
       e.preventDefault();
       onCloseRef.current();
@@ -32,7 +34,7 @@ export function PlayerPanel({ label, open, onClose, placement = "bottom-right", 
     };
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
-      if (!target || panelRef.current?.contains(target) || target.closest("[data-theme-morph-trigger='true']")) return;
+      if (!target?.isConnected || covered() || panelRef.current?.contains(target) || target.closest("[data-theme-morph-trigger='true']")) return;
       onCloseRef.current();
     };
     window.addEventListener("keydown", onKey, true);

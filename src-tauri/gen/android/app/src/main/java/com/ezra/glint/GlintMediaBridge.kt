@@ -29,6 +29,7 @@ class GlintMediaBridge(
   private val player: LocalPlaybackClient
 ) {
   private val context: Context = activity.applicationContext
+  private val savedQueue = SavedQueue(context.filesDir)
   private var lastTrackKey: String = ""
   private var lastCoverDataUrl: String? = null
 
@@ -415,6 +416,22 @@ class GlintMediaBridge(
 
   @JavascriptInterface
   fun getLocalQueueJson(): String = player.queueJson
+
+  /** The whole queue, for saving it as a playlist. */
+  @JavascriptInterface
+  fun getSavedQueueJson(): String = savedQueue.readQueue()?.toString() ?: "null"
+
+  /** The queue from last time in short: {track, upcoming}. */
+  @JavascriptInterface
+  fun getQueueOfferJson(): String = savedQueue.offer()?.toString() ?: "null"
+
+  @JavascriptInterface
+  fun resumeSavedQueue(json: String) {
+    player.sendTracks("resume", json)
+  }
+
+  @JavascriptInterface
+  fun forgetSavedQueue() = savedQueue.forget()
 
   /** Asks for something under MusicBrainz's recordings and answers with a "glint-musicbrainz" event. Status 0 means no connection. */
   @JavascriptInterface

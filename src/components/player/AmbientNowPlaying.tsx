@@ -39,6 +39,7 @@ import { VinylRecord } from "@/components/shared/VinylRecord";
 import { DeskThingPlayer } from "@/components/deskthing/DeskThingPlayer";
 import { PlaybackToolsDialog } from "@/components/player/PlaybackToolsDialog";
 import { PlayPauseButton } from "@/components/player/PlayPauseButton";
+import { QueueActions } from "@/components/player/QueueActions";
 import { QueueList } from "@/components/player/QueueList";
 import { PlayerThemePanel } from "@/components/player/PlayerThemePanel";
 import { useAudioDetails } from "@/hooks/useAudioDetails";
@@ -292,6 +293,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
                   </span>
                 </div>
                 <div className="flex items-center gap-1">
+                  <QueueActions />
                   {soloistStatus === "connected" && !localActive && (
                     <Button
                       variant="ghost"
@@ -877,10 +879,11 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
             className="solid-panel flex max-h-[75vh] w-full flex-col rounded-t-3xl p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-foreground/80">
+            <div className="mb-3 flex items-center gap-1">
+              <h3 className="mr-auto text-sm font-semibold text-foreground/80">
                 Up next
               </h3>
+              <QueueActions />
               <Button aria-label="Close up next"
                 variant="ghost"
                 size="icon-sm"

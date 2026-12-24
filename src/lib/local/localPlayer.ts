@@ -5,6 +5,7 @@ import { Equalizer } from "@/lib/local/equalizer";
 import { evenedVolume } from "@/lib/local/replayGain";
 import { DEFAULT_SOUND, type SoundSettings } from "@/lib/local/sound";
 import { crossfadeSeconds, crossfadeVolumes } from "@/lib/local/transitions";
+import { forgetQueue, QueueSaver, type SavedQueue } from "@/lib/local/savedQueue";
 import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
 
 interface LocalPlayerCallbacks {
@@ -30,6 +31,7 @@ export class LocalPlayer implements LocalPlayerApi {
   private deck: Deck;
   /** Holds the next song, or the last one while it fades out. */
   private spare: Deck;
+  private saver = new QueueSaver(this.queue);
   private callbacks: LocalPlayerCallbacks;
   private wantsPlay = false;
   /** What the listener picked, from 0 to 1. The audio elements' own volume also has ReplayGain in it. */
@@ -61,13 +63,14 @@ export class LocalPlayer implements LocalPlayerApi {
   }
 
   state(): LocalPlayerState {
-    const { current, upcoming, history, shuffle, repeat } = this.queue;
+    const { current, upcoming, history, shuffle, repeat, canUndo } = this.queue;
     return {
       current,
       upcoming,
       history,
       shuffle,
       repeat,
+      canUndo,
       isPlaying: Boolean(current) && this.wantsPlay,
       positionMs: Math.floor(this.deck.positionMs),
       durationMs: this.deck.durationMs,
@@ -83,6 +86,11 @@ export class LocalPlayer implements LocalPlayerApi {
     if (this.queue.load(tracks.map((t) => ({ ...t })), startIndex)) this.playCurrent();
   }
 
+  /** Carries on with a queue from last time. */
+  restore(saved: SavedQueue, positionMs: number) {
+    if (this.queue.restore({ ...saved, songs: saved.songs.map((t) => ({ ...t })) })) this.playCurrent(positionMs);
+  }
+
   append(tracks: LocalTrack[]) {
     this.queue.append(tracks.map((t) => ({ ...t })));
     this.emit();
@@ -96,6 +104,7 @@ export class LocalPlayer implements LocalPlayerApi {
   /** Stops playback and forgets the queue. */
   stop() {
     this.wantsPlay = false;
+    this.saver.flush();
     this.queue.clear();
     this.settle();
     this.deck.close();
@@ -132,6 +141,21 @@ export class LocalPlayer implements LocalPlayerApi {
   move(from: number, to: number) {
     this.queue.move(from, to);
     this.emit();
+  }
+
+  clearUpcoming() {
+    this.queue.clearUpcoming();
+    this.emit();
+  }
+
+  undo() {
+    this.queue.undo();
+    this.emit();
+  }
+
+  upNext(): LocalTrack[] {
+    const { current, upcoming } = this.queue;
+    return current ? [current, ...upcoming] : [];
   }
 
   seek(positionMs: number) {
@@ -198,7 +222,10 @@ export class LocalPlayer implements LocalPlayerApi {
   }
 
   private emit() {
-    if (this.queue.current) this.callbacks.onChange(this.state());
+    if (!this.queue.current) return;
+    const state = this.state();
+    this.saver.note(state.positionMs, state.isPlaying);
+    this.callbacks.onChange(state);
   }
 
   private advance(auto: boolean) {
@@ -212,7 +239,7 @@ export class LocalPlayer implements LocalPlayerApi {
     this.seek(0);
   }
 
-  private playCurrent() {
+  private playCurrent(positionMs = 0) {
     const track = this.queue.current;
     if (!track) return;
     this.settle();
@@ -223,7 +250,7 @@ export class LocalPlayer implements LocalPlayerApi {
       this.swapDecks();
       this.spare.close();
     } else {
-      void this.deck.open(track);
+      void this.deck.open(track, positionMs / 1000);
     }
     this.startAudio();
     this.publishMetadata(track);
@@ -314,6 +341,7 @@ export class LocalPlayer implements LocalPlayerApi {
     if (this.queue.discardCurrent()) this.playCurrent();
     else {
       this.stop();
+      forgetQueue();
       this.callbacks.onChange(this.state());
     }
   }

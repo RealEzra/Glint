@@ -136,7 +136,8 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
     status: "idle",
     progress: null,
     error: null,
-    includeShort: localStorage.getItem(SHORT_KEY) === "1",
+    // Tests load this without a browser
+    includeShort: globalThis.localStorage?.getItem(SHORT_KEY) === "1",
 
     init: async () => {
       if (started) return;

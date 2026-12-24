@@ -30,6 +30,7 @@ import java.util.concurrent.Executors
 class LocalPlayback(
   private val player: Player,
   private val equalizer: Equalizer,
+  private val saved: SavedQueue,
   /** Called with the new state whenever there is something new to show. */
   private val onState: (Bundle) -> Unit,
   private val onStop: () -> Unit
@@ -51,6 +52,15 @@ class LocalPlayback(
 
   private var queueJson = ""
   private val sendState = Runnable { onState(state()) }
+  /** The queue has changes that aren't in the file yet. */
+  private var unsaved = false
+  private val saveQueue = Runnable { save { commands.execute(it) } }
+  private val savePlace = object : Runnable {
+    override fun run() {
+      place()?.let { commands.execute { saved.writePlace(it) } }
+      if (player.playWhenReady) main.postDelayed(this, PLACE_EVERY_MS)
+    }
+  }
 
   /** For the media session: its buttons follow Glint's queue, not the two loaded songs. */
   val sessionPlayer: Player = object : ForwardingPlayer(player) {
@@ -83,6 +93,24 @@ class LocalPlayback(
         main.post {
           if (action == "playNext") queue.playNext(entries) else queue.append(entries)
           queueEdited()
+        }
+      }
+      // {sound}
+      "resume" -> {
+        val sound = JSONObject(readFile(value)).getJSONObject("sound")
+        val last = saved.readQueue()?.let { json -> SavedQueue.fromJson(json) { Entry((nextUid++).toString(), it) } }
+        if (last == null) {
+          // Nothing to play, so the service can close again
+          main.post { if (queue.current == null) stop() }
+        } else {
+          val position = saved.positionIn(last.songs[last.current].json)
+          main.post {
+            setSound(sound)
+            queue.restore(last)
+            applyRepeat()
+            playCurrent(position)
+            publishQueue()
+          }
         }
       }
       else -> main.post { control(action, value) }
@@ -119,6 +147,14 @@ class LocalPlayback(
         queue.move(from, to)
         queueEdited()
       }
+      "clear" -> {
+        queue.clearUpcoming()
+        queueEdited()
+      }
+      "undo" -> {
+        queue.undo()
+        queueEdited()
+      }
       "shuffle" -> {
         queue.changeShuffle(value == "true")
         queueEdited()
@@ -126,13 +162,18 @@ class LocalPlayback(
       "sound" -> setSound(JSONObject(value))
       "repeat" -> {
         queue.repeat = value
-        player.repeatMode = if (value == "track") Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        applyRepeat()
         queueEdited()
       }
     }
   }
 
+  private fun applyRepeat() {
+    player.repeatMode = if (queue.repeat == "track") Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+  }
+
   fun stop() {
+    saveNow()
     queue.clear()
     yielded = false
     player.stop()
@@ -142,6 +183,7 @@ class LocalPlayback(
   }
 
   fun release() {
+    saveNow()
     main.removeCallbacksAndMessages(null)
     commands.shutdownNow()
     player.removeListener(listener)
@@ -150,9 +192,9 @@ class LocalPlayback(
 
   // ---- Playback ----
 
-  private fun playCurrent() {
+  private fun playCurrent(positionMs: Long = 0) {
     val current = queue.current ?: return
-    player.setMediaItems(listOfNotNull(current, queue.peekNext()).map(::mediaItem), 0, 0L)
+    player.setMediaItems(listOfNotNull(current, queue.peekNext()).map(::mediaItem), 0, positionMs)
     player.prepare()
     player.play()
   }
@@ -252,6 +294,8 @@ class LocalPlayback(
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+      main.removeCallbacks(savePlace)
+      main.post(savePlace)
       yielded = !playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
     }
 
@@ -266,6 +310,7 @@ class LocalPlayback(
         if (!wasPlaying) player.pause()
       } else {
         player.clearMediaItems()
+        saved.forget()
       }
       publishQueue()
       fail("Couldn't play “$title”. The file may be damaged, moved, or in a format this phone doesn't support.")
@@ -315,9 +360,41 @@ class LocalPlayback(
       .put("current", queue.current?.let(::json) ?: JSONObject.NULL)
       .put("upcoming", JSONArray(queue.upcoming.take(UPCOMING_SHOWN).map(::json)))
       .put("history", JSONArray(queue.history.takeLast(HISTORY_SHOWN).map(::json)))
+      .put("canUndo", queue.canUndo)
       .toString()
     publish()
+    if (queue.current == null) return
+    unsaved = true
+    main.removeCallbacks(saveQueue)
+    main.postDelayed(saveQueue, SAVE_DELAY_MS)
   }
+
+  // ---- Kept for next time ----
+
+  private fun place(): JSONObject? {
+    val current = queue.current ?: return null
+    val position = player.currentPosition.coerceAtLeast(0)
+    return JSONObject()
+      .put("track", current.json)
+      .put("upcoming", queue.upcoming.size)
+      .put("positionMs", position)
+      .put("finished", queue.peekNext() == null && !player.playWhenReady && position < 1000)
+  }
+
+  /** Reads the queue here, then lets `run` choose where the files are written. */
+  private fun save(run: (() -> Unit) -> Unit) {
+    main.removeCallbacks(saveQueue)
+    val place = place() ?: return
+    val snapshot = if (unsaved) queue.snapshot() else null
+    unsaved = false
+    run {
+      snapshot?.let { saved.writeQueue(SavedQueue.toJson(it, Entry::json)) }
+      saved.writePlace(place)
+    }
+  }
+
+  /** Before the queue is let go, when there's no time to wait for the other thread. */
+  private fun saveNow() = save { it() }
 
   init {
     player.addListener(listener)
@@ -328,5 +405,7 @@ class LocalPlayback(
     const val UPCOMING_SHOWN = 50
     const val HISTORY_SHOWN = 6
     const val RESTART_AFTER_MS = 4000L
+    const val SAVE_DELAY_MS = 500L
+    const val PLACE_EVERY_MS = 10_000L
   }
 }

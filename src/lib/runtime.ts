@@ -34,6 +34,12 @@ export interface AndroidMediaBridge {
   controlLocalPlayback?: (action: string, value: string) => void;
   getLocalPlaybackJson?: () => string;
   getLocalQueueJson?: () => string;
+  /** The whole queue, as a QueueSnapshot. "null" when there's none. */
+  getSavedQueueJson?: () => string;
+  /** The queue from last time in short: {track, upcoming}, or "null". */
+  getQueueOfferJson?: () => string;
+  resumeSavedQueue?: (json: string) => void;
+  forgetSavedQueue?: () => void;
   setAppIcon?: (iconId: string) => boolean;
   getPhoneSetupJson?: () => string;
   openPhoneSetup?: (item: string) => void;

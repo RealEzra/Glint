@@ -62,6 +62,7 @@ class LocalPlaybackService : MediaSessionService() {
     val playback = LocalPlayback(
       player,
       equalizer,
+      SavedQueue(filesDir),
       onState = { session?.broadcastCustomCommand(STATE, it) },
       onStop = ::stopSelf
     )
