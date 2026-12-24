@@ -201,6 +201,13 @@ fn sync_overlay_media(state: State<'_, SharedOverlay>, media: NativeMediaState) 
 }
 
 #[tauri::command]
+fn sync_lyrics(state: State<'_, SharedOverlay>, lyrics: serde_json::Value) {
+    if let Ok(mut guard) = state.0.write() {
+        guard.set_lyrics(lyrics);
+    }
+}
+
+#[tauri::command]
 fn sync_overlay_meta(
     state: State<'_, SharedOverlay>,
     current_lyric: String,
@@ -434,6 +441,7 @@ pub fn run() {
                 get_media_session,
                 set_media_owner,
                 sync_overlay_media,
+                sync_lyrics,
                 sync_overlay_meta,
                 media_toggle_play,
                 media_next,
@@ -556,6 +564,7 @@ pub fn run() {
         get_lan_ip,
         get_media_session,
         sync_overlay_media,
+        sync_lyrics,
         sync_overlay_meta,
         media_toggle_play,
         media_next,

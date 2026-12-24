@@ -1,17 +1,18 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useQuery } from "@tanstack/react-query";
+import { COMPUTER_WAIT_MS, type ComputerLyrics, isSameSong } from "@/lib/lyrics/computerLyrics";
 import { type LocalLyricsText, pickLyrics, readLocalLyrics } from "@/lib/lyrics/localLyrics";
 import { fetchLyrics } from "@/lib/lyrics/lrclib";
 import { findSong, readChosen, shiftLyrics } from "@/lib/lyrics/songLyrics";
-import { isAndroidRuntime, isTauriRuntime } from "@/lib/runtime";
+import { isAndroidRuntime, isMainWindow, isTauriRuntime } from "@/lib/runtime";
 import { type CompanionTrack, usePlayerStore } from "@/store/playerStore";
 import { useSongLyricsStore } from "@/store/songLyricsStore";
 
-export function useLyrics(track: CompanionTrack | null | undefined, enabled = true) {
-  const rawArtist = track?.artist?.split(/,\s*|;\s*/)[0]?.trim() ?? "";
-  const artistName = rawArtist.toLowerCase() === "unknown artist" ? "" : rawArtist;
+type Track = CompanionTrack | null | undefined;
 
+/** Lyrics from this device: what someone picked for the song, or its own file. */
+function useOwnLyrics(track: Track, enabled: boolean) {
   const song = useSongLyricsStore((s) => findSong(s.songs, track));
   const chosen = song?.lyrics ?? null;
 
@@ -26,10 +27,44 @@ export function useLyrics(track: CompanionTrack | null | undefined, enabled = tr
     enabled: readsFile,
     // Files can be edited, so look again each time lyrics are opened
     staleTime: 0,
+    networkMode: "always",
     retry: false,
   });
+  return {
+    chosen,
+    offsetMs: song?.offsetMs ?? 0,
+    fromFile: readsFile ? local.data ?? null : null,
+    isReading: readsFile && local.isLoading,
+  };
+}
+
+/** The web player: what the computer knows about this song. */
+function useComputerLyrics(track: Track, enabled: boolean) {
+  const shared = usePlayerStore((s) => s.computerLyrics);
+  const ours = enabled && shared && track && isSameSong(shared, track) ? shared : null;
+  const missing = Boolean(enabled && track && !ours && shared !== undefined);
+
+  // The computer may still be on the last song, but don't wait for it forever
+  const [gaveUpOn, setGaveUpOn] = useState<string | null>(null);
+  const id = track?.id;
+  useEffect(() => {
+    if (!missing || !id) return;
+    const timer = window.setTimeout(() => setGaveUpOn(id), COMPUTER_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [missing, id]);
+  return { ours, isWaiting: missing && gaveUpOn !== id };
+}
+
+export function useLyrics(track: Track, enabled = true) {
+  const rawArtist = track?.artist?.split(/,\s*|;\s*/)[0]?.trim() ?? "";
+  const artistName = rawArtist.toLowerCase() === "unknown artist" ? "" : rawArtist;
+
+  const { chosen, fromFile, isReading, ...own } = useOwnLyrics(track, enabled);
+  // What's picked on this screen wins over the computer
+  const { ours: computer, isWaiting } = useComputerLyrics(track, enabled && !chosen);
+
   // Nothing is sent to LRCLIB when the song brings its own synced lyrics
-  const needsOnline = !chosen && (!readsFile || local.isError || (local.isSuccess && !local.data?.syncedLines.length));
+  const needsOnline = !chosen && !isReading && !isWaiting && !fromFile?.syncedLines.length && !computer?.final;
 
   const online = useQuery({
     queryKey: ["lyrics", track?.id, track?.title, artistName],
@@ -45,9 +80,9 @@ export function useLyrics(track: CompanionTrack | null | undefined, enabled = tr
     retry: 1,
   });
 
-  const localData = readsFile ? local.data : null;
+  const localData = fromFile ?? computer?.lyrics ?? null;
   const onlineData = needsOnline ? online.data : null;
-  const offsetMs = song?.offsetMs ?? 0;
+  const offsetMs = own.offsetMs + (computer?.offsetMs ?? 0);
   const data = useMemo(
     () => shiftLyrics(chosen ? readChosen(chosen) : pickLyrics(localData, onlineData), offsetMs),
     [chosen, localData, onlineData, offsetMs]
@@ -55,9 +90,31 @@ export function useLyrics(track: CompanionTrack | null | undefined, enabled = tr
   return {
     data,
     // Untimed lyrics from the file can show while LRCLIB is asked for timed ones
-    isLoading: !data && ((readsFile && local.isLoading) || (needsOnline && online.isLoading)),
+    isLoading: !data && (isReading || isWaiting || (needsOnline && online.isLoading)),
     isError: !data && needsOnline && online.isError,
     /** The person chose to show none. */
-    isHidden: chosen?.source === "none",
+    isHidden: chosen ? chosen.source === "none" : Boolean(computer?.hidden),
   };
+}
+
+/** Desktop: shares this computer's lyrics for the playing song with the web player and the Car Thing. */
+export function useShareLyrics() {
+  const track = usePlayerStore((s) => s.track);
+  const shares = isMainWindow();
+  const { chosen, offsetMs, fromFile, isReading } = useOwnLyrics(track, shares);
+  const title = track?.title;
+  const artist = track?.artist ?? "";
+
+  useEffect(() => {
+    if (!shares || !title || isReading) return;
+    const lyrics: ComputerLyrics = {
+      title,
+      artist,
+      lyrics: chosen ? readChosen(chosen) : fromFile,
+      final: Boolean(chosen || fromFile?.syncedLines.length),
+      hidden: chosen?.source === "none",
+      offsetMs,
+    };
+    invoke("sync_lyrics", { lyrics }).catch(() => {});
+  }, [shares, title, artist, chosen, offsetMs, fromFile, isReading]);
 }

@@ -1,4 +1,5 @@
 import { compact, plainTitle } from "@/lib/credits/musicbrainz";
+import { shiftLines } from "@/lib/lyrics/computerLyrics";
 import { readLocalLyrics } from "@/lib/lyrics/localLyrics";
 import type { LyricLine, LyricsResult, LyricsVersion } from "@/lib/lyrics/lrclib";
 
@@ -82,7 +83,7 @@ export function readChosen(chosen: ChosenLyrics): LyricsResult | null {
 
 export function shiftLyrics(lyrics: LyricsResult | null, offsetMs: number): LyricsResult | null {
   if (!lyrics || offsetMs === 0 || lyrics.syncedLines.length === 0) return lyrics;
-  return { ...lyrics, syncedLines: lyrics.syncedLines.map((l) => ({ ...l, timeMs: Math.max(0, l.timeMs - offsetMs) })) };
+  return { ...lyrics, syncedLines: shiftLines(lyrics.syncedLines, offsetMs) };
 }
 
 /** Lyrics as text that can be edited, with times in front of synced lines. */

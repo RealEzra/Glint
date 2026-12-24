@@ -1,11 +1,7 @@
 import { DeskThing } from "@deskthing/server";
 import { DESKTHING_EVENTS, SETTING_TYPES, SongAbilities } from "@deskthing/types";
 import WebSocket from "ws";
-
-export interface LyricLine {
-  timeMs: number;
-  text: string;
-}
+import { LyricsFollower, type TimedLine as LyricLine } from "../../src/lib/lyrics/computerLyrics";
 
 export interface DeskThingTrack {
   id: string;
@@ -384,7 +380,6 @@ let companionPollTimer: ReturnType<typeof setInterval> | null = null;
 let stopped = false;
 let soloistWsUrl = "ws://127.0.0.1:9090";
 let companionBaseUrl = "http://127.0.0.1:4190";
-let lastCompanionTrackKey = "";
 
 const state: GlintDeskThingState = {
   connected: false,
@@ -408,6 +403,14 @@ const state: GlintDeskThingState = {
   showOnScreenControls: false,
   animationPreset: "expressive",
 };
+
+// Glint's own lyrics for the song come first: .lrc files, tags, and what someone picked
+const lyricsFollower = new LyricsFollower<DeskThingTrack>(fetchLyricsForTrack, (lines) => {
+  state.lyrics = lines;
+  broadcastState();
+});
+
+const companionUrl = () => companionBaseUrl.replace(/\/$/, "");
 
 function pushNativeDeskThingSong() {
   if (!state.track) return;
@@ -465,7 +468,7 @@ async function sendCompanionControl(action: string, positionMs?: number) {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1500);
-    await fetch(`${companionBaseUrl.replace(/\/$/, "")}/api/control`, {
+    await fetch(`${companionUrl()}/api/control`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(positionMs !== undefined ? { action, positionMs } : { action }),
@@ -507,7 +510,7 @@ async function pollGlintCompanionFallback() {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1200);
-    const res = await fetch(`${companionBaseUrl.replace(/\/$/, "")}/api/state`, {
+    const res = await fetch(`${companionUrl()}/api/state`, {
       signal: controller.signal,
     });
     clearTimeout(timer);
@@ -524,6 +527,7 @@ async function pollGlintCompanionFallback() {
         positionMs?: number;
         durationMs?: number;
       };
+      lyricsVersion?: number;
     };
     const m = data?.media;
     if (!m || !m.active || !m.title) return;
@@ -543,18 +547,9 @@ async function pollGlintCompanionFallback() {
       durationMs: Number(m.durationMs ?? 180_000),
     };
 
-    if (trackKey !== lastCompanionTrackKey) {
-      lastCompanionTrackKey = trackKey;
-      state.lyrics = [];
-      broadcastState();
-      const lines = await fetchLyricsForTrack(state.track);
-      if (lastCompanionTrackKey === trackKey) {
-        state.lyrics = lines;
-        broadcastState();
-      }
-    } else {
-      broadcastState();
-    }
+    // First, so a new song isn't sent with the last one's lyrics
+    void lyricsFollower.update(state.track, companionUrl(), data.lyricsVersion);
+    broadcastState();
   } catch {
     // Glint desktop server offline; keep waiting for Soloist or Glint
   }
@@ -645,7 +640,6 @@ function connectSoloist() {
             }
             const trackChanged = !isSameTrack;
             state.track = parsed;
-            if (trackChanged) state.lyrics = [];
             changed = true;
 
             // Resolve cover art as base64 on PC so Car Thing renders over USB with no internet
@@ -659,19 +653,11 @@ function connectSoloist() {
               });
             }
 
-            // Fetch synced lyrics on PC
-            if (trackChanged || state.lyrics.length === 0) {
-              const targetId = parsed.id;
-              fetchLyricsForTrack(parsed).then((lines) => {
-                if (state.track?.id === targetId) {
-                  state.lyrics = lines;
-                  broadcastState();
-                }
-              });
-            }
+            // Clears the last song's lyrics right away
+            if (trackChanged) void lyricsFollower.update(parsed, companionUrl());
           } else {
             state.track = null;
-            state.lyrics = [];
+            void lyricsFollower.update(null, companionUrl());
             changed = true;
           }
         }
@@ -905,7 +891,8 @@ const start = async () => {
   connectSoloist();
   if (companionPollTimer) clearInterval(companionPollTimer);
   companionPollTimer = setInterval(() => {
-    void pollGlintCompanionFallback();
+    if (ws && ws.readyState === WebSocket.OPEN) void lyricsFollower.update(state.track, companionUrl());
+    else void pollGlintCompanionFallback();
   }, 900);
 };
 

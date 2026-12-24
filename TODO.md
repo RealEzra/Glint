@@ -8,7 +8,7 @@
 5. [x] Pick different lyrics or fix wrong ones, with timing saved per song
 6. [ ] Translated and romanized lyrics
 7. [x] Read synced lyrics stored in MP3 tags (SYLT)
-8. [ ] Use .lrc files and tag lyrics on the phone web player and Car Thing
+8. [x] Use .lrc files and tag lyrics on the phone web player and Car Thing
 
 # Your music
 9. [ ] Smart playlists that fill themselves, such as most played or recently added

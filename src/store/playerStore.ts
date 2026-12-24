@@ -7,6 +7,7 @@ import { AndroidPlayer, canPlayOnAndroid } from "@/lib/local/androidPlayer";
 import { loadLocalCover } from "@/lib/local/covers";
 import { LocalPlayer } from "@/lib/local/localPlayer";
 import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
+import { type ComputerLyrics, fetchComputerLyrics } from "@/lib/lyrics/computerLyrics";
 import { canPlayLocal, getAndroidBridge, isDemoMode, isMainWindow, isTauriRuntime } from "@/lib/runtime";
 import {
   SoloistClient,
@@ -200,6 +201,8 @@ interface PlayerStore {
   soloistError: string | null;
   currentLyric: string;
   nextLyric: string;
+  /** Web player: lyrics from the computer. Null when it has none yet, undefined when it can't share them. */
+  computerLyrics: ComputerLyrics | null | undefined;
   actionError: string | null;
   androidNeedsPermission: boolean;
   /** True while Glint itself is playing files from this computer. */
@@ -664,6 +667,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     soloistError: null,
     currentLyric: "",
     nextLyric: "",
+    computerLyrics: undefined,
     actionError: null,
     androidNeedsPermission: false,
     localActive: false,
@@ -904,20 +908,29 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         // Standalone webview / LAN mode: bridge live state from Glint Desktop's local HTTP server
         const host = typeof window !== "undefined" ? window.location.hostname || "127.0.0.1" : "127.0.0.1";
         const port = get().serverPort || 4190;
-        const apiUrl = `http://${host}:${port}/api/state`;
+        const baseUrl = `http://${host}:${port}`;
         let cancelled = false;
+        let lyricsVersion: number | undefined;
 
         const pollCompanion = async () => {
           if (cancelled) return;
-          if (get().soloistStatus === "connected" && get().track) return;
           try {
-            const res = await fetch(apiUrl);
+            const res = await fetch(`${baseUrl}/api/state`);
             if (!res.ok || cancelled) return;
             const data = (await res.json()) as {
               media?: NativeMediaState;
               currentLyric?: string;
               nextLyric?: string;
+              lyricsVersion?: number;
             };
+            // First, so a new song doesn't start with the old lyrics
+            if (data.lyricsVersion !== lyricsVersion) {
+              const computerLyrics = await fetchComputerLyrics(baseUrl);
+              if (cancelled) return;
+              if (computerLyrics !== undefined) lyricsVersion = data.lyricsVersion;
+              set({ computerLyrics });
+            }
+            if (get().soloistStatus === "connected" && get().track) return;
             if (data.media) {
               applyNativeState(data.media);
             }

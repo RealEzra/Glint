@@ -20,6 +20,23 @@ pub struct OverlayState {
     pub next_lyric: String,
     pub accent_hex: String,
     pub ui_style: String,
+    /// Changes when `lyrics` does, so screens only fetch them again when they have to.
+    pub lyrics_version: u64,
+    /// The playing song's own lyrics, for /api/lyrics.
+    #[serde(skip)]
+    pub lyrics: serde_json::Value,
+}
+
+impl OverlayState {
+    pub fn set_lyrics(&mut self, lyrics: serde_json::Value) {
+        if self.lyrics == lyrics {
+            return;
+        }
+        // Starting from the time keeps it different after Glint restarts
+        let now = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_millis() as u64);
+        self.lyrics_version = now.max(self.lyrics_version + 1);
+        self.lyrics = lyrics;
+    }
 }
 
 const OBS_HTML: &str = r##"<!doctype html>
@@ -718,6 +735,10 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle, shared: Arc<RwLock<O
                 .unwrap_or_else(|| "{}".to_string());
             write_response(&mut stream, "200 OK", "application/json", &json);
         }
+        ("GET", "/api/lyrics") => {
+            let json = shared.read().map_or_else(|_| "null".into(), |s| s.lyrics.to_string());
+            write_response(&mut stream, "200 OK", "application/json", &json);
+        }
         ("POST", "/api/control") => {
             let mut body_bytes = vec![0u8; content_length];
             if content_length > 0 {
@@ -797,7 +818,21 @@ pub fn start_companion_server(app: AppHandle, shared: Arc<RwLock<OverlayState>>)
 
 #[cfg(test)]
 mod tests {
-    use super::is_trusted;
+    use super::{is_trusted, OverlayState};
+
+    #[test]
+    fn says_when_lyrics_change() {
+        let mut state = OverlayState::default();
+        state.set_lyrics(serde_json::json!({ "title": "A" }));
+        let first = state.lyrics_version;
+        state.set_lyrics(serde_json::json!({ "title": "A" }));
+        assert_eq!(state.lyrics_version, first);
+        state.set_lyrics(serde_json::json!({ "title": "B" }));
+        assert!(state.lyrics_version > first);
+        // They're only sent when they're asked for
+        let sent = serde_json::to_value(&state).unwrap();
+        assert!(sent.get("lyrics").is_none() && sent["lyricsVersion"].is_u64());
+    }
 
     #[test]
     fn lets_in_glints_pages_and_other_programs() {

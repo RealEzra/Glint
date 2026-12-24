@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { DeskThing } from "@deskthing/client";
+import { LyricsFollower, type TimedLine as LyricLine } from "../../src/lib/lyrics/computerLyrics";
 import {
   ChevronDown,
   ChevronUp,
@@ -34,11 +35,6 @@ type WidgetLayout = "classic-deck" | "split-karaoke" | "pill-player" | "big-art"
 type CoverShape = "rounded" | "square" | "squircle" | "circle" | "vinyl";
 type AnimationPreset = "expressive" | "smooth" | "minimal";
 type IdleIndicator = "ellipsis" | "eq";
-
-interface LyricLine {
-  timeMs: number;
-  text: string;
-}
 
 interface DeskThingTrack {
   id: string;
@@ -319,6 +315,12 @@ export default function App() {
       let lastTrackKey = "";
       let lastRawPos = -1;
       let wasPlaying = false;
+      const follower = new LyricsFollower<DeskThingTrack>(
+        (track) => fetchBrowserLyrics(track.title, track.artist, track.album, track.durationMs),
+        (lyrics) => {
+          if (!cancelled) setState((prev) => ({ ...prev, lyrics }));
+        }
+      );
 
       const pollHttp = async () => {
         try {
@@ -336,6 +338,7 @@ export default function App() {
               positionMs?: number;
               durationMs?: number;
             };
+            lyricsVersion?: number;
           };
           const m = data.media;
           if (!m || !m.active || !m.title) {
@@ -376,7 +379,6 @@ export default function App() {
             ...(trackChanged || !rawPosUnchanged || !playing || !wasPlaying
               ? { positionMs: rawPos, positionUpdatedAt: Date.now() }
               : {}),
-            ...(trackChanged ? { lyrics: [] } : {}),
           }));
 
           if (trackChanged || !rawPosUnchanged || !playing || !wasPlaying) {
@@ -384,17 +386,7 @@ export default function App() {
           }
           wasPlaying = playing;
 
-          if (trackChanged) {
-            const fetched = await fetchBrowserLyrics(
-              nextTrack.title,
-              nextTrack.artist,
-              nextTrack.album,
-              nextTrack.durationMs
-            );
-            if (!cancelled && lastTrackKey === trackKey) {
-              setState((prev) => ({ ...prev, lyrics: fetched }));
-            }
-          }
+          await follower.update(nextTrack, "", data.lyricsVersion);
         } catch {
           // retry next tick
         }

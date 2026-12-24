@@ -13,6 +13,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Your own lyrics:** songs you play from your computer can use a `.lrc` file with the same name in the same folder, or lyrics saved inside the music file, including synced lyrics in MP3 tags. They work offline.
 - **Backup and restore:** save your settings, playlists, favorites, notes, and listening history in one file, and bring them back on any computer or phone. Find it in **Settings > System**.
 - **Fix wrong lyrics:** pick another version, write or paste your own, or hide them. Timing is now saved for each song. Choose **Change lyrics** on the Lyrics page.
+- **The same lyrics everywhere:** the phone web player and Car Thing show your `.lrc` files, lyrics from music files, and the lyrics and timing you chose for a song. For the Car Thing, update the Glint app in DeskThing too.
 - **What's new:** Glint shows what changed after an update. You can find every version in **Settings > System**.
 
 ### Improved

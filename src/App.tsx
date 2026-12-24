@@ -28,6 +28,7 @@ import { applyShortcuts } from "@/components/settings/ShortcutsCard";
 import { buildGlintLogoSvgString } from "@/components/shared/GlintLogo";
 import { useAndroidDock } from "@/hooks/useAndroidDock";
 import { useListeningLog } from "@/hooks/useListeningLog";
+import { useShareLyrics } from "@/hooks/useLyrics";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import {
   attachQueryCachePersistence,
@@ -332,6 +333,7 @@ function MainShell() {
   }, [startNativeWatcher, tickProgress]);
 
   useListeningLog();
+  useShareLyrics();
 
   const discordStatus = useAppStore((s) => s.discordStatus);
   useEffect(() => {
