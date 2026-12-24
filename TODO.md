@@ -23,6 +23,6 @@
 
 # Desktop, phone and connections
 16. [x] Start with the computer and close to the tray
-17. [ ] Pair devices before they can use the local server
+17. [x] Pair devices before they can use the local server
 18. [x] File details and local lyrics on Android
 19. [ ] See what other apps are playing on macOS
