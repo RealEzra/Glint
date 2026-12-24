@@ -54,6 +54,7 @@ export type UiStyle =
   | "swiss"
   | "fluent"
   | "liquid";
+export type RomanizedLyrics = "off" | "below" | "instead";
 export type LyricsSize = "sm" | "md" | "lg";
 export type GlassIntensity = "subtle" | "rich";
 export type CoverShape = "rounded" | "square" | "squircle" | "circle" | "vinyl";
@@ -466,6 +467,8 @@ export interface AppPrefs {
   lyricsSize: LyricsSize;
   lyricsOffsetMs: number;
   showKaraokeInterludes: boolean;
+  /** Lyrics in other scripts, spelled in Latin letters. */
+  romanizedLyrics: RomanizedLyrics;
   // Stream overlay settings
   obsLayout: ObsLayout;
   obsTheme: ObsTheme;
@@ -567,6 +570,7 @@ const DEFAULT_PREFS: AppPrefs = {
   lyricsSize: "md",
   lyricsOffsetMs: 0,
   showKaraokeInterludes: true,
+  romanizedLyrics: "off",
   obsLayout: "glass-pill",
   obsTheme: "glass",
   obsFont: "system",
@@ -819,6 +823,7 @@ interface AppStore extends AppPrefs {
   setLyricsSize: (size: LyricsSize) => void;
   setLyricsOffsetMs: (offsetMs: number) => void;
   setShowKaraokeInterludes: (show: boolean) => void;
+  setRomanizedLyrics: (mode: RomanizedLyrics) => void;
   setObsConfig: (
     patch: Partial<
       Pick<
@@ -944,6 +949,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       lyricsSize: patch.lyricsSize ?? state.lyricsSize,
       lyricsOffsetMs: patch.lyricsOffsetMs ?? state.lyricsOffsetMs,
       showKaraokeInterludes: patch.showKaraokeInterludes ?? state.showKaraokeInterludes,
+      romanizedLyrics: patch.romanizedLyrics ?? state.romanizedLyrics,
       obsLayout: patch.obsLayout ?? state.obsLayout,
       obsTheme: patch.obsTheme ?? state.obsTheme,
       obsFont: patch.obsFont ?? state.obsFont,
@@ -1091,6 +1097,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     setLyricsOffsetMs: (lyricsOffsetMs) =>
       updatePrefs({ lyricsOffsetMs: Math.max(-2000, Math.min(2000, lyricsOffsetMs)) }),
     setShowKaraokeInterludes: (showKaraokeInterludes) => updatePrefs({ showKaraokeInterludes }),
+    setRomanizedLyrics: (romanizedLyrics) => updatePrefs({ romanizedLyrics }),
     setObsConfig: (patch) => updatePrefs(patch),
     resetObsConfig: () =>
       updatePrefs({

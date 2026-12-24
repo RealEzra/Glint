@@ -123,6 +123,12 @@ The Android app does the same for songs in its Library. Lyrics inside music file
 
 The phone web player and Car Thing show the same lyrics while the desktop app is open, including the ones you picked or retimed there. For the Car Thing, install the newest `glint-deskthing.zip` too.
 
+### Lyrics in Latin letters
+
+Glint can spell out lyrics in other scripts so you can sing along. In **Settings > Lyrics**, choose whether they appear below the lyrics or instead of them. Japanese uses Hepburn, Korean uses Revised Romanization, and Chinese uses pinyin with tone marks. Cyrillic and Greek work too.
+
+This happens on your device, without an online service. It can get words wrong, mostly Japanese names and kanji that a song reads in its own way. Cantonese songs get Mandarin pinyin, since both are written with the same characters.
+
 ### Files and folders without the library
 
 On desktop, you can also play music without adding it to the Library. On Home, choose **Open files** or **Open folder**, or drop music onto the window. While local music plays, Glint's controls, lyrics, and overlays follow it. Choose **Stop** to go back to your other apps.
@@ -221,3 +227,5 @@ Spotify features must stick to official interfaces: Soloist, the operating syste
 ## License
 
 [MIT](LICENSE) © 2026 Ezra Dulaney
+
+The Japanese dictionary comes from mecab-ipadic, and pinyin from [pinyin-pro](https://github.com/zh-lx/pinyin-pro). Their licenses are in [THIRD-PARTY-NOTICES.txt](public/THIRD-PARTY-NOTICES.txt).

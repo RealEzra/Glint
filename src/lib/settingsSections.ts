@@ -13,7 +13,7 @@ export const SECTION_PREFS: Record<SettingsSection, (keyof AppPrefs)[]> = {
     "miniLayout", "miniStyle", "miniShape", "miniOpacity", "miniOnTop", "miniLocked", "miniAtStart",
   ],
   lyrics: [
-    "ambientLyrics", "lyricsSize", "lyricsOffsetMs", "pillSingleLyric", "animateWidgetLyrics", "showKaraokeInterludes", "idleIndicator",
+    "ambientLyrics", "lyricsSize", "lyricsOffsetMs", "pillSingleLyric", "animateWidgetLyrics", "showKaraokeInterludes", "romanizedLyrics", "idleIndicator",
   ],
   visualizer: ["backgroundEffect", "visualizerOptions", "visualizerFps", "beatSync", "eqStyle", "eqPreset", "eqBands", "eqBarCount", "eqMirrored", "eqPeakCaps"],
   system: ["androidFullscreen", "enableDevUpdates", "nerdStats", "nerdFps", "nerdCredits", "discordStatus", "closeToTray", "shortcutsOn", "shortcuts", "shizukuDockMode", "shizukuDockDnd", "dockOnCharge", "dockLandscape", "dockBrightness"],

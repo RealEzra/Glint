@@ -25,6 +25,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Year in review:** see your listening time, top artists, top songs, and habits for any year on cards you can save or share as pictures. Open it from **Stats**.
 - **The same lyrics everywhere:** the phone web player and Car Thing show your `.lrc` files, lyrics from music files, and the lyrics and timing you chose for a song. For the Car Thing, update the Glint app in DeskThing too.
 - **Pair your devices:** phones, tablets, and other computers now need a code before they can see or control your music, so pair each one once after this update. Scan the code in **Settings > Other screens**, or open Glint on the device and type the digits. OBS and DeskThing on the same computer keep working. For OBS on another computer, copy the new link in **Settings > Stream overlay**.
+- **Lyrics in Latin letters:** sing along to Japanese, Korean, Chinese, Cyrillic, and Greek songs with the words spelled out below the lyrics or instead of them. It works offline. Turn it on in **Settings > Lyrics**.
 - **What's new:** Glint shows what changed after an update. You can find every version in **Settings > System**.
 
 ### Improved

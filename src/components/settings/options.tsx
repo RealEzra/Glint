@@ -27,6 +27,7 @@ import {
   type GlassIntensity,
   type IdleIndicator,
   type LyricsSize,
+  type RomanizedLyrics,
   type UiStyle,
   type VisualizerColorMode,
   type WidgetLayout,
@@ -256,6 +257,8 @@ export function LyricsOptions() {
   const setSize = useAppStore((s) => s.setLyricsSize);
   const interludes = useAppStore((s) => s.showKaraokeInterludes);
   const setInterludes = useAppStore((s) => s.setShowKaraokeInterludes);
+  const romanized = useAppStore((s) => s.romanizedLyrics);
+  const setRomanized = useAppStore((s) => s.setRomanizedLyrics);
 
   // Split Karaoke has a whole panel of lyrics, and every other layout has the single line.
   // Inside the player only the options for the current layout make a difference.
@@ -266,6 +269,19 @@ export function LyricsOptions() {
     <>
       <SettingRow id="setting-lyrics-timing" label="Lyrics timing" desc="For all songs. To fix the timing or words of one song, open Lyrics while it plays.">
         <LyricsTiming />
+      </SettingRow>
+      <SettingRow
+        stacked
+        id="setting-romanized-lyrics"
+        label="Lyrics in Latin letters"
+        desc={inPanel ? undefined : "Spells out Japanese, Korean, Chinese, Cyrillic, and Greek lyrics so you can sing along. It works offline and can get some words wrong. The single lyric line has no room for both, so it only changes with Instead."}
+      >
+        <Segmented<RomanizedLyrics>
+          label="Lyrics in Latin letters"
+          options={[{ id: "off", label: "Off" }, { id: "below", label: "Below the lyrics" }, { id: "instead", label: "Instead" }]}
+          value={romanized}
+          onChange={setRomanized}
+        />
       </SettingRow>
       {showPanelOptions && (
         <SettingRow id="setting-lyrics-size" label="Lyrics size" desc={inPanel ? undefined : "On the Lyrics page and in lyrics panels."}>

@@ -45,6 +45,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Lock the widget", keywords: "mini position size move resize", tab: "player", id: "setting-mini-locked", only: "desktop" },
   { label: "Lyrics timing", keywords: "sync offset early late delay fix wrong change words", tab: "lyrics", id: "setting-lyrics-timing" },
   { label: "Lyrics size", keywords: "text font karaoke bigger smaller", tab: "lyrics", id: "setting-lyrics-size" },
+  { label: "Lyrics in Latin letters", keywords: "romanized romanised romaji pinyin hangul korean japanese chinese russian greek pronunciation transliteration", tab: "lyrics", id: "setting-romanized-lyrics" },
   { label: "Lyrics panel", keywords: "ambient split karaoke show hide", tab: "lyrics", id: "setting-lyrics-panel" },
   { label: "Dots during instrumental parts", keywords: "lyrics interlude ellipsis", tab: "lyrics", id: "setting-instrumental-dots" },
   { label: "Lyric line", keywords: "single pill player widget mini", tab: "lyrics", id: "setting-lyric-line" },

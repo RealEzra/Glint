@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { EqualizerBars } from "@/components/shared/EqualizerBars";
 import { PulsingDots } from "@/components/shared/PulsingDots";
 import { useLyrics } from "@/hooks/useLyrics";
+import { useRomanized } from "@/hooks/useRomanized";
 import { getLyricsAvailability } from "@/lib/lyrics/lyricsState";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
@@ -32,7 +33,8 @@ export function SingleLineKaraoke({
   const lyricsOffsetMs = useAppStore((s) => s.lyricsOffsetMs);
   const idleIndicator = useAppStore((s) => s.idleIndicator);
 
-  const { data: lyrics, isLoading } = useLyrics(track, Boolean(track));
+  const { data: original, isLoading } = useLyrics(track, Boolean(track));
+  const { lyrics } = useRomanized(original);
   const lines = useMemo(() => lyrics?.syncedLines ?? [], [lyrics?.syncedLines]);
 
   const [activeIdx, setActiveIdx] = useState(-1);

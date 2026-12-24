@@ -3,6 +3,7 @@ import { Mic2, Music2, PencilLine } from "lucide-react";
 import { PulsingDots } from "@/components/shared/PulsingDots";
 import { Button } from "@/components/ui/button";
 import { useLyrics } from "@/hooks/useLyrics";
+import { useRomanized } from "@/hooks/useRomanized";
 import { canReadSongFiles, lyricsFileHint } from "@/lib/local/songFile";
 import { lyricsSourceName } from "@/lib/lyrics/localLyrics";
 import type { LyricLine } from "@/lib/lyrics/lrclib";
@@ -97,7 +98,8 @@ export function SyncedLyrics({ compact = false, className, onEdit }: SyncedLyric
   const volNorm = Math.max(0, Math.min(1, volumePercent / 100));
   // Steep curve so volume strongly drives the active cursor word without altering the whole line
   const volumeFactor = volumePercent === 0 ? 0.08 : 0.18 + Math.pow(volNorm, 1.35) * 1.65;
-  const { data: lyrics, isLoading, isError, isHidden } = useLyrics(track, Boolean(track));
+  const { data: original, isLoading, isError, isHidden } = useLyrics(track, Boolean(track));
+  const { lyrics, below } = useRomanized(original);
 
   const timeline = useMemo(() => {
     const raw = lyrics?.syncedLines ?? [];
@@ -355,6 +357,7 @@ export function SyncedLyrics({ compact = false, className, onEdit }: SyncedLyric
 
           const baseOpacity = isPast ? 0.52 : distance >= 3 ? 0.55 : 0.65;
           const words = item.text.split(" ");
+          const latin = below?.get(item.text);
 
           return (
             <button
@@ -434,6 +437,7 @@ export function SyncedLyrics({ compact = false, className, onEdit }: SyncedLyric
               ) : (
                 <span className="text-foreground">{item.text}</span>
               )}
+              {latin && <span lang="und-Latn" className="mt-0.5 block text-[max(0.6em,0.8125rem)] font-semibold leading-snug tracking-normal text-foreground/80">{latin}</span>}
             </button>
           );
         })}
@@ -449,7 +453,14 @@ export function SyncedLyrics({ compact = false, className, onEdit }: SyncedLyric
       <div className={cn("space-y-4 py-6", className)}>
         <p className="text-xs uppercase tracking-wider text-muted-foreground">Lyrics without timing · From {lyricsSourceName(lyrics)}</p>
         <pre className={cn("whitespace-pre-wrap font-sans font-medium leading-relaxed text-foreground/85", compact ? "text-base" : "text-lg sm:text-xl")}>
-          {lyrics.plainLyrics}
+          {below
+            ? lyrics.plainLyrics.split("\n").map((line, i) => (
+                <span key={i} className="block min-h-[1lh]">
+                  {line}
+                  {below.has(line) && <span lang="und-Latn" className="mb-2 block text-[0.75em] leading-snug text-foreground/70">{below.get(line)}</span>}
+                </span>
+              ))
+            : lyrics.plainLyrics}
         </pre>
       </div>
     );
