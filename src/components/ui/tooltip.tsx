@@ -1,5 +1,6 @@
 import * as React from "react";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
+import { isAndroidRuntime } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 
 const TooltipProvider = TooltipPrimitive.Provider;
@@ -9,7 +10,8 @@ const TooltipTrigger = TooltipPrimitive.Trigger;
 const TooltipContent = React.forwardRef<
   React.ComponentRef<typeof TooltipPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>
->(({ className, sideOffset = 6, ...props }, ref) => (
+>(({ className, sideOffset = 6, ...props }, ref) => isAndroidRuntime() ? null : (
+  // Touch can't hover, and a tooltip opened by focus would use up a press of Back
   <TooltipPrimitive.Portal>
     <TooltipPrimitive.Content
       ref={ref}

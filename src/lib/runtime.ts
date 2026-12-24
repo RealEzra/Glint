@@ -52,6 +52,8 @@ export interface AndroidMediaBridge {
   setOpenOnCharge?: (enabled: boolean) => void;
   /** True once after the charger opened Glint. */
   takeDockRequest?: () => boolean;
+  /** Goes to the home screen and keeps Glint running, like Back does in other apps. */
+  leaveApp?: () => void;
 }
 
 declare global {

@@ -26,6 +26,7 @@ import { NowPlayingStatus } from "@/components/shared/NowPlayingStatus";
 import { startDiscordStatus } from "@/lib/discordStatus";
 import { applyShortcuts } from "@/components/settings/ShortcutsCard";
 import { buildGlintLogoSvgString } from "@/components/shared/GlintLogo";
+import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { useAndroidDock } from "@/hooks/useAndroidDock";
 import { useListeningLog } from "@/hooks/useListeningLog";
 import { useShareLyrics } from "@/hooks/useLyrics";
@@ -107,6 +108,7 @@ function MainShell() {
   }, [androidFullscreen, theme]);
 
   useAndroidDock();
+  useAndroidBack();
 
   // Keep browser favicon, desktop taskbar/tray icon, and Android launcher icon synced with chosen Glint logo & color
   const lastAndroidIconRef = useRef<string | null>(null);

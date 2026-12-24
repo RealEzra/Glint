@@ -506,4 +506,8 @@ class GlintMediaBridge(
 
   @JavascriptInterface
   fun takeDockRequest(): Boolean = activity.takeDockRequest()
+
+  /** The page handles Back, and asks for this when it has nothing left to go back to. */
+  @JavascriptInterface
+  fun leaveApp() = activity.runOnUiThread { activity.moveTaskToBack(true) }
 }

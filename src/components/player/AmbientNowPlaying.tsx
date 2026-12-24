@@ -136,6 +136,8 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       if (queueOpen) setQueueOpen(false);
       else if (!locked) setOpen(false);
+      else return;
+      e.preventDefault();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
