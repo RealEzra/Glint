@@ -49,6 +49,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Visualizer background", keywords: "spectrum wave rings embers starfield neon grid orb effect equalizer eq aurora", tab: "visualizer", id: "setting-background-visualizer" },
   { label: "React to the music", keywords: "visualizer system audio loopback microphone sensitivity sound source", tab: "visualizer", id: "setting-visualizer-audio" },
   { label: "Visualizer frame rate", keywords: "fps smooth 60 30 battery performance", tab: "visualizer", id: "setting-visualizer-fps" },
+  { label: "Follow the beat", keywords: "visualizer bpm tempo sync pulse rhythm", tab: "visualizer", id: "setting-beat-sync" },
   { label: "Full screen", keywords: "status navigation bars", tab: "system", id: "setting-full-screen", only: "android" },
   { label: "Permissions", keywords: "shizuku allow grant notification access microphone music battery", tab: "system", id: "setting-permissions", only: "android" },
   { label: "Dock mode", keywords: "screen awake on stand charging landscape brightness do not disturb notifications", tab: "system", id: "setting-dock-mode", only: "android" },

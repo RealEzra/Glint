@@ -18,7 +18,7 @@
 13. [ ] Gapless playback and crossfade on desktop
 
 # Visualizers and stats
-14. [ ] Estimate BPM from the audio and sync visualizers to the beat
+14. [x] Estimate BPM from the audio and sync visualizers to the beat
 15. [ ] Year in review cards to save and share
 
 # Desktop, phone and connections

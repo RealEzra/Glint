@@ -5,6 +5,8 @@ import { ExternalLink, Loader2, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { canLookUpCredits, useOnlineBpm, useOnlineCredits } from "@/hooks/useOnlineCredits";
 import { useLyrics } from "@/hooks/useLyrics";
+import { useEstimatedBpm } from "@/lib/audio/beatSync";
+import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import { lyricsSourceName } from "@/lib/lyrics/localLyrics";
 import { audioRows, creditRows, type DetailRow, tagRows, type TrackDetails } from "@/lib/local/trackDetails";
 import type { CreditedSong } from "@/lib/credits/musicbrainz";
@@ -43,6 +45,7 @@ function Details() {
     retry: false,
   });
   const lyrics = useLyrics(track);
+  const estimatedBpm = useEstimatedBpm((s) => s.bpm);
   const wantsOnline = useAppStore((s) => s.nerdCredits) && canLookUpCredits();
   if (!track) return null;
 
@@ -82,16 +85,17 @@ function Details() {
         </>
       )}
       {file.isError && <p role="alert" className="text-sm text-destructive">Glint couldn't read this file's details.</p>}
+      {!wantsOnline && !file.isLoading && !file.data?.bpm && <EstimatedBpmSection />}
       {/* The file may know the song's exact code, so it's read first */}
       {wantsOnline && !file.isLoading && (
         <>
-          {!(file.data?.bpm && file.data.key) && <OnlineBpmSection song={song} />}
+          {!(file.data?.bpm && file.data.key) && <OnlineBpmSection song={song} estimate={!file.data?.bpm} />}
           <OnlineCreditsSection song={song} />
         </>
       )}
       {!path && (
         <p className="text-xs text-muted-foreground">
-          {wantsOnline ? "Audio quality comes" : "BPM, key, credits and audio quality come"} from the music file, so {wantsOnline ? "it only shows" : "they only show"} for songs from your library or files you open in the desktop app.
+          {wantsOnline ? "Audio quality comes" : estimatedBpm ? "Exact BPM, key, credits and audio quality come" : "BPM, key, credits and audio quality come"} from the music file, so {wantsOnline ? "it only shows" : "they only show"} for songs from your library or files you open in the desktop app.
           {!wantsOnline && canLookUpCredits() && " To look up BPM, key and credits for any song, go to Settings > System."}
         </p>
       )}
@@ -121,8 +125,31 @@ function OnlineCreditsSection({ song }: { song: CreditedSong }) {
   );
 }
 
-function OnlineBpmSection({ song }: { song: CreditedSong }) {
+/** Only for songs whose BPM isn't in the file or online. */
+function EstimatedBpmSection() {
+  const bpm = useEstimatedBpm((s) => s.bpm);
+  const listening = useAudioVisualizerStore((s) => s.active);
+  return (
+    <Section
+      title="BPM estimated from the sound"
+      rows={bpm ? [["BPM", `About ${bpm}`]] : []}
+      empty={listening ? "Listening for a steady beat." : "To estimate it, turn on React to the music in Settings > Visualizer."}
+    />
+  );
+}
+
+/** With `estimate`, songs GetSongBPM has no BPM for get an estimated one. */
+function OnlineBpmSection({ song, estimate }: { song: CreditedSong; estimate: boolean }) {
   const online = useOnlineBpm(song);
+  return (
+    <>
+      <OnlineBpm online={online} />
+      {estimate && !online.isFetching && !online.data?.bpm && <EstimatedBpmSection />}
+    </>
+  );
+}
+
+function OnlineBpm({ online }: { online: ReturnType<typeof useOnlineBpm> }) {
   const title = "BPM and key from GetSongBPM";
   if (online.isFetching || online.isError) return <OnlineStatus title={title} online={online} />;
   const found = online.data;

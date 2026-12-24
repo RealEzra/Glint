@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
+import { hearLevels, stopHearing } from "@/lib/audio/beatSync";
 import { androidFftToBands, decodeAndroidFrame } from "@/lib/audio/androidFft";
 import { getAndroidBridge, isAndroidRuntime, isDemoMode, isTauriRuntime } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
@@ -60,6 +61,9 @@ const BAND_RANGES: [number, number][] = [
   [94, 120],
 ];
 
+/** How much longer the sound for the beat is than the 256 samples for the picture. */
+const BEAT_DETAIL = 8;
+
 /** Asks for the permission Android requires to read playing audio, and waits for the answer. */
 async function ensureAndroidAudioPermission(): Promise<boolean> {
   const bridge = getAndroidBridge();
@@ -108,6 +112,7 @@ function cleanupAudio() {
     audioCtx = null;
   }
   analyser = null;
+  stopHearing();
   const zeroFrame: AudioVisualizerFrame = {
     bands: new Array(16).fill(0),
     bass: 0,
@@ -148,14 +153,15 @@ export const useAudioVisualizerStore = create<AudioVisualizerStore>((set, get) =
         const kick = Math.pow(Math.max(0, 1 - beatPhase * 2.8), 2.2);
         const snarePhase = ((sec * (118 / 60)) + 0.5) % 1;
         const snare = Math.pow(Math.max(0, 1 - snarePhase * 3.6), 2.4) * 0.65;
-        const bands = Array.from({ length: 16 }, (_, i) => {
+        const heard = Array.from({ length: 16 }, (_, i) => {
           const u = i / 15;
           const low = (1 - u) * (0.28 + kick * 0.72);
           const mid = Math.sin(u * Math.PI) * (0.22 + snare * 0.55 + Math.sin(sec * 3.4 + i * 0.7) * 0.14);
           const high = u * (0.14 + Math.abs(Math.sin(sec * 7.2 + i * 1.15)) * 0.36);
-          const eqGain = getEqBandGain(i, 16, eqBands);
-          return Math.min(1, Math.max(0.03, (low + mid + high) * 0.62 * sens * eqGain));
+          return (low + mid + high) * 0.62;
         });
+        hearLevels(heard, now);
+        const bands = heard.map((v, i) => Math.min(1, Math.max(0.03, v * sens * getEqBandGain(i, 16, eqBands))));
         const bass = Math.min(1, ((bands[0] + bands[1] + bands[2]) / 3) * 1.18);
         const energy = bands.reduce((a, b) => a + b, 0) / 16;
         const frame: AudioVisualizerFrame = { bands, bass, energy };
@@ -191,6 +197,7 @@ export const useAudioVisualizerStore = create<AudioVisualizerStore>((set, get) =
         const levels = decoded
           ? androidFftToBands(decoded.fft, decoded.sampleRateHz)
           : new Array<number>(16).fill(0);
+        hearLevels(levels, now);
         // Rise quickly, fall slowly
         smoothed = smoothed.map((prev, i) => {
           const keep = levels[i] > prev ? 0.22 : 0.7;
@@ -217,6 +224,7 @@ export const useAudioVisualizerStore = create<AudioVisualizerStore>((set, get) =
           "audio-visualizer-frame",
           (event) => {
             const raw = event.payload;
+            hearLevels(raw.bands, performance.now());
             const sens = get().sensitivity;
             const eqBands = useAppStore.getState().eqBands;
             const total = raw.bands.length;
@@ -305,6 +313,13 @@ export const useAudioVisualizerStore = create<AudioVisualizerStore>((set, get) =
       node.smoothingTimeConstant = 0.78;
       source.connect(node);
 
+      // The beat needs every sudden change, so this one isn't smoothed and covers the time between frames
+      const beatNode = ctx.createAnalyser();
+      beatNode.fftSize = node.fftSize * BEAT_DETAIL;
+      beatNode.smoothingTimeConstant = 0;
+      source.connect(beatNode);
+      const beatData = new Uint8Array(beatNode.frequencyBinCount);
+
       audioCtx = ctx;
       analyser = node;
 
@@ -316,6 +331,12 @@ export const useAudioVisualizerStore = create<AudioVisualizerStore>((set, get) =
         rafId = window.requestAnimationFrame(loop);
         if (now - lastEmitAt < 30) return; // ~33fps
         lastEmitAt = now;
+
+        beatNode.getByteFrequencyData(beatData);
+        hearLevels(BAND_RANGES.map(([start, end]) => {
+          const bins = beatData.subarray(start * BEAT_DETAIL, end * BEAT_DETAIL);
+          return bins.reduce((a, b) => a + b, 0) / bins.length / 255;
+        }), now);
 
         analyser.getByteFrequencyData(freqData);
         const sens = get().sensitivity;

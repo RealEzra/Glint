@@ -425,6 +425,8 @@ export interface AppPrefs {
   visualizerOptions: VisualizerOptions;
   /** The most frames the visualizer draws each second. */
   visualizerFps: VisualizerFps;
+  /** Pulse the visualizers on the beat. */
+  beatSync: boolean;
   /** Stats for nerds: adds song details to the player menus. */
   nerdStats: boolean;
   /** Shows the frame rate counter while Stats for nerds is on. */
@@ -523,6 +525,7 @@ const DEFAULT_PREFS: AppPrefs = {
   backgroundEffect: "aurora",
   visualizerOptions: DEFAULT_VISUALIZER_OPTIONS,
   visualizerFps: "30",
+  beatSync: true,
   nerdStats: false,
   nerdFps: true,
   nerdCredits: false,
@@ -772,6 +775,7 @@ interface AppStore extends AppPrefs {
   setCustomTheme: (patch: Partial<CustomThemeConfig>) => void;
   resetCustomTheme: () => void;
   setVisualizerFps: (fps: VisualizerFps) => void;
+  setBeatSync: (enabled: boolean) => void;
   setNerdStats: (enabled: boolean) => void;
   setNerdCredits: (enabled: boolean) => void;
   setDiscordStatus: (enabled: boolean) => void;
@@ -887,6 +891,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       backgroundEffect: patch.backgroundEffect ?? state.backgroundEffect,
       visualizerOptions: patch.visualizerOptions ?? state.visualizerOptions,
       visualizerFps: patch.visualizerFps ?? state.visualizerFps,
+      beatSync: patch.beatSync ?? state.beatSync,
       nerdStats: patch.nerdStats ?? state.nerdStats,
       nerdFps: patch.nerdFps ?? state.nerdFps,
       nerdCredits: patch.nerdCredits ?? state.nerdCredits,
@@ -1019,6 +1024,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     },
     resetCustomTheme: () => updatePrefs({ customTheme: DEFAULT_CUSTOM_THEME }),
     setVisualizerFps: (visualizerFps) => updatePrefs({ visualizerFps }),
+    setBeatSync: (beatSync) => updatePrefs({ beatSync }),
     setNerdStats: (nerdStats) => updatePrefs({ nerdStats }),
     setNerdFps: (nerdFps) => updatePrefs({ nerdFps }),
     setNerdCredits: (nerdCredits) => updatePrefs({ nerdCredits }),
