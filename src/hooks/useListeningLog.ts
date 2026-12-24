@@ -3,11 +3,13 @@ import { PlayMeter } from "@/lib/history/playMeter";
 import type { ListeningRecord } from "@/lib/history/types";
 import { useExtrasStore } from "@/store/extrasStore";
 import { type CompanionTrack, usePlayerStore } from "@/store/playerStore";
+import { scrobbleNowPlaying, scrobblePlay, startScrobbling } from "@/store/scrobbleStore";
 
-/** Adds what's playing to the listening history. */
+/** Adds what's playing to the listening history, and to ListenBrainz when that's connected. */
 export function useListeningLog() {
   useEffect(() => {
     void useExtrasStore.getState().loadHistory();
+    const stopScrobbling = startScrobbling();
 
     // The song each running play belongs to. By the time a play is saved, the next song may have started.
     let songs: CompanionTrack[] = [];
@@ -24,6 +26,7 @@ export function useListeningLog() {
         playedAt: startedAt,
       };
       useExtrasStore.getState().recordPlay(record);
+      scrobblePlay(song, startedAt, listenedMs);
     });
 
     const look = () => {
@@ -34,6 +37,7 @@ export function useListeningLog() {
         { trackId: track?.id ?? null, isPlaying: Boolean(track) && isPlaying, positionMs: progressMs, durationMs: track?.durationMs ?? 0 },
         Date.now()
       );
+      scrobbleNowPlaying(track, isPlaying);
     };
     look();
     const stop = usePlayerStore.subscribe(look);
@@ -42,6 +46,7 @@ export function useListeningLog() {
       stop();
       window.clearInterval(timer);
       meter.flush();
+      stopScrobbling();
     };
   }, []);
 }
