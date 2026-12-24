@@ -39,7 +39,21 @@ fn write_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
     save().map_err(|e| format!("Couldn't save {}: {e}", path.display()))
 }
 
-/// Asks where to save a backup or playlist. Returns false when the person closed the window.
+/// Text is saved as it is. Pictures arrive as base64, and must really be PNG files.
+#[cfg(any(desktop, test))]
+fn file_bytes(extension: &str, contents: String) -> Result<Vec<u8>, String> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    if extension != "png" {
+        return Ok(contents.into_bytes());
+    }
+    STANDARD
+        .decode(contents)
+        .ok()
+        .filter(|bytes| bytes.starts_with(b"\x89PNG\r\n\x1a\n"))
+        .ok_or_else(|| "The picture is damaged.".into())
+}
+
+/// Asks where to save a backup, playlist or picture. Returns false when the person closed the window.
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn save_file(
@@ -51,8 +65,10 @@ pub async fn save_file(
     let (kind, extension) = match Path::new(&name).extension().and_then(|e| e.to_str()) {
         Some("json") => ("Glint backup", "json"),
         Some("m3u8") => ("Playlist", "m3u8"),
+        Some("png") => ("PNG image", "png"),
         _ => return Err("Glint can't save that kind of file.".into()),
     };
+    let bytes = file_bytes(extension, contents)?;
     let picked = window
         .dialog()
         .file()
@@ -64,7 +80,7 @@ pub async fn save_file(
         return Ok(false);
     };
     let path = path.into_path().map_err(|e| e.to_string())?;
-    write_file(&path, contents.as_bytes())?;
+    write_file(&path, &bytes)?;
     Ok(true)
 }
 
@@ -85,5 +101,14 @@ mod tests {
         assert_eq!(read_json::<Vec<u32>>(&path).unwrap(), Vec::<u32>::new());
         assert_eq!(std::fs::read(dir.join("list.json.damaged")).unwrap(), b"[3, 4");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn saves_text_as_it_is_and_only_real_pictures() {
+        assert_eq!(file_bytes("json", "é".into()).unwrap(), "é".as_bytes());
+        let png = b"\x89PNG\r\n\x1a\n\x00\xff";
+        assert_eq!(file_bytes("png", "iVBORw0KGgoA/w==".into()).unwrap(), png);
+        assert!(file_bytes("png", "not base64!".into()).is_err());
+        assert!(file_bytes("png", "aGVsbG8=".into()).is_err());
     }
 }

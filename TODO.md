@@ -19,7 +19,7 @@
 
 # Visualizers and stats
 14. [x] Estimate BPM from the audio and sync visualizers to the beat
-15. [ ] Year in review cards to save and share
+15. [x] Year in review cards to save and share
 
 # Desktop, phone and connections
 16. [x] Start with the computer and close to the tray

@@ -1,10 +1,21 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getAndroidBridge, isMainWindow } from "@/lib/runtime";
 
-/** Asks where to save a text file. False when the person closed that window. */
-export async function saveFile(name: string, contents: string): Promise<boolean> {
-  if (isMainWindow()) return invoke<boolean>("save_file", { name, contents });
+/** The app and the Android bridge only take text, so pictures go there as base64. */
+function toBase64(image: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve((reader.result as string).split(",")[1] ?? "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(image);
+  });
+}
+
+/** Asks where to save a text file or a PNG picture. False when the person closed that window. */
+export async function saveFile(name: string, data: string | Blob): Promise<boolean> {
   const bridge = getAndroidBridge();
+  const contents = typeof data === "string" || !(bridge || isMainWindow()) ? data : await toBase64(data);
+  if (isMainWindow()) return invoke<boolean>("save_file", { name, contents });
   if (bridge) {
     if (!bridge.saveFile) throw new Error("Update Glint to save files on this phone.");
     return new Promise((resolve, reject) => {
@@ -15,7 +26,7 @@ export async function saveFile(name: string, contents: string): Promise<boolean>
         else resolve(result === "saved");
       };
       window.addEventListener("glint-file-saved", onSaved, { once: true });
-      bridge.saveFile!(name, contents);
+      bridge.saveFile!(name, contents as string);
     });
   }
   const url = URL.createObjectURL(new Blob([contents], { type: "application/octet-stream" }));

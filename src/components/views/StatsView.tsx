@@ -6,24 +6,19 @@ import {
   Disc3,
   Flame,
   Music,
+  Sparkles,
   Trash2,
   TrendingUp,
   Users,
 } from "lucide-react";
+import { YearReviewDialog } from "@/components/shared/YearReviewDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { localDayKey, playedMs } from "@/lib/history/types";
+import { formatHour, localDayKey, playedMs } from "@/lib/history/types";
 import { useExtrasStore } from "@/store/extrasStore";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-
-function formatHour(h: number): string {
-  if (h === 0) return "12 AM";
-  if (h < 12) return `${h} AM`;
-  if (h === 12) return "12 PM";
-  return `${h - 12} PM`;
-}
 
 function formatTotalTime(totalMinutes: number): string {
   if (totalMinutes < 60) return `${totalMinutes}m`;
@@ -47,6 +42,7 @@ export function StatsView() {
   const clearStats = useExtrasStore((s) => s.clearStats);
   const historyError = useExtrasStore((s) => s.historyError);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   // Draw the chart at its real size, so it fills the card and the dates line up with the points
   const chartRef = useRef<HTMLDivElement | null>(null);
@@ -199,6 +195,11 @@ export function StatsView() {
             What you play, in Glint and in the apps it follows. Kept only on this device.
           </p>
         </div>
+        {history.length > 0 && (
+          <Button variant="outline" size="sm" onClick={() => setReviewOpen(true)}>
+            <Sparkles /> Year in review
+          </Button>
+        )}
       </div>
 
       {historyError && (
@@ -538,6 +539,7 @@ export function StatsView() {
           </Button>
         </div>
       )}
+      {reviewOpen && <YearReviewDialog onClose={() => setReviewOpen(false)} />}
       {confirmClear && (
         <ConfirmDialog
           title="Clear your listening history?"

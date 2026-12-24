@@ -8,11 +8,13 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.Settings
+import android.util.Base64
 import android.view.View
 import android.view.WindowManager
 import android.webkit.WebView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -28,10 +30,13 @@ class MainActivity : TauriActivity() {
   private val player by lazy { LocalPlaybackClient(applicationContext) { sendToPage("glint-local-playback") } }
   private val library by lazy { LocalLibrary(applicationContext) }
   private val windowPrefs by lazy { getSharedPreferences("glint_window", Context.MODE_PRIVATE) }
-  private var fileContents: String? = null
+  private var fileContents: ByteArray? = null
   // This type keeps the file name as it is. Others can get a second extension.
   private val filePicker =
     registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> writeFile(uri) }
+  // Gallery apps look for this type
+  private val picturePicker =
+    registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri -> writeFile(uri) }
   private var webView: WebView? = null
   private var fullscreen = true
   private var dock: DockOptions? = null
@@ -95,10 +100,21 @@ class MainActivity : TauriActivity() {
     }
   }
 
-  fun saveFile(name: String, contents: String) = runOnUiThread {
-    fileContents = contents
+  /** Text is saved as it is. Pictures arrive as base64, since the page can only send text. */
+  fun saveFile(name: String, contents: String) {
+    val picture = name.endsWith(".png")
+    val bytes = try {
+      if (picture) Base64.decode(contents, Base64.DEFAULT) else contents.toByteArray()
+    } catch (_: IllegalArgumentException) {
+      return sendFileResult("error")
+    }
+    runOnUiThread { pickFile(if (picture) picturePicker else filePicker, name, bytes) }
+  }
+
+  private fun pickFile(picker: ActivityResultLauncher<String>, name: String, bytes: ByteArray) {
+    fileContents = bytes
     try {
-      filePicker.launch(name)
+      picker.launch(name)
     } catch (_: Throwable) {
       fileContents = null
       sendFileResult("error") // no app on this phone can choose a folder
@@ -111,7 +127,7 @@ class MainActivity : TauriActivity() {
     if (uri == null) return sendFileResult("cancelled")
     thread {
       val saved = contents != null && try {
-        contentResolver.openOutputStream(uri, "wt")!!.use { it.write(contents.toByteArray()) }
+        contentResolver.openOutputStream(uri, "wt")!!.use { it.write(contents) }
         true
       } catch (_: Throwable) {
         false
