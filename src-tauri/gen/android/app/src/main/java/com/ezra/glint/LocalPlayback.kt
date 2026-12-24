@@ -12,7 +12,11 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.extractor.metadata.id3.InternalFrame
+import androidx.media3.extractor.metadata.id3.TextInformationFrame
+import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -40,6 +44,9 @@ class LocalPlayback(
   private var yielded = false
   private var errorId = 0
   private var error = ""
+  /** "off", "song" or "album". */
+  private var evenVolume = "off"
+  private var gain = ReplayGain()
 
   private var queueJson = ""
   private val sendState = Runnable { onState(state()) }
@@ -57,13 +64,15 @@ class LocalPlayback(
   /** `value` is what the action needs, or a file for long track lists. */
   fun run(action: String, value: String) = commands.execute {
     when (action) {
-      // {tracks, startIndex (-1 for none), shuffle (or null to leave it)}
+      // {tracks, startIndex (-1 for none), shuffle (or null to leave it), evenVolume}
       "start" -> {
         val request = JSONObject(readFile(value))
         val entries = readEntries(request.getJSONArray("tracks"))
         val startIndex = request.optInt("startIndex", -1)
         val shuffle = if (request.isNull("shuffle")) null else request.getBoolean("shuffle")
+        val evenVolume = request.optString("evenVolume", "off")
         main.post {
+          setEvenVolume(evenVolume)
           if (queue.load(entries, startIndex, shuffle) != null) playCurrent()
           publishQueue()
         }
@@ -113,6 +122,7 @@ class LocalPlayback(
         queue.changeShuffle(value == "true")
         queueEdited()
       }
+      "evenVolume" -> setEvenVolume(value)
       "repeat" -> {
         queue.repeat = value
         player.repeatMode = if (value == "track") Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
@@ -177,6 +187,22 @@ class LocalPlayback(
     publishQueue()
   }
 
+  private fun setEvenVolume(mode: String) {
+    evenVolume = mode
+    player.volume = gain.volume(mode)
+  }
+
+  private fun readGain(tracks: Tracks) = ReplayGain().apply {
+    for (group in tracks.groups) for (i in 0 until group.length) {
+      val tags = group.getTrackFormat(i).metadata ?: continue
+      for (n in 0 until tags.length()) when (val tag = tags.get(n)) {
+        is TextInformationFrame -> read(tag.description.orEmpty(), tag.values.firstOrNull().orEmpty())
+        is VorbisComment -> read(tag.key, tag.value)
+        is InternalFrame -> read(tag.description, tag.text)
+      }
+    }
+  }
+
   private fun mediaItem(entry: Entry): MediaItem {
     val track = entry.json
     val mediaId = track.optLong("mediaId", 0)
@@ -204,6 +230,13 @@ class LocalPlayback(
       queue.next()
       player.removeMediaItem(0)
       queueEdited()
+    }
+
+    override fun onTracksChanged(tracks: Tracks) {
+      // Empty while the next song is still loading
+      if (tracks.isEmpty) return
+      gain = readGain(tracks)
+      player.volume = gain.volume(evenVolume)
     }
 
     override fun onPlaybackStateChanged(state: Int) {

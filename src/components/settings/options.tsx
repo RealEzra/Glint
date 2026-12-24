@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import { Check, Disc3, RotateCcw } from "lucide-react";
 import { ChoiceGrid, InPanel, Segmented, SettingRow, SliderRow, SwitchRow, type Choice } from "@/components/settings/controls";
+import type { EvenVolume } from "@/lib/local/replayGain";
 import type { VisualizerFps } from "@/lib/audio/frameStats";
 import { LyricsTiming } from "@/components/settings/LyricsTiming";
 import { LayoutPreview, MiniLayoutPreview, ShapePreview, ThemePreview } from "@/components/settings/previews";
@@ -42,6 +43,29 @@ export const LAYOUT_OPTIONS: Choice<WidgetLayout>[] = [
 ];
 
 const SHAPE_OPTIONS = (Object.keys(SHAPE_LABELS) as CoverShape[]).map((id) => ({ id, label: SHAPE_LABELS[id] }));
+
+/* ---- Sound ---- */
+
+const EVEN_VOLUME_OPTIONS: Choice<EvenVolume>[] = [
+  { id: "off", label: "Off" },
+  { id: "song", label: "By song" },
+  { id: "album", label: "By album" },
+];
+
+export function SoundOptions() {
+  const mode = useAppStore((s) => s.evenVolume);
+  const setMode = useAppStore((s) => s.setEvenVolume);
+  return (
+    <SettingRow
+      stacked
+      id="setting-even-volume"
+      label="Even out volume"
+      desc="Plays songs from your library about equally loud, using the ReplayGain values in their files. Songs without one are turned down a little. By album keeps the quiet songs on an album quiet."
+    >
+      <Segmented label="Even out volume" options={EVEN_VOLUME_OPTIONS} value={mode} onChange={setMode} />
+    </SettingRow>
+  );
+}
 
 /* ---- Layout ---- */
 

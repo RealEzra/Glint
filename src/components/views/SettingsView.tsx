@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { AudioWaveform, LayoutTemplate, Mic2, MonitorSmartphone, Palette, PictureInPicture2, RotateCcw, Settings2, Tv, Zap } from "lucide-react";
+import { AudioWaveform, LayoutTemplate, Mic2, MonitorSmartphone, Palette, PictureInPicture2, RotateCcw, Settings2, Tv, Volume2, Zap } from "lucide-react";
 import { AppearanceTab } from "@/components/settings/AppearanceTab";
-import { LayoutOptions, LyricsOptions, MiniWidgetOptions, VisualizerOptions } from "@/components/settings/options";
+import { LayoutOptions, LyricsOptions, MiniWidgetOptions, SoundOptions, VisualizerOptions } from "@/components/settings/options";
 import { SectionReset, SettingsCard } from "@/components/settings/SettingsCard";
 import { SoloistTab } from "@/components/settings/SoloistTab";
 import { SystemTab } from "@/components/settings/SystemTab";
@@ -57,6 +57,7 @@ export function SettingsView({ initialTab = "appearance" }: { initialTab?: Setti
 
         <TabsContent value="appearance" className="space-y-6"><AppearanceTab /></TabsContent>
         <TabsContent value="player" className="space-y-6">
+          <SettingsCard icon={Volume2} title="Sound"><SoundOptions /></SettingsCard>
           <SettingsCard icon={LayoutTemplate} title="Player"><LayoutOptions /></SettingsCard>
           {!isAndroid && <SettingsCard icon={PictureInPicture2} title="Mini widget"><MiniWidgetOptions /></SettingsCard>}
           <SectionReset section="player" name="Player" />

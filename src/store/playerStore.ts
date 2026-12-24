@@ -6,6 +6,7 @@ import { DemoPlayer } from "@/lib/demo/demoPlayer";
 import { AndroidPlayer, canPlayOnAndroid } from "@/lib/local/androidPlayer";
 import { loadLocalCover } from "@/lib/local/covers";
 import { LocalPlayer } from "@/lib/local/localPlayer";
+import type { EvenVolume } from "@/lib/local/replayGain";
 import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
 import { type ComputerLyrics, fetchComputerLyrics } from "@/lib/lyrics/computerLyrics";
 import { canPlayLocal, getAndroidBridge, isDemoMode, isMainWindow, isTauriRuntime } from "@/lib/runtime";
@@ -165,6 +166,7 @@ const LOCAL_SOURCE_LABEL = "Local Files";
 const LOCAL_QUEUE_ROWS = 50;
 
 let localPlayer: LocalPlayerApi | null = null;
+let evenVolume: EvenVolume = "off";
 const localCovers = new Map<string, string>();
 let lastMirroredTrack: CompanionTrack | null | undefined;
 let lastMirroredNext: string | undefined;
@@ -246,6 +248,7 @@ interface PlayerStore {
   pickLocalMedia: (folder: boolean) => Promise<string | null>;
   /** Replaces the queue with these songs. */
   playLocalTracks: (tracks: LocalTrack[], options?: PlayOptions) => Promise<void>;
+  setEvenVolume: (mode: EvenVolume) => void;
   /** Adds songs to the queue, or plays them when nothing local is loaded. */
   queueLocalTracks: (tracks: LocalTrack[], where: "next" | "end") => Promise<void>;
   resumeLocal: () => void;
@@ -474,7 +477,10 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   /** Android's player, once it's needed. */
   let lastPlaybackError: number | null = null;
   const androidPlayer = (): AndroidPlayer => {
-    if (!(localPlayer instanceof AndroidPlayer)) localPlayer = new AndroidPlayer();
+    if (!(localPlayer instanceof AndroidPlayer)) {
+      localPlayer = new AndroidPlayer();
+      localPlayer.setEvenVolume(evenVolume);
+    }
     return localPlayer as AndroidPlayer;
   };
 
@@ -1329,9 +1335,15 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         onChange: applyLocalState,
         onError: (actionError) => set({ actionError }),
       });
+      localPlayer.setEvenVolume(evenVolume);
       set({ localActive: true, actionError: null });
       localPlayer.play(tracks, options);
       syncMediaOwner();
+    },
+
+    setEvenVolume: (mode) => {
+      evenVolume = mode;
+      localPlayer?.setEvenVolume(mode);
     },
 
     queueLocalTracks: async (tracks, where) => {

@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { loadLocalCover } from "@/lib/local/covers";
 import { LocalQueue, type LocalRepeat } from "@/lib/local/localQueue";
+import { evenedVolume, type EvenVolume, type ReplayGain } from "@/lib/local/replayGain";
 import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
 
 interface LocalPlayerCallbacks {
@@ -18,13 +19,18 @@ export class LocalPlayer implements LocalPlayerApi {
   private blobUrl: string | null = null;
   private triedBlob = false;
   private wantsPlay = false;
+  /** What the listener picked, from 0 to 1. The audio element's own volume also has ReplayGain in it. */
+  private volume: number;
+  private evenVolume: EvenVolume = "off";
+  private gain: ReplayGain | null = null;
 
   constructor(callbacks: LocalPlayerCallbacks) {
     this.callbacks = callbacks;
     const saved = Number(localStorage.getItem(VOLUME_KEY) ?? 80);
-    this.audio.volume = Number.isFinite(saved) ? Math.max(0, Math.min(100, saved)) / 100 : 0.8;
+    this.volume = Number.isFinite(saved) ? Math.max(0, Math.min(100, saved)) / 100 : 0.8;
+    this.applyVolume();
     this.audio.preload = "auto";
-    for (const event of ["play", "pause", "timeupdate", "seeked", "durationchange", "volumechange"]) {
+    for (const event of ["play", "pause", "timeupdate", "seeked", "durationchange"]) {
       this.audio.addEventListener(event, () => this.emit());
     }
     this.audio.addEventListener("ended", () => this.advance(true));
@@ -44,7 +50,7 @@ export class LocalPlayer implements LocalPlayerApi {
       isPlaying: Boolean(current) && this.wantsPlay,
       positionMs: Math.floor(this.audio.currentTime * 1000),
       durationMs: Number.isFinite(duration) && duration > 0 ? duration * 1000 : current?.durationMs ?? 0,
-      volume: Math.round(this.audio.volume * 100),
+      volume: Math.round(this.volume * 100),
     };
   }
 
@@ -112,8 +118,15 @@ export class LocalPlayer implements LocalPlayerApi {
   }
 
   setVolume(percent: number) {
-    this.audio.volume = Math.max(0, Math.min(100, percent)) / 100;
+    this.volume = Math.max(0, Math.min(100, percent)) / 100;
     localStorage.setItem(VOLUME_KEY, String(Math.round(percent)));
+    this.applyVolume();
+    this.emit();
+  }
+
+  setEvenVolume(mode: EvenVolume) {
+    this.evenVolume = mode;
+    this.applyVolume();
   }
 
   toggleShuffle() {
@@ -124,6 +137,10 @@ export class LocalPlayer implements LocalPlayerApi {
   setRepeat(mode: LocalRepeat) {
     this.queue.repeat = mode;
     this.emit();
+  }
+
+  private applyVolume() {
+    this.audio.volume = evenedVolume(this.volume, this.evenVolume, this.gain);
   }
 
   private emit() {
@@ -151,12 +168,15 @@ export class LocalPlayer implements LocalPlayerApi {
     this.audio.pause();
     this.publishMetadata(track);
     this.emit();
+    let gain: ReplayGain | null = null;
     try {
-      await invoke("prepare_local_track", { path: track.path });
+      gain = await invoke<ReplayGain | null>("prepare_local_track", { path: track.path });
     } catch {
       // The load error below reports it
     }
     if (this.queue.current !== track) return;
+    this.gain = gain;
+    this.applyVolume();
     this.audio.src = convertFileSrc(track.path);
     if (this.wantsPlay) this.startAudio();
   }

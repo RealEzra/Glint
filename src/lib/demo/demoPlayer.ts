@@ -88,6 +88,9 @@ export class DemoPlayer implements LocalPlayerApi {
     this.volume = percent;
   }
 
+  /** The demo makes no sound. */
+  setEvenVolume() {}
+
   toggleShuffle() {
     this.queue.setShuffle(!this.queue.shuffle);
     this.emit();

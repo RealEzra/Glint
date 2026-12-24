@@ -13,7 +13,7 @@
 # Your music
 9. [x] Smart playlists that fill themselves, such as most played or recently added
 10. [x] Import and export M3U playlists
-11. [ ] Even out volume between songs (ReplayGain)
+11. [x] Even out volume between songs (ReplayGain)
 12. [ ] A real equalizer and playback speed
 13. [ ] Gapless playback and crossfade on desktop
 

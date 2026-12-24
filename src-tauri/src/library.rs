@@ -2,10 +2,12 @@
 
 use crate::{storage, sylt};
 use base64::Engine;
+use lofty::config::ParseOptions;
 use lofty::file::{AudioFile, FileType, TaggedFile, TaggedFileExt};
 use lofty::id3::v2::{Frame, Id3v2Tag};
 use lofty::picture::PictureType;
-use lofty::tag::{Accessor, ItemKey, TagType};
+use lofty::probe::Probe;
+use lofty::tag::{Accessor, ItemKey, Tag, TagType};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -341,15 +343,55 @@ pub async fn prepare_local_track(
     app: AppHandle,
     library: State<'_, SharedLibrary>,
     path: String,
-) -> Result<(), String> {
+) -> Result<ReplayGain, String> {
     if !library.0.allows(&app, &path) {
         return Err("That file isn't in your library.".into());
     }
     let scope = app.asset_protocol_scope();
-    if scope.is_allowed(&path) {
-        return Ok(());
+    if !scope.is_allowed(&path) {
+        scope.allow_file(&path).map_err(|e| e.to_string())?;
     }
-    scope.allow_file(&path).map_err(|e| e.to_string())
+    // A file with odd tags can still play
+    Ok(blocking(move || Ok(read_gain(Path::new(&path)))).await.unwrap_or_default())
+}
+
+/// How much to turn a song up or down so all songs sound about as loud, in decibels.
+#[derive(Serialize, Clone, Copy, Debug, Default, PartialEq)]
+pub struct ReplayGain {
+    song: Option<f32>,
+    album: Option<f32>,
+}
+
+fn read_gain(path: &Path) -> ReplayGain {
+    let options = ParseOptions::new().read_properties(false).read_cover_art(false);
+    let tagged = Probe::open(path)
+        .and_then(|probe| probe.options(options).guess_file_type().map_err(Into::into))
+        .and_then(|probe| probe.read());
+    tagged.map(|t| replay_gain(t.tags())).unwrap_or_default()
+}
+
+/// Looks in every tag, because MP3s often keep these apart from the title and artist.
+fn replay_gain(tags: &[Tag]) -> ReplayGain {
+    let usable = |db: &f32| db.abs() <= 60.0;
+    // Such as "-7.30 dB"
+    let gain = |key: ItemKey| {
+        tags.iter().filter_map(|tag| tag.get_string(&key)).find_map(|text| {
+            text.trim().to_lowercase().trim_end_matches("db").trim().parse().ok().filter(usable)
+        })
+    };
+    // Opus counts in 256ths of a decibel, from a level 5 dB lower
+    let opus_gain = |name: &str| {
+        tags.iter()
+            .flat_map(|tag| tag.items())
+            .filter(|item| matches!(item.key(), ItemKey::Unknown(key) if key.eq_ignore_ascii_case(name)))
+            .find_map(|item| item.value().text()?.trim().parse::<i32>().ok())
+            .map(|value| value as f32 / 256.0 + 5.0)
+            .filter(usable)
+    };
+    ReplayGain {
+        song: gain(ItemKey::ReplayGainTrackGain).or_else(|| opus_gain("R128_TRACK_GAIN")),
+        album: gain(ItemKey::ReplayGainAlbumGain).or_else(|| opus_gain("R128_ALBUM_GAIN")),
+    }
 }
 
 #[tauri::command]
@@ -625,7 +667,7 @@ fn read_details(path: &Path) -> Result<TrackDetails, String> {
         details.isrc = text(ItemKey::Isrc);
         details.copyright = text(ItemKey::CopyrightMessage);
         details.encoder = text(ItemKey::EncoderSoftware);
-        details.replay_gain = text(ItemKey::ReplayGainTrackGain);
+        details.replay_gain = replay_gain(tagged.tags()).song.map(|db| format!("{db:+.2} dB"));
         details.credits = CREDITS
             .iter()
             .map(|(role, key)| Credit { role, names: all(key) })
@@ -717,6 +759,42 @@ mod tests {
         assert_eq!(tagged.isrc.as_deref(), Some("USABC2600001"));
         assert_eq!(tagged.credits, [Credit { role: "Composer", names: vec!["Ada".into()] }]);
         assert!(broken.is_err());
+    }
+
+    #[test]
+    fn reads_replay_gain() {
+        use lofty::config::WriteOptions;
+        use lofty::ogg::VorbisComments;
+        use lofty::tag::TagExt;
+        let dir = temp("gain");
+        let path = dir.join("song.wav");
+        write_wav(&path, 1);
+        let plain = read_gain(&path);
+        let mut tag = Tag::new(TagType::Id3v2);
+        tag.insert_text(ItemKey::ReplayGainTrackGain, "-7.30 dB".into());
+        tag.insert_text(ItemKey::ReplayGainAlbumGain, "+1.5".into());
+        tag.save_to_path(&path, WriteOptions::default()).unwrap();
+        let tagged = read_gain(&path);
+        let shown = read_details(&path).unwrap().replay_gain;
+        std::fs::write(dir.join("broken.mp3"), b"not audio").unwrap();
+        let broken = read_gain(&dir.join("broken.mp3"));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(plain, ReplayGain::default());
+        assert_eq!(tagged, ReplayGain { song: Some(-7.3), album: Some(1.5) });
+        assert_eq!(shown.as_deref(), Some("-7.30 dB"));
+        assert_eq!(broken, ReplayGain::default());
+
+        let comments = |list: &[(&str, &str)]| {
+            let mut comments = VorbisComments::default();
+            for (key, value) in list {
+                comments.push((*key).into(), (*value).into());
+            }
+            replay_gain(&[Tag::new(TagType::Id3v2), comments.into()])
+        };
+        let opus = comments(&[("r128_track_gain", "-2816"), ("R128_ALBUM_GAIN", "0")]);
+        assert_eq!(opus, ReplayGain { song: Some(-6.0), album: Some(5.0) });
+        let odd = comments(&[("replaygain_track_gain", "NaN"), ("REPLAYGAIN_ALBUM_GAIN", "-900 dB")]);
+        assert_eq!(odd, ReplayGain::default());
     }
 
     #[test]

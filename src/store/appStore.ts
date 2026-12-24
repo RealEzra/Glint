@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import type { VisualizerFps } from "@/lib/audio/frameStats";
+import type { EvenVolume } from "@/lib/local/replayGain";
 import type { MiniLayout, MiniOpacity } from "@/lib/miniWidget";
 import { isMiniWindow, isTauriRuntime } from "@/lib/runtime";
 import { DEFAULT_SHORTCUTS, readShortcuts, type ShortcutAction, type Shortcuts } from "@/lib/shortcuts";
@@ -427,6 +428,8 @@ export interface AppPrefs {
   visualizerFps: VisualizerFps;
   /** Pulse the visualizers on the beat. */
   beatSync: boolean;
+  /** Uses ReplayGain to play all songs from the library about equally loud. */
+  evenVolume: EvenVolume;
   /** Stats for nerds: adds song details to the player menus. */
   nerdStats: boolean;
   /** Shows the frame rate counter while Stats for nerds is on. */
@@ -529,6 +532,7 @@ const DEFAULT_PREFS: AppPrefs = {
   nerdStats: false,
   nerdFps: true,
   nerdCredits: false,
+  evenVolume: "off",
   discordStatus: false,
   closeToTray: false,
   customVisualizers: DEFAULT_CUSTOM_VISUALIZERS,
@@ -778,6 +782,7 @@ interface AppStore extends AppPrefs {
   setBeatSync: (enabled: boolean) => void;
   setNerdStats: (enabled: boolean) => void;
   setNerdCredits: (enabled: boolean) => void;
+  setEvenVolume: (mode: EvenVolume) => void;
   setDiscordStatus: (enabled: boolean) => void;
   setNerdFps: (enabled: boolean) => void;
   setEqStyle: (style: EqStyle) => void;
@@ -895,6 +900,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       nerdStats: patch.nerdStats ?? state.nerdStats,
       nerdFps: patch.nerdFps ?? state.nerdFps,
       nerdCredits: patch.nerdCredits ?? state.nerdCredits,
+      evenVolume: patch.evenVolume ?? state.evenVolume,
       discordStatus: patch.discordStatus ?? state.discordStatus,
       closeToTray: patch.closeToTray ?? state.closeToTray,
       customVisualizers: patch.customVisualizers ?? state.customVisualizers,
@@ -1028,6 +1034,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     setNerdStats: (nerdStats) => updatePrefs({ nerdStats }),
     setNerdFps: (nerdFps) => updatePrefs({ nerdFps }),
     setNerdCredits: (nerdCredits) => updatePrefs({ nerdCredits }),
+    setEvenVolume: (evenVolume) => updatePrefs({ evenVolume }),
     setDiscordStatus: (discordStatus) => updatePrefs({ discordStatus }),
     setCloseToTray: (closeToTray) => updatePrefs({ closeToTray }),
     setEqStyle: (eqStyle) => updatePrefs({ eqStyle }),

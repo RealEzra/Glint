@@ -1,4 +1,5 @@
 import type { LocalRepeat } from "@/lib/local/localQueue";
+import type { EvenVolume } from "@/lib/local/replayGain";
 import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
 import { getAndroidBridge } from "@/lib/runtime";
 
@@ -54,6 +55,7 @@ const slim = ({ path, title, artist, album, albumArtist, durationMs, mediaId }: 
 /** Sends commands to the media service and reads its state back. */
 export class AndroidPlayer implements LocalPlayerApi {
   private playback = IDLE;
+  private evenVolume: EvenVolume = "off";
   private queueText = "";
   private queue: QueueWindow = { current: null, upcoming: [], history: [] };
 
@@ -91,7 +93,7 @@ export class AndroidPlayer implements LocalPlayerApi {
 
   play(tracks: LocalTrack[], { startIndex, shuffle }: PlayOptions = {}) {
     getAndroidBridge()?.startLocalPlayback?.(
-      JSON.stringify({ tracks: tracks.map(slim), startIndex: startIndex ?? -1, shuffle: shuffle ?? null })
+      JSON.stringify({ tracks: tracks.map(slim), startIndex: startIndex ?? -1, shuffle: shuffle ?? null, evenVolume: this.evenVolume })
     );
   }
 
@@ -140,6 +142,11 @@ export class AndroidPlayer implements LocalPlayerApi {
 
   setVolume(percent: number) {
     getAndroidBridge()?.setVolume(percent);
+  }
+
+  setEvenVolume(mode: EvenVolume) {
+    this.evenVolume = mode;
+    this.send("evenVolume", mode);
   }
 
   toggleShuffle() {

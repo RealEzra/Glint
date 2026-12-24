@@ -103,6 +103,10 @@ To keep a list as it is now, open its **•••** menu and add the songs to a 
 
 In **Library > Playlists**, choose **Import** to open `.m3u` and `.m3u8` files from players such as VLC or foobar2000. Glint finds the songs in your library, even if the files are in another folder or came from another computer, and lists any it can't find. To use a playlist somewhere else, open it and choose **Export**.
 
+### Even volume between songs
+
+Some songs are mastered louder than others. In **Settings > Player**, set **Even out volume** to **By song**, or to **By album** to keep the quiet songs on an album quieter. Glint uses the ReplayGain values that programs such as foobar2000 or MusicBrainz Picard save in music files, and never changes the files. Songs without a value are turned down a little to match the rest. Glint doesn't raise quiet songs past full volume, so on Android, where you set the volume on the phone itself, songs are only turned down.
+
 ### Your own lyrics
 
 On desktop, Glint looks for lyrics with your music before it asks LRCLIB. Put a `.lrc` file with the same name next to the song, such as `Song.flac` and `Song.lrc`, or save lyrics inside the music file. Synced lyrics in MP3 tags (SYLT) work too. If only LRCLIB has synced lyrics, Glint shows those.

@@ -335,6 +335,11 @@ function MainShell() {
   useListeningLog();
   useShareLyrics();
 
+  const evenVolume = useAppStore((s) => s.evenVolume);
+  useEffect(() => {
+    usePlayerStore.getState().setEvenVolume(evenVolume);
+  }, [evenVolume]);
+
   const discordStatus = useAppStore((s) => s.discordStatus);
   useEffect(() => {
     if (discordStatus && isMainWindow()) return startDiscordStatus();
