@@ -47,6 +47,8 @@ Then start playing something in any supported app, and Glint picks it up.
 
 **Linux** needs `playerctl` to detect and control media. Volume control uses `wpctl` or `pactl`, and visualizers use `parec` or `pw-record`.
 
+**macOS** warns you the first time you open Glint, because these builds aren't notarized by Apple. Drag Glint to Applications and open it once, then choose **Open Anyway** in **System Settings > Privacy & Security**. If macOS says Glint is damaged, run `xattr -dr com.apple.quarantine /Applications/Glint.app` in Terminal.
+
 **Android** needs notification access to read playback from other apps, and Glint prompts you for it. [Shizuku](https://shizuku.rikka.app) is optional. With it, Glint can allow all its permissions in one tap and set the volume of each app (Android 13 or later).
 
 To use a phone as a music display, turn on dock mode in **Settings > System**. It can open when the phone starts charging, stay in landscape, and turn on Do Not Disturb.

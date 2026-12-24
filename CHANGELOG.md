@@ -53,6 +53,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - Lyrics on the stream overlay could be missing or stuck unless lyrics were also open in Glint.
 - The stream overlay's animations no longer restart twice a second, and a corner radius of 0 gives square corners.
 - Playing a song from the library's search results queues every match, not just the few shown.
+- Mac downloads are now signed, so macOS should let you open Glint from **System Settings > Privacy & Security** instead of calling it damaged.
 - Space presses the button you moved to with the keyboard, instead of always playing or pausing. Shortcuts like **L** and **F** no longer go off while a menu or window is open.
 
 ## 0.3.1 - 2026-12-23
