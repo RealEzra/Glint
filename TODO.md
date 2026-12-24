@@ -43,8 +43,8 @@
 28. [ ] Saved OBS presets, and a mode that only shows the overlay when the song changes †
 
 # Library and queue
-29. [ ] Return to the same place in a list after going back
-30. [ ] Queue every match when playing from shortened search results
+29. [x] Return to the same place in a list after going back
+30. [x] Queue every match when playing from shortened search results
 31. [ ] Bring back the last queue after a restart †
 32. [ ] Select several songs at once †
 33. [ ] Clear the queue, undo changes, and save it as a playlist †

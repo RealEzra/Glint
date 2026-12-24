@@ -24,6 +24,8 @@ export interface SongEntry {
 
 interface SongListProps {
   songs: SongEntry[];
+  /** Shows only this many. Playing one still queues the whole list. */
+  limit?: number;
   onNewPlaylist: (tracks: LocalTrack[]) => void;
   /** Shows track numbers instead of covers, for album pages. */
   numbered?: boolean;
@@ -32,7 +34,7 @@ interface SongListProps {
   onMove?: (from: number, to: number) => void;
 }
 
-export function SongList({ songs, onNewPlaylist, numbered, onRemove, onMove }: SongListProps) {
+export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onRemove, onMove }: SongListProps) {
   const favorites = useFavorites();
   const toggleFavorite = useLibraryStore((s) => s.toggleFavorite);
   const playLocalTracks = usePlayerStore((s) => s.playLocalTracks);
@@ -138,5 +140,5 @@ export function SongList({ songs, onNewPlaylist, numbered, onRemove, onMove }: S
     );
   };
 
-  return <VirtualRows count={songs.length} rowHeight={ROW_HEIGHT} renderRow={renderRow} indexAtRef={indexAt} />;
+  return <VirtualRows count={Math.min(songs.length, limit)} rowHeight={ROW_HEIGHT} renderRow={renderRow} indexAtRef={indexAt} />;
 }

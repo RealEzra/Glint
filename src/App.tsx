@@ -17,6 +17,7 @@ import { ObsWidgetRenderer } from "@/components/obs/ObsWidgetRenderer";
 import { DeskThingPlayer } from "@/components/deskthing/DeskThingPlayer";
 import { DemoDeviceStage, DemoSwitcher, type DemoSurface } from "@/components/demo/DemoSwitcher";
 import { HomeView } from "@/components/views/HomeView";
+import { useScrollMemory } from "@/hooks/usePageMemory";
 import { LibraryView } from "@/components/views/LibraryView";
 import { LyricsView } from "@/components/views/LyricsView";
 import { StatsView } from "@/components/views/StatsView";
@@ -81,6 +82,8 @@ function MainShell() {
   const demoMode = isDemoMode();
   const isWebCompanion = !isTauriRuntime() && !demoMode;
   const route = useAppStore((s) => s.route);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  useScrollMemory(scrollRef, route);
   const ambientOpen = useAppStore((s) => s.ambientOpen);
   const setAmbientOpen = useAppStore((s) => s.setAmbientOpen);
   const miniMode = useAppStore((s) => s.miniMode);
@@ -498,7 +501,7 @@ function MainShell() {
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <TopBar />
-          <ScrollArea className="flex-1">
+          <ScrollArea ref={scrollRef} className="flex-1">
             <main id="content" tabIndex={-1} className="min-h-full pb-8 outline-none">
               <ErrorBoundary resetKey={route}>{renderView()}</ErrorBoundary>
             </main>

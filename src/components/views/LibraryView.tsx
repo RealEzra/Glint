@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle, ArrowUpDown, ChevronRight, FileUp, FolderCog, FolderPlus, Heart, ListFilter, ListMusic, Loader2, Music, Pencil, Play, Plus,
@@ -25,6 +25,7 @@ import {
   buildAlbums, buildArtists, byAlbumOrder, compareText, songMatcher, sortSongs, textMatches,
   type LibraryAlbum, type LibraryArtist, type SongSort,
 } from "@/lib/local/libraryIndex";
+import { recallPage, rememberPage } from "@/hooks/usePageMemory";
 import { m3uFileName, writeM3u } from "@/lib/local/m3u";
 import type { TrackRef } from "@/lib/local/playlists";
 import { chooseLyricsFolder, getLyricsFolder } from "@/lib/local/songFile";
@@ -71,7 +72,15 @@ export function LibraryView({ page }: { page: LibraryPage }) {
   const isAndroid = isAndroidRuntime();
   const isDemo = isDemoMode();
 
-  const [query, setQuery] = useState("");
+  const route = useAppStore((s) => s.route);
+  const [query, setQuery] = useState(() => recallPage(route)?.query ?? "");
+  // Going back also brings back what was searched for. A new page keeps the current search.
+  const [shownRoute, setShownRoute] = useState(route);
+  if (route !== shownRoute) {
+    setShownRoute(route);
+    setQuery(recallPage(route)?.query ?? query);
+  }
+  useEffect(() => rememberPage(route, { query }), [route, query]);
   const search = useDeferredValue(query.trim());
   const [manageOpen, setManageOpen] = useState(false);
   const [naming, setNaming] = useState<LocalTrack[] | null>(null);
@@ -80,12 +89,7 @@ export function LibraryView({ page }: { page: LibraryPage }) {
   const albums = useMemo(() => buildAlbums(tracks), [tracks]);
   const artists = useMemo(() => buildArtists(tracks), [tracks]);
 
-  // Pages share one scroll area, so start each at the top
-  const rootRef = useRef<HTMLDivElement | null>(null);
   const pageId = JSON.stringify(page);
-  useLayoutEffect(() => {
-    rootRef.current?.closest("[data-radix-scroll-area-viewport]")?.scrollTo(0, 0);
-  }, [pageId]);
 
   const isTab = TABS.some((t) => t.kind === page.kind);
   const busy = status === "loading" || status === "scanning";
@@ -97,7 +101,7 @@ export function LibraryView({ page }: { page: LibraryPage }) {
       return <SearchResults search={search} tab={tab} tracks={tracks} albums={albums} artists={artists} onNewPlaylist={newPlaylist} />;
     }
     if (page.kind === "playlists") return <PlaylistsPage onNew={() => setNaming([])} onNewSmart={() => setSmartOpen(true)} />;
-    if (page.kind === "playlist") return <PlaylistPage key={pageId} id={page.id} onNewPlaylist={newPlaylist} />;
+    if (page.kind === "playlist") return <PlaylistPage id={page.id} onNewPlaylist={newPlaylist} />;
     if (status === "needs-permission") return <AndroidAccess onAllow={requestAndroidAccess} />;
     if (tracks.length === 0) {
       if (busy || status === "idle") return <Empty icon={Loader2} spin title={status === "scanning" ? "Reading your music..." : "Loading your library..."} />;
@@ -130,7 +134,7 @@ export function LibraryView({ page }: { page: LibraryPage }) {
   };
 
   return (
-    <div ref={rootRef} className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
+    <div className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
       {isTab && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -208,7 +212,7 @@ export function LibraryView({ page }: { page: LibraryPage }) {
         </div>
       )}
 
-      {renderPage()}
+      <Fragment key={pageId}>{renderPage()}</Fragment>
 
       {manageOpen && <ManageDialog onClose={() => setManageOpen(false)} />}
       {smartOpen && (
@@ -335,7 +339,7 @@ function SearchResults({ search, tab, tracks, albums, artists, onNewPlaylist }: 
     const max = all ? undefined : FEW;
     switch (kind) {
       case "songs":
-        return <SongList songs={found.songs.slice(0, max)} onNewPlaylist={onNewPlaylist} />;
+        return <SongList songs={found.songs} limit={max} onNewPlaylist={onNewPlaylist} />;
       case "albums":
         return <AlbumGrid albums={found.albums.slice(0, max)} />;
       case "artists":
@@ -365,8 +369,10 @@ function AlbumGrid({ albums }: { albums: LibraryAlbum[] }) {
   const navigate = useAppStore((s) => s.navigate);
   const ref = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!ref.current) return;
+    // Measured before the first paint, so the page has its full height right away
+    setWidth(Math.floor(ref.current.getBoundingClientRect().width));
     const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
     observer.observe(ref.current);
     return () => observer.disconnect();

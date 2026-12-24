@@ -1003,8 +1003,10 @@ export const useAppStore = create<AppStore>((set, get) => {
 
     navigate: (next) => {
       const { history, historyIndex } = get();
-      const updated = [...history.slice(0, historyIndex + 1), next];
-      set({ route: next, history: updated, historyIndex: updated.length - 1 });
+      // A copy, because what a page remembers is kept per step in the history
+      const route = { ...next };
+      const updated = [...history.slice(0, historyIndex + 1), route];
+      set({ route, history: updated, historyIndex: updated.length - 1 });
     },
     goBack: () => {
       const { history, historyIndex } = get();
