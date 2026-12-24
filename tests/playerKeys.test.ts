@@ -1,16 +1,15 @@
 import { expect, test } from "bun:test";
-import { isKeyTaken } from "../src/lib/playerKeys";
+import { isKeyTaken, noteFocus } from "../src/lib/playerKeys";
 
 /** An event on an element that is, or sits inside, something matching `inside`. */
-const press = (key: string, inside = "", focusVisible = true, extra = {}) =>
-  ({
-    key,
-    target: {
-      closest: (selector: string) =>
-        selector.split(", ").includes(inside) ? { matches: () => focusVisible } : null,
-    },
-    ...extra,
-  }) as unknown as KeyboardEvent;
+const press = (key: string, inside = "", byKeyboard = true, extra = {}) => {
+  const place = { matches: () => byKeyboard } as unknown as HTMLElement;
+  noteFocus(place);
+  // A key press makes the browser show focus on clicked buttons too
+  place.matches = () => true;
+  const closest = (selector: string) => (selector.split(", ").includes(inside) ? place : null);
+  return { key, target: { closest }, ...extra } as unknown as KeyboardEvent;
+};
 
 test("the player gets keys that nothing else uses", () => {
   expect(isKeyTaken(press(" "))).toBe(false);

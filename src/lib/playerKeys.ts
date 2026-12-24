@@ -1,5 +1,15 @@
 const CONTROLS = "button, summary, [role='button']";
 
+/** The focused element, unless it got focus from a click. */
+let reachedByKeyboard: EventTarget | null = null;
+
+/** Has to look when focus moves, because any later key press makes a clicked button match too. */
+export function noteFocus(target: EventTarget | null) {
+  reachedByKeyboard = (target as HTMLElement | null)?.matches?.(":focus-visible") ? target : null;
+}
+
+if (typeof document !== "undefined") document.addEventListener("focusin", (e) => noteFocus(e.target), true);
+
 /**
  * Whether a single-key player shortcut should leave this key alone, because someone is typing,
  * a menu or dialog is open, or the key presses the focused control.
@@ -15,5 +25,5 @@ export function isKeyTaken(e: KeyboardEvent): boolean {
   if (e.key !== " " && e.key !== "Enter") return false;
   // A clicked button keeps focus, but Space should still play or pause after that
   const control = target.closest(e.key === "Enter" ? `${CONTROLS}, a[href]` : CONTROLS);
-  return Boolean(control?.matches(":focus-visible"));
+  return control !== null && control === reachedByKeyboard;
 }
