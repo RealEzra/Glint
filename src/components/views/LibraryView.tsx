@@ -1,8 +1,9 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertCircle, ArrowUpDown, ChevronRight, FolderCog, FolderPlus, Heart, ListFilter, ListMusic, Loader2, Music, Pencil, Play, Plus,
+  AlertCircle, ArrowUpDown, ChevronRight, FileUp, FolderCog, FolderPlus, Heart, ListFilter, ListMusic, Loader2, Music, Pencil, Play, Plus,
   RefreshCw, Search, Shuffle, Trash2, X,
 } from "lucide-react";
+import { ImportPlaylists } from "@/components/library/ImportPlaylists";
 import { LocalCover } from "@/components/library/LocalCover";
 import { NameDialog } from "@/components/library/NameDialog";
 import { SmartPlaylistDialog } from "@/components/library/SmartPlaylistDialog";
@@ -23,9 +24,11 @@ import {
   buildAlbums, buildArtists, byAlbumOrder, compareText, songMatcher, sortSongs, textMatches,
   type LibraryAlbum, type LibraryArtist, type SongSort,
 } from "@/lib/local/libraryIndex";
+import { m3uFileName, writeM3u } from "@/lib/local/m3u";
 import type { TrackRef } from "@/lib/local/playlists";
 import type { LocalTrack } from "@/lib/local/types";
 import { isAndroidRuntime, isDemoMode } from "@/lib/runtime";
+import { saveFile } from "@/lib/saveFile";
 import { cn } from "@/lib/utils";
 import { useAppStore, type LibraryPage } from "@/store/appStore";
 import { useLibraryStore } from "@/store/libraryStore";
@@ -529,6 +532,7 @@ function PlaylistsPage({ onNew, onNewSmart }: { onNew: () => void; onNewSmart: (
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="secondary" className="rounded-full" onClick={onNew}><Plus /> New playlist</Button>
         <Button size="sm" variant="secondary" className="rounded-full" onClick={onNewSmart}><ListFilter /> New smart playlist</Button>
+        <ImportPlaylists />
       </div>
       <PlaylistRows playlists={useAllPlaylists()} />
     </div>
@@ -569,6 +573,14 @@ function PlaylistCover({ favorites, track, className }: { favorites: boolean; tr
   );
 }
 
+async function exportPlaylist(name: string, tracks: TrackRef[]) {
+  try {
+    await saveFile(m3uFileName(name), writeM3u(name, tracks));
+  } catch (err) {
+    useLibraryStore.setState({ error: `The playlist wasn't exported. ${err instanceof Error ? err.message : String(err)}` });
+  }
+}
+
 function PlaylistPage({ id, onNewPlaylist }: { id: string | null; onNewPlaylist: NewPlaylist }) {
   const navigate = useAppStore((s) => s.navigate);
   const finder = useTrackFinder();
@@ -603,6 +615,11 @@ function PlaylistPage({ id, onNewPlaylist }: { id: string | null; onNewPlaylist:
             <Button size="sm" variant="ghost" className="rounded-full" onClick={() => setDialog(smart ? "rules" : "rename")}><Pencil /> {smart ? "Edit" : "Rename"}</Button>
             <Button size="sm" variant="ghost" className="rounded-full" onClick={() => setDialog("delete")}><Trash2 /> Delete</Button>
           </>
+        )}
+        {entries.length > 0 && (
+          <Button size="sm" variant="ghost" className="rounded-full" title="Save as an M3U file for other players" onClick={() => void exportPlaylist(name, entries.map((e) => e.track))}>
+            <FileUp /> Export
+          </Button>
         )}
         {smart && <SongMenu tracks={smart} label={name} onNewPlaylist={onNewPlaylist} />}
       </PageHeader>

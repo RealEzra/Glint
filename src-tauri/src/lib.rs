@@ -476,7 +476,7 @@ pub fn run() {
                 library::library_rescan,
                 playlists::load_playlists,
                 playlists::save_playlists,
-                storage::save_backup,
+                storage::save_file,
                 musicbrainz::ask_musicbrainz,
                 discord::set_discord_status,
                 discord::get_discord_state

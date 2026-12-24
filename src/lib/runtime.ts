@@ -38,8 +38,8 @@ export interface AndroidMediaBridge {
   runShizuku?: (requestId: number, action: string, value: string) => void;
   /** Answers with a "glint-musicbrainz" event. */
   requestMusicBrainz?: (requestId: number, path: string) => void;
-  /** Asks where to save, then answers with a "glint-backup-saved" event. */
-  saveBackup?: (name: string, contents: string) => void;
+  /** Asks where to save, then answers with a "glint-file-saved" event. */
+  saveFile?: (name: string, contents: string) => void;
   getSafeAreaJson?: () => string;
   setFullscreen?: (enabled: boolean, lightTheme: boolean) => void;
   setDock?: (enabled: boolean, quiet: boolean, brightness: number, landscape: boolean) => void;

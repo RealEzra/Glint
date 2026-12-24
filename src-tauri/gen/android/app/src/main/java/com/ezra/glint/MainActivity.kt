@@ -28,9 +28,10 @@ class MainActivity : TauriActivity() {
   private val player by lazy { LocalPlaybackClient(applicationContext) { sendToPage("glint-local-playback") } }
   private val library by lazy { LocalLibrary(applicationContext) }
   private val windowPrefs by lazy { getSharedPreferences("glint_window", Context.MODE_PRIVATE) }
-  private var backup: String? = null
-  private val backupPicker =
-    registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> writeBackup(uri) }
+  private var fileContents: String? = null
+  // This type keeps the file name as it is. Others can get a second extension.
+  private val filePicker =
+    registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> writeFile(uri) }
   private var webView: WebView? = null
   private var fullscreen = true
   private var dock: DockOptions? = null
@@ -94,20 +95,20 @@ class MainActivity : TauriActivity() {
     }
   }
 
-  fun saveBackup(name: String, contents: String) = runOnUiThread {
-    backup = contents
+  fun saveFile(name: String, contents: String) = runOnUiThread {
+    fileContents = contents
     try {
-      backupPicker.launch(name)
+      filePicker.launch(name)
     } catch (_: Throwable) {
-      backup = null
-      sendBackupResult("error") // no app on this phone can choose a folder
+      fileContents = null
+      sendFileResult("error") // no app on this phone can choose a folder
     }
   }
 
-  private fun writeBackup(uri: Uri?) {
-    val contents = backup
-    backup = null
-    if (uri == null) return sendBackupResult("cancelled")
+  private fun writeFile(uri: Uri?) {
+    val contents = fileContents
+    fileContents = null
+    if (uri == null) return sendFileResult("cancelled")
     thread {
       val saved = contents != null && try {
         contentResolver.openOutputStream(uri, "wt")!!.use { it.write(contents.toByteArray()) }
@@ -115,14 +116,14 @@ class MainActivity : TauriActivity() {
       } catch (_: Throwable) {
         false
       }
-      // Android has already made the file, and an empty one could be mistaken for a backup
+      // Android has already made the file, and an empty one could be mistaken for a saved one
       if (!saved) runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
-      sendBackupResult(if (saved) "saved" else "error")
+      sendFileResult(if (saved) "saved" else "error")
     }
   }
 
-  private fun sendBackupResult(result: String) =
-    sendToPage("glint-backup-saved", JSONObject().put("result", result))
+  private fun sendFileResult(result: String) =
+    sendToPage("glint-file-saved", JSONObject().put("result", result))
 
   fun requestMusicPermission(library: LocalLibrary) {
     val asked = windowPrefs.getBoolean("music_asked", false)

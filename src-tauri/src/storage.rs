@@ -39,21 +39,26 @@ fn write_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
     save().map_err(|e| format!("Couldn't save {}: {e}", path.display()))
 }
 
-/// Asks where to save a backup. Returns false when the person closed the window.
+/// Asks where to save a backup or playlist. Returns false when the person closed the window.
 #[cfg(desktop)]
 #[tauri::command]
-pub async fn save_backup(
+pub async fn save_file(
     window: tauri::WebviewWindow,
     name: String,
     contents: String,
 ) -> Result<bool, String> {
     use tauri_plugin_dialog::DialogExt;
+    let (kind, extension) = match Path::new(&name).extension().and_then(|e| e.to_str()) {
+        Some("json") => ("Glint backup", "json"),
+        Some("m3u8") => ("Playlist", "m3u8"),
+        _ => return Err("Glint can't save that kind of file.".into()),
+    };
     let picked = window
         .dialog()
         .file()
         .set_parent(&window)
         .set_file_name(name)
-        .add_filter("Glint backup", &["json"])
+        .add_filter(kind, &[extension])
         .blocking_save_file();
     let Some(path) = picked else {
         return Ok(false);

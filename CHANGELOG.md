@@ -14,6 +14,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Backup and restore:** save your settings, playlists, favorites, notes, and listening history in one file, and bring them back on any computer or phone. Find it in **Settings > System**.
 - **Fix wrong lyrics:** pick another version, write or paste your own, or hide them. Timing is now saved for each song. Choose **Change lyrics** on the Lyrics page.
 - **Smart playlists:** playlists that fill themselves, such as your most played, recently added, or never played songs. Choose by artist, genre, year, plays, or favorites. Find them in **Library > Playlists**.
+- **Import and export playlists:** open M3U playlists from other players, and save yours for them. Find both in **Library > Playlists**.
 - **The same lyrics everywhere:** the phone web player and Car Thing show your `.lrc` files, lyrics from music files, and the lyrics and timing you chose for a song. For the Car Thing, update the Glint app in DeskThing too.
 - **What's new:** Glint shows what changed after an update. You can find every version in **Settings > System**.
 

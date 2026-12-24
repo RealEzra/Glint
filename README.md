@@ -92,6 +92,10 @@ In **Library > Playlists**, choose **New smart playlist**. Start with a ready-ma
 
 To keep a list as it is now, open its **•••** menu and add the songs to a normal playlist.
 
+### Playlists from other players
+
+In **Library > Playlists**, choose **Import** to open `.m3u` and `.m3u8` files from players such as VLC or foobar2000. Glint finds the songs in your library, even if the files are in another folder or came from another computer, and lists any it can't find. To use a playlist somewhere else, open it and choose **Export**.
+
 ### Your own lyrics
 
 On desktop, Glint looks for lyrics with your music before it asks LRCLIB. Put a `.lrc` file with the same name next to the song, such as `Song.flac` and `Song.lrc`, or save lyrics inside the music file. Synced lyrics in MP3 tags (SYLT) work too. If only LRCLIB has synced lyrics, Glint shows those.

@@ -424,9 +424,9 @@ class GlintMediaBridge(
     }
   }
 
-  /** Asks where to save, then answers with a "glint-backup-saved" event. */
+  /** Asks where to save, then answers with a "glint-file-saved" event. */
   @JavascriptInterface
-  fun saveBackup(name: String, contents: String) = activity.saveBackup(name, contents)
+  fun saveFile(name: String, contents: String) = activity.saveFile(name, contents)
 
   // ---- Permissions and Shizuku ----
 
