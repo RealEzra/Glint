@@ -424,7 +424,7 @@ class GlintMediaBridge(
     }
   }
 
-  /** Asks where to save, then answers with a "glint-file-saved" event. */
+  /** Asks where to save, then answers with a "glint-file-saved" event. PNG files are sent as base64. */
   @JavascriptInterface
   fun saveFile(name: String, contents: String) = activity.saveFile(name, contents)
 
