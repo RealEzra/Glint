@@ -429,7 +429,7 @@ export interface AppPrefs {
   nerdStats: boolean;
   /** Shows the frame rate counter while Stats for nerds is on. */
   nerdFps: boolean;
-  /** Look up song credits on MusicBrainz. */
+  /** Look up credits on MusicBrainz, and BPM and key on GetSongBPM. */
   nerdCredits: boolean;
   customVisualizers: CustomVisualizerPreset[];
   activeCustomVisualizerId: string;

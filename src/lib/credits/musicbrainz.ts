@@ -58,7 +58,7 @@ export function plainTitle(title: string): string {
 }
 
 /** Ignores accents, capitals and punctuation, which are often typed differently. */
-function compact(text: string): string {
+export function compact(text: string): string {
   const plain = normalizeText(plainTitle(text));
   return plain.replace(/[^\p{L}\p{N}]/gu, "") || plain;
 }

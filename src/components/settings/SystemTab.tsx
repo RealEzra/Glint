@@ -77,8 +77,8 @@ function NerdCard() {
       />
       {on && canLookUpCredits() && (
         <SwitchRow
-          label="Look up credits online"
-          desc="Shows who wrote, produced and played on a song. Opening Song details sends its title, artist, album, length and ISRC code to MusicBrainz."
+          label="Look up BPM, key and credits online"
+          desc="Works for songs from any app. Opening Song details sends the title and artist to GetSongBPM through Glint's website, and those plus the album, length and ISRC code to MusicBrainz."
           checked={credits}
           onChange={setCredits}
         />

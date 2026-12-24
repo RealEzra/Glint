@@ -1,8 +1,10 @@
+import { answerBpm, type BpmEnv } from "./bpm";
+
 interface AssetFetcher {
   fetch(input: Request | URL | string): Promise<Response>;
 }
 
-interface Env {
+interface Env extends BpmEnv {
   ASSETS: AssetFetcher;
 }
 
@@ -61,13 +63,18 @@ async function updateManifest(includeTests: boolean): Promise<string | null> {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
     const url = new URL(request.url);
     const host = url.hostname.toLowerCase();
 
     // Canonicalize www.glintmedia.app -> glintmedia.app
     if (host === "www.glintmedia.app") {
       return Response.redirect(`https://glintmedia.app${url.pathname}${url.search}`, 301);
+    }
+
+    if (url.pathname === "/api/bpm") {
+      const { default: cache } = caches as unknown as { default: Cache };
+      return answerBpm(request, env, cache, (work) => ctx.waitUntil(work));
     }
 
     // Dynamic Tauri updater manifest proxy with two channels:

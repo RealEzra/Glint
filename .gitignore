@@ -4,6 +4,7 @@ dist-demo
 dist-site
 dist-ssr
 .wrangler
+.dev.vars*
 src-tauri/target
 *.zip
 *.local

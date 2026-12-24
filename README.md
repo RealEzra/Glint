@@ -23,7 +23,7 @@ Glint is a media player for your own music and everything else you listen to. Pl
 - **Mini widget:** a see-through player that floats over your other windows, as a thin bar, a card, or a large view with lyrics. It snaps to screen edges, and mouse clicks can pass through it.
 - **Visualizers:** 9 built-in effects driven by your system audio, plus a studio for building, importing, and exporting your own.
 - **Listening stats:** play counts, trends, top tracks, and top artists, all stored on your device.
-- **Stats for nerds:** audio quality, BPM, key, and credits from your music files, and a frame rate counter for the visualizers. Credits can also come from [MusicBrainz](https://musicbrainz.org) if you allow it. Turn it on in **Settings > System**.
+- **Stats for nerds:** audio quality, BPM, key, and credits from your music files, and a frame rate counter for the visualizers. If you allow it, BPM and key can also come from [GetSongBPM](https://getsongbpm.com), and credits from [MusicBrainz](https://musicbrainz.org). Turn it on in **Settings > System**.
 - **Scrobbling (optional):** send what you play to [ListenBrainz](https://listenbrainz.org), with a queue for when you're offline.
 - **Backup and restore:** settings, playlists, notes, and listening history in one file you can move between devices. Restoring adds to what you have and deletes nothing.
 - **OBS overlays:** transparent now-playing and lyrics widgets in 8 layouts and 8 themes.

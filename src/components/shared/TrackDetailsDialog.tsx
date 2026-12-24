@@ -1,9 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ExternalLink, Loader2, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { canLookUpCredits, useOnlineCredits } from "@/hooks/useOnlineCredits";
+import { canLookUpCredits, useOnlineBpm, useOnlineCredits } from "@/hooks/useOnlineCredits";
 import { useLyrics } from "@/hooks/useLyrics";
 import { lyricsSourceName } from "@/lib/lyrics/localLyrics";
 import { audioRows, creditRows, type DetailRow, tagRows, type TrackDetails } from "@/lib/local/trackDetails";
@@ -43,9 +43,10 @@ function Details() {
     retry: false,
   });
   const lyrics = useLyrics(track);
-  const wantsCredits = useAppStore((s) => s.nerdCredits) && canLookUpCredits();
+  const wantsOnline = useAppStore((s) => s.nerdCredits) && canLookUpCredits();
   if (!track) return null;
 
+  const song: CreditedSong = { title: track.title, artist: track.artist, album: track.album, durationMs: track.durationMs, isrc: file.data?.isrc ?? null };
   const lyricsText = lyrics.isLoading
     ? "Looking..."
     : !lyrics.data
@@ -82,14 +83,16 @@ function Details() {
       )}
       {file.isError && <p role="alert" className="text-sm text-destructive">Glint couldn't read this file's details.</p>}
       {/* The file may know the song's exact code, so it's read first */}
-      {wantsCredits && !file.isLoading && (
-        <OnlineCreditsSection
-          song={{ title: track.title, artist: track.artist, album: track.album, durationMs: track.durationMs, isrc: file.data?.isrc ?? null }}
-        />
+      {wantsOnline && !file.isLoading && (
+        <>
+          {!(file.data?.bpm && file.data.key) && <OnlineBpmSection song={song} />}
+          <OnlineCreditsSection song={song} />
+        </>
       )}
       {!path && (
         <p className="text-xs text-muted-foreground">
-          BPM, key{wantsCredits ? "" : ", credits"} and audio quality come from the music file, so they only show for songs from your library or files you open in the desktop app.{!wantsCredits && canLookUpCredits() && " To look up credits for any song, go to Settings > System."}
+          {wantsOnline ? "Audio quality comes" : "BPM, key, credits and audio quality come"} from the music file, so {wantsOnline ? "it only shows" : "they only show"} for songs from your library or files you open in the desktop app.
+          {!wantsOnline && canLookUpCredits() && " To look up BPM, key and credits for any song, go to Settings > System."}
         </p>
       )}
     </DialogContent>
@@ -97,27 +100,9 @@ function Details() {
 }
 
 function OnlineCreditsSection({ song }: { song: CreditedSong }) {
-  const online = useOnlineCredits(song, true);
+  const online = useOnlineCredits(song);
   const title = "Credits from MusicBrainz";
-  if (online.isFetching) {
-    return (
-      <section className="space-y-1.5" role="status">
-        <h3 className="text-sm font-semibold">{title}</h3>
-        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Looking...</p>
-      </section>
-    );
-  }
-  if (online.isError) {
-    return (
-      <section className="space-y-1.5">
-        <h3 className="text-sm font-semibold">{title}</h3>
-        <div className="flex items-center justify-between gap-4">
-          <p role="alert" className="text-sm text-muted-foreground">{online.error instanceof Error ? online.error.message : String(online.error)}</p>
-          <Button variant="outline" size="sm" className="shrink-0" onClick={() => void online.refetch()}><RotateCw /> Try again</Button>
-        </div>
-      </section>
-    );
-  }
+  if (online.isFetching || online.isError) return <OnlineStatus title={title} online={online} />;
   const found = online.data;
   if (!found) return <Section title={title} rows={[]} empty="MusicBrainz has no sure match for this song." />;
   const { credits, firstReleased, url } = found;
@@ -133,6 +118,44 @@ function OnlineCreditsSection({ song }: { song: CreditedSong }) {
       />
       <Button variant="outline" size="sm" onClick={() => void openExternalUrl(url)}><ExternalLink /> Open in MusicBrainz</Button>
     </div>
+  );
+}
+
+function OnlineBpmSection({ song }: { song: CreditedSong }) {
+  const online = useOnlineBpm(song);
+  const title = "BPM and key from GetSongBPM";
+  if (online.isFetching || online.isError) return <OnlineStatus title={title} online={online} />;
+  const found = online.data;
+  if (!found) return <Section title={title} rows={[]} empty="GetSongBPM doesn't have this song." />;
+  return (
+    <div className="space-y-2">
+      <Section
+        title={title}
+        rows={[...(found.bpm ? [["BPM", String(found.bpm)] as DetailRow] : []), ...(found.key ? [["Key", found.key] as DetailRow] : [])]}
+      />
+      {/* GetSongBPM asks for this link in return for its data */}
+      <Button variant="outline" size="sm" onClick={() => void openExternalUrl(found.url)}><ExternalLink /> Open in GetSongBPM</Button>
+    </div>
+  );
+}
+
+function OnlineStatus({ title, online }: { title: string; online: Pick<UseQueryResult, "isFetching" | "error" | "refetch"> }) {
+  if (online.isFetching) {
+    return (
+      <section className="space-y-1.5" role="status">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Looking...</p>
+      </section>
+    );
+  }
+  return (
+    <section className="space-y-1.5">
+      <h3 className="text-sm font-semibold">{title}</h3>
+      <div className="flex items-center justify-between gap-4">
+        <p role="alert" className="text-sm text-muted-foreground">{online.error instanceof Error ? online.error.message : String(online.error)}</p>
+        <Button variant="outline" size="sm" className="shrink-0" onClick={() => void online.refetch()}><RotateCw /> Try again</Button>
+      </div>
+    </section>
   );
 }
 

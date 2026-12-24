@@ -1,6 +1,6 @@
 # Next up
 1. [x] Backup and restore for settings, notes, listening history and playlists
-2. [ ] BPM, key and credits looked up online for Song details (off unless turned on). Credits are done, BPM and key need a GetSongBPM key
+2. [x] BPM, key and credits looked up online for Song details (off unless turned on)
 3. [ ] Scrobbling to Last.fm (ListenBrainz is done)
 4. [ ] Show the current song as your Discord status
 

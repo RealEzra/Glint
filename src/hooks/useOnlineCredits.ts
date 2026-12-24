@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useQuery } from "@tanstack/react-query";
 import { request } from "@/lib/android/request";
+import { findBpm } from "@/lib/credits/getSongBpm";
 import { type Answer, type CreditedSong, findCredits, politely } from "@/lib/credits/musicbrainz";
 import { getAndroidBridge, isMainWindow } from "@/lib/runtime";
 
@@ -20,14 +21,23 @@ const ask = politely((path) => {
   );
 });
 
-export function useOnlineCredits(song: CreditedSong | null, enabled: boolean) {
+export function useOnlineCredits(song: CreditedSong) {
   return useQuery({
     queryKey: ["credits", song],
-    queryFn: () => findCredits(song!, ask),
-    enabled: Boolean(enabled && song),
+    queryFn: () => findCredits(song, ask),
     staleTime: Infinity,
     gcTime: Infinity,
     // Already tried again while MusicBrainz was busy
+    retry: false,
+  });
+}
+
+export function useOnlineBpm({ title, artist, album }: CreditedSong) {
+  return useQuery({
+    queryKey: ["bpm", title, artist, album],
+    queryFn: () => findBpm({ title, artist, album }),
+    staleTime: Infinity,
+    gcTime: Infinity,
     retry: false,
   });
 }
