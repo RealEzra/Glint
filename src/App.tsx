@@ -31,6 +31,7 @@ import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { useAndroidDock } from "@/hooks/useAndroidDock";
 import { useListeningLog } from "@/hooks/useListeningLog";
 import { useShareLyrics } from "@/hooks/useLyrics";
+import { useOverlayLyrics } from "@/hooks/useOverlayLyrics";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import {
   attachQueryCachePersistence,
@@ -338,6 +339,7 @@ function MainShell() {
 
   useListeningLog();
   useShareLyrics();
+  useOverlayLyrics();
 
   const evenVolume = useAppStore((s) => s.evenVolume);
   const speed = useAppStore((s) => s.playbackSpeed);

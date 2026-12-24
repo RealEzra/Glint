@@ -36,10 +36,10 @@
 23. [ ] Show whether the local server is running, and say so when port 4190 is taken
 
 # Stream overlay
-24. [ ] Keep the current lyric up to date even when no lyrics are open in Glint
-25. [ ] Update only what changed, so animations don't restart every 550 ms
-26. [ ] Let a corner radius of 0 stay 0 instead of becoming 20
-27. [ ] Hide the overlay when the connection is lost
+24. [x] Keep the current lyric up to date even when no lyrics are open in Glint
+25. [x] Update only what changed, so animations don't restart every 550 ms
+26. [x] Let a corner radius of 0 stay 0 instead of becoming 20
+27. [x] Hide the overlay when the connection is lost
 28. [ ] Saved OBS presets, and a mode that only shows the overlay when the song changes †
 
 # Library and queue

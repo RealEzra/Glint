@@ -5,6 +5,9 @@ mod discord;
 #[cfg_attr(not(desktop), allow(dead_code, unused_macros, unused_imports))]
 mod library;
 mod media;
+// Android has no server for other screens
+#[cfg_attr(not(desktop), allow(dead_code))]
+mod overlay;
 #[cfg(desktop)]
 mod musicbrainz;
 #[cfg(desktop)]
@@ -26,12 +29,16 @@ mod widget;
 
 use audio::VisualizerController;
 use media::NativeMediaState;
-use server::{OverlayState, COMPANION_SERVER_PORT};
+use overlay::OverlayState;
+#[cfg(desktop)]
+use overlay::TimedLyrics;
+use server::COMPANION_SERVER_PORT;
 #[cfg(desktop)]
 use soloist::{SoloistManager, SoloistStatus};
 use std::sync::{Arc, RwLock};
 #[cfg(desktop)]
 use std::time::Duration;
+use std::time::Instant;
 use tauri::{AppHandle, State};
 use tauri::{Emitter, Manager};
 
@@ -201,7 +208,7 @@ fn set_media_owner(state: State<'_, SharedMediaOwner>, owner: MediaOwner) {
 #[tauri::command]
 fn sync_overlay_media(state: State<'_, SharedOverlay>, media: NativeMediaState) {
     if let Ok(mut guard) = state.0.write() {
-        guard.media = media;
+        guard.set_media(media, Instant::now());
     }
 }
 
@@ -210,6 +217,22 @@ fn sync_lyrics(state: State<'_, SharedOverlay>, lyrics: serde_json::Value) {
     if let Ok(mut guard) = state.0.write() {
         guard.set_lyrics(lyrics);
     }
+}
+
+/// The shown lines of the playing song, so the stream overlay can follow them on its own.
+#[cfg(desktop)]
+#[tauri::command]
+fn sync_overlay_lyrics(state: State<'_, SharedOverlay>, lyrics: TimedLyrics) {
+    if let Ok(mut guard) = state.0.write() {
+        guard.set_timed_lyrics(lyrics);
+    }
+}
+
+/// Whether a stream overlay that shows lyrics is open.
+#[cfg(desktop)]
+#[tauri::command]
+fn overlay_wants_lyrics(state: State<'_, SharedOverlay>) -> bool {
+    state.0.read().is_ok_and(|s| s.wants_lyrics(Instant::now()))
 }
 
 #[tauri::command]
@@ -420,7 +443,7 @@ fn start_media_watcher(app: AppHandle, shared: Arc<RwLock<OverlayState>>) {
             };
             if app.state::<SharedMediaOwner>().get() == MediaOwner::System {
                 if let Ok(mut guard) = shared.write() {
-                    guard.media = state.clone();
+                    guard.set_media(state.clone(), Instant::now());
                 }
             }
             if last_state.as_ref() != Some(&state) {
@@ -437,11 +460,7 @@ pub fn run() {
     #[cfg(target_os = "windows")]
     taskbar_icon::use_live_icon();
 
-    let shared_overlay = Arc::new(RwLock::new(OverlayState {
-        accent_hex: "#1db954".to_string(),
-        ui_style: "material".to_string(),
-        ..Default::default()
-    }));
+    let shared_overlay = Arc::new(RwLock::new(OverlayState::new("#1db954", "material")));
 
     let builder = tauri::Builder::default()
         .manage(SharedOverlay(Arc::clone(&shared_overlay)))
@@ -474,6 +493,8 @@ pub fn run() {
                 set_media_owner,
                 sync_overlay_media,
                 sync_lyrics,
+                sync_overlay_lyrics,
+                overlay_wants_lyrics,
                 sync_overlay_meta,
                 media_toggle_play,
                 media_next,

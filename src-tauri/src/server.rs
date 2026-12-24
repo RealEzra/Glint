@@ -1,13 +1,12 @@
 #![cfg_attr(not(desktop), allow(dead_code))]
 
-use crate::media::NativeMediaState;
 #[cfg(desktop)]
 use crate::{
     control_playback,
+    overlay::OverlayState,
     pairing::{PairRequest, Refused, SharedPairing},
     ControlRequest,
 };
-use serde::{Deserialize, Serialize};
 #[cfg(desktop)]
 use std::io::{BufRead, BufReader, Read};
 use std::io::Write;
@@ -19,244 +18,14 @@ use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 #[cfg(desktop)]
 use std::time::{Duration, Instant};
+#[cfg(desktop)]
+use tauri::{AppHandle, Emitter};
+#[cfg(not(desktop))]
 use tauri::AppHandle;
 
 pub const COMPANION_SERVER_PORT: u16 = 4190;
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct OverlayState {
-    pub media: NativeMediaState,
-    pub current_lyric: String,
-    pub next_lyric: String,
-    pub accent_hex: String,
-    pub ui_style: String,
-    /// Changes when `lyrics` does, so screens only fetch them again when they have to.
-    pub lyrics_version: u64,
-    /// The playing song's own lyrics, for /api/lyrics.
-    #[serde(skip)]
-    pub lyrics: serde_json::Value,
-}
-
-impl OverlayState {
-    pub fn set_lyrics(&mut self, lyrics: serde_json::Value) {
-        if self.lyrics == lyrics {
-            return;
-        }
-        // Starting from the time keeps it different after Glint restarts
-        let now = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_millis() as u64);
-        self.lyrics_version = now.max(self.lyrics_version + 1);
-        self.lyrics = lyrics;
-    }
-}
-
-const OBS_HTML: &str = r##"<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Glint OBS Overlay</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    width: 100%; height: 100%; overflow: hidden;
-    background: transparent !important;
-    font-family: var(--font, system-ui, -apple-system, Segoe UI, Roboto, sans-serif);
-    color: #fff;
-  }
-  body { display: flex; align-items: center; padding: 16px; }
-  body.align-center { justify-content: center; }
-  body.align-right { justify-content: flex-end; }
-  .wrap {
-    zoom: var(--scale, 1);
-    transform-origin: left center;
-    transition: opacity 420ms ease, transform 420ms cubic-bezier(0.22,1,0.36,1);
-  }
-  body.align-center .wrap { transform-origin: center center; }
-  body.align-right .wrap { transform-origin: right center; }
-  .wrap.hidden { opacity: 0; pointer-events: none; }
-  .wrap.hidden.anim-slide-up { transform: translateY(14px) scale(0.96); }
-  .wrap.hidden.anim-slide-left { transform: translateX(-22px); }
-  .wrap.hidden.anim-pop { transform: scale(0.88); }
-  .wrap.hidden.anim-fade { transform: none; }
-  .widget {
-    display: flex; align-items: center; gap: 16px;
-    width: 500px; max-width: calc(100vw - 32px);
-    padding: 14px 20px 14px 14px; border-radius: var(--radius, 20px);
-    background: linear-gradient(135deg, rgba(22,22,30,var(--op,0.84)), rgba(12,12,18,calc(var(--op,0.84)*0.82)));
-    backdrop-filter: blur(20px) saturate(160%);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
-    border: 1px solid rgba(255,255,255,0.16);
-    box-shadow: 0 14px 36px rgba(0,0,0,0.45);
-  }
-  .widget.has-glow { box-shadow: 0 14px 36px rgba(0,0,0,0.45), 0 0 28px color-mix(in srgb, var(--accent, #1db954) 24%, transparent); }
-  .widget.flip { flex-direction: row-reverse; text-align: right; padding: 12px 12px 12px 18px; }
-  .widget.flip .title-row { flex-direction: row-reverse; }
-  /* Surface Themes */
-  .widget.theme-material { background: rgba(24,28,26,var(--op,0.88)); border-color: rgba(255,255,255,0.14); border-radius: max(var(--radius,20px), 24px); }
-  .widget.theme-liquid { background: linear-gradient(145deg, rgba(255,255,255,calc(var(--op,0.84)*0.3)), rgba(255,255,255,calc(var(--op,0.84)*0.1))); border: 1px solid rgba(255,255,255,0.38); box-shadow: 0 16px 40px rgba(0,0,0,0.36), inset 0 1.5px 1px rgba(255,255,255,0.55); }
-  .widget.theme-hardware { background: rgba(26,28,32,min(1,calc(var(--op,0.84)+0.08))); border: 1px solid rgba(255,255,255,0.16); border-radius: min(var(--radius,20px), 10px); box-shadow: 0 3px 0 rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.09); }
-  .widget.theme-brutalist { background: rgba(20,20,24,min(1,calc(var(--op,0.84)+0.12))); border: 2.5px solid #f4f1e6; border-radius: min(var(--radius,20px), 10px); box-shadow: 5px 5px 0 var(--accent, #1db954); }
-  .widget.theme-hifi { background: repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0 1px, transparent 1px 3px), linear-gradient(180deg, rgba(22,26,32,0.94), rgba(10,12,16,0.97)); border: 1px solid var(--accent, #1db954); border-radius: min(var(--radius,20px), 8px); }
-  .widget.theme-swiss { background: rgba(8,8,10,min(1,calc(var(--op,0.84)+0.08))); border: 1px solid rgba(255,255,255,0.22); border-radius: min(var(--radius,20px), 4px); box-shadow: none; }
-  .widget.theme-light { background: linear-gradient(135deg, rgba(255,255,255,calc(var(--op,0.84)*0.94)), rgba(242,244,248,calc(var(--op,0.84)*0.86))); border: 1px solid rgba(15,23,42,0.14); color: #111318; }
-  .widget.theme-light .artist, .widget.theme-light .times { color: rgba(17,19,24,0.68); }
-  .widget.theme-light .bar-track { background: rgba(17,19,24,0.14); }
-  /* Layouts (fixed widths prevent lyric-length resizing) */
-  .widget.compact { width: 350px; padding: 10px 18px 10px 10px; border-radius: 999px; gap: 12px; }
-  .widget.ticker { width: 600px; padding: 10px 18px 10px 12px; border-radius: 999px; gap: 12px; }
-  .widget.poster { flex-direction: column; align-items: stretch; width: 264px; padding: 16px; gap: 12px; }
-  .widget.poster .cover { width: 100%; height: auto; aspect-ratio: 1 / 1; border-radius: 14px; }
-  .widget.minimal { width: 500px; background: transparent !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; padding: 4px; filter: drop-shadow(0 2px 10px rgba(0,0,0,0.85)); }
-  .widget.lyrics-bar { flex-direction: column; align-items: stretch; gap: 4px; width: 660px; padding: 16px 24px; }
-  .cover {
-    position: relative; width: 74px; height: 74px; border-radius: 14px; overflow: hidden;
-    flex-shrink: 0; background: rgba(255,255,255,0.08);
-    display: flex; align-items: center; justify-content: center; font-size: 26px;
-  }
-  .compact .cover, .ticker .cover { width: 42px; height: 42px; border-radius: 999px; }
-  .vinyl .cover {
-    width: 76px; height: 76px; border-radius: 999px;
-    border: 5px solid #101014; box-shadow: 0 0 0 2px rgba(255,255,255,0.18);
-    animation: spin 12s linear infinite;
-  }
-  .vinyl .cover::after {
-    content: ""; position: absolute; inset: 0; border-radius: 999px;
-    background-image: repeating-radial-gradient(circle at center, transparent 0 2px, rgba(0,0,0,0.28) 2px, rgba(255,255,255,0.08) 3px);
-  }
-  .paused .cover { animation-play-state: paused; }
-  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-  .cover img { width: 100%; height: 100%; object-fit: cover; }
-  .meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
-  .title-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .title { font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .compact .title, .ticker .title { font-size: 15px; }
-  .artist { font-size: 13.5px; color: rgba(255,255,255,0.74); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .lyric { font-size: 13px; line-height: 20px; height: 20px; min-height: 20px; color: var(--accent, #1db954); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-  .lyrics-bar .lyric-main { font-size: 24px; line-height: 34px; height: 34px; min-height: 34px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 14px rgba(0,0,0,0.45); }
-  .lyrics-bar .lyric-next { font-size: 14px; line-height: 20px; height: 20px; min-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.58; }
-  .bar-track { width: 100%; height: 3.5px; background: rgba(255,255,255,0.16); border-radius: 999px; overflow: hidden; margin-top: 5px; }
-  .bar-fill { height: 100%; width: 0%; background: var(--accent, #1db954); transition: width 450ms linear; }
-  .times { display: flex; justify-content: space-between; font-size: 10px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,0.65); margin-top: 3px; }
-  .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; flex-shrink: 0; }
-  .eq span { width: 2.5px; height: 100%; background: var(--accent, #1db954); border-radius: 99px; transform-origin: bottom; animation: eq 640ms ease-in-out infinite; }
-  .eq span:nth-child(2) { animation-duration: 480ms; animation-delay: -200ms; }
-  .eq span:nth-child(3) { animation-duration: 760ms; animation-delay: -380ms; }
-  .paused .eq span { animation: none; transform: scaleY(0.25); opacity: 0.45; }
-  @keyframes eq { 0%,100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
-</style>
-</head>
-<body>
-  <div id="wrap" class="wrap hidden">
-    <div id="widget" class="widget"></div>
-  </div>
-<script>
-  const p = new URLSearchParams(location.search);
-  if (location.hash.startsWith("#pair=")) history.replaceState(null, "", location.pathname + location.search);
-  const layout = p.get("layout") || "glass-pill";
-  const theme = p.get("theme") || (layout === "material-card" ? "material" : "glass");
-  const font = p.get("font") || "system";
-  const anim = p.get("anim") || "slide-up";
-  const autohide = p.get("autohide") !== "0";
-  const showLyrics = p.get("lyrics") !== "0";
-  const showEq = p.get("eq") !== "0";
-  const showProgress = p.get("progress") !== "0";
-  const showAlbum = p.get("album") === "1";
-  const showTime = p.get("time") === "1";
-  const showCover = p.get("cover") !== "0";
-  const flip = p.get("flip") === "1";
-  const glow = p.get("glow") !== "0";
-  const scale = Math.max(0.7, Math.min(2.0, parseFloat(p.get("scale") || "1") || 1));
-  const opacity = Math.max(0, Math.min(1, parseFloat(p.get("opacity") ?? "0.84")));
-  const radius = Math.max(0, Math.min(36, parseInt(p.get("radius") ?? "20", 10) || 20));
-  const align = p.get("align") || "left";
-
-  const FONTS = {
-    system: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-    mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-    serif: 'Georgia, "Times New Roman", Cambria, serif',
-    display: '"Trebuchet MS", "Segoe UI", system-ui, sans-serif',
-  };
-  document.documentElement.style.setProperty("--font", FONTS[font] || FONTS.system);
-  document.documentElement.style.setProperty("--scale", String(scale));
-  document.documentElement.style.setProperty("--op", String(opacity));
-  document.documentElement.style.setProperty("--radius", radius + "px");
-  if (align === "center") document.body.classList.add("align-center");
-  if (align === "right") document.body.classList.add("align-right");
-
-  const wrap = document.getElementById("wrap");
-  const w = document.getElementById("widget");
-  wrap.classList.add("anim-" + anim);
-  w.classList.add(layout, "theme-" + theme);
-  if (flip) w.classList.add("flip");
-  if (glow) w.classList.add("has-glow");
-
-  function fmt(ms) {
-    const s = Math.max(0, Math.floor((ms || 0) / 1000));
-    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-  }
-  function esc(str) {
-    return String(str || "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-  }
-
-  async function poll() {
-    try {
-      const res = await fetch("/api/state");
-      // This device was removed, so show the page to pair it again
-      if (res.status === 401) return location.reload();
-      const data = await res.json();
-      const m = data.media || {};
-      const accent = p.get("accent") || data.accentHex || "#1db954";
-      document.documentElement.style.setProperty("--accent", accent);
-      const visible = Boolean(m.active && m.title && (!autohide || m.isPlaying));
-      wrap.classList.toggle("hidden", !visible);
-      w.classList.toggle("paused", !m.isPlaying);
-      if (!m.active || !m.title) return;
-
-      const pct = m.durationMs > 0 ? Math.min(100, (m.positionMs / m.durationMs) * 100) : 0;
-      const eqHtml = showEq ? '<div class="eq"><span></span><span></span><span></span></div>' : "";
-      const coverHtml = showCover ? `<div class="cover">${m.coverDataUrl ? `<img src="${m.coverDataUrl}" />` : "♪"}</div>` : "";
-      const artistLine = esc(m.artist) + (showAlbum && m.album ? " · " + esc(m.album) : "");
-      const progressHtml = showProgress && layout !== "compact"
-        ? `<div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>${showTime ? `<div class="times"><span>${fmt(m.positionMs)}</span><span>${fmt(m.durationMs)}</span></div>` : ""}`
-        : "";
-      const lyricText = data.currentLyric ? esc(data.currentLyric) : "&nbsp;";
-
-      if (layout === "lyrics-bar") {
-        w.innerHTML = `
-          <div class="title-row" style="font-size:12px;opacity:0.68">${eqHtml}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.title)} · ${artistLine}</span></div>
-          <div class="lyric-main">${esc(data.currentLyric || "♪")}</div>
-          <div class="lyric-next">${data.nextLyric ? esc(data.nextLyric) : "&nbsp;"}</div>
-          ${progressHtml}
-        `;
-      } else if (layout === "ticker") {
-        w.innerHTML = `
-          ${coverHtml}${eqHtml}
-          <div style="display:flex;align-items:baseline;gap:8px;min-width:0;flex:1;overflow:hidden">
-            <span class="title" style="max-width:42%;flex-shrink:0">${esc(m.title)}</span>
-            <span class="artist" style="max-width:26%;flex-shrink:0">— ${esc(m.artist)}</span>
-            ${showLyrics ? `<span class="lyric" style="margin:0;flex:1;min-width:0">${data.currentLyric ? "· " + esc(data.currentLyric) : "&nbsp;"}</span>` : ""}
-          </div>
-          ${showTime ? `<span class="times" style="margin:0;flex-shrink:0">${fmt(m.positionMs)}</span>` : ""}
-        `;
-      } else {
-        w.innerHTML = `
-          ${coverHtml}
-          <div class="meta">
-            <div class="title-row">${eqHtml}<div class="title">${esc(m.title)}</div></div>
-            <div class="artist">${artistLine}</div>
-            ${showLyrics && layout !== "compact" ? `<div class="lyric">${lyricText}</div>` : ""}
-            ${progressHtml}
-          </div>
-        `;
-      }
-    } catch {}
-  }
-  poll();
-  setInterval(poll, 550);
-</script>
-</body>
-</html>"##;
+const OBS_HTML: &str = include_str!("obs.html");
 
 const DESKTHING_HTML: &str = r##"<!doctype html>
 <html lang="en">
@@ -736,6 +505,8 @@ struct Server {
     /// A file of the web player, or of the DeskThing one when the first value is true.
     asset: Box<dyn Fn(bool, &str) -> Option<(Vec<u8>, String)> + Send + Sync>,
     is_this_computer: fn(&TcpStream) -> bool,
+    /// Called while an overlay shows lyrics that Glint hasn't looked up yet.
+    lyrics_needed: Box<dyn Fn() + Send + Sync>,
 }
 
 #[cfg(desktop)]
@@ -830,6 +601,16 @@ fn handle_connection(mut stream: TcpStream, server: &Server) {
                 .unwrap_or_else(|| "{}".to_string());
             write_response(&mut stream, "200 OK", "application/json", &json);
         }
+        ("GET", "/api/overlay") => {
+            let now = Instant::now();
+            let shows_lyrics = raw_path.ends_with("?lyrics=1");
+            let needed = shows_lyrics && server.overlay.write().is_ok_and(|mut s| s.ask_for_lyrics(now));
+            if needed {
+                (server.lyrics_needed)();
+            }
+            let json = server.overlay.read().ok().and_then(|s| serde_json::to_string(&s.for_overlay(now)).ok());
+            write_response(&mut stream, "200 OK", "application/json", &json.unwrap_or_else(|| "{}".into()));
+        }
         ("GET", "/api/lyrics") => {
             let json = server.overlay.read().map_or_else(|_| "null".into(), |s| s.lyrics.to_string());
             write_response(&mut stream, "200 OK", "application/json", &json);
@@ -895,7 +676,7 @@ pub fn start_companion_server(app: AppHandle, overlay: Arc<RwLock<OverlayState>>
         let Ok(listener) = listener else {
             return;
         };
-        let assets = app.clone();
+        let (assets, window) = (app.clone(), app.clone());
         serve(listener, Server {
             overlay,
             pairing,
@@ -904,6 +685,9 @@ pub fn start_companion_server(app: AppHandle, overlay: Arc<RwLock<OverlayState>>
                 if deskthing { resolve_deskthing_asset(&assets, path) } else { resolve_frontend_asset(&assets, path) }
             }),
             is_this_computer,
+            lyrics_needed: Box::new(move || {
+                let _ = window.emit_to("main", "glint-overlay-lyrics", ());
+            }),
         });
     });
 }
@@ -911,6 +695,7 @@ pub fn start_companion_server(app: AppHandle, overlay: Arc<RwLock<OverlayState>>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::media::NativeMediaState;
     use crate::pairing::tests::TestPairing;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -918,6 +703,7 @@ mod tests {
         port: u16,
         pairing: TestPairing,
         controls: Arc<AtomicUsize>,
+        lookups: Arc<AtomicUsize>,
     }
 
     /// A real server on a free port. Tests can only connect from this computer, so `network` treats them as another device.
@@ -926,8 +712,9 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let pairing = TestPairing::new(name);
         let controls = Arc::new(AtomicUsize::new(0));
+        let lookups = Arc::new(AtomicUsize::new(0));
         let mut overlay = OverlayState::default();
-        overlay.media.title = "Secret song".into();
+        overlay.set_media(NativeMediaState { title: "Secret song".into(), ..Default::default() }, Instant::now());
         overlay.set_lyrics(serde_json::json!({ "title": "Secret song" }));
         let server = Server {
             overlay: Arc::new(RwLock::new(overlay)),
@@ -941,9 +728,15 @@ mod tests {
             }),
             asset: Box::new(|_, path| Some((format!("file {path}").into_bytes(), "text/plain".into()))),
             is_this_computer: if network { |_| false } else { is_this_computer },
+            lyrics_needed: Box::new({
+                let lookups = Arc::clone(&lookups);
+                move || {
+                    lookups.fetch_add(1, Ordering::SeqCst);
+                }
+            }),
         };
         std::thread::spawn(move || serve(listener, server));
-        TestServer { port, pairing, controls }
+        TestServer { port, pairing, controls, lookups }
     }
 
     impl TestServer {
@@ -967,6 +760,17 @@ mod tests {
         }
     }
 
+    #[test]
+    fn only_an_overlay_with_lyrics_has_them_looked_up() {
+        let server = start("http-overlay", false);
+        for path in ["/api/state", "/api/overlay", "/api/overlay?lyrics=0"] {
+            assert!(server.get(path, "").contains("Secret song"), "{path}");
+        }
+        assert_eq!(server.lookups.load(Ordering::SeqCst), 0);
+        assert!(server.get("/api/overlay?lyrics=1", "").contains("Secret song"));
+        assert_eq!(server.lookups.load(Ordering::SeqCst), 1);
+    }
+
     fn cookie_from(answer: &str) -> String {
         let line = answer.lines().find(|l| l.starts_with("Set-Cookie: ")).expect("a cookie");
         assert!(line.contains("; HttpOnly") && line.contains("; SameSite=Lax"));
@@ -980,7 +784,7 @@ mod tests {
             let answer = server.get(path, "");
             assert!(answer.starts_with("HTTP/1.1 401 ") && answer.contains("Pair this device with Glint"), "{path}");
         }
-        for path in ["/api/state", "/api/lyrics", "/api/other", "/assets/index.js", "/deskthing/assets/index.js", "//", "/obs/"] {
+        for path in ["/api/state", "/api/overlay?lyrics=1", "/api/lyrics", "/api/other", "/assets/index.js", "/deskthing/assets/index.js", "//", "/obs/"] {
             for headers in ["", "Cookie: glint_device=\r\n", "Cookie: glint_device=nope\r\n", "X-Forwarded-For: 127.0.0.1\r\n"] {
                 let answer = server.get(path, headers);
                 assert!(answer.starts_with("HTTP/1.1 401 "), "{path}");

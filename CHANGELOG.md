@@ -33,6 +33,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - Songs on repeat count each time they play.
 - Listening history has no limit anymore. It used to keep the last 2,000 plays.
 - Glint asks before removing a folder from your library.
+- The stream overlay hides when it loses its connection to Glint, and comes back by itself. Refresh it once in OBS after this update.
 - Websites can't use Glint's local server anymore. If a phone or other screen can't connect, open Glint by the computer's IP address.
 
 ### Fixed
@@ -43,6 +44,8 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - A note you were writing was lost when the next song started. Notes now stay on the song you opened them for, and save when you close them.
 - Back on Android closes menus and windows and goes back a page, instead of leaving Glint.
 - A problem on one page or in one music file no longer takes down all of Glint.
+- Lyrics on the stream overlay could be missing or stuck unless lyrics were also open in Glint.
+- The stream overlay's animations no longer restart twice a second, and a corner radius of 0 gives square corners.
 - Space presses the button you moved to with the keyboard, instead of always playing or pausing. Shortcuts like **L** and **F** no longer go off while a menu or window is open.
 
 ## 0.3.1 - 2026-12-23
