@@ -1,0 +1,186 @@
+import { compareNumbers } from "@/lib/changelog";
+import type { ListeningRecord } from "@/lib/history/types";
+import { TrackFinder, type Playlist, type PlaylistFile, type TrackRef } from "@/lib/local/playlists";
+import type { PinnedCollection, TrackBookmark, TrackNoteEntry } from "@/store/extrasStore";
+
+/** What a backup holds. Everything in it is checked by `parseBackup` before it's used. */
+export interface BackupData {
+  settings: Record<string, unknown> | null;
+  notes: Record<string, TrackNoteEntry>;
+  pinned: PinnedCollection[];
+  plays: ListeningRecord[];
+  playlists: PlaylistFile;
+}
+
+export interface Backup extends BackupData {
+  createdAt: number;
+}
+
+/** Raise this only when older versions of Glint would misread the file. */
+const FORMAT = 1;
+
+/** Settings that stay out of the file. The key is a password, and people share or upload backups. */
+const PRIVATE_SETTINGS = ["soloistApiKey"];
+
+export function createBackup(data: BackupData, appVersion: string, now = Date.now()): string {
+  const covers: Record<string, string> = {};
+  const plays = data.plays.map(({ albumArt, ...play }) => {
+    if (albumArt) covers[play.trackId] = albumArt;
+    return play;
+  });
+  const settings =
+    data.settings && Object.fromEntries(Object.entries(data.settings).filter(([key]) => !PRIVATE_SETTINGS.includes(key)));
+  return JSON.stringify({ app: "glint", format: FORMAT, appVersion, createdAt: now, ...data, settings, plays, covers });
+}
+
+type Loose = Record<string, unknown>;
+
+const isObject = (v: unknown): v is Loose => typeof v === "object" && v !== null && !Array.isArray(v);
+const list = (v: unknown): Loose[] => (Array.isArray(v) ? v.filter(isObject) : []);
+const text = (v: unknown) => (typeof v === "string" ? v : "");
+/** Playlists are saved by Rust, which only takes whole numbers from 0. */
+const whole = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0);
+const isTime = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
+
+function readNotes(v: unknown): Record<string, TrackNoteEntry> {
+  const entries = isObject(v) ? Object.entries(v) : [];
+  return Object.fromEntries(
+    entries.flatMap(([trackId, entry]) => {
+      if (!isObject(entry)) return [];
+      const bookmarks = list(entry.bookmarks)
+        .filter((b) => text(b.id))
+        .map((b): TrackBookmark => ({ id: text(b.id), timeMs: whole(b.timeMs), label: text(b.label) }));
+      const note = text(entry.note);
+      return note || bookmarks.length > 0 ? [[trackId, { note, bookmarks }]] : [];
+    })
+  );
+}
+
+const KINDS = ["playlist", "album", "artist", "track"] as const;
+
+function readPinned(v: unknown): PinnedCollection[] {
+  return list(v).flatMap((p) => {
+    const kind = KINDS.find((k) => k === p.kind);
+    const uri = text(p.uri);
+    const spotifyUrl = text(p.spotifyUrl);
+    if (!kind || !uri.startsWith("spotify:") || !spotifyUrl.startsWith("https://open.spotify.com/")) return [];
+    return [{ uri, kind, spotifyUrl, title: text(p.title), coverUrl: text(p.coverUrl) || null, addedAt: whole(p.addedAt) }];
+  });
+}
+
+function readPlays(v: unknown, covers: unknown): ListeningRecord[] {
+  const art = isObject(covers) ? new Map(Object.entries(covers)) : new Map<string, unknown>();
+  return list(v)
+    .filter((p) => isTime(p.playedAt) && text(p.trackId) && text(p.name))
+    .map((p) => ({
+      trackId: text(p.trackId),
+      name: text(p.name),
+      artist: text(p.artist),
+      durationMs: whole(p.durationMs),
+      ...(typeof p.listenedMs === "number" ? { listenedMs: whole(p.listenedMs) } : {}),
+      playedAt: p.playedAt as number,
+      albumArt: text(art.get(text(p.trackId))) || undefined,
+    }));
+}
+
+const readRefs = (v: unknown): TrackRef[] =>
+  list(v)
+    .filter((t) => text(t.path))
+    .map((t) => ({ path: text(t.path), title: text(t.title), artist: text(t.artist), album: text(t.album), durationMs: whole(t.durationMs) }));
+
+function readPlaylists(v: unknown): PlaylistFile {
+  const file = isObject(v) ? v : {};
+  return {
+    favorites: readRefs(file.favorites),
+    playlists: list(file.playlists)
+      .filter((p) => text(p.id))
+      .map((p): Playlist => ({ id: text(p.id), name: text(p.name) || "Playlist", createdAt: whole(p.createdAt), tracks: readRefs(p.tracks) })),
+  };
+}
+
+/** Reads a backup file, or throws an error that can be shown as it is. */
+export function parseBackup(raw: string, appVersion: string): Backup {
+  let file: unknown;
+  try {
+    file = JSON.parse(raw.replace(/^\uFEFF/, ""));
+  } catch {
+    throw new Error("This file is damaged or isn't a Glint backup.");
+  }
+  if (!isObject(file) || file.app !== "glint" || typeof file.format !== "number") throw new Error("This file isn't a Glint backup.");
+  const from = text(file.appVersion);
+  // A newer version can have choices that this one doesn't know how to show
+  if (file.format > FORMAT || (/^\d+\.\d+\.\d+/.test(from) && compareNumbers(from, appVersion) > 0)) {
+    throw new Error("This backup is from a newer version of Glint. Update Glint, then try again.");
+  }
+  return {
+    createdAt: whole(file.createdAt),
+    settings: isObject(file.settings)
+      ? Object.fromEntries(Object.entries(file.settings).filter(([key]) => !PRIVATE_SETTINGS.includes(key)))
+      : null,
+    notes: readNotes(file.notes),
+    pinned: readPinned(file.pinned),
+    plays: readPlays(file.plays, file.covers),
+    playlists: readPlaylists(file.playlists),
+  };
+}
+
+const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/** What's in a backup besides settings, such as "3 playlists" and "120 plays". */
+export function backupContents({ notes, pinned, plays, playlists }: BackupData): string[] {
+  const parts: [number, string][] = [
+    [playlists.playlists.length, "playlist"],
+    [playlists.favorites.length, "favorite"],
+    [Object.keys(notes).length, "song with notes or bookmarks"],
+    [pinned.length, "pinned Spotify link"],
+    [plays.length, "play"],
+  ];
+  return parts
+    .filter(([n]) => n > 0)
+    .map(([n, name]) => count(n, name, name.startsWith("song ") ? name.replace("song", "songs") : undefined));
+}
+
+// Restoring adds to what's already here and never deletes, so doing it twice changes nothing more.
+
+export function mergeNotes(
+  current: Record<string, TrackNoteEntry>,
+  saved: Record<string, TrackNoteEntry>
+): Record<string, TrackNoteEntry> {
+  const merged = { ...current };
+  for (const [trackId, theirs] of Object.entries(saved)) {
+    const ours = current[trackId] ?? { note: "", bookmarks: [] };
+    const ids = new Set(ours.bookmarks.map((b) => b.id));
+    merged[trackId] = {
+      note: ours.note.includes(theirs.note) ? ours.note : theirs.note.includes(ours.note) ? theirs.note : `${ours.note}\n\n${theirs.note}`,
+      bookmarks: [...ours.bookmarks, ...theirs.bookmarks.filter((b) => !ids.has(b.id))].sort((a, b) => a.timeMs - b.timeMs),
+    };
+  }
+  return merged;
+}
+
+export function mergePinned(current: PinnedCollection[], saved: PinnedCollection[]): PinnedCollection[] {
+  const known = new Set(current.map((p) => p.uri));
+  return [...current, ...saved.filter((p) => !known.has(p.uri))];
+}
+
+/** The same song can have another path on another device. */
+function mergeRefs(current: TrackRef[], saved: TrackRef[]): TrackRef[] {
+  const known = new TrackFinder(current);
+  const added = saved.filter((ref) => !known.find(ref));
+  return added.length > 0 ? [...current, ...added] : current;
+}
+
+export function mergePlaylists(current: PlaylistFile, saved: PlaylistFile): PlaylistFile {
+  const byId = new Map(saved.playlists.map((p) => [p.id, p]));
+  const known = new Set(current.playlists.map((p) => p.id));
+  return {
+    favorites: mergeRefs(current.favorites, saved.favorites),
+    playlists: [
+      ...current.playlists.map((p) => {
+        const theirs = byId.get(p.id);
+        return theirs ? { ...p, tracks: mergeRefs(p.tracks, theirs.tracks) } : p;
+      }),
+      ...saved.playlists.filter((p) => !known.has(p.id)),
+    ],
+  };
+}

@@ -579,46 +579,64 @@ const DEFAULT_PREFS: AppPrefs = {
 function loadPrefs(): AppPrefs {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_PREFS);
-    if (!raw) return DEFAULT_PREFS;
-    const parsed = JSON.parse(raw) as Partial<AppPrefs>;
-    const customVisualizers =
-      Array.isArray(parsed.customVisualizers) && parsed.customVisualizers.length > 0
-        ? parsed.customVisualizers
-        : DEFAULT_CUSTOM_VISUALIZERS;
-    const activeCustomVisualizerId =
-      parsed.activeCustomVisualizerId &&
-      customVisualizers.some((v) => v.id === parsed.activeCustomVisualizerId)
-        ? parsed.activeCustomVisualizerId
-        : customVisualizers[0].id;
-    return {
-      ...DEFAULT_PREFS,
-      ...parsed,
-      // Both views shared one layout before 0.3
-      deskThingLayout: parsed.deskThingLayout ?? parsed.widgetLayout ?? DEFAULT_PREFS.deskThingLayout,
-      customTheme: {
-        ...DEFAULT_CUSTOM_THEME,
-        ...(parsed.customTheme ?? {}),
-      },
-      visualizerOptions: {
-        ...DEFAULT_VISUALIZER_OPTIONS,
-        ...(parsed.visualizerOptions ?? {}),
-        customColors:
-          Array.isArray(parsed.visualizerOptions?.customColors) &&
-          parsed.visualizerOptions.customColors.length === 3
-            ? (parsed.visualizerOptions.customColors as [string, string, string])
-            : DEFAULT_VISUALIZER_OPTIONS.customColors,
-      },
-      shortcuts: readShortcuts(parsed.shortcuts),
-      customVisualizers,
-      activeCustomVisualizerId,
-      eqBands:
-        Array.isArray(parsed.eqBands) && parsed.eqBands.length === 5
-          ? (parsed.eqBands as [number, number, number, number, number])
-          : DEFAULT_PREFS.eqBands,
-    };
+    return raw ? fillPrefs(JSON.parse(raw) as Partial<AppPrefs>) : DEFAULT_PREFS;
   } catch {
     return DEFAULT_PREFS;
   }
+}
+
+const PREF_KEYS = Object.keys(DEFAULT_PREFS) as (keyof AppPrefs)[];
+
+/** Keeps settings from a backup that this version knows and that hold the right kind of value. */
+function knownPrefs(saved: Record<string, unknown>): Partial<AppPrefs> {
+  const known = PREF_KEYS.filter((key) => {
+    const [value, usual] = [saved[key], DEFAULT_PREFS[key]];
+    return value !== null && typeof value === typeof usual && Array.isArray(value) === Array.isArray(usual);
+  });
+  const prefs = Object.fromEntries(known.map((key) => [key, saved[key]])) as Partial<AppPrefs>;
+  if (prefs.customVisualizers) {
+    prefs.customVisualizers = prefs.customVisualizers.filter((v) => typeof v?.id === "string" && Array.isArray(v.layers));
+  }
+  return prefs;
+}
+
+/** Adds the defaults for anything missing. */
+function fillPrefs(parsed: Partial<AppPrefs>): AppPrefs {
+  const customVisualizers =
+    Array.isArray(parsed.customVisualizers) && parsed.customVisualizers.length > 0
+      ? parsed.customVisualizers
+      : DEFAULT_CUSTOM_VISUALIZERS;
+  const activeCustomVisualizerId =
+    parsed.activeCustomVisualizerId &&
+    customVisualizers.some((v) => v.id === parsed.activeCustomVisualizerId)
+      ? parsed.activeCustomVisualizerId
+      : customVisualizers[0].id;
+  return {
+    ...DEFAULT_PREFS,
+    ...parsed,
+    // Both views shared one layout before 0.3
+    deskThingLayout: parsed.deskThingLayout ?? parsed.widgetLayout ?? DEFAULT_PREFS.deskThingLayout,
+    customTheme: {
+      ...DEFAULT_CUSTOM_THEME,
+      ...(parsed.customTheme ?? {}),
+    },
+    visualizerOptions: {
+      ...DEFAULT_VISUALIZER_OPTIONS,
+      ...(parsed.visualizerOptions ?? {}),
+      customColors:
+        Array.isArray(parsed.visualizerOptions?.customColors) &&
+        parsed.visualizerOptions.customColors.length === 3
+          ? (parsed.visualizerOptions.customColors as [string, string, string])
+          : DEFAULT_VISUALIZER_OPTIONS.customColors,
+    },
+    shortcuts: readShortcuts(parsed.shortcuts),
+    customVisualizers,
+    activeCustomVisualizerId,
+    eqBands:
+      Array.isArray(parsed.eqBands) && parsed.eqBands.length === 5
+        ? (parsed.eqBands as [number, number, number, number, number])
+        : DEFAULT_PREFS.eqBands,
+  };
 }
 
 function savePrefs(prefs: AppPrefs) {
@@ -815,6 +833,9 @@ interface AppStore extends AppPrefs {
   ) => { ok: boolean; preset?: CustomVisualizerPreset; error?: string };
   exportCustomVisualizerJson: (id: string) => string | null;
   resetCustomizations: () => void;
+  /** Only the settings, for a backup. */
+  currentPrefs: () => AppPrefs;
+  restorePrefs: (saved: Record<string, unknown>) => void;
 
   setAmbientOpen: (open: boolean) => void;
   setMiniMode: (enabled: boolean) => void;
@@ -1084,6 +1105,12 @@ export const useAppStore = create<AppStore>((set, get) => {
         get().activeCustomVisualizerId === id ? next[0].id : get().activeCustomVisualizerId;
       updatePrefs({ customVisualizers: next, activeCustomVisualizerId: active });
     },
+    currentPrefs: () => {
+      const state = get();
+      return Object.fromEntries(PREF_KEYS.map((key) => [key, state[key]])) as unknown as AppPrefs;
+    },
+    // Backups leave out the Soloist key, so the one in use stays
+    restorePrefs: (saved) => updatePrefs({ ...fillPrefs(knownPrefs(saved)), soloistApiKey: get().soloistApiKey }),
     importCustomVisualizerJson: (raw) => {
       try {
         const parsed = JSON.parse(raw) as Partial<CustomVisualizerPreset>;

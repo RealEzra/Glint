@@ -6,18 +6,21 @@ import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.view.View
 import android.view.WindowManager
 import android.webkit.WebView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONObject
+import kotlin.concurrent.thread
 
 class MainActivity : TauriActivity() {
   private lateinit var shizukuManager: ShizukuManager
@@ -25,6 +28,9 @@ class MainActivity : TauriActivity() {
   private val player by lazy { LocalPlaybackClient(applicationContext) { sendToPage("glint-local-playback") } }
   private val library by lazy { LocalLibrary(applicationContext) }
   private val windowPrefs by lazy { getSharedPreferences("glint_window", Context.MODE_PRIVATE) }
+  private var backup: String? = null
+  private val backupPicker =
+    registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> writeBackup(uri) }
   private var webView: WebView? = null
   private var fullscreen = true
   private var dock: DockOptions? = null
@@ -87,6 +93,36 @@ class MainActivity : TauriActivity() {
       webView?.evaluateJavascript("window.dispatchEvent(new CustomEvent('$event',{detail:$detail}))", null)
     }
   }
+
+  fun saveBackup(name: String, contents: String) = runOnUiThread {
+    backup = contents
+    try {
+      backupPicker.launch(name)
+    } catch (_: Throwable) {
+      backup = null
+      sendBackupResult("error") // no app on this phone can choose a folder
+    }
+  }
+
+  private fun writeBackup(uri: Uri?) {
+    val contents = backup
+    backup = null
+    if (uri == null) return sendBackupResult("cancelled")
+    thread {
+      val saved = contents != null && try {
+        contentResolver.openOutputStream(uri, "wt")!!.use { it.write(contents.toByteArray()) }
+        true
+      } catch (_: Throwable) {
+        false
+      }
+      // Android has already made the file, and an empty one could be mistaken for a backup
+      if (!saved) runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
+      sendBackupResult(if (saved) "saved" else "error")
+    }
+  }
+
+  private fun sendBackupResult(result: String) =
+    sendToPage("glint-backup-saved", JSONObject().put("result", result))
 
   fun requestMusicPermission(library: LocalLibrary) {
     val asked = windowPrefs.getBoolean("music_asked", false)

@@ -30,12 +30,12 @@ export function toRef({ path, title, artist, album, durationMs }: LocalTrack): T
 const signature = (t: TrackRef) => [t.title, t.artist, t.album].map(normalizeText).join("|");
 
 /** Finds library songs for saved entries: by path first, then by title, artist, album and length. */
-export class TrackFinder {
-  private byPath = new Map<string, LocalTrack>();
-  private bySignature = new Map<string, LocalTrack[]>();
-  private byName: Map<string, LocalTrack[]> | null = null;
+export class TrackFinder<T extends TrackRef = LocalTrack> {
+  private byPath = new Map<string, T>();
+  private bySignature = new Map<string, T[]>();
+  private byName: Map<string, T[]> | null = null;
 
-  constructor(tracks: LocalTrack[]) {
+  constructor(tracks: T[]) {
     for (const track of tracks) {
       this.byPath.set(track.path, track);
       const key = signature(track);
@@ -45,7 +45,7 @@ export class TrackFinder {
     }
   }
 
-  find(ref: TrackRef): LocalTrack | null {
+  find(ref: TrackRef): T | null {
     return (
       this.byPath.get(ref.path) ??
       this.bySignature.get(signature(ref))?.find((t) => Math.abs(t.durationMs - ref.durationMs) <= 2000) ??
@@ -54,7 +54,7 @@ export class TrackFinder {
   }
 
   /** A song known only by what was playing, such as one from the listening history. */
-  findSong(title: string, artist: string, durationMs: number): LocalTrack | null {
+  findSong(title: string, artist: string, durationMs: number): T | null {
     if (!this.byName) {
       this.byName = new Map();
       for (const track of this.byPath.values()) {
@@ -68,7 +68,7 @@ export class TrackFinder {
     return matches?.find((t) => Math.abs(t.durationMs - durationMs) <= 2000) ?? null;
   }
 
-  resolve(refs: TrackRef[]): ResolvedRef[] {
+  resolve(refs: TrackRef[]): { ref: TrackRef; track: T | null }[] {
     return refs.map((ref) => ({ ref, track: this.find(ref) }));
   }
 }

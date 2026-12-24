@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
+import { mergePlaylists } from "@/lib/backup/backup";
 import { DEMO_LIBRARY, DEMO_PLAYLISTS } from "@/lib/demo/demoLibrary";
 import { readAndroidLibrary } from "@/lib/local/androidLibrary";
 import { addRefs, moveItem, type Playlist, type PlaylistFile, type TrackRef } from "@/lib/local/playlists";
@@ -38,6 +39,11 @@ interface LibraryStore extends LibraryData, PlaylistFile {
   /** `id` is null for favorites. */
   removeFromPlaylist: (id: string | null, index: number) => void;
   movePlaylistTrack: (id: string | null, from: number, to: number) => void;
+
+  /** The saved playlists, for a backup. Throws when they couldn't be loaded. */
+  readPlaylists: () => Promise<PlaylistFile>;
+  /** Adds playlists and favorites from a backup. Throws when they can't be saved. */
+  addPlaylists: (saved: PlaylistFile) => Promise<void>;
 }
 
 const SHORT_KEY = "glint_library_include_short";
@@ -45,17 +51,28 @@ const SHORT_KEY = "glint_library_include_short";
 export const useLibraryStore = create<LibraryStore>((set, get) => {
   let started = false;
   let playlistsLoaded = false;
+  let loading: Promise<void> | null = null;
   let saving: Promise<void> = Promise.resolve();
 
   const fail = (err: unknown) => set({ error: err instanceof Error ? err.message : String(err) });
 
-  const loadPlaylists = async () => {
-    try {
-      set(await invoke<PlaylistFile>("load_playlists"));
-      playlistsLoaded = true;
-    } catch (err) {
-      fail(err);
-    }
+  /** Loads them only once, so a second load can't undo an edit. Tries again after an error. */
+  const loadPlaylists = () => {
+    if (playlistsLoaded) return Promise.resolve();
+    loading ??= invoke<PlaylistFile>("load_playlists")
+      .then((saved) => {
+        set(saved);
+        playlistsLoaded = true;
+      })
+      .finally(() => (loading = null));
+    return loading;
+  };
+
+  const savePlaylists = () => {
+    const { favorites, playlists } = get();
+    const saved = saving.then(() => invoke<void>("save_playlists", { data: { favorites, playlists } }));
+    saving = saved.catch(fail);
+    return saved;
   };
 
   /** Applies an edit and saves it. Refuses while the saved file couldn't be read, so it isn't overwritten. */
@@ -66,8 +83,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
     }
     set(change(get()));
     if (isDemoMode()) return; // kept until the page is reloaded
-    const { favorites, playlists } = get();
-    saving = saving.then(() => invoke<void>("save_playlists", { data: { favorites, playlists } })).catch(fail);
+    savePlaylists().catch(() => {}); // already shown by `fail`
   };
 
   const editTracks = (id: string | null, change: (tracks: TrackRef[]) => TrackRef[]) =>
@@ -124,7 +140,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
         playlistsLoaded = true;
         return;
       }
-      const playlists = loadPlaylists();
+      const playlists = loadPlaylists().catch(fail);
       if (isAndroidRuntime()) {
         // The user may grant access in Android's settings, or add music, while Glint is in the background
         document.addEventListener("visibilitychange", () => {
@@ -203,5 +219,17 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
     removeFromPlaylist: (id, index) => editTracks(id, (refs) => refs.filter((_, i) => i !== index)),
 
     movePlaylistTrack: (id, from, to) => editTracks(id, (refs) => moveItem(refs, from, to)),
+
+    readPlaylists: async () => {
+      await loadPlaylists();
+      const { favorites, playlists } = get();
+      return { favorites, playlists };
+    },
+
+    addPlaylists: async (saved) => {
+      await loadPlaylists();
+      set(mergePlaylists(get(), saved));
+      if (!isDemoMode()) await savePlaylists();
+    },
   };
 });

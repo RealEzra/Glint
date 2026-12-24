@@ -395,6 +395,10 @@ class GlintMediaBridge(
   @JavascriptInterface
   fun getLocalQueueJson(): String = player.queueJson
 
+  /** Asks where to save, then answers with a "glint-backup-saved" event. */
+  @JavascriptInterface
+  fun saveBackup(name: String, contents: String) = activity.saveBackup(name, contents)
+
   // ---- Permissions and Shizuku ----
 
   private val setup = PhoneSetup(context)

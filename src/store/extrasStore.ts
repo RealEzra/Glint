@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { clearHistory, loadHistory, savePlay } from "@/lib/history/historyDb";
+import { type BackupData, mergeNotes, mergePinned } from "@/lib/backup/backup";
+import { addPlays, clearHistory, loadHistory, savePlay } from "@/lib/history/historyDb";
 import type { ListeningRecord } from "@/lib/history/types";
 import { isDemoMode } from "@/lib/runtime";
 
@@ -136,6 +137,9 @@ interface ExtrasStore {
   pinnedCollections: PinnedCollection[];
   pinSpotifyLink: (input: string) => Promise<{ ok: boolean; error?: string }>;
   unpinCollection: (uri: string) => void;
+
+  /** Adds notes, pins and plays from a backup. Throws if they can't be saved. */
+  restore: (data: Pick<BackupData, "notes" | "pinned" | "plays">) => Promise<void>;
 }
 
 export const useExtrasStore = create<ExtrasStore>((set, get) => ({
@@ -321,5 +325,23 @@ export const useExtrasStore = create<ExtrasStore>((set, get) => ({
     const next = get().pinnedCollections.filter((c) => c.uri !== uri);
     savePinned(next);
     set({ pinnedCollections: next });
+  },
+
+  restore: async ({ notes, pinned, plays }) => {
+    const known = new Set(get().listeningHistory.map((p) => p.playedAt));
+    const saved = isDemoMode() ? plays.filter((p) => !known.has(p.playedAt)) : await addPlays(plays);
+    set((s) => {
+      const stored = new Set(saved.map((p) => p.playedAt));
+      const unsaved = s.listeningHistory.filter((p) => !stored.has(p.playedAt));
+      return { listeningHistory: [...saved, ...unsaved].sort((a, b) => a.playedAt - b.playedAt) };
+    });
+
+    const trackNotes = mergeNotes(get().trackNotes, notes);
+    const pinnedCollections = mergePinned(get().pinnedCollections, pinned);
+    // Not saveNotes or savePinned, which keep quiet when storage is full
+    localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(trackNotes));
+    set({ trackNotes });
+    localStorage.setItem(STORAGE_KEY_PINNED, JSON.stringify(pinnedCollections));
+    set({ pinnedCollections });
   },
 }));

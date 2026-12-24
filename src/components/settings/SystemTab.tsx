@@ -6,6 +6,7 @@ import { ChartNoAxesColumn, Database, Download, Loader2, Maximize2, RefreshCw, S
 import { version as appVersion } from "../../../package.json";
 import { SettingRow, SwitchRow } from "@/components/settings/controls";
 import { SectionReset, SettingsCard } from "@/components/settings/SettingsCard";
+import { BackupCard } from "@/components/settings/BackupCard";
 import { ShortcutsCard } from "@/components/settings/ShortcutsCard";
 import { PhoneCards } from "@/components/settings/PhoneCards";
 import { FullChangelog } from "@/components/shared/ChangelogDialog";
@@ -37,6 +38,7 @@ export function SystemTab() {
       {!isAndroid && <UpdatesCard />}
       {!isAndroid && <ShortcutsCard />}
       <NerdCard />
+      <BackupCard />
       <StorageCard />
       {isAndroid && <SettingsCard icon={Sparkles} title={`Glint ${appVersion}`}><ChangelogRow /></SettingsCard>}
       <SectionReset section="system" name="System" />

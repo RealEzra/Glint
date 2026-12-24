@@ -116,6 +116,13 @@ export async function loadHistory(): Promise<ListeningRecord[]> {
 /** Adds a play, or updates the one that began at the same moment. */
 export const savePlay = (play: ListeningRecord) => put([play]);
 
+/** Adds plays from a backup, leaving out ones that are already here. Returns the whole history. */
+export async function addPlays(plays: ListeningRecord[]): Promise<ListeningRecord[]> {
+  const known = new Set((await loadHistory()).map((p) => p.playedAt));
+  await put(plays.filter((p) => !known.has(p.playedAt)));
+  return loadHistory();
+}
+
 export async function clearHistory(): Promise<void> {
   const tx = (await openDb()).transaction([PLAYS, COVERS], "readwrite");
   tx.objectStore(PLAYS).clear();

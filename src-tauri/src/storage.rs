@@ -19,6 +19,11 @@ pub fn read_json<T: DeserializeOwned + Default>(path: &Path) -> Result<T, String
 }
 
 pub fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
+    let bytes = serde_json::to_vec(value).map_err(|e| e.to_string())?;
+    write_file(path, &bytes)
+}
+
+fn write_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
     let save = || -> std::io::Result<()> {
         if let Some(dir) = path.parent() {
@@ -26,12 +31,36 @@ pub fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
         }
         let temp = path.with_extension("json.tmp");
         let mut file = std::fs::File::create(&temp)?;
-        file.write_all(&serde_json::to_vec(value)?)?;
+        file.write_all(bytes)?;
         file.sync_all()?;
         drop(file);
         std::fs::rename(&temp, path)
     };
     save().map_err(|e| format!("Couldn't save {}: {e}", path.display()))
+}
+
+/// Asks where to save a backup. Returns false when the person closed the window.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn save_backup(
+    window: tauri::WebviewWindow,
+    name: String,
+    contents: String,
+) -> Result<bool, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let picked = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_file_name(name)
+        .add_filter("Glint backup", &["json"])
+        .blocking_save_file();
+    let Some(path) = picked else {
+        return Ok(false);
+    };
+    let path = path.into_path().map_err(|e| e.to_string())?;
+    write_file(&path, contents.as_bytes())?;
+    Ok(true)
 }
 
 #[cfg(test)]

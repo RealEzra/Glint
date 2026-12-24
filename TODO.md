@@ -1,5 +1,5 @@
 # Next up
-1. [ ] Backup and restore for settings, notes, listening history and playlists
+1. [x] Backup and restore for settings, notes, listening history and playlists
 2. [ ] BPM, key and credits looked up online for Song details (off unless turned on)
 3. [ ] Scrobbling to ListenBrainz, then Last.fm
 4. [ ] Show the current song as your Discord status

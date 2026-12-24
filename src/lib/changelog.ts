@@ -34,7 +34,8 @@ export function parseChangelog(markdown: string): Release[] {
 
 const baseOf = (version: string) => version.split("-")[0];
 
-function compareNumbers(a: string, b: string): number {
+/** Below 0 when `a` is older. Test versions count as the version they lead to. */
+export function compareNumbers(a: string, b: string): number {
   const [x, y] = [a, b].map((v) => baseOf(v).split(".").map(Number));
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 }

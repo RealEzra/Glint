@@ -462,7 +462,8 @@ pub fn run() {
                 library::library_remove_folder,
                 library::library_rescan,
                 playlists::load_playlists,
-                playlists::save_playlists
+                playlists::save_playlists,
+                storage::save_backup
             ])
             .plugin(tauri_plugin_dialog::init())
             .plugin(tauri_plugin_process::init())
