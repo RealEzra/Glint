@@ -1,4 +1,3 @@
-import { invoke } from "@tauri-apps/api/core";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ExternalLink, Loader2, RotateCw } from "lucide-react";
@@ -8,9 +7,10 @@ import { useLyrics } from "@/hooks/useLyrics";
 import { useEstimatedBpm } from "@/lib/audio/beatSync";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import { lyricsSourceName } from "@/lib/lyrics/localLyrics";
-import { audioRows, creditRows, type DetailRow, tagRows, type TrackDetails } from "@/lib/local/trackDetails";
+import { canReadSongFiles, readTrackDetails } from "@/lib/local/songFile";
+import { audioRows, creditRows, type DetailRow, tagRows } from "@/lib/local/trackDetails";
 import type { CreditedSong } from "@/lib/credits/musicbrainz";
-import { isMainWindow, openExternalUrl } from "@/lib/runtime";
+import { isAndroidRuntime, isMainWindow, openExternalUrl } from "@/lib/runtime";
 import { formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -34,10 +34,10 @@ function Details() {
   const sourceLabel = usePlayerStore((s) => s.sourceLabel);
   const localActive = usePlayerStore((s) => s.localActive);
   // Local songs use their path as the queue ID
-  const path = localActive && isMainWindow() ? track?.queueUid : undefined;
+  const path = localActive && (isMainWindow() || isAndroidRuntime()) && canReadSongFiles() ? track?.queueUid : undefined;
   const file = useQuery({
     queryKey: ["track-details", path],
-    queryFn: () => invoke<TrackDetails>("get_track_details", { path }),
+    queryFn: () => readTrackDetails(path!),
     enabled: Boolean(path),
     // Tags can be edited between looks
     staleTime: 0,
@@ -95,7 +95,7 @@ function Details() {
       )}
       {!path && (
         <p className="text-xs text-muted-foreground">
-          {wantsOnline ? "Audio quality comes" : estimatedBpm ? "Exact BPM, key, credits and audio quality come" : "BPM, key, credits and audio quality come"} from the music file, so {wantsOnline ? "it only shows" : "they only show"} for songs from your library or files you open in the desktop app.
+          {wantsOnline ? "Audio quality comes" : estimatedBpm ? "Exact BPM, key, credits and audio quality come" : "BPM, key, credits and audio quality come"} from the music file, so {wantsOnline ? "it only shows" : "they only show"} for songs from your library{isAndroidRuntime() ? "" : " or files you open in the desktop app"}.
           {!wantsOnline && canLookUpCredits() && " To look up BPM, key and credits for any song, go to Settings > System."}
         </p>
       )}

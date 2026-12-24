@@ -377,6 +377,24 @@ class GlintMediaBridge(
     }
   }
 
+  /** Reads the details of a song in the library, or its lyrics, and answers with a "glint-song-file" event. */
+  @JavascriptInterface
+  fun requestSongFile(requestId: Int, path: String, lyrics: Boolean) {
+    library.songFile(path, lyrics) { result ->
+      activity.sendToPage("glint-song-file", JSONObject().put("id", requestId).put("result", result ?: JSONObject.NULL))
+    }
+  }
+
+  @JavascriptInterface
+  fun getLyricsFolderJson(): String = LyricsFolder.toJson(context).toString()
+
+  /** Asks for the folder with .lrc files, then answers with a "glint-lyrics-folder" event. */
+  @JavascriptInterface
+  fun chooseLyricsFolder() = activity.chooseLyricsFolder()
+
+  @JavascriptInterface
+  fun forgetLyricsFolder() = LyricsFolder.forget(context)
+
   @JavascriptInterface
   fun startLocalPlayback(json: String) {
     player.sendTracks("start", json)

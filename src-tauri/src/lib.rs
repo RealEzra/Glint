@@ -1,7 +1,8 @@
 mod audio;
 #[cfg(desktop)]
 mod discord;
-#[cfg(desktop)]
+// Android lists its music itself, and only reads tags with this
+#[cfg_attr(not(desktop), allow(dead_code, unused_macros, unused_imports))]
 mod library;
 mod media;
 #[cfg(desktop)]
@@ -16,6 +17,8 @@ mod sylt;
 mod taskbar_icon;
 #[cfg(desktop)]
 mod soloist;
+#[cfg(any(target_os = "android", test))]
+mod song_file;
 #[cfg(desktop)]
 mod widget;
 

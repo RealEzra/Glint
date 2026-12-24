@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle, ArrowUpDown, ChevronRight, FileUp, FolderCog, FolderPlus, Heart, ListFilter, ListMusic, Loader2, Music, Pencil, Play, Plus,
   RefreshCw, Search, Shuffle, Trash2, X,
@@ -26,8 +27,9 @@ import {
 } from "@/lib/local/libraryIndex";
 import { m3uFileName, writeM3u } from "@/lib/local/m3u";
 import type { TrackRef } from "@/lib/local/playlists";
+import { chooseLyricsFolder, getLyricsFolder } from "@/lib/local/songFile";
 import type { LocalTrack } from "@/lib/local/types";
-import { isAndroidRuntime, isDemoMode } from "@/lib/runtime";
+import { getAndroidBridge, isAndroidRuntime, isDemoMode } from "@/lib/runtime";
 import { saveFile } from "@/lib/saveFile";
 import { cn } from "@/lib/utils";
 import { useAppStore, type LibraryPage } from "@/store/appStore";
@@ -674,6 +676,56 @@ function PlaylistPage({ id, onNewPlaylist }: { id: string | null; onNewPlaylist:
   );
 }
 
+/** Newer Android versions hide .lrc files from apps until someone picks their folder. */
+function LyricsFolderRow() {
+  const queryClient = useQueryClient();
+  const [state, setState] = useState(getLyricsFolder);
+  const [error, setError] = useState<string | null>(null);
+  if (!state?.needed) return null;
+
+  const update = () => {
+    setState(getLyricsFolder());
+    void queryClient.invalidateQueries({ queryKey: ["local-lyrics"] });
+  };
+  const choose = async () => {
+    setError(null);
+    try {
+      if (await chooseLyricsFolder()) update();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  return (
+    <div className="space-y-1.5 text-sm">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="font-medium">Lyrics files</p>
+          <p className="break-words text-xs text-muted-foreground">
+            {state.folder ? `Glint uses the .lrc files in ${state.folder}.` : "Choose your music folder to use the .lrc files next to your songs."}
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-1">
+          <Button variant="outline" size="sm" onClick={() => void choose()}>{state.folder ? "Change" : "Choose folder"}</Button>
+          {state.folder && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Stop using this folder"
+              onClick={() => {
+                getAndroidBridge()?.forgetLyricsFolder?.();
+                update();
+              }}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      </div>
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+    </div>
+  );
+}
+
 function ManageDialog({ onClose }: { onClose: () => void }) {
   const { folders, status, includeShort, addFolders, removeFolder, refresh, setIncludeShort } = useLibraryStore();
   const isAndroid = isAndroidRuntime();
@@ -710,6 +762,7 @@ function ManageDialog({ onClose }: { onClose: () => void }) {
             ))}
           </ul>
         )}
+        <LyricsFolderRow />
         <div className="flex justify-end gap-2">
           <Button variant="ghost" size="sm" disabled={busy} onClick={() => void refresh()}>
             <RefreshCw className={cn(busy && "animate-spin")} /> {isAndroid ? "Refresh" : "Rescan"}

@@ -132,6 +132,12 @@
         </service>
 
         <provider
+          android:name=".SongFileProvider"
+          android:authorities="${applicationId}.songfile"
+          android:process=":songfile"
+          android:exported="false" />
+
+        <provider
           android:name="rikka.shizuku.ShizukuProvider"
           android:authorities="${applicationId}.shizuku"
           android:multiprocess="false"
