@@ -22,7 +22,7 @@
 15. [ ] Year in review cards to save and share
 
 # Desktop, phone and connections
-16. [ ] Start with the computer and close to the tray
+16. [x] Start with the computer and close to the tray
 17. [ ] Pair devices before they can use the local server
 18. [ ] File details and local lyrics on Android
 19. [ ] See what other apps are playing on macOS

@@ -10,6 +10,7 @@ import { BackupCard } from "@/components/settings/BackupCard";
 import { DiscordCard } from "@/components/settings/DiscordCard";
 import { ScrobbleCard } from "@/components/settings/ScrobbleCard";
 import { ShortcutsCard } from "@/components/settings/ShortcutsCard";
+import { StartupCard } from "@/components/settings/StartupCard";
 import { PhoneCards } from "@/components/settings/PhoneCards";
 import { FullChangelog } from "@/components/shared/ChangelogDialog";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ export function SystemTab() {
       )}
       {isAndroid && <PhoneCards />}
       {!isAndroid && <UpdatesCard />}
+      {!isAndroid && <StartupCard />}
       {!isAndroid && <ShortcutsCard />}
       <NerdCard />
       <ScrobbleCard />

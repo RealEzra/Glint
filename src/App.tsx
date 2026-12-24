@@ -340,6 +340,11 @@ function MainShell() {
     if (discordStatus && isMainWindow()) return startDiscordStatus();
   }, [discordStatus]);
 
+  const closeToTray = useAppStore((s) => s.closeToTray);
+  useEffect(() => {
+    if (isMainWindow()) void invoke("set_close_to_tray", { enabled: closeToTray }).catch(() => {});
+  }, [closeToTray]);
+
   // Shortcuts that work in other apps
   const shortcutsOn = useAppStore((s) => s.shortcutsOn);
   const shortcuts = useAppStore((s) => s.shortcuts);

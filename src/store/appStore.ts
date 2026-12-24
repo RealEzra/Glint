@@ -433,6 +433,8 @@ export interface AppPrefs {
   nerdCredits: boolean;
   /** Show the current song on Discord. */
   discordStatus: boolean;
+  /** Closing the main window leaves Glint running in the tray. */
+  closeToTray: boolean;
   customVisualizers: CustomVisualizerPreset[];
   activeCustomVisualizerId: string;
   customTheme: CustomThemeConfig;
@@ -525,6 +527,7 @@ const DEFAULT_PREFS: AppPrefs = {
   nerdFps: true,
   nerdCredits: false,
   discordStatus: false,
+  closeToTray: false,
   customVisualizers: DEFAULT_CUSTOM_VISUALIZERS,
   activeCustomVisualizerId: DEFAULT_CUSTOM_VISUALIZERS[0].id,
   customTheme: DEFAULT_CUSTOM_THEME,
@@ -820,6 +823,7 @@ interface AppStore extends AppPrefs {
   setSoloistAutoStart: (autoStart: boolean) => void;
   setSoloistDeviceName: (name: string) => void;
   setEnableDevUpdates: (enabled: boolean) => void;
+  setCloseToTray: (enabled: boolean) => void;
   setShortcutsOn: (enabled: boolean) => void;
   setShortcut: (action: ShortcutAction, keys: string) => void;
   setAppIcon: (icon: AppIconId) => void;
@@ -887,6 +891,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       nerdFps: patch.nerdFps ?? state.nerdFps,
       nerdCredits: patch.nerdCredits ?? state.nerdCredits,
       discordStatus: patch.discordStatus ?? state.discordStatus,
+      closeToTray: patch.closeToTray ?? state.closeToTray,
       customVisualizers: patch.customVisualizers ?? state.customVisualizers,
       activeCustomVisualizerId: patch.activeCustomVisualizerId ?? state.activeCustomVisualizerId,
       customTheme: patch.customTheme ?? state.customTheme,
@@ -1018,6 +1023,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     setNerdFps: (nerdFps) => updatePrefs({ nerdFps }),
     setNerdCredits: (nerdCredits) => updatePrefs({ nerdCredits }),
     setDiscordStatus: (discordStatus) => updatePrefs({ discordStatus }),
+    setCloseToTray: (closeToTray) => updatePrefs({ closeToTray }),
     setEqStyle: (eqStyle) => updatePrefs({ eqStyle }),
     setEqPreset: (eqPreset) => {
       if (eqPreset === "custom") {

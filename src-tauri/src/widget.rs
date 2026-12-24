@@ -8,8 +8,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::menu::CheckMenuItem;
 use tauri::{
-    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder, WindowEvent, Wry,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
 };
 
 const LABEL: &str = "mini";
@@ -77,8 +77,10 @@ pub struct WidgetState {
     changed_at: Mutex<Option<Instant>>,
     resized: AtomicBool,
     click_through: AtomicBool,
-    /// The main window was closed while the widget was open, so it's hidden instead.
+    /// The main window was closed but only hidden, because of the widget or `close_to_tray`.
     main_closed: AtomicBool,
+    /// A setting: closing the main window always leaves Glint running in the tray.
+    close_to_tray: AtomicBool,
     quitting: AtomicBool,
     tray: Mutex<Option<(CheckMenuItem<Wry>, CheckMenuItem<Wry>)>>,
 }
@@ -384,8 +386,8 @@ fn closed(app: &AppHandle) {
     }
     state.click_through.store(false, Ordering::Relaxed);
     sync_tray(app, false);
-    // Without this, Glint would keep running with no window at all
-    if state.main_closed.load(Ordering::Relaxed) {
+    // Without this, Glint would keep running with no window at all, which only makes sense if it was asked to
+    if state.main_closed.load(Ordering::Relaxed) && !state.close_to_tray.load(Ordering::Relaxed) {
         show_main(app);
     }
 }
@@ -441,22 +443,31 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
-/// The main window plays local music and answers the widget, so closing it only hides it while the widget is open.
+/// The main window plays local music and answers the widget, so closing it only hides it while the widget is open
+/// or Glint should stay in the tray.
 pub fn on_main_window_event(window: &tauri::Window, event: &WindowEvent) {
     let app = window.app_handle();
-    if window.label() != "main" || app.get_webview_window(LABEL).is_none() {
+    let state = app.state::<WidgetState>();
+    if window.label() != "main"
+        || (app.get_webview_window(LABEL).is_none() && !state.close_to_tray.load(Ordering::Relaxed))
+    {
         return;
     }
     if let WindowEvent::CloseRequested { api, .. } = event {
         api.prevent_close();
         let _ = window.hide();
-        app.state::<WidgetState>().main_closed.store(true, Ordering::Relaxed);
+        state.main_closed.store(true, Ordering::Relaxed);
     }
 }
 
 pub fn quit(app: &AppHandle) {
     app.state::<WidgetState>().quitting.store(true, Ordering::Relaxed);
     app.exit(0);
+}
+
+#[tauri::command]
+pub fn set_close_to_tray(state: State<'_, WidgetState>, enabled: bool) {
+    state.close_to_tray.store(enabled, Ordering::Relaxed);
 }
 
 #[tauri::command]
