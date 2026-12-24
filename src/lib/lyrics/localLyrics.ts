@@ -37,5 +37,6 @@ export function pickLyrics(local: LyricsResult | null | undefined, online: Lyric
 }
 
 export function lyricsSourceName(lyrics: LyricsResult): string {
+  if (lyrics.source === "own") return "what you added";
   return lyrics.source === "file" ? "your .lrc file" : lyrics.source === "tags" ? "the music file" : "LRCLIB";
 }

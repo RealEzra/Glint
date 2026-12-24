@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Maximize2, Share2 } from "lucide-react";
+import { Maximize2, PencilLine, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AmbientBackdrop } from "@/components/shared/AmbientBackdrop";
 import { LyricCardDialog } from "@/components/shared/LyricCardDialog";
-import { LyricsTiming } from "@/components/settings/LyricsTiming";
+import { EditLyricsDialog } from "@/components/shared/EditLyricsDialog";
+import { SongTiming } from "@/components/settings/LyricsTiming";
 import { SyncedLyrics } from "@/components/shared/SyncedLyrics";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -13,6 +14,7 @@ export function LyricsView() {
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const setAmbientOpen = useAppStore((s) => s.setAmbientOpen);
   const [cardOpen, setCardOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
 
   return (
     <div className="relative min-h-full overflow-hidden">
@@ -32,7 +34,12 @@ export function LyricsView() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <LyricsTiming />
+                {track && <SongTiming song={track} />}
+
+                <Button variant="secondary" size="sm" className="rounded-full" onClick={() => setEditOpen(true)} disabled={!track}>
+                  <PencilLine className="h-3.5 w-3.5" />
+                  Change lyrics
+                </Button>
 
                 <Button variant="secondary" size="sm" className="rounded-full" onClick={() => setCardOpen(true)} disabled={!track}>
                   <Share2 className="h-3.5 w-3.5" />
@@ -46,12 +53,13 @@ export function LyricsView() {
               </div>
             </div>
 
-            <SyncedLyrics />
+            <SyncedLyrics onEdit={() => setEditOpen(true)} />
           </div>
         </div>
       </div>
 
       <LyricCardDialog open={cardOpen} onOpenChange={setCardOpen} />
+      <EditLyricsDialog open={editOpen} onOpenChange={setEditOpen} />
     </div>
   );
 }

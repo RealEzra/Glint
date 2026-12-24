@@ -14,7 +14,7 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
-  StickyNote,
+  PencilLine, StickyNote,
   Timer,
   Volume2,
   VolumeX,
@@ -29,6 +29,7 @@ import { FavoriteButton } from "@/components/library/FavoriteButton";
 import { PlayPauseButton } from "@/components/player/PlayPauseButton";
 import { PlayerThemePanel } from "@/components/player/PlayerThemePanel";
 import { UpNextPanel } from "@/components/player/UpNextPanel";
+import { EditLyricsDialog } from "@/components/shared/EditLyricsDialog";
 import { TrackDetailsDialog } from "@/components/shared/TrackDetailsDialog";
 import { TrackNotesDialog } from "@/components/shared/TrackNotesDialog";
 import { getCompactCoverShapeClass } from "@/lib/coverShape";
@@ -52,6 +53,7 @@ export function PlayerBar() {
   const nerdStats = useAppStore((s) => s.nerdStats);
   const [themeOpen, setThemeOpen] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
   const afterMenu = useRef<(() => void) | null>(null);
   const hasActiveTool = useExtrasStore((s) =>
     Boolean(s.sleepEndsAt || s.sleepEndOfTrack || (s.loopA !== null && s.loopB !== null) || s.pomodoroRunning)
@@ -306,6 +308,7 @@ export function PlayerBar() {
               {track && (
                 <>
                   <DropdownMenuItem onSelect={() => (afterMenu.current = () => setNotesOpen(true))}><StickyNote /> Notes and bookmarks</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => (afterMenu.current = () => setLyricsOpen(true))}><PencilLine /> Change lyrics</DropdownMenuItem>
                   {nerdStats && <DropdownMenuItem onSelect={() => (afterMenu.current = () => setDetailsOpen(true))}><Info /> Song details</DropdownMenuItem>}
                   <DropdownMenuItem onSelect={() => void openExternalUrl(track.spotifySearchUrl)}><ExternalLink /> Find this song on Spotify</DropdownMenuItem>
                 </>
@@ -339,6 +342,7 @@ export function PlayerBar() {
       <PlayerThemePanel open={themeOpen} onClose={() => setThemeOpen(false)} />
       <PlaybackToolsDialog open={toolsOpen} onOpenChange={setToolsOpen} />
       <TrackNotesDialog track={track} open={notesOpen} onOpenChange={setNotesOpen} />
+      <EditLyricsDialog open={lyricsOpen} onOpenChange={setLyricsOpen} />
       <TrackDetailsDialog open={detailsOpen} onOpenChange={setDetailsOpen} />
     </footer>
   );

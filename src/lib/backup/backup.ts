@@ -1,4 +1,5 @@
 import { compareNumbers } from "@/lib/changelog";
+import { type ChosenLyrics, MAX_SONG_OFFSET_MS, type SongLyrics, type SongLyricsMap } from "@/lib/lyrics/songLyrics";
 import type { ListeningRecord } from "@/lib/history/types";
 import { TrackFinder, type Playlist, type PlaylistFile, type TrackRef } from "@/lib/local/playlists";
 import type { PinnedCollection, TrackBookmark, TrackNoteEntry } from "@/store/extrasStore";
@@ -7,6 +8,8 @@ import type { PinnedCollection, TrackBookmark, TrackNoteEntry } from "@/store/ex
 export interface BackupData {
   settings: Record<string, unknown> | null;
   notes: Record<string, TrackNoteEntry>;
+  /** Lyrics and timing set for single songs. */
+  songLyrics: SongLyricsMap;
   pinned: PinnedCollection[];
   plays: ListeningRecord[];
   playlists: PlaylistFile;
@@ -52,6 +55,30 @@ function readNotes(v: unknown): Record<string, TrackNoteEntry> {
         .map((b): TrackBookmark => ({ id: text(b.id), timeMs: whole(b.timeMs), label: text(b.label) }));
       const note = text(entry.note);
       return note || bookmarks.length > 0 ? [[trackId, { note, bookmarks }]] : [];
+    })
+  );
+}
+
+function readChosenLyrics(v: unknown): ChosenLyrics | null {
+  if (!isObject(v)) return null;
+  if (v.source === "none") return { source: "none" };
+  const words = text(v.text);
+  if (v.source === "own" && words) return { source: "own", text: words };
+  if (v.source === "lrclib" && (words || v.instrumental === true)) return { source: "lrclib", id: whole(v.id), text: words, instrumental: v.instrumental === true };
+  return null;
+}
+
+function readSongLyrics(v: unknown): SongLyricsMap {
+  const entries = isObject(v) ? Object.entries(v) : [];
+  return Object.fromEntries(
+    entries.flatMap(([key, songs]) => {
+      const kept = list(songs)
+        .map((s): SongLyrics => {
+          const offset = typeof s.offsetMs === "number" && Number.isFinite(s.offsetMs) ? Math.round(s.offsetMs) : 0;
+          return { durationMs: whole(s.durationMs), offsetMs: Math.max(-MAX_SONG_OFFSET_MS, Math.min(MAX_SONG_OFFSET_MS, offset)), lyrics: readChosenLyrics(s.lyrics) };
+        })
+        .filter((s) => s.offsetMs !== 0 || s.lyrics);
+      return kept.length > 0 ? [[key, kept]] : [];
     })
   );
 }
@@ -118,6 +145,7 @@ export function parseBackup(raw: string, appVersion: string): Backup {
       ? Object.fromEntries(Object.entries(file.settings).filter(([key]) => !PRIVATE_SETTINGS.includes(key)))
       : null,
     notes: readNotes(file.notes),
+    songLyrics: readSongLyrics(file.songLyrics),
     pinned: readPinned(file.pinned),
     plays: readPlays(file.plays, file.covers),
     playlists: readPlaylists(file.playlists),
@@ -127,11 +155,12 @@ export function parseBackup(raw: string, appVersion: string): Backup {
 const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 /** What's in a backup besides settings, such as "3 playlists" and "120 plays". */
-export function backupContents({ notes, pinned, plays, playlists }: BackupData): string[] {
+export function backupContents({ notes, songLyrics, pinned, plays, playlists }: BackupData): string[] {
   const parts: [number, string][] = [
     [playlists.playlists.length, "playlist"],
     [playlists.favorites.length, "favorite"],
     [Object.keys(notes).length, "song with notes or bookmarks"],
+    [Object.values(songLyrics).flat().length, "song with changed lyrics"],
     [pinned.length, "pinned Spotify link"],
     [plays.length, "play"],
   ];

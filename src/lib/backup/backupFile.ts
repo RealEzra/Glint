@@ -7,6 +7,7 @@ import { canPlayLocal, getAndroidBridge, isDemoMode, isMainWindow } from "@/lib/
 import { useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
 import { useLibraryStore } from "@/store/libraryStore";
+import { useSongLyricsStore } from "@/store/songLyricsStore";
 
 /** Asks where to save the file. False when the person closed that window. */
 async function saveFile(name: string, contents: string): Promise<boolean> {
@@ -41,6 +42,7 @@ export async function saveBackup(): Promise<boolean> {
     {
       settings: { ...useAppStore.getState().currentPrefs() },
       notes,
+      songLyrics: useSongLyricsStore.getState().songs,
       pinned,
       plays: isDemoMode() ? listeningHistory : await loadHistory(),
       // A phone's browser has no playlists of its own
@@ -55,5 +57,6 @@ export async function restoreBackup(backup: Backup, withSettings: boolean): Prom
   // The parts that can fail go first, and settings last, since those replace what's there
   if (canPlayLocal()) await useLibraryStore.getState().addPlaylists(backup.playlists);
   await useExtrasStore.getState().restore(backup);
+  useSongLyricsStore.getState().add(backup.songLyrics);
   if (withSettings && backup.settings) useAppStore.getState().restorePrefs(backup.settings);
 }

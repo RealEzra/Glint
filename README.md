@@ -18,7 +18,7 @@ Glint is a media player for your own music and everything else you listen to. Pl
 ## Features
 
 - **Ambient player:** 10 design themes, 5 layouts, and colors that shift smoothly with the album art. Covers can spin as vinyl, with a tonearm you drag to scrub.
-- **Synced lyrics:** animated karaoke lyrics from [LRCLIB](https://lrclib.net), with timing adjustment for tracks that are slightly off. Your own `.lrc` files work too.
+- **Synced lyrics:** animated karaoke lyrics from [LRCLIB](https://lrclib.net), with timing adjustment for tracks that are slightly off. Your own `.lrc` files work too, and you can swap, edit, or retime the lyrics of any song.
 - **Music library:** browse, search, and play your own music on desktop and Android, with favorites, playlists, a queue, shuffle, and repeat. Plays MP3, M4A, FLAC, OGG, Opus, and WAV files.
 - **Mini widget:** a see-through player that floats over your other windows, as a thin bar, a card, or a large view with lyrics. It snaps to screen edges, and mouse clicks can pass through it.
 - **Visualizers:** 9 built-in effects driven by your system audio, plus a studio for building, importing, and exporting your own.

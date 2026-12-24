@@ -8,6 +8,13 @@ const play = (playedAt: number, trackId = "t1") => ({ trackId, name: "Song", art
 const data: BackupData = {
   settings: { theme: "light", soloistApiKey: "secret-key" },
   notes: { t1: { note: "Hello", bookmarks: [{ id: "b1", timeMs: 5000, label: "Solo" }] } },
+  songLyrics: {
+    "song|a": [
+      { durationMs: 1000, offsetMs: -300, lyrics: null },
+      { durationMs: 9000, offsetMs: 0, lyrics: { source: "lrclib", id: 7, text: "[00:01.00]Hi", instrumental: false } },
+    ],
+    "other|a": [{ durationMs: 1000, offsetMs: 0, lyrics: { source: "none" } }],
+  },
   pinned: [{ uri: "spotify:album:abcdefghijk", kind: "album", title: "Album", coverUrl: null, spotifyUrl: "https://open.spotify.com/album/abcdefghijk", addedAt: 5 }],
   plays: [play(1), play(2), play(3, "t2")],
   playlists: { favorites: [ref("a")], playlists: [{ id: "p1", name: "Mix", createdAt: 1, tracks: [ref("a"), ref("b")] }] },
@@ -40,6 +47,7 @@ test("damaged entries are left out, and numbers suit the playlist file", () => {
       format: 1,
       settings: [],
       notes: { bad: 5, empty: { note: "", bookmarks: [] }, ok: { note: "x", bookmarks: [null, { timeMs: 1 }] } },
+      songLyrics: { a: [{ offsetMs: "1" }, { offsetMs: 9e9 }, { lyrics: { source: "own" } }], b: 5 },
       pinned: [{ uri: "spotify:album:x", kind: "album", spotifyUrl: "https://evil.example/" }],
       plays: [null, { playedAt: "1", trackId: "t", name: "n" }, { playedAt: 7, trackId: "constructor", name: "n" }],
       playlists: { favorites: [{ path: "a", durationMs: -1.5 }, { title: "no path" }], playlists: [{ id: "p", tracks: "?" }] },
@@ -48,6 +56,7 @@ test("damaged entries are left out, and numbers suit the playlist file", () => {
   );
   expect(backup.settings).toBeNull();
   expect(backup.notes).toEqual({ ok: { note: "x", bookmarks: [] } });
+  expect(backup.songLyrics).toEqual({ a: [{ durationMs: 0, offsetMs: 60_000, lyrics: null }] });
   expect(backup.pinned).toEqual([]);
   expect(backup.plays).toEqual([{ trackId: "constructor", name: "n", artist: "", durationMs: 0, playedAt: 7, albumArt: undefined }]);
   expect(backup.playlists).toEqual({
@@ -77,7 +86,7 @@ test("restoring adds without deleting, and a second time changes nothing", () =>
 });
 
 test("lists what a backup holds", () => {
-  expect(backupContents(data)).toEqual(["1 playlist", "1 favorite", "1 song with notes or bookmarks", "1 pinned Spotify link", "3 plays"]);
+  expect(backupContents(data)).toEqual(["1 playlist", "1 favorite", "1 song with notes or bookmarks", "3 songs with changed lyrics", "1 pinned Spotify link", "3 plays"]);
   const two = { t1: data.notes.t1, t2: data.notes.t1 };
   expect(backupContents({ ...data, notes: two })[2]).toBe("2 songs with notes or bookmarks");
 });

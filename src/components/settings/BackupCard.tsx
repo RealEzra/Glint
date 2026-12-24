@@ -45,7 +45,7 @@ export function BackupCard() {
       <SettingRow
         id="setting-backup"
         label="Save a backup"
-        desc={<span role="status">{saveStatus ?? "Puts your settings, playlists, favorites, notes and listening history in one file. Music files, your Soloist key and your ListenBrainz token aren't included."}</span>}
+        desc={<span role="status">{saveStatus ?? "Puts your settings, playlists, favorites, notes, changed lyrics and listening history in one file. Music files, your Soloist key and your ListenBrainz token aren't included."}</span>}
       >
         <Button variant="outline" size="sm" className="shrink-0" onClick={() => void save()} disabled={saving}>
           {saving ? <Loader2 className="animate-spin" /> : <Save />} Save

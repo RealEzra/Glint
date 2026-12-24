@@ -1,18 +1,52 @@
+import { findSong, type SongName } from "@/lib/lyrics/songLyrics";
 import { useAppStore } from "@/store/appStore";
+import { useSongLyricsStore } from "@/store/songLyricsStore";
 
 const STEP_MS = 100;
+const WIDE_STEP_MS = 1000;
 
 /** Moves the lyrics earlier or later when they don't line up with the song. */
+function Timing({ label, offset, setOffset, wide }: { label: string; offset: number; setOffset: (ms: number) => void; wide?: boolean }) {
+  const shown = `${offset > 0 ? "+" : offset < 0 ? "−" : ""}${(Math.abs(offset) / 1000).toFixed(1)} s`;
+  const button = "h-7 min-w-7 cursor-pointer rounded-full hover:bg-accent hover:text-foreground";
+  const step = (ms: number, text: string) => {
+    const name = `Show lyrics ${Math.abs(ms) / 1000} s ${ms < 0 ? "later" : "earlier"}`;
+    return <button type="button" aria-label={name} title={name} onClick={() => setOffset(offset + ms)} className={button}>{text}</button>;
+  };
+  return (
+    <div role="group" aria-label={label} title={label} className="inline-flex shrink-0 items-center rounded-full border border-border/70 bg-background/40 px-1 text-xs tabular-nums">
+      {wide && step(-WIDE_STEP_MS, "−1")}
+      {step(-STEP_MS, "−")}
+      <button type="button" aria-label={`${label} ${shown}. Reset`} title="Reset" onClick={() => setOffset(0)} className={`${button} min-w-14 ${offset === 0 ? "text-muted-foreground" : "font-semibold text-primary"}`}>{shown}</button>
+      {step(STEP_MS, "+")}
+      {wide && step(WIDE_STEP_MS, "+1")}
+    </div>
+  );
+}
+
+/** For every song, such as when headphones add a delay. */
 export function LyricsTiming() {
   const offset = useAppStore((s) => s.lyricsOffsetMs);
   const setOffset = useAppStore((s) => s.setLyricsOffsetMs);
-  const shown = `${offset > 0 ? "+" : offset < 0 ? "−" : ""}${(Math.abs(offset) / 1000).toFixed(1)} s`;
-  const button = "h-7 min-w-7 cursor-pointer rounded-full hover:bg-accent hover:text-foreground";
+  return <Timing label="Lyrics timing for all songs" offset={offset} setOffset={setOffset} />;
+}
+
+/** For one song. It's remembered. */
+export function SongTiming({ song, wide }: { song: SongName; wide?: boolean }) {
+  const offset = useSongLyricsStore((s) => findSong(s.songs, song)?.offsetMs ?? 0);
+  const setOffset = useSongLyricsStore((s) => s.setOffset);
   return (
-    <div role="group" aria-label="Lyrics timing" className="inline-flex shrink-0 items-center rounded-full border border-border/70 bg-background/40 px-1 text-xs tabular-nums">
-      <button type="button" aria-label="Show lyrics later" title="Show lyrics later" onClick={() => setOffset(offset - STEP_MS)} className={button}>−</button>
-      <button type="button" aria-label={`Lyrics timing ${shown}. Reset`} title="Reset" onClick={() => setOffset(0)} className={`${button} min-w-14 ${offset === 0 ? "text-muted-foreground" : "font-semibold text-primary"}`}>{shown}</button>
-      <button type="button" aria-label="Show lyrics earlier" title="Show lyrics earlier" onClick={() => setOffset(offset + STEP_MS)} className={button}>+</button>
-    </div>
+    <Timing
+      label="Lyrics timing for this song"
+      offset={offset}
+      setOffset={(ms) => {
+        try {
+          setOffset(song, ms);
+        } catch (err) {
+          console.warn("Lyrics timing:", err);
+        }
+      }}
+      wide={wide}
+    />
   );
 }

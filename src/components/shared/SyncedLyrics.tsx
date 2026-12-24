@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
-import { Mic2, Music2 } from "lucide-react";
+import { Mic2, Music2, PencilLine } from "lucide-react";
 import { PulsingDots } from "@/components/shared/PulsingDots";
+import { Button } from "@/components/ui/button";
 import { useLyrics } from "@/hooks/useLyrics";
 import { lyricsSourceName } from "@/lib/lyrics/localLyrics";
 import type { LyricLine } from "@/lib/lyrics/lrclib";
@@ -15,6 +16,8 @@ const SCROLL_PAUSE_MS = 4000;
 interface SyncedLyricsProps {
   compact?: boolean;
   className?: string;
+  /** Opens the way to find or add lyrics. */
+  onEdit?: () => void;
 }
 
 interface TimelineItem {
@@ -75,7 +78,7 @@ function buildLyricTimeline(rawLines: LyricLine[], durationMs: number): Timeline
   return items;
 }
 
-export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) {
+export function SyncedLyrics({ compact = false, className, onEdit }: SyncedLyricsProps) {
   const track = usePlayerStore((s) => s.track);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const progressMs = usePlayerStore((s) => s.progressMs);
@@ -93,7 +96,7 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
   const volNorm = Math.max(0, Math.min(1, volumePercent / 100));
   // Steep curve so volume strongly drives the active cursor word without altering the whole line
   const volumeFactor = volumePercent === 0 ? 0.08 : 0.18 + Math.pow(volNorm, 1.35) * 1.65;
-  const { data: lyrics, isLoading, isError } = useLyrics(track, Boolean(track));
+  const { data: lyrics, isLoading, isError, isHidden } = useLyrics(track, Boolean(track));
 
   const timeline = useMemo(() => {
     const raw = lyrics?.syncedLines ?? [];
@@ -289,9 +292,10 @@ export function SyncedLyrics({ compact = false, className }: SyncedLyricsProps) 
     return (
       <div className={cn("flex flex-col items-center justify-center gap-2 py-16 text-center text-muted-foreground", className)}>
         <Mic2 className="h-9 w-9 opacity-40" />
-        <p className="text-sm font-medium text-foreground/80">No lyrics found</p>
-        <p className="text-xs max-w-xs">We couldn’t find lyrics for “{track.title}” on LRCLIB.</p>
-        {ownFile && <p className="text-xs max-w-xs">To add your own, put a .lrc file with the same name next to the song.</p>}
+        <p className="text-sm font-medium text-foreground/80">{isHidden ? "Lyrics are hidden for this song" : "No lyrics found"}</p>
+        {!isHidden && <p className="text-xs max-w-xs">We couldn’t find lyrics for “{track.title}” on LRCLIB.</p>}
+        {onEdit && <Button variant="outline" size="sm" className="mt-2" onClick={onEdit}><PencilLine /> {isHidden ? "Change lyrics" : "Find or add lyrics"}</Button>}
+        {ownFile && !isHidden && <p className="text-xs max-w-xs">To add your own, put a .lrc file with the same name next to the song.</p>}
       </div>
     );
   }

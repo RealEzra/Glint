@@ -264,7 +264,7 @@ export function LyricsOptions() {
   const showLineOptions = !inPanel || !split;
   return (
     <>
-      <SettingRow id="setting-lyrics-timing" label="Lyrics timing" desc="Use this when the words come too early or too late.">
+      <SettingRow id="setting-lyrics-timing" label="Lyrics timing" desc="For all songs. To fix the timing or words of one song, open Lyrics while it plays.">
         <LyricsTiming />
       </SettingRow>
       {showPanelOptions && (

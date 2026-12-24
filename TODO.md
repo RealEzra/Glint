@@ -1,11 +1,11 @@
 # Next up
 1. [x] Backup and restore for settings, notes, listening history and playlists
 2. [x] BPM, key and credits looked up online for Song details (off unless turned on)
-3. [ ] Scrobbling to Last.fm (ListenBrainz is done)
+3. [ ] Scrobbling to Last.fm (postponed until there is an API key; ListenBrainz is done)
 4. [x] Show the current song as your Discord status
 
 # Lyrics
-5. [ ] Pick different lyrics or fix wrong ones, with timing saved per song
+5. [x] Pick different lyrics or fix wrong ones, with timing saved per song
 6. [ ] Translated and romanized lyrics
 7. [ ] Read synced lyrics stored in MP3 tags (SYLT)
 8. [ ] Use .lrc files and tag lyrics on the phone web player and Car Thing

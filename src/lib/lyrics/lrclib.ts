@@ -15,13 +15,28 @@ export interface LyricsResult {
   syncedLines: LyricLine[];
   plainLyrics: string | null;
   /** Where they came from. LRCLIB when left out. */
-  source?: "file" | "tags";
+  source?: "file" | "tags" | "own";
+}
+
+/** One search result, before anyone picked it. */
+export interface LyricsVersion {
+  id: number;
+  title: string;
+  artist: string;
+  album: string;
+  durationMs: number;
+  instrumental: boolean;
+  synced: boolean;
+  /** With times in front of the lines when it's synced. */
+  text: string;
+  firstLines: string;
 }
 
 interface LrcLibResponse {
   id: number;
   trackName: string;
   artistName: string;
+  albumName?: string | null;
   duration?: number;
   instrumental: boolean;
   plainLyrics: string | null;
@@ -127,4 +142,28 @@ export async function fetchLyrics(params: {
   const pool = exactTitle.length > 0 ? exactTitle : matching;
   const best = pool.find((c) => Boolean(c.syncedLyrics)) ?? pool[0];
   return toLyricsResult(best);
+}
+
+/** Every version LRCLIB finds. */
+export async function searchLyrics({ title, artist }: { title: string; artist: string }): Promise<LyricsVersion[]> {
+  const query = new URLSearchParams({ track_name: title, ...(artist ? { artist_name: artist } : {}) });
+  const res = await fetch(`https://lrclib.net/api/search?${query}`, { headers: { "Lrclib-Client": "Glint" } });
+  if (!res.ok) throw new Error(`LRCLIB answered with an error (${res.status}).`);
+  const found = (await res.json()) as LrcLibResponse[];
+  return found.map((v) => {
+    const synced = Boolean(v.syncedLyrics?.trim());
+    const text = (synced ? v.syncedLyrics : v.plainLyrics) ?? "";
+    const words = synced ? parseSyncedLrc(text).map((l) => l.text) : text.split(/\r?\n/);
+    return {
+      id: v.id,
+      title: v.trackName,
+      artist: v.artistName,
+      album: v.albumName ?? "",
+      durationMs: Math.round((v.duration ?? 0) * 1000),
+      instrumental: Boolean(v.instrumental),
+      synced,
+      text,
+      firstLines: words.map((w) => w.trim()).filter((w) => w && w !== "♪").slice(0, 2).join(" / "),
+    };
+  });
 }
