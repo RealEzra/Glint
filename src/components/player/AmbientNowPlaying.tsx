@@ -57,7 +57,7 @@ import { cn, formatDuration } from "@/lib/utils";
 import {
   useAppStore,
 } from "@/store/appStore";
-import { usePlayerStore } from "@/store/playerStore";
+import { canShuffleAndRepeat, usePlayerStore } from "@/store/playerStore";
 
 export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   const open = useAppStore((s) => s.ambientOpen);
@@ -96,8 +96,9 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   const autoHide = useAppStore((s) => s.ambientAutoHide);
   const localActive = usePlayerStore((s) => s.localActive);
   const queueEditable = (canPlayLocal() && localActive) || (isMainWindow() && soloistStatus === "connected");
-  // On Android, the queue, shuffle and repeat only work for Glint's own music
+  // On Android, the queue only works for Glint's own music
   const canReorder = !isAndroidRuntime() || localActive;
+  const canShuffle = usePlayerStore(canShuffleAndRepeat);
   const [queueOpen, setQueueOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -194,7 +195,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
 
   const renderTransport = (compactBtns = false) => (
     <div className="ambient-chrome flex items-center justify-center gap-3">
-      {canReorder && (
+      {canShuffle && (
         <Button
           variant="ghost"
           size="icon"
@@ -228,7 +229,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
       >
         <SkipForward className={compactBtns ? "h-4 w-4" : "h-5 w-5"} />
       </Button>
-      {canReorder && (
+      {canShuffle && (
         <Button
           variant="ghost"
           size="icon"

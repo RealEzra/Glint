@@ -37,7 +37,7 @@ import { canPlayLocal, isAndroidRuntime, openExternalUrl } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
-import { usePlayerStore } from "@/store/playerStore";
+import { canShuffleAndRepeat, usePlayerStore } from "@/store/playerStore";
 
 export function PlayerBar() {
   const route = useAppStore((s) => s.route);
@@ -65,8 +65,9 @@ export function PlayerBar() {
   const volumePercent = usePlayerStore((s) => s.volumePercent);
   const shuffle = usePlayerStore((s) => s.shuffle);
   const localActive = usePlayerStore((s) => s.localActive);
-  // On Android, shuffle and repeat only work for Glint's own music
+  // On Android, the queue only works for Glint's own music
   const canReorder = !isAndroidRuntime() || localActive;
+  const canShuffle = usePlayerStore(canShuffleAndRepeat);
   const repeat = usePlayerStore((s) => s.repeat);
   const actionError = usePlayerStore((s) => s.actionError);
   const clearActionError = usePlayerStore((s) => s.clearActionError);
@@ -172,7 +173,7 @@ export function PlayerBar() {
 
         <div className="flex flex-col items-center gap-1.5">
           <div className="flex items-center gap-2">
-            {canReorder && (
+            {canShuffle && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button aria-label="Shuffle" aria-pressed={shuffle}
@@ -195,7 +196,7 @@ export function PlayerBar() {
             <Button title="Next" variant="ghost" size="icon-sm" className="m3-tonal-btn" onClick={nextTrack}>
               <SkipForward className="h-4 w-4" />
             </Button>
-            {canReorder && (
+            {canShuffle && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button aria-label={repeat === "track" ? "Repeat one" : repeat === "context" ? "Repeat all" : "Repeat off"}

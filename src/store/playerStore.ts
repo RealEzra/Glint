@@ -265,6 +265,10 @@ const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = {
   track: "off",
 };
 
+/** Whether something is playing that lets Glint shuffle and repeat: its own songs, or Spotify through Soloist. */
+export const canShuffleAndRepeat = (s: Pick<PlayerStore, "localActive" | "soloistStatus">) =>
+  s.localActive || s.soloistStatus === "connected";
+
 export const usePlayerStore = create<PlayerStore>((set, get) => {
   const pushSoloistStateToRustServer = () => {
     if (!isMainWindow()) return;
@@ -1254,7 +1258,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     },
 
     toggleShuffle: () => {
-      if (controlLocal({ action: "toggle_shuffle" })) return;
+      if (controlLocal({ action: "toggle_shuffle" }) || !canShuffleAndRepeat(get())) return;
       const next = !get().shuffle;
       set({ shuffle: next });
       if (activeSoloist?.isConnected()) {
@@ -1263,7 +1267,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     },
 
     cycleRepeat: () => {
-      if (controlLocal({ action: "cycle_repeat" })) return;
+      if (controlLocal({ action: "cycle_repeat" }) || !canShuffleAndRepeat(get())) return;
       const next = NEXT_REPEAT[get().repeat];
       set({ repeat: next });
       if (activeSoloist?.isConnected()) {

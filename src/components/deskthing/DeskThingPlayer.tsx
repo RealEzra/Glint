@@ -13,7 +13,6 @@ import {
   X,
 } from "lucide-react";
 import { createWheelSkip } from "@/lib/wheelSkip";
-import { isAndroidRuntime } from "@/lib/runtime";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Slider } from "@/components/ui/slider";
@@ -32,7 +31,7 @@ import {
   type CoverShape,
   useAppStore,
 } from "@/store/appStore";
-import { usePlayerStore } from "@/store/playerStore";
+import { canShuffleAndRepeat, usePlayerStore } from "@/store/playerStore";
 
 interface DeskThingPlayerProps {
   className?: string;
@@ -70,9 +69,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, surface = "d
   const toggleMute = usePlayerStore((s) => s.toggleMute);
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
   const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
-  const localActive = usePlayerStore((s) => s.localActive);
-  // On Android, shuffle and repeat only work for Glint's own music
-  const canReorder = !isAndroidRuntime() || localActive;
+  const canShuffle = usePlayerStore(canShuffleAndRepeat);
 
   const [trayOpen, setTrayOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -178,7 +175,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, surface = "d
 
   const renderTransport = (compactBtns = false) => (
     <div className="flex items-center justify-center gap-2">
-      {canReorder && (
+      {canShuffle && (
         <Button aria-label="Shuffle" aria-pressed={shuffle}
           variant="ghost"
           size="icon-sm"
@@ -211,7 +208,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, surface = "d
       >
         <SkipForward className={compactBtns ? "h-4 w-4" : "h-5 w-5"} />
       </Button>
-      {canReorder && (
+      {canShuffle && (
         <Button aria-label={repeat === "track" ? "Repeat one" : repeat === "context" ? "Repeat all" : "Repeat off"}
           variant="ghost"
           size="icon-sm"
