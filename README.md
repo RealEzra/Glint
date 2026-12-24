@@ -88,7 +88,7 @@ Use the **•••** menu on a song, album, or artist to play it next, add it t
 
 ### Your own lyrics
 
-On desktop, Glint looks for lyrics with your music before it asks LRCLIB. Put a `.lrc` file with the same name next to the song, such as `Song.flac` and `Song.lrc`, or save lyrics inside the music file. If only LRCLIB has synced lyrics, Glint shows those.
+On desktop, Glint looks for lyrics with your music before it asks LRCLIB. Put a `.lrc` file with the same name next to the song, such as `Song.flac` and `Song.lrc`, or save lyrics inside the music file. Synced lyrics in MP3 tags (SYLT) work too. If only LRCLIB has synced lyrics, Glint shows those.
 
 The web player and DeskThing still get their lyrics from LRCLIB.
 

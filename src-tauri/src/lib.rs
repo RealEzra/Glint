@@ -11,6 +11,7 @@ mod server;
 #[cfg(desktop)]
 mod shortcuts;
 mod storage;
+mod sylt;
 #[cfg(target_os = "windows")]
 mod taskbar_icon;
 #[cfg(desktop)]

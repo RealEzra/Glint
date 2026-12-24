@@ -1,10 +1,11 @@
 //! Local music: the saved library, one-off files, tags and cover art.
 
-use crate::storage;
+use crate::{storage, sylt};
 use base64::Engine;
-use lofty::file::{AudioFile, FileType, TaggedFileExt};
+use lofty::file::{AudioFile, FileType, TaggedFile, TaggedFileExt};
+use lofty::id3::v2::{Frame, Id3v2Tag};
 use lofty::picture::PictureType;
-use lofty::tag::{Accessor, ItemKey};
+use lofty::tag::{Accessor, ItemKey, TagType};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -461,7 +462,7 @@ fn read_lyrics(path: &Path) -> LocalLyrics {
         .find(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() <= MAX_LYRICS_BYTES))
         .and_then(|p| std::fs::read(p).ok())
         .map(|bytes| decode_text(&bytes));
-    let tags = lofty::read_from_path(path).ok().and_then(|tagged| {
+    let tags = lofty::read_from_path(path).ok().and_then(|mut tagged| {
         // A file can have lyrics in several languages or tags, so take timed ones first
         let mut all: Vec<String> = tagged
             .tags()
@@ -470,14 +471,33 @@ fn read_lyrics(path: &Path) -> LocalLyrics {
             .filter(|text| !text.trim().is_empty())
             .map(Into::into)
             .collect();
+        all.extend(synced_frames(&mut tagged));
         let timed = all.iter().position(|text| text.lines().any(|l| l.trim_start().starts_with("[0")));
         (!all.is_empty()).then(|| all.swap_remove(timed.unwrap_or(0)))
     });
     LocalLyrics { file: file.filter(|text| !text.trim().is_empty()), tags }
 }
 
+/// Lyrics with their own timing in an ID3 tag, as LRC text.
+fn synced_frames(tagged: &mut TaggedFile) -> Vec<String> {
+    // MPEG-1 has 1152 samples in a frame. The lower sample rates of MPEG-2 have half that.
+    let frame_ms = (tagged.file_type() == FileType::Mpeg)
+        .then(|| tagged.properties().sample_rate())
+        .flatten()
+        .filter(|rate| *rate > 0)
+        .map(|rate| if rate >= 32_000 { 1152.0 } else { 576.0 } * 1000.0 / f64::from(rate));
+    let Some(tag) = tagged.remove(TagType::Id3v2) else { return Vec::new() };
+    Id3v2Tag::from(tag)
+        .into_iter()
+        .filter_map(|frame| match frame {
+            Frame::Binary(frame) if frame.id().as_str() == "SYLT" => sylt::to_lrc(&frame.data, frame_ms),
+            _ => None,
+        })
+        .collect()
+}
+
 /// Text in the encodings that lyrics files come in. Old ones often use Windows' Western European one.
-fn decode_text(bytes: &[u8]) -> String {
+pub(crate) fn decode_text(bytes: &[u8]) -> String {
     let utf16 = |rest: &[u8], unit: fn([u8; 2]) -> u16| {
         let units: Vec<u16> = rest.chunks_exact(2).map(|c| unit([c[0], c[1]])).collect();
         String::from_utf16_lossy(&units)
@@ -720,6 +740,40 @@ mod tests {
         assert_eq!(nothing, LocalLyrics::default());
         assert_eq!(both, LocalLyrics { file: Some("[00:01.00]Next to it".into()), tags: Some("Inside".into()) });
         assert_eq!(too_big.file, None);
+    }
+
+    #[test]
+    fn reads_synced_lyrics_inside_an_mp3() {
+        let dir = temp("sylt");
+        let path = dir.join("song.mp3");
+        let id3_frame = |id: &[u8], body: &[u8]| [id, &(body.len() as u32).to_be_bytes(), &[0, 0], body].concat();
+        let sylt = |language: &[u8], content: u8, unit: u8, text: &[u8], time: u32| {
+            id3_frame(b"SYLT", &[&[0], language, &[unit, content, 0], text, &[0], &time.to_be_bytes()].concat())
+        };
+        let lyrics = |frames: &[Vec<u8>]| {
+            let frames = frames.concat();
+            let size = frames.len() as u32;
+            let size = [21, 14, 7, 0].map(|shift| (size >> shift & 0x7F) as u8);
+            let mut song = [b"ID3\x03\0\0", &size[..], &frames].concat();
+            for _ in 0..10 {
+                // One silent MPEG-1 Layer III frame, 128 kbit/s at 44.1 kHz
+                song.extend([0xFF, 0xFB, 0x90, 0x64]);
+                song.resize(song.len() + 413, 0);
+            }
+            std::fs::write(&path, song).unwrap();
+            read_lyrics(&path).tags
+        };
+        let plain = id3_frame(b"USLT", b"\0eng\0Plain words");
+        let chords = sylt(b"eng", 5, 2, b"Am", 1000);
+        let words = sylt(b"eng", 1, 2, b"Timed words", 12_340);
+
+        let both = lyrics(&[plain.clone(), chords.clone(), words]);
+        let only_chords = lyrics(&[plain, chords]);
+        let in_frames = lyrics(&[sylt(b"\0\0\0", 1, 1, b"Counted", 100)]);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(both.as_deref(), Some("[00:12.340]Timed words"));
+        assert_eq!(only_chords.as_deref(), Some("Plain words"));
+        assert_eq!(in_frames.as_deref(), Some("[00:02.612]Counted"));
     }
 
     #[test]
