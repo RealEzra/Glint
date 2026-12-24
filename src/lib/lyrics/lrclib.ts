@@ -78,6 +78,12 @@ function toLyricsResult(data: LrcLibResponse): LyricsResult {
   };
 }
 
+/** Whether LRCLIB really has nothing, rather than being down or busy. */
+const hasNoMatch = (res: Response) => res.status === 404 || res.status === 400;
+
+const lrclibError = (res: Response) => new Error(`LRCLIB answered with an error (${res.status}).`);
+
+/** Null means there are no lyrics, which gets saved. Throws when LRCLIB couldn't say. */
 export async function fetchLyrics(params: {
   trackName: string;
   artistName: string;
@@ -114,9 +120,9 @@ export async function fetchLyrics(params: {
     headers: { "Lrclib-Client": "Glint" },
   });
 
-  if (!searchRes.ok) return null;
-  const candidates = (await searchRes.json()) as LrcLibResponse[];
-  if (!Array.isArray(candidates) || candidates.length === 0) return null;
+  if (!searchRes.ok && !hasNoMatch(searchRes)) throw lrclibError(searchRes);
+  const found: unknown = searchRes.ok ? await searchRes.json() : [];
+  const candidates = Array.isArray(found) ? (found as LrcLibResponse[]) : [];
 
   const normArtist = params.artistName.toLowerCase().trim();
   const normTrack = params.trackName.toLowerCase().trim();
@@ -134,7 +140,11 @@ export async function fetchLyrics(params: {
     return true;
   });
 
-  if (matching.length === 0) return null;
+  if (matching.length === 0) {
+    // The exact lookup can know songs that the search misses
+    if (!hasNoMatch(res)) throw lrclibError(res);
+    return null;
+  }
 
   const exactTitle = matching.filter(
     (c) => (c.trackName ?? "").toLowerCase().trim() === normTrack
@@ -148,7 +158,7 @@ export async function fetchLyrics(params: {
 export async function searchLyrics({ title, artist }: { title: string; artist: string }): Promise<LyricsVersion[]> {
   const query = new URLSearchParams({ track_name: title, ...(artist ? { artist_name: artist } : {}) });
   const res = await fetch(`https://lrclib.net/api/search?${query}`, { headers: { "Lrclib-Client": "Glint" } });
-  if (!res.ok) throw new Error(`LRCLIB answered with an error (${res.status}).`);
+  if (!res.ok) throw lrclibError(res);
   const found = (await res.json()) as LrcLibResponse[];
   return found.map((v) => {
     const synced = Boolean(v.syncedLyrics?.trim());

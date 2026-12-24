@@ -52,6 +52,8 @@ function Details() {
   const song: CreditedSong = { title: track.title, artist: track.artist, album: track.album, durationMs: track.durationMs, isrc: file.data?.isrc ?? null, fromFile: localActive };
   const lyricsText = lyrics.isLoading
     ? "Looking..."
+    : lyrics.isError
+    ? "Couldn't look them up"
     : !lyrics.data
     ? "None found"
     : lyrics.data.instrumental

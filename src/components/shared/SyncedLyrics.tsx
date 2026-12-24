@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
-import { Mic2, Music2, PencilLine } from "lucide-react";
+import { Mic2, Music2, PencilLine, RefreshCw } from "lucide-react";
 import { PulsingDots } from "@/components/shared/PulsingDots";
 import { Button } from "@/components/ui/button";
 import { useLyrics } from "@/hooks/useLyrics";
@@ -98,7 +98,7 @@ export function SyncedLyrics({ compact = false, className, onEdit }: SyncedLyric
   const volNorm = Math.max(0, Math.min(1, volumePercent / 100));
   // Steep curve so volume strongly drives the active cursor word without altering the whole line
   const volumeFactor = volumePercent === 0 ? 0.08 : 0.18 + Math.pow(volNorm, 1.35) * 1.65;
-  const { data: original, isLoading, isError, isHidden } = useLyrics(track, Boolean(track));
+  const { data: original, isLoading, isError, isHidden, retry } = useLyrics(track, Boolean(track));
   const { lyrics, below } = useRomanized(original);
 
   const timeline = useMemo(() => {
@@ -291,7 +291,18 @@ export function SyncedLyrics({ compact = false, className, onEdit }: SyncedLyric
     );
   }
 
-  if (isError || !lyrics) {
+  if (isError) {
+    return (
+      <div className={cn("flex flex-col items-center justify-center gap-2 py-16 text-center text-muted-foreground", className)}>
+        <Mic2 className="h-9 w-9 opacity-40" />
+        <p className="text-sm font-medium text-foreground/80">Couldn’t look up lyrics</p>
+        <p className="text-xs max-w-xs">LRCLIB can’t be reached right now.</p>
+        <Button variant="outline" size="sm" className="mt-2" onClick={retry}><RefreshCw /> Try again</Button>
+      </div>
+    );
+  }
+
+  if (!lyrics) {
     return (
       <div className={cn("flex flex-col items-center justify-center gap-2 py-16 text-center text-muted-foreground", className)}>
         <Mic2 className="h-9 w-9 opacity-40" />

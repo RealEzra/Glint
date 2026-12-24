@@ -92,7 +92,9 @@ export function useLyrics(track: Track, enabled = true) {
     data,
     // Untimed lyrics from the file can show while LRCLIB is asked for timed ones
     isLoading: !data && (isReading || isWaiting || (needsOnline && online.isLoading)),
+    /** LRCLIB couldn't be asked, so there may still be lyrics. */
     isError: !data && needsOnline && online.isError,
+    retry: () => void online.refetch(),
     /** The person chose to show none. */
     isHidden: chosen ? chosen.source === "none" : Boolean(computer?.hidden),
   };

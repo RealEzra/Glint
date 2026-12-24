@@ -37,6 +37,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 ### Fixed
 - Plays could go missing from Stats after a restart.
 - Late-night listening could count toward the wrong day.
+- When LRCLIB was down for a moment, Glint could remember a song as having no lyrics for up to two weeks. Now it says so and lets you try again.
 - Space presses the button you moved to with the keyboard, instead of always playing or pausing. Shortcuts like **L** and **F** no longer go off while a menu or window is open.
 
 ## 0.3.1 - 2026-12-23
