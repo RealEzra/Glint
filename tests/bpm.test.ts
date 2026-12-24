@@ -86,6 +86,17 @@ test("only takes the same song by the same artist", () => {
   expect(pickBpm([{ ...result, artist: "Earth, Wind & Fire" }], { ...song, artist: "Earth, Wind & Fire" })).not.toBeNull();
 });
 
+test("searches without accents and curly quotes, and still matches the real name", async () => {
+  const halo = { ...result, title: "Don't Say Déjà Vu", artist: "Beyoncé" };
+  const calls = answer(() => Response.json({ results: [halo] }));
+  expect(await findBpm({ title: "Don’t Say Déjà Vu", artist: "Beyoncé", album: "" })).toEqual(halo);
+  const asked = new URL(calls[0].url).searchParams;
+  expect([asked.get("title"), asked.get("artist")]).toEqual(["Don't Say Deja Vu", "Beyonce"]);
+  answer(() => Response.json({ results: [] }));
+  // These marks change the letter, so they stay
+  expect(await findBpm({ title: "が", artist: "が", album: "" })).toBeNull();
+});
+
 test("tries the first artist when the whole name finds nothing", async () => {
   const calls = answer((url) => Response.json({ results: new URL(url).searchParams.get("artist") === "Metallica" ? [result] : [] }));
   const song = { title: "Master of Puppets", artist: "Metallica, Someone", album: "" };

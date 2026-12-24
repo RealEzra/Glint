@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { type Answer, findCredits, pickRecording, plainTitle, politely, readCredits, searchFor } from "../src/lib/credits/musicbrainz";
 
-const song = { title: "Get Lucky", artist: "Daft Punk", album: "Random Access Memories", durationMs: 369_000.4 };
+const song = { title: "Get Lucky", artist: "Daft Punk", album: "Random Access Memories", durationMs: 369_000.4, fromFile: true };
 const on = (count: number, album = "Hits") => Array.from({ length: count }, () => ({ title: album }));
 
 test("titles lose what players add, but keep what makes a version different", () => {
@@ -18,6 +18,9 @@ test("searches by name, artist and length, and by code when there is one", () =>
   );
   expect(searchFor({ ...song, isrc: "us-qx9-13-00108" })).toStartWith("isrc:USQX91300108 OR (+recording");
   expect(searchFor({ ...song, artist: "Unknown Artist", isrc: "USQX91300108" })).toBe("isrc:USQX91300108");
+  // Spotify says 364 seconds when it fades the last 5
+  expect(searchFor({ ...song, durationMs: 364_000, fromFile: false })).toContain("+dur:[360000 TO 380000]");
+  expect(searchFor({ ...song, title: "The Days - NOTION Remix" })).toStartWith('+recording:"The Days NOTION Remix" ');
   // Too little to be sure
   for (const part of [{ title: " " }, { artist: "" }, { artist: "Unknown artist" }, { durationMs: 0 }, { artist: "", isrc: "nonsense" }]) {
     expect(searchFor({ ...song, ...part })).toBeNull();
@@ -38,6 +41,7 @@ test("picks the real recording from its many versions", () => {
   expect(pickRecording(found, { ...song, title: "GET LUCKY (feat. Pharrell Williams)", album: "random access memories" })).toBe("album");
   expect(pickRecording(found, { ...song, title: "Wrong name", album: "", isrc: "USQX91300108" })).toBe("album");
   expect(pickRecording(found, { ...song, title: "Get Lucky (Someone Remix)" })).toBeNull();
+  expect(pickRecording([{ id: "remix", title: "The Days (NOTION remix)" }], { ...song, title: "The Days - NOTION Remix" })).toBe("remix");
   expect(pickRecording([], song)).toBeNull();
   expect(pickRecording([{ id: "curly", title: "Don’t Stop" }], { ...song, title: "Don't Stop" })).toBe("curly");
   expect(pickRecording([{ id: "x", title: "???" }], { ...song, title: "!!!" })).toBeNull();

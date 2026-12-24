@@ -10,6 +10,9 @@ const artistsOf = (artist: string) => {
   return [...new Set([whole, whole.split(/[,;]/)[0].trim()])].filter((name) => name && !/^unknown artist$/i.test(name));
 };
 
+/** GetSongBPM finds "Beyonce" and "Don't", but not "Beyoncé" or "Don’t". */
+const searchable = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").replace(/[‘’]/g, "'");
+
 /** The same title by the same artist, on the same album if there's a choice. GetSongBPM doesn't know lengths. */
 export function pickBpm(found: BpmResult[], song: Pick<CreditedSong, "title" | "artist" | "album">): BpmResult | null {
   const title = compact(song.title);
@@ -22,7 +25,7 @@ export function pickBpm(found: BpmResult[], song: Pick<CreditedSong, "title" | "
 export async function findBpm(song: Pick<CreditedSong, "title" | "artist" | "album">): Promise<BpmResult | null> {
   if (!song.title.trim()) return null;
   for (const artist of artistsOf(song.artist)) {
-    const query = new URLSearchParams({ title: plainTitle(song.title), artist });
+    const query = new URLSearchParams({ title: searchable(plainTitle(song.title)), artist: searchable(artist) });
     let res: Response;
     try {
       res = await fetch(`${API}?${query}`, { signal: AbortSignal.timeout(20_000) });

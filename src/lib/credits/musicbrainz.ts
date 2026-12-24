@@ -7,6 +7,8 @@ export interface CreditedSong {
   durationMs: number;
   /** The recording's own code, when the music file has it. */
   isrc?: string | null;
+  /** The length comes from the music file. Other apps may leave out the part that fades into the next song. */
+  fromFile?: boolean;
 }
 
 export interface OnlineCredits {
@@ -43,6 +45,8 @@ export type Ask = (path: string) => Promise<unknown>;
 
 /** How far apart two lengths of the same recording can be. */
 const LENGTH_SLACK_MS = 4000;
+/** Spotify reports songs shorter by its crossfade, which can be up to 12 seconds. */
+const CROSSFADE_MS = 12_000;
 
 const EXTRA = "remaster(ed)?|radio edit|(single|album|original|explicit) version|mono|stereo|bonus track";
 
@@ -67,10 +71,11 @@ const quoted = (text: string) => `"${text.replace(/[\\"]/g, "\\$&")}"`;
 const cleanIsrc = (isrc?: string | null) => isrc?.toUpperCase().replace(/[^A-Z0-9]/g, "").match(/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/)?.[0];
 
 /** The search for a song, or null when too little is known to tell it from others. */
-export function searchFor({ title, artist, album, durationMs, isrc }: CreditedSong): string | null {
+export function searchFor({ title, artist, album, durationMs, isrc, fromFile }: CreditedSong): string | null {
   const code = cleanIsrc(isrc);
   const whole = artist.replace(/\s+(feat|ft|featuring)\b.*$/i, "").trim();
-  const byName = [`+recording:${quoted(plainTitle(title))}`];
+  // Spotify's "Song - Someone Remix" is "Song (Someone remix)" there, and a dash on its own finds nothing
+  const byName = [`+recording:${quoted(plainTitle(title).replace(/\s+[-–—]+\s+/g, " "))}`];
   if (whole && !/^unknown artist$/i.test(whole)) {
     // "A, B" can be two artists, or one like "Earth, Wind & Fire"
     const first = whole.split(/[,;]/)[0].trim();
@@ -78,7 +83,7 @@ export function searchFor({ title, artist, album, durationMs, isrc }: CreditedSo
   }
   if (durationMs > 0) {
     const ms = Math.round(durationMs);
-    byName.push(`+dur:[${Math.max(0, ms - LENGTH_SLACK_MS)} TO ${ms + LENGTH_SLACK_MS}]`);
+    byName.push(`+dur:[${Math.max(0, ms - LENGTH_SLACK_MS)} TO ${ms + LENGTH_SLACK_MS + (fromFile ? 0 : CROSSFADE_MS)}]`);
   }
   // Without all three, a cover or live version could be mistaken for this song
   const named = title.trim() && byName.length === 3;

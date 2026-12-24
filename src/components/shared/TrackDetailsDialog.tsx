@@ -49,7 +49,7 @@ function Details() {
   const wantsOnline = useAppStore((s) => s.nerdCredits) && canLookUpCredits();
   if (!track) return null;
 
-  const song: CreditedSong = { title: track.title, artist: track.artist, album: track.album, durationMs: track.durationMs, isrc: file.data?.isrc ?? null };
+  const song: CreditedSong = { title: track.title, artist: track.artist, album: track.album, durationMs: track.durationMs, isrc: file.data?.isrc ?? null, fromFile: localActive };
   const lyricsText = lyrics.isLoading
     ? "Looking..."
     : !lyrics.data
