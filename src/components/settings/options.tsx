@@ -357,6 +357,8 @@ export function VisualizerOptions() {
   const setEffect = useAppStore((s) => s.setBackgroundEffect);
   const fps = useAppStore((s) => s.visualizerFps);
   const setFps = useAppStore((s) => s.setVisualizerFps);
+  const beatSync = useAppStore((s) => s.beatSync);
+  const setBeatSync = useAppStore((s) => s.setBeatSync);
   return (
     <>
       <SettingRow stacked id="setting-background-visualizer" label="Background" desc={!inPanel && "What moves behind the Ambient player. Aurora is a calm glow and the others react to the music."}>
@@ -391,9 +393,12 @@ export function VisualizerOptions() {
       )}
 
       {(!inPanel || effect !== "aurora") && (
-        <SettingRow id="setting-visualizer-fps" label="Frame rate" desc="Higher is smoother but uses more power. Max follows your screen.">
-          <Segmented label="Frame rate" options={FRAME_RATES} value={fps} onChange={setFps} />
-        </SettingRow>
+        <>
+          <SwitchRow id="setting-beat-sync" label="Follow the beat" desc="Visualizers pulse on each beat while React to the music is on." checked={beatSync} onChange={setBeatSync} />
+          <SettingRow id="setting-visualizer-fps" label="Frame rate" desc="Higher is smoother but uses more power. Max follows your screen.">
+            <Segmented label="Frame rate" options={FRAME_RATES} value={fps} onChange={setFps} />
+          </SettingRow>
+        </>
       )}
 
       {effect !== "aurora" && (

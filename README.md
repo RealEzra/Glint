@@ -21,9 +21,9 @@ Glint is a media player for your own music and everything else you listen to. Pl
 - **Synced lyrics:** animated karaoke lyrics from [LRCLIB](https://lrclib.net), with timing adjustment for tracks that are slightly off. Your own `.lrc` files work too, and you can swap, edit, or retime the lyrics of any song.
 - **Music library:** browse, search, and play your own music on desktop and Android, with favorites, playlists, smart playlists that fill themselves, a queue, shuffle, and repeat. Plays MP3, M4A, FLAC, OGG, Opus, and WAV files.
 - **Mini widget:** a see-through player that floats over your other windows, as a thin bar, a card, or a large view with lyrics. It snaps to screen edges, and mouse clicks can pass through it.
-- **Visualizers:** 9 built-in effects driven by your system audio, plus a studio for building, importing, and exporting your own.
+- **Visualizers:** 9 built-in effects driven by your system audio and its beat, plus a studio for building, importing, and exporting your own.
 - **Listening stats:** play counts, trends, top tracks, and top artists, all stored on your device.
-- **Stats for nerds:** audio quality, BPM, key, and credits from your music files, and a frame rate counter for the visualizers. If you allow it, BPM and key can also come from [GetSongBPM](https://getsongbpm.com), and credits from [MusicBrainz](https://musicbrainz.org). Turn it on in **Settings > System**.
+- **Stats for nerds:** audio quality, BPM, key, and credits from your music files, and a frame rate counter for the visualizers. If you allow it, BPM and key can also come from [GetSongBPM](https://getsongbpm.com), and credits from [MusicBrainz](https://musicbrainz.org). Without a BPM from either, Glint estimates one from the sound while visualizers listen to it. Turn it on in **Settings > System**.
 - **Scrobbling (optional):** send what you play to [ListenBrainz](https://listenbrainz.org), with a queue for when you're offline.
 - **Discord status (optional, desktop only):** the current song on your Discord profile, gone when you pause.
 - **Backup and restore:** settings, playlists, notes, and listening history in one file you can move between devices. Restoring adds to what you have and deletes nothing.

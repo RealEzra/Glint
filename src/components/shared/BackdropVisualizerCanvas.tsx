@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { beatPhase, withBeat } from "@/lib/audio/beat";
+import { currentBeat } from "@/lib/audio/beatSync";
 import { addFrameMeter, FrameLimiter } from "@/lib/audio/frameStats";
 import {
   type AudioVisualizerFrame,
@@ -193,6 +195,10 @@ export function BackdropVisualizerCanvas({
     let lastDraw = 0;
     /** Time since the last frame, where 1 is a frame at 30 FPS. Keeps motion the same speed at any frame rate. */
     let step = 1;
+    /** Null while there's no beat to follow. */
+    let phase: number | null = null;
+    /** Whether a beat came since the last frame. */
+    let onBeat = false;
     const limiter = new FrameLimiter();
     const frames = addFrameMeter();
     let t = 0;
@@ -486,8 +492,8 @@ export function BackdropVisualizerCanvas({
       const delta = bass - smoothBass;
       const keep = Math.pow(0.8, step);
       smoothBass = smoothBass * keep + bass * (1 - keep);
-      const beatHit = delta > 0.055 && bass > 0.22 && now - lastRingAt > minGapMs;
-      const idleHit = isPlayingRef.current && now - lastRingAt > Math.round(1200 / density);
+      const beatHit = (phase === null ? delta > 0.055 && bass > 0.22 : onBeat && bass > 0.05) && now - lastRingAt > minGapMs;
+      const idleHit = phase === null && isPlayingRef.current && now - lastRingAt > Math.round(1200 / density);
 
       if ((beatHit || idleHit) && rings.length < maxRings) {
         lastRingAt = now;
@@ -972,7 +978,12 @@ export function BackdropVisualizerCanvas({
 
       const w = canvas.width;
       const h = canvas.height;
-      const { bands, bass, energy } = getBands(t);
+      const beat = store.beatSync && visualizerActiveRef.current ? currentBeat() : null;
+      const lastPhase = phase;
+      phase = beat && beatPhase(beat, now);
+      onBeat = phase !== null && lastPhase !== null && phase < lastPhase - 0.5;
+      const levels = getBands(t);
+      const { bands, bass, energy } = phase === null ? levels : withBeat(levels, phase);
       const colors = resolveColors(t);
 
       if (effect === "custom") {
