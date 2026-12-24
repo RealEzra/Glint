@@ -247,7 +247,7 @@ export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   const renderTools = (divided = true) => (
     <div className={cn("ambient-chrome flex w-full items-center justify-between gap-4", divided && "border-t border-white/10 pt-3")}>
       <div className="flex items-center gap-1">
-        <Button title="Sleep timer, A–B loop and focus" variant="ghost" size="icon-sm" onClick={() => setToolsOpen(true)}><Timer className="h-4 w-4" /></Button>
+        <Button title="Sleep timer, loop, speed and focus" variant="ghost" size="icon-sm" onClick={() => setToolsOpen(true)}><Timer className="h-4 w-4" /></Button>
         {track && (
           <>
             <Button title="Notes and bookmarks" variant="ghost" size="icon-sm" onClick={() => setNotesOpen(true)}><StickyNote className="h-4 w-4" /></Button>

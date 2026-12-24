@@ -103,6 +103,10 @@ To keep a list as it is now, open its **•••** menu and add the songs to a 
 
 In **Library > Playlists**, choose **Import** to open `.m3u` and `.m3u8` files from players such as VLC or foobar2000. Glint finds the songs in your library, even if the files are in another folder or came from another computer, and lists any it can't find. To use a playlist somewhere else, open it and choose **Export**.
 
+### Equalizer and playback speed
+
+Both are in **Settings > Player** and work for songs Glint plays itself, not for music from other apps. The equalizer has 10 bands and some presets. When you raise a band, Glint turns the whole song down a little so it can't distort. Speed goes from half to double and keeps the pitch. While a song plays, you can also change it from the player's **•••** menu.
+
 ### Even volume between songs
 
 Some songs are mastered louder than others. In **Settings > Player**, set **Even out volume** to **By song**, or to **By album** to keep the quiet songs on an album quieter. Glint uses the ReplayGain values that programs such as foobar2000 or MusicBrainz Picard save in music files, and never changes the files. Songs without a value are turned down a little to match the rest. Glint doesn't raise quiet songs past full volume, so on Android, where you set the volume on the phone itself, songs are only turned down.

@@ -25,6 +25,7 @@ export function SingleLineKaraoke({
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const progressMs = usePlayerStore((s) => s.progressMs);
   const progressUpdatedAt = usePlayerStore((s) => s.progressUpdatedAt);
+  const speed = usePlayerStore((s) => s.speed);
   const authoritativeSyncAt = usePlayerStore((s) => s.authoritativeSyncAt);
   const volumePercent = usePlayerStore((s) => s.volumePercent);
   const setLiveLyrics = usePlayerStore((s) => s.setLiveLyrics);
@@ -52,7 +53,7 @@ export function SingleLineKaraoke({
     const exactMs = isPlaying
       ? Math.min(
           track?.durationMs ?? 600_000,
-          progressMs + Math.max(0, Math.min(1500, Date.now() - progressUpdatedAt))
+          progressMs + Math.max(0, Math.min(1500, Date.now() - progressUpdatedAt)) * speed
         )
       : progressMs;
 
@@ -67,7 +68,7 @@ export function SingleLineKaraoke({
     if (!isPlaying || (authSynced && Math.abs(drift) > 250) || Math.abs(drift) > 1200) {
       visualMsRef.current = exactMs;
     }
-  }, [progressMs, progressUpdatedAt, authoritativeSyncAt, isPlaying, track?.id, track?.durationMs]);
+  }, [progressMs, progressUpdatedAt, speed, authoritativeSyncAt, isPlaying, track?.id, track?.durationMs]);
 
   useEffect(() => {
     if (lines.length === 0) {
@@ -89,7 +90,7 @@ export function SingleLineKaraoke({
       lastFrameRef.current = now;
 
       if (isPlaying && dt > 0 && dt < 250) {
-        visualMsRef.current = Math.min(visualMsRef.current + dt, maxMs);
+        visualMsRef.current = Math.min(visualMsRef.current + dt * speed, maxMs);
       }
 
       const current = visualMsRef.current + lyricsOffsetMs;

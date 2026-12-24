@@ -1,5 +1,5 @@
 import type { LocalRepeat } from "@/lib/local/localQueue";
-import type { EvenVolume } from "@/lib/local/replayGain";
+import type { SoundSettings } from "@/lib/local/sound";
 
 export interface LocalTrack {
   /** Identifies the song in the library, queue and playlists. */
@@ -29,6 +29,7 @@ export interface LocalPlayerState {
   positionMs: number;
   durationMs: number;
   volume: number;
+  speed: number;
   shuffle: boolean;
   repeat: LocalRepeat;
 }
@@ -55,7 +56,7 @@ export interface LocalPlayerApi {
   move(from: number, to: number): void;
   seek(positionMs: number): void;
   setVolume(percent: number): void;
-  setEvenVolume(mode: EvenVolume): void;
+  setSound(sound: SoundSettings): void;
   toggleShuffle(): void;
   setRepeat(mode: LocalRepeat): void;
 }

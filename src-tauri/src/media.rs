@@ -12,6 +12,9 @@ pub struct NativeMediaState {
     pub is_playing: bool,
     pub position_ms: u64,
     pub duration_ms: u64,
+    /// Only for songs Glint plays itself at another speed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed: Option<f64>,
 }
 
 #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
@@ -261,6 +264,7 @@ mod platform {
             is_playing,
             position_ms,
             duration_ms,
+            speed: None,
         }
     }
 
@@ -403,6 +407,7 @@ mod platform {
             is_playing: status == "Playing",
             position_ms: (pos_sec * 1000.0) as u64,
             duration_ms: dur_us / 1000,
+            speed: None,
         }
     }
 

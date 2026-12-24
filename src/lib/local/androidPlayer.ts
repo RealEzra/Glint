@@ -1,5 +1,5 @@
 import type { LocalRepeat } from "@/lib/local/localQueue";
-import type { EvenVolume } from "@/lib/local/replayGain";
+import { DEFAULT_SOUND, equalizerHeadroom, type SoundSettings } from "@/lib/local/sound";
 import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
 import { getAndroidBridge } from "@/lib/runtime";
 
@@ -13,6 +13,7 @@ export interface AndroidPlayback {
   positionMs: number;
   durationMs: number;
   volumePercent: number;
+  speed: number;
   shuffle: boolean;
   repeat: LocalRepeat;
   errorId: number;
@@ -37,6 +38,7 @@ const IDLE: AndroidPlayback = {
   positionMs: 0,
   durationMs: 0,
   volumePercent: 0,
+  speed: 1,
   shuffle: false,
   repeat: "off",
   errorId: 0,
@@ -52,10 +54,14 @@ const slim = ({ path, title, artist, album, albumArtist, durationMs, mediaId }: 
   path, title, artist, album, albumArtist, durationMs, mediaId,
 });
 
+const soundForService = ({ evenVolume, speed, equalizer }: SoundSettings) => ({
+  evenVolume, speed, gains: equalizer, headroom: equalizer ? equalizerHeadroom(equalizer) : 0,
+});
+
 /** Sends commands to the media service and reads its state back. */
 export class AndroidPlayer implements LocalPlayerApi {
   private playback = IDLE;
-  private evenVolume: EvenVolume = "off";
+  private sound = DEFAULT_SOUND;
   private queueText = "";
   private queue: QueueWindow = { current: null, upcoming: [], history: [] };
 
@@ -76,7 +82,7 @@ export class AndroidPlayer implements LocalPlayerApi {
   }
 
   state(): LocalPlayerState {
-    const { isPlaying, positionMs, durationMs, volumePercent, shuffle, repeat } = this.playback;
+    const { isPlaying, positionMs, durationMs, volumePercent, speed, shuffle, repeat } = this.playback;
     const { current, upcoming, history } = this.queue;
     return {
       current: current?.track ?? null,
@@ -86,6 +92,7 @@ export class AndroidPlayer implements LocalPlayerApi {
       positionMs,
       durationMs: durationMs || current?.track.durationMs || 0,
       volume: volumePercent,
+      speed,
       shuffle,
       repeat,
     };
@@ -93,7 +100,7 @@ export class AndroidPlayer implements LocalPlayerApi {
 
   play(tracks: LocalTrack[], { startIndex, shuffle }: PlayOptions = {}) {
     getAndroidBridge()?.startLocalPlayback?.(
-      JSON.stringify({ tracks: tracks.map(slim), startIndex: startIndex ?? -1, shuffle: shuffle ?? null, evenVolume: this.evenVolume })
+      JSON.stringify({ tracks: tracks.map(slim), startIndex: startIndex ?? -1, shuffle: shuffle ?? null, sound: soundForService(this.sound) })
     );
   }
 
@@ -144,9 +151,9 @@ export class AndroidPlayer implements LocalPlayerApi {
     getAndroidBridge()?.setVolume(percent);
   }
 
-  setEvenVolume(mode: EvenVolume) {
-    this.evenVolume = mode;
-    this.send("evenVolume", mode);
+  setSound(sound: SoundSettings) {
+    this.sound = sound;
+    this.send("sound", JSON.stringify(soundForService(sound)));
   }
 
   toggleShuffle() {

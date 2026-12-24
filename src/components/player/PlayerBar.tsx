@@ -303,7 +303,7 @@ export function PlayerBar() {
             >
               <DropdownMenuItem onSelect={() => (afterMenu.current = () => setThemeOpen(true))}><Palette /> Theme and layout</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => (afterMenu.current = () => setToolsOpen(true))} className={cn(hasActiveTool && "text-primary")}>
-                <Timer /> Sleep timer, A–B loop and focus
+                <Timer /> Sleep timer, loop, speed and focus
               </DropdownMenuItem>
               {track && (
                 <>

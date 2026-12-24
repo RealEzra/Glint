@@ -23,6 +23,7 @@ export class DemoPlayer implements LocalPlayerApi {
       positionMs: this.positionMs,
       durationMs: current?.durationMs ?? 0,
       volume: this.volume,
+      speed: 1,
     };
   }
 
@@ -89,7 +90,7 @@ export class DemoPlayer implements LocalPlayerApi {
   }
 
   /** The demo makes no sound. */
-  setEvenVolume() {}
+  setSound() {}
 
   toggleShuffle() {
     this.queue.setShuffle(!this.queue.shuffle);

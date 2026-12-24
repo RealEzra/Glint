@@ -1,4 +1,6 @@
-import { Clock, Moon, Pause, Play, Repeat, RotateCcw, Timer } from "lucide-react";
+import { Clock, Gauge, Moon, Pause, Play, Repeat, RotateCcw, Timer } from "lucide-react";
+import { InPanel } from "@/components/settings/controls";
+import { SpeedOption } from "@/components/settings/SoundOptions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
@@ -15,6 +17,7 @@ interface PlaybackToolsDialogProps {
 export function PlaybackToolsDialog({ open, onOpenChange }: PlaybackToolsDialogProps) {
   const track = usePlayerStore((s) => s.track);
   const progressMs = usePlayerStore((s) => s.progressMs);
+  const localActive = usePlayerStore((s) => s.localActive);
 
   const sleepEndsAt = useExtrasStore((s) => s.sleepEndsAt);
   const sleepEndOfTrack = useExtrasStore((s) => s.sleepEndOfTrack);
@@ -48,13 +51,14 @@ export function PlaybackToolsDialog({ open, onOpenChange }: PlaybackToolsDialogP
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Playback tools</DialogTitle>
-          <DialogDescription>Stop the music later, repeat part of a song, or time your focus.</DialogDescription>
+          <DialogDescription>Stop the music later, repeat part of a song, change its speed, or time your focus.</DialogDescription>
         </DialogHeader>
 
         <Tabs defaultValue="sleep" className="mt-2">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="sleep"><Moon className="mr-1.5 h-3.5 w-3.5" />Sleep</TabsTrigger>
-            <TabsTrigger value="loop"><Repeat className="mr-1.5 h-3.5 w-3.5" />A–B Loop</TabsTrigger>
+            <TabsTrigger value="loop"><Repeat className="mr-1.5 h-3.5 w-3.5" />Loop</TabsTrigger>
+            <TabsTrigger value="speed"><Gauge className="mr-1.5 h-3.5 w-3.5" />Speed</TabsTrigger>
             <TabsTrigger value="focus"><Timer className="mr-1.5 h-3.5 w-3.5" />Focus</TabsTrigger>
           </TabsList>
 
@@ -108,6 +112,12 @@ export function PlaybackToolsDialog({ open, onOpenChange }: PlaybackToolsDialogP
                   </div>
                 )}
               </>
+            )}
+          </TabsContent>
+
+          <TabsContent value="speed" className="space-y-4 pt-2">
+            {localActive ? <InPanel.Provider value><SpeedOption /></InPanel.Provider> : (
+              <p className="py-6 text-center text-sm text-muted-foreground">Play a song from your library to change its speed. Other apps control their own.</p>
             )}
           </TabsContent>
 

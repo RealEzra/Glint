@@ -314,7 +314,7 @@ function MainShell() {
         if (player.isPlaying) player.togglePlay();
         extras.cancelSleepTimer();
       } else if (extras.sleepEndOfTrack && player.isPlaying && t) {
-        if (t.durationMs - player.progressMs <= 1500) {
+        if (t.durationMs - player.progressMs <= 1500 * player.speed) {
           player.togglePlay();
           extras.cancelSleepTimer();
         }
@@ -336,9 +336,12 @@ function MainShell() {
   useShareLyrics();
 
   const evenVolume = useAppStore((s) => s.evenVolume);
+  const speed = useAppStore((s) => s.playbackSpeed);
+  const equalizerOn = useAppStore((s) => s.equalizerOn);
+  const equalizerGains = useAppStore((s) => s.equalizerGains);
   useEffect(() => {
-    usePlayerStore.getState().setEvenVolume(evenVolume);
-  }, [evenVolume]);
+    usePlayerStore.getState().setSound({ evenVolume, speed, equalizer: equalizerOn ? equalizerGains : null });
+  }, [evenVolume, speed, equalizerOn, equalizerGains]);
 
   const discordStatus = useAppStore((s) => s.discordStatus);
   useEffect(() => {

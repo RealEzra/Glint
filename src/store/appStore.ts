@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import type { VisualizerFps } from "@/lib/audio/frameStats";
 import type { EvenVolume } from "@/lib/local/replayGain";
+import { FLAT, readGains, readSpeed } from "@/lib/local/sound";
 import type { MiniLayout, MiniOpacity } from "@/lib/miniWidget";
 import { isMiniWindow, isTauriRuntime } from "@/lib/runtime";
 import { DEFAULT_SHORTCUTS, readShortcuts, type ShortcutAction, type Shortcuts } from "@/lib/shortcuts";
@@ -430,6 +431,11 @@ export interface AppPrefs {
   beatSync: boolean;
   /** Uses ReplayGain to play all songs from the library about equally loud. */
   evenVolume: EvenVolume;
+  /** For songs from the library. 1 is normal. */
+  playbackSpeed: number;
+  /** Changes the sound of songs from the library. The visualizer has its own, `eqBands`. */
+  equalizerOn: boolean;
+  equalizerGains: number[];
   /** Stats for nerds: adds song details to the player menus. */
   nerdStats: boolean;
   /** Shows the frame rate counter while Stats for nerds is on. */
@@ -533,6 +539,9 @@ const DEFAULT_PREFS: AppPrefs = {
   nerdFps: true,
   nerdCredits: false,
   evenVolume: "off",
+  playbackSpeed: 1,
+  equalizerOn: false,
+  equalizerGains: FLAT,
   discordStatus: false,
   closeToTray: false,
   customVisualizers: DEFAULT_CUSTOM_VISUALIZERS,
@@ -646,6 +655,8 @@ function fillPrefs(parsed: Partial<AppPrefs>): AppPrefs {
           : DEFAULT_VISUALIZER_OPTIONS.customColors,
     },
     shortcuts: readShortcuts(parsed.shortcuts),
+    playbackSpeed: readSpeed(parsed.playbackSpeed),
+    equalizerGains: readGains(parsed.equalizerGains),
     customVisualizers,
     activeCustomVisualizerId,
     eqBands:
@@ -783,6 +794,9 @@ interface AppStore extends AppPrefs {
   setNerdStats: (enabled: boolean) => void;
   setNerdCredits: (enabled: boolean) => void;
   setEvenVolume: (mode: EvenVolume) => void;
+  setPlaybackSpeed: (speed: number) => void;
+  setEqualizerOn: (on: boolean) => void;
+  setEqualizerGains: (gains: number[]) => void;
   setDiscordStatus: (enabled: boolean) => void;
   setNerdFps: (enabled: boolean) => void;
   setEqStyle: (style: EqStyle) => void;
@@ -901,6 +915,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       nerdFps: patch.nerdFps ?? state.nerdFps,
       nerdCredits: patch.nerdCredits ?? state.nerdCredits,
       evenVolume: patch.evenVolume ?? state.evenVolume,
+      playbackSpeed: patch.playbackSpeed ?? state.playbackSpeed,
+      equalizerOn: patch.equalizerOn ?? state.equalizerOn,
+      equalizerGains: patch.equalizerGains ?? state.equalizerGains,
       discordStatus: patch.discordStatus ?? state.discordStatus,
       closeToTray: patch.closeToTray ?? state.closeToTray,
       customVisualizers: patch.customVisualizers ?? state.customVisualizers,
@@ -1035,6 +1052,9 @@ export const useAppStore = create<AppStore>((set, get) => {
     setNerdFps: (nerdFps) => updatePrefs({ nerdFps }),
     setNerdCredits: (nerdCredits) => updatePrefs({ nerdCredits }),
     setEvenVolume: (evenVolume) => updatePrefs({ evenVolume }),
+    setPlaybackSpeed: (playbackSpeed) => updatePrefs({ playbackSpeed }),
+    setEqualizerOn: (equalizerOn) => updatePrefs({ equalizerOn }),
+    setEqualizerGains: (equalizerGains) => updatePrefs({ equalizerGains }),
     setDiscordStatus: (discordStatus) => updatePrefs({ discordStatus }),
     setCloseToTray: (closeToTray) => updatePrefs({ closeToTray }),
     setEqStyle: (eqStyle) => updatePrefs({ eqStyle }),

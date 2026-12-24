@@ -14,20 +14,21 @@ interface Playing {
   track: Pick<CompanionTrack, "title" | "artist" | "album" | "coverUrl" | "durationMs"> | null;
   isPlaying: boolean;
   progressMs: number;
+  speed?: number;
 }
 
 /** Null while nothing plays, since a paused song isn't being listened to. */
-export function discordSong({ track, isPlaying, progressMs }: Playing, now: number): DiscordSong | null {
+export function discordSong({ track, isPlaying, progressMs, speed = 1 }: Playing, now: number): DiscordSong | null {
   if (!track?.title.trim() || !isPlaying) return null;
   const { title, artist, album, coverUrl, durationMs } = track;
-  const startedAt = Math.round(now - progressMs);
+  const startedAt = Math.round(now - progressMs / speed);
   return {
     title,
     artist: /^unknown artist$/i.test(artist.trim()) ? "" : artist,
     album,
     // Covers from files are too big to pass along, and Discord couldn't load them
     coverUrl: coverUrl?.startsWith("https://") ? coverUrl : null,
-    ...(durationMs > 0 ? { startedAt, endsAt: Math.round(startedAt + durationMs) } : { startedAt: null, endsAt: null }),
+    ...(durationMs > 0 ? { startedAt, endsAt: Math.round(startedAt + durationMs / speed) } : { startedAt: null, endsAt: null }),
   };
 }
 

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { AudioWaveform, LayoutTemplate, Mic2, MonitorSmartphone, Palette, PictureInPicture2, RotateCcw, Settings2, Tv, Volume2, Zap } from "lucide-react";
 import { AppearanceTab } from "@/components/settings/AppearanceTab";
-import { LayoutOptions, LyricsOptions, MiniWidgetOptions, SoundOptions, VisualizerOptions } from "@/components/settings/options";
+import { LayoutOptions, LyricsOptions, MiniWidgetOptions, VisualizerOptions } from "@/components/settings/options";
 import { SectionReset, SettingsCard } from "@/components/settings/SettingsCard";
+import { SoundOptions } from "@/components/settings/SoundOptions";
 import { SoloistTab } from "@/components/settings/SoloistTab";
 import { SystemTab } from "@/components/settings/SystemTab";
 import { Button } from "@/components/ui/button";

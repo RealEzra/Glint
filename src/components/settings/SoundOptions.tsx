@@ -1,0 +1,88 @@
+import { RotateCcw } from "lucide-react";
+import { ChoiceGrid, Segmented, SettingRow, SliderRow, SwitchRow, type Choice } from "@/components/settings/controls";
+import { Button } from "@/components/ui/button";
+import type { EvenVolume } from "@/lib/local/replayGain";
+import { EQUALIZER_BANDS, EQUALIZER_PRESETS, MAX_BAND_DB, MAX_SPEED, MIN_SPEED } from "@/lib/local/sound";
+import { useAppStore } from "@/store/appStore";
+
+const EVEN_VOLUME_OPTIONS: Choice<EvenVolume>[] = [
+  { id: "off", label: "Off" },
+  { id: "song", label: "By song" },
+  { id: "album", label: "By album" },
+];
+
+export function SoundOptions() {
+  const equalizerOn = useAppStore((s) => s.equalizerOn);
+  const setEqualizerOn = useAppStore((s) => s.setEqualizerOn);
+  const mode = useAppStore((s) => s.evenVolume);
+  const setMode = useAppStore((s) => s.setEvenVolume);
+  return (
+    <>
+      <SwitchRow
+        id="setting-equalizer"
+        label="Equalizer"
+        desc="Changes how songs from your library sound. It doesn't affect other apps."
+        checked={equalizerOn}
+        onChange={setEqualizerOn}
+      />
+      {equalizerOn && <EqualizerBands />}
+      <SpeedOption />
+      <SettingRow
+        stacked
+        id="setting-even-volume"
+        label="Even out volume"
+        desc="Plays songs from your library about equally loud, using the ReplayGain values in their files. Songs without one are turned down a little. By album keeps the quiet songs on an album quiet."
+      >
+        <Segmented label="Even out volume" options={EVEN_VOLUME_OPTIONS} value={mode} onChange={setMode} />
+      </SettingRow>
+    </>
+  );
+}
+
+const hertzLabel = (hertz: number) => (hertz < 1000 ? `${hertz} Hz` : `${hertz / 1000} kHz`);
+
+function EqualizerBands() {
+  const gains = useAppStore((s) => s.equalizerGains);
+  const setGains = useAppStore((s) => s.setEqualizerGains);
+  const preset = EQUALIZER_PRESETS.find((p) => p.gains.every((db, i) => db === gains[i]));
+  return (
+    <div className="space-y-4">
+      <ChoiceGrid
+        label="Equalizer presets"
+        options={EQUALIZER_PRESETS}
+        value={preset?.id ?? ""}
+        onChange={(id) => setGains(EQUALIZER_PRESETS.find((p) => p.id === id)!.gains)}
+        className="grid-cols-2 sm:grid-cols-4"
+      />
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-5">
+        {EQUALIZER_BANDS.map((hertz, i) => (
+          <SliderRow
+            key={hertz}
+            label={hertzLabel(hertz)}
+            value={gains[i]}
+            shown={`${gains[i] > 0 ? "+" : ""}${gains[i]} dB`}
+            min={-MAX_BAND_DB}
+            max={MAX_BAND_DB}
+            step={1}
+            onChange={(db) => setGains(gains.map((old, j) => (j === i ? db : old)))}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SpeedOption() {
+  const speed = useAppStore((s) => s.playbackSpeed);
+  const setSpeed = useAppStore((s) => s.setPlaybackSpeed);
+  return (
+    <SettingRow stacked id="setting-playback-speed" label="Playback speed" desc="For songs from your library. The pitch stays the same.">
+      <div className="flex items-end gap-3">
+        <div className="min-w-0 flex-1">
+          <SliderRow label="Speed" value={speed} shown={`${speed}×`} min={MIN_SPEED} max={MAX_SPEED} step={0.05} onChange={(v) => setSpeed(Math.round(v * 100) / 100)} />
+        </div>
+        <Button variant="outline" size="sm" className="shrink-0" disabled={speed === 1} onClick={() => setSpeed(1)}><RotateCcw /> Normal</Button>
+      </div>
+    </SettingRow>
+  );
+}

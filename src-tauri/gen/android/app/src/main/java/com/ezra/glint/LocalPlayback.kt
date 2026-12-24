@@ -29,6 +29,7 @@ import java.util.concurrent.Executors
 @OptIn(UnstableApi::class)
 class LocalPlayback(
   private val player: Player,
+  private val equalizer: Equalizer,
   /** Called with the new state whenever there is something new to show. */
   private val onState: (Bundle) -> Unit,
   private val onStop: () -> Unit
@@ -64,15 +65,15 @@ class LocalPlayback(
   /** `value` is what the action needs, or a file for long track lists. */
   fun run(action: String, value: String) = commands.execute {
     when (action) {
-      // {tracks, startIndex (-1 for none), shuffle (or null to leave it), evenVolume}
+      // {tracks, startIndex (-1 for none), shuffle (or null to leave it), sound}
       "start" -> {
         val request = JSONObject(readFile(value))
         val entries = readEntries(request.getJSONArray("tracks"))
         val startIndex = request.optInt("startIndex", -1)
         val shuffle = if (request.isNull("shuffle")) null else request.getBoolean("shuffle")
-        val evenVolume = request.optString("evenVolume", "off")
+        val sound = request.getJSONObject("sound")
         main.post {
-          setEvenVolume(evenVolume)
+          setSound(sound)
           if (queue.load(entries, startIndex, shuffle) != null) playCurrent()
           publishQueue()
         }
@@ -122,7 +123,7 @@ class LocalPlayback(
         queue.changeShuffle(value == "true")
         queueEdited()
       }
-      "evenVolume" -> setEvenVolume(value)
+      "sound" -> setSound(JSONObject(value))
       "repeat" -> {
         queue.repeat = value
         player.repeatMode = if (value == "track") Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
@@ -187,9 +188,13 @@ class LocalPlayback(
     publishQueue()
   }
 
-  private fun setEvenVolume(mode: String) {
-    evenVolume = mode
-    player.volume = gain.volume(mode)
+  /** {evenVolume, speed, gains (or null when the equalizer is off), headroom} */
+  private fun setSound(sound: JSONObject) {
+    evenVolume = sound.getString("evenVolume")
+    player.volume = gain.volume(evenVolume)
+    player.setPlaybackSpeed(sound.getDouble("speed").toFloat())
+    val gains = sound.optJSONArray("gains")
+    equalizer.set(gains?.let { FloatArray(it.length()) { i -> it.getDouble(i).toFloat() } }, sound.optDouble("headroom", 0.0).toFloat())
   }
 
   private fun readGain(tracks: Tracks) = ReplayGain().apply {
@@ -289,6 +294,7 @@ class LocalPlayback(
     putBoolean("yielded", yielded)
     putLong("positionMs", player.currentPosition.coerceAtLeast(0))
     putLong("takenAt", SystemClock.elapsedRealtime())
+    putFloat("speed", player.playbackParameters.speed)
     putLong("durationMs", player.duration.coerceAtLeast(0))
     putBoolean("shuffle", queue.shuffle)
     putString("repeat", queue.repeat)

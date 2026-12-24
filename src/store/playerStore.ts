@@ -6,7 +6,7 @@ import { DemoPlayer } from "@/lib/demo/demoPlayer";
 import { AndroidPlayer, canPlayOnAndroid } from "@/lib/local/androidPlayer";
 import { loadLocalCover } from "@/lib/local/covers";
 import { LocalPlayer } from "@/lib/local/localPlayer";
-import type { EvenVolume } from "@/lib/local/replayGain";
+import { DEFAULT_SOUND, type SoundSettings } from "@/lib/local/sound";
 import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
 import { type ComputerLyrics, fetchComputerLyrics } from "@/lib/lyrics/computerLyrics";
 import { canPlayLocal, getAndroidBridge, isDemoMode, isMainWindow, isTauriRuntime } from "@/lib/runtime";
@@ -28,6 +28,7 @@ export interface NativeMediaState {
   isPlaying: boolean;
   positionMs: number;
   durationMs: number;
+  speed?: number;
 }
 
 export interface CompanionTrack {
@@ -153,7 +154,7 @@ interface ControlCommand {
 /** What the mini widget needs to mirror local playback, which only exists in the main window. */
 type LocalMirror = Pick<
   PlayerStore,
-  "localActive" | "isPlaying" | "progressMs" | "volumePercent" | "shuffle" | "repeat" | "sourceLabel"
+  "localActive" | "isPlaying" | "progressMs" | "speed" | "volumePercent" | "shuffle" | "repeat" | "sourceLabel"
 > & {
   /** Left out while unchanged, because it includes the cover image. */
   track?: CompanionTrack | null;
@@ -166,7 +167,7 @@ const LOCAL_SOURCE_LABEL = "Local Files";
 const LOCAL_QUEUE_ROWS = 50;
 
 let localPlayer: LocalPlayerApi | null = null;
-let evenVolume: EvenVolume = "off";
+let sound = DEFAULT_SOUND;
 const localCovers = new Map<string, string>();
 let lastMirroredTrack: CompanionTrack | null | undefined;
 let lastMirroredNext: string | undefined;
@@ -193,6 +194,8 @@ interface PlayerStore {
   repeat: RepeatMode;
   progressMs: number;
   progressUpdatedAt: number;
+  /** How fast the position moves. 1 unless Glint plays a song at another speed. */
+  speed: number;
   authoritativeSyncAt: number;
   volumePercent: number;
   previousVolume: number;
@@ -248,7 +251,7 @@ interface PlayerStore {
   pickLocalMedia: (folder: boolean) => Promise<string | null>;
   /** Replaces the queue with these songs. */
   playLocalTracks: (tracks: LocalTrack[], options?: PlayOptions) => Promise<void>;
-  setEvenVolume: (mode: EvenVolume) => void;
+  setSound: (sound: SoundSettings) => void;
   /** Adds songs to the queue, or plays them when nothing local is loaded. */
   queueLocalTracks: (tracks: LocalTrack[], where: "next" | "end") => Promise<void>;
   resumeLocal: () => void;
@@ -278,6 +281,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         isPlaying: s.isPlaying,
         positionMs: Math.floor(s.progressMs),
         durationMs: Math.floor(t?.durationMs ?? 0),
+        ...(s.speed !== 1 && { speed: s.speed }),
       },
     }).catch(() => {});
   };
@@ -304,6 +308,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       )}`,
     };
 
+    const speed = native.speed ?? 1;
+    if (speed !== get().speed) set({ speed });
     const prev = get();
     const sameTrack = prev.track?.id === track.id && lastNativeTrackId === track.id;
     const rawPosUnchanged = sameTrack && native.positionMs === lastNativeRawPosMs;
@@ -429,8 +435,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     lastMirrorAt = now;
     lastMirroredTrack = s.track;
     lastMirroredNext = nextUp;
-    const { localActive, isPlaying, progressMs, volumePercent, shuffle, repeat, sourceLabel } = s;
-    const mirror: LocalMirror = { localActive, isPlaying, progressMs, volumePercent, shuffle, repeat, sourceLabel };
+    const { localActive, isPlaying, progressMs, speed, volumePercent, shuffle, repeat, sourceLabel } = s;
+    const mirror: LocalMirror = { localActive, isPlaying, progressMs, speed, volumePercent, shuffle, repeat, sourceLabel };
     if (force || trackChanged) mirror.track = s.track;
     if (force || nextChanged) mirror.next = s.queue[0] ? { ...s.queue[0], coverUrl: null } : null;
     emit("glint-local-state", mirror).catch(() => {});
@@ -460,13 +466,14 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       shuffle: s.shuffle,
       repeat: s.repeat,
       volumePercent: s.volume,
+      speed: s.speed,
       progressMs: s.positionMs,
       progressUpdatedAt: now,
       authoritativeSyncAt: now,
       sourceLabel: LOCAL_SOURCE_LABEL,
     });
     const changed =
-      !sameTrack || prev.isPlaying !== s.isPlaying || prev.volumePercent !== s.volume ||
+      !sameTrack || prev.isPlaying !== s.isPlaying || prev.volumePercent !== s.volume || prev.speed !== s.speed ||
       prev.shuffle !== s.shuffle || prev.repeat !== s.repeat;
     if (isMainWindow()) mirrorLocalState(changed);
     if ([s.current, ...upcoming].some((t) => !localCovers.has(t.path))) {
@@ -479,7 +486,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   const androidPlayer = (): AndroidPlayer => {
     if (!(localPlayer instanceof AndroidPlayer)) {
       localPlayer = new AndroidPlayer();
-      localPlayer.setEvenVolume(evenVolume);
+      localPlayer.setSound(sound);
     }
     return localPlayer as AndroidPlayer;
   };
@@ -517,6 +524,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       shuffle: false,
       repeat: "off",
       progressMs: 0,
+      speed: 1,
       sourceLabel: "Waiting for media...",
     });
     if (activeSoloist?.isConnected()) {
@@ -663,6 +671,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     repeat: "off",
     progressMs: 0,
     progressUpdatedAt: Date.now(),
+    speed: 1,
     authoritativeSyncAt: 0,
     volumePercent: 80,
     previousVolume: 80,
@@ -1003,7 +1012,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       const { track, isPlaying, progressMs, progressUpdatedAt, repeat } = get();
       if (!isPlaying || !track) return;
       const now = Date.now();
-      const elapsed = Math.max(0, Math.min(2000, now - progressUpdatedAt));
+      const elapsed = Math.max(0, Math.min(2000, now - progressUpdatedAt)) * get().speed;
       if (elapsed === 0) return;
       const nextPos = progressMs + elapsed;
       if (isDemoMode() && !get().localActive && nextPos >= track.durationMs) {
@@ -1335,15 +1344,15 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         onChange: applyLocalState,
         onError: (actionError) => set({ actionError }),
       });
-      localPlayer.setEvenVolume(evenVolume);
+      localPlayer.setSound(sound);
       set({ localActive: true, actionError: null });
       localPlayer.play(tracks, options);
       syncMediaOwner();
     },
 
-    setEvenVolume: (mode) => {
-      evenVolume = mode;
-      localPlayer?.setEvenVolume(mode);
+    setSound: (next) => {
+      sound = next;
+      localPlayer?.setSound(next);
     },
 
     queueLocalTracks: async (tracks, where) => {

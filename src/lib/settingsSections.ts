@@ -9,7 +9,7 @@ export const SECTION_PREFS: Record<SettingsSection, (keyof AppPrefs)[]> = {
     "ambientMotion", "followSystemMotion", "animationPreset", "appIcon", "appIconUseThemeColor", "appIconColor",
   ],
   player: [
-    "evenVolume", "widgetLayout", "coverShape", "ambientAutoHide",
+    "equalizerOn", "equalizerGains", "playbackSpeed", "evenVolume", "widgetLayout", "coverShape", "ambientAutoHide",
     "miniLayout", "miniStyle", "miniShape", "miniOpacity", "miniOnTop", "miniLocked", "miniAtStart",
   ],
   lyrics: [

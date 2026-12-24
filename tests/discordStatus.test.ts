@@ -7,6 +7,7 @@ test("shows the playing song with its times", () => {
   expect(discordSong({ track, isPlaying: true, progressMs: 50_000.4 }, 1_000_000)).toEqual({
     title: "Song", artist: "Someone", album: "Album", coverUrl: "https://i.scdn.co/1", startedAt: 950_000, endsAt: 1_150_000,
   });
+  expect(discordSong({ track, isPlaying: true, progressMs: 50_000, speed: 2 }, 1_000_000)).toMatchObject({ startedAt: 975_000, endsAt: 1_075_000 });
   expect(discordSong({ track, isPlaying: false, progressMs: 0 }, 0)).toBeNull();
   expect(discordSong({ track: null, isPlaying: true, progressMs: 0 }, 0)).toBeNull();
   const local = { ...track, coverUrl: "data:image/png;base64,A", artist: "Unknown Artist", durationMs: 0 };

@@ -30,6 +30,8 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Moving backgrounds", keywords: "motion animation gradient ambient", tab: "appearance", id: "setting-ambient-background-motion" },
   { label: "Reduce motion", keywords: "accessibility animation system", tab: "appearance", id: "setting-follow-the-systems-motion-setting" },
   { label: "App icon", keywords: "logo", tab: "appearance", id: "setting-app-icon" },
+  { label: "Equalizer", keywords: "eq sound bass treble tone bands presets boost", tab: "player", id: "setting-equalizer" },
+  { label: "Playback speed", keywords: "faster slower tempo rate podcast audiobook", tab: "player", id: "setting-playback-speed" },
   { label: "Even out volume", keywords: "replaygain replay gain normalize normalization loudness level sound check loud quiet r128", tab: "player", id: "setting-even-volume" },
   { label: "Ambient layout", keywords: "player widget style split karaoke classic deck pill big art vinyl card", tab: "player", id: "setting-ambient-layout" },
   { label: "Album cover shape", keywords: "vinyl circle square rounded squircle", tab: "player", id: "setting-album-cover-shape" },
