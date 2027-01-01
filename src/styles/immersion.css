@@ -1,0 +1,39 @@
+/* The parts of Glint that move with the music. useMusicPulse sets --beat, --energy and --mood, from 0 to 1. */
+
+.backdrop-bloom {
+  background:
+    radial-gradient(ellipse at 50% 110%, var(--aurora-0, transparent), transparent 62%),
+    radial-gradient(ellipse at 50% -10%, var(--aurora-1, transparent), transparent 55%);
+  opacity: calc(max(0, var(--mood, 0) - 0.4) * 1.1);
+  transition: opacity 400ms linear;
+}
+
+/* Over the colors, so text on them can be read. In light mode a dark cover would leave a muddy gray, so more of the page shows. */
+.backdrop-veil {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--background) var(--veil-top, 35%), transparent),
+    color-mix(in oklab, var(--background) var(--veil-middle, 50%), transparent),
+    color-mix(in oklab, var(--background) var(--veil-bottom, 85%), transparent)
+  );
+}
+:root:not(.dark) .backdrop-veil {
+  --veil-top: 60%;
+  --veil-middle: 66%;
+  --veil-bottom: 88%;
+}
+/* The usual gray is made for white pages */
+:root:not(.dark) :is(.ambient-shell, .lyrics-page) {
+  --muted-foreground: color-mix(in oklab, var(--foreground) 78%, var(--background));
+}
+
+/* Radio static between two songs */
+.backdrop-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 2.4 0 0 -.8'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* While the accent glides to a new album, elements that fade their own colors would trail behind it. */
+:root[data-recoloring]
+  :is(.m3-play-fab, .m3-tonal-btn, [data-slot="slider-range"], [class*="bg-primary"], [class*="text-primary"], [class*="border-primary"]) {
+  transition-property: transform, translate, scale, rotate, opacity, border-radius, width, height !important;
+}

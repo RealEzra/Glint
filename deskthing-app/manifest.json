@@ -1,0 +1,16 @@
+{
+  "id": "glint",
+  "label": "Glint Karaoke",
+  "version": "1.3.0",
+  "description": "Glint media player for Car Thing (800x480) with live LRCLIB lyrics, 10 themes, and zero Web API rate limits.",
+  "author": "Glint",
+  "platforms": ["windows", "linux", "mac"],
+  "requiredVersions": {
+    "server": ">=0.11.0",
+    "client": ">=0.11.0"
+  },
+  "tags": ["audiosource"],
+  "requires": [],
+  "homepage": "",
+  "repository": ""
+}

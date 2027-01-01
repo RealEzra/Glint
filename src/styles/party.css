@@ -1,0 +1,504 @@
+/* Party mode and small surprises */
+
+/* ---- Party mode ----
+   rainbowPainter gives each element with the accent color the color of its place in the window, a few times a second.
+   What's here for :root is for everything else. !important wins over the album's colors, which App sets on the page itself. */
+
+:root[data-party] {
+  --party-l: 0.46;
+  --party-c: 0.16;
+  --primary: oklch(var(--party-l) var(--party-c) var(--party-hue, 300)) !important;
+  --ring: oklch(var(--party-l) var(--party-c) var(--party-hue, 300)) !important;
+  --primary-foreground: oklch(1 0 0) !important;
+  --accent-hue: var(--party-hue, 300) !important;
+  /* For new words, until rainbowPainter gives them their own */
+  --party-ink: oklch(0.36 0.13 var(--party-hue, 300));
+}
+:root.dark[data-party] {
+  --party-l: 0.79;
+  --party-c: 0.145;
+  --primary-foreground: oklch(0.13 0.02 280) !important;
+  --party-ink: oklch(0.88 0.1 var(--party-hue, 300));
+}
+
+/* Colors that fade by themselves would never catch up with the rainbow, and would draw every frame trying */
+:root[data-party]
+  :is(.m3-play-fab, .m3-tonal-btn, .m3-toggle-btn, [data-slot="slider-range"], [data-slot="slider-thumb"], [class*="primary"], .lyric-line) {
+  transition-property: transform, translate, scale, rotate, opacity, filter, border-radius, width, height !important;
+}
+/* There every surface has a tint of the accent, so all of them would */
+:root[data-party][data-style="material"] body,
+:root[data-party][data-style="material"] body *:not(.karaoke-word) {
+  transition-property: transform, translate, scale, rotate, opacity, filter, border-radius, width, height !important;
+}
+
+/* The rainbow behind every page. It takes the place of the album's colors. */
+[data-party-page] {
+  isolation: isolate;
+}
+:root[data-party] .app-backdrop {
+  display: none;
+}
+.party-wash {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  opacity: calc(0.86 + var(--energy, 0) * 0.14);
+  pointer-events: none;
+  animation: motion-fade-in 1200ms ease-in-out backwards;
+}
+
+/* Gives its hue to the blurred cover and the visualizer, which keep their light and dark */
+.party-tint {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: color;
+  opacity: 0.92;
+  animation: motion-fade-in 1200ms ease-in-out backwards;
+}
+
+/* Wide things show their own part of the gradient */
+:root[data-party] :is(.bg-primary, [data-slot="slider-range"])[data-party-wide] {
+  background-image: var(--party-fill) !important;
+}
+:root[data-party] button.bg-primary[data-party-wide]:hover {
+  filter: brightness(1.07);
+}
+/* Its seek bar is made of small lamps */
+:root[data-party][data-style="hifi"] .glint-bar-seek [data-slot="slider-range"][data-party-wide] {
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+  mask-image: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+}
+:root[data-party] .bar-glow[data-party-wide]::before {
+  background: var(--party-fill);
+  -webkit-mask-image: linear-gradient(#000 1px, transparent 1px), radial-gradient(56% 130% at 50% 0%, rgb(0 0 0 / 0.34), transparent 100%);
+  mask-image: linear-gradient(#000 1px, transparent 1px), radial-gradient(56% 130% at 50% 0%, rgb(0 0 0 / 0.34), transparent 100%);
+  opacity: calc(0.4 + var(--energy, 0) * 0.35 + var(--beat, 0) * 0.2);
+}
+:root[data-party] .cover-halo[data-party-wide]::before {
+  background: var(--party-fill);
+  -webkit-mask-image: radial-gradient(circle, #000 45%, transparent 74%);
+  mask-image: radial-gradient(circle, #000 45%, transparent 74%);
+}
+
+:root[data-party] .lyric-line[data-active="true"] {
+  color: var(--party-ink);
+}
+:root[data-party] .karaoke-word {
+  --foreground: var(--party-ink);
+}
+
+/* The logo wiggles a bit more with each tap */
+@keyframes logo-tap {
+  30% { transform: rotate(calc(var(--taps) * -3deg)) scale(calc(1 + var(--taps) * 0.02)); }
+  65% { transform: rotate(calc(var(--taps) * 2deg)) scale(1.02); }
+}
+.logo-tap {
+  animation: logo-tap 320ms ease-out;
+}
+
+/* ---- Surprises ---- */
+
+/* Inside the Ambient player's backdrop, so lyrics, buttons and panels stay in front */
+.party-over {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.party-weather {
+  animation: motion-fade-in 2s ease-out;
+}
+
+@keyframes star-falls {
+  0% { opacity: 0; transform: rotate(-24deg) translate3d(0, 0, 0) scaleX(0.3); }
+  25% { opacity: 0.75; }
+  100% { opacity: 0; transform: rotate(-24deg) translate3d(-46vw, 0, 0) scaleX(1); }
+}
+.party-star {
+  position: absolute;
+  width: 150px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #fff, transparent);
+  opacity: 0;
+  animation: star-falls 1700ms ease-in both;
+}
+
+:root:not(.dark) .party-star {
+  background: linear-gradient(90deg, oklch(0.62 0.15 75), transparent);
+}
+
+/* ---- Disco ball ---- */
+
+@keyframes ball-lowers {
+  from { transform: translate3d(0, -230px, 0); }
+}
+@keyframes ball-leaves {
+  to { transform: translate3d(0, -230px, 0); }
+}
+@keyframes spot-wanders {
+  from { transform: translate3d(calc(var(--spot-x) * -1), calc(var(--spot-y) * -1), 0); }
+  to { transform: translate3d(var(--spot-x), var(--spot-y), 0); }
+}
+.party-ball {
+  position: absolute;
+  left: calc(50% - 44px);
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.4));
+  animation: ball-lowers 3600ms cubic-bezier(0.25, 0.9, 0.35, 1);
+}
+.party-ball::before {
+  content: "";
+  width: 2px;
+  height: 26px;
+  background: color-mix(in srgb, var(--foreground) 45%, transparent);
+}
+.party-ball canvas {
+  width: 88px;
+  height: 88px;
+}
+/* The cover fills the middle of a phone, so there's a small one in the gap beside it */
+@media (max-width: 640px) and (orientation: portrait) {
+  .party-ball {
+    left: auto;
+    right: 3px;
+    top: calc(var(--safe-top, 0px) + 30px);
+  }
+  .party-ball canvas {
+    width: 44px;
+    height: 44px;
+  }
+}
+.party-spot {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--spot-color), transparent);
+  opacity: 0.15;
+  animation: spot-wanders ease-in-out infinite alternate, motion-fade-in 4s ease-out;
+}
+:root:not(.dark) .party-spot {
+  filter: saturate(2.2) brightness(0.86);
+  opacity: 0.3;
+}
+.party-disco[data-phase="leaving"] .party-ball {
+  animation: ball-leaves 2600ms cubic-bezier(0.6, 0, 0.8, 0.4) forwards;
+}
+.party-disco[data-phase="leaving"] {
+  animation: motion-fade-out 2600ms ease-in forwards;
+}
+
+/* ---- Cat ---- */
+
+@keyframes cat-arrives {
+  from { opacity: 0; transform: translate3d(0, 22px, 0) scaleY(0.8); }
+  70% { opacity: 1; transform: translate3d(0, -5px, 0) scaleY(1.03); }
+}
+@keyframes cat-leaves {
+  to { opacity: 0; transform: translate3d(0, 24px, 0) scaleY(0.85); }
+}
+@keyframes cat-tail {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(14deg); }
+}
+@keyframes cat-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.08); }
+}
+@keyframes cat-purr {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(4deg); }
+  50% { transform: translate3d(0, 1px, 0) rotate(6deg); }
+}
+@keyframes purr-floats {
+  from { opacity: 0; transform: translate3d(-50%, 8px, 0); }
+  25%, 75% { opacity: 1; }
+  to { opacity: 0; transform: translate3d(-50%, -14px, 0); }
+}
+.party-cat {
+  --fur: color-mix(in oklch, var(--foreground) 86%, var(--background));
+  position: absolute;
+  right: 23%;
+  bottom: calc(100% - 13px);
+  width: 66px;
+  height: 72px;
+  cursor: pointer;
+  border-radius: 16px;
+  transform-origin: 50% 100%;
+  animation: cat-arrives 520ms ease-out;
+}
+/* Clear of the seek line and the buttons below it */
+@media (max-width: 767px) {
+  .party-cat {
+    right: 1rem;
+    bottom: 100%;
+  }
+}
+.party-cat:focus-visible {
+  outline: 2px solid var(--ring);
+}
+.party-cat svg {
+  overflow: visible;
+}
+.party-cat[data-mood="leaving"] {
+  animation: cat-leaves 450ms ease-in forwards;
+}
+.cat-fur, .cat-paw {
+  fill: var(--fur);
+}
+.cat-paw {
+  stroke: color-mix(in oklch, var(--fur) 72%, var(--background));
+  stroke-width: 1;
+}
+.cat-chest {
+  fill: color-mix(in oklch, var(--fur) 82%, var(--background));
+}
+.cat-ear {
+  fill: oklch(0.72 0.09 20);
+}
+.cat-tail {
+  fill: none;
+  stroke: var(--fur);
+  stroke-width: 7;
+  stroke-linecap: round;
+  transform-origin: 58px 70px;
+  animation: cat-tail 3.8s ease-in-out infinite;
+}
+.cat-head {
+  transform-origin: 42px 46px;
+  transform: translateY(calc(var(--beat, 0) * 3.5px)) rotate(calc(var(--beat, 0) * -4deg));
+  transition: transform 90ms ease-out;
+}
+.cat-eyes {
+  transform-origin: 42px 30px;
+  animation: cat-blink 5.2s linear infinite;
+}
+.cat-eye {
+  fill: oklch(0.86 0.15 110);
+}
+.cat-pupils {
+  fill: #14151a;
+  transform: translateX(-1.4px);
+  transition: transform 260ms ease-out;
+}
+/* It looks at whoever points at it */
+.party-cat:is(:hover, :focus-visible) .cat-pupils {
+  transform: none;
+}
+.cat-nose {
+  fill: oklch(0.68 0.12 15);
+}
+.cat-line {
+  fill: none;
+  stroke: var(--background);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.cat-whiskers {
+  stroke: color-mix(in oklch, var(--foreground) 55%, transparent);
+  stroke-width: 0.9;
+}
+.cat-happy {
+  opacity: 0;
+  stroke-width: 2;
+}
+.cat-collar {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.cat-bell {
+  fill: oklch(0.83 0.14 88);
+}
+.party-cat[data-mood="purring"] .cat-eyes {
+  opacity: 0;
+}
+.party-cat[data-mood="purring"] .cat-happy {
+  opacity: 1;
+}
+.party-cat[data-mood="purring"] .cat-head {
+  animation: cat-purr 180ms linear infinite;
+}
+/* It breathes for a few minutes, then sleeps too deeply to see. Endless motion would keep a paused phone warm. */
+@keyframes cat-breath {
+  50% { transform: scale(1.012, 1.05); }
+}
+@keyframes cat-head-breath {
+  50% { transform: translateY(-1px); }
+}
+@keyframes cat-curls-up {
+  from { transform: translateY(-9px) scale(0.86, 1.2); }
+}
+@keyframes cat-stretch {
+  0% { transform: scale(1.16, 0.62); }
+  45% { transform: scale(1.22, 0.76) skewX(-7deg); }
+  78% { transform: scale(0.92, 1.12); }
+  100% { transform: none; }
+}
+@keyframes cat-zzz {
+  0% { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.7); }
+  30%, 60% { opacity: 0.8; }
+  100% { opacity: 0; transform: translate3d(9px, -16px, 0) scale(1.1); }
+}
+.party-cat svg {
+  transform-origin: 50% 84%;
+}
+.party-cat:is([data-mood="napping"], [data-mood="dreaming"]) svg {
+  animation: cat-curls-up 420ms ease-out;
+}
+/* There it sits a little higher, because its tail hangs down. Now it can lie on the bar. */
+@media (max-width: 767px) {
+  .party-cat:is([data-mood="napping"], [data-mood="dreaming"]) svg {
+    position: relative;
+    top: 9px;
+  }
+}
+.party-cat[data-mood="waking"] svg {
+  animation: cat-stretch 1400ms ease-in-out;
+}
+.cat-breath {
+  transform-origin: 42px 77px;
+  animation: cat-breath 4.6s ease-in-out 40;
+}
+/* Otherwise its head can't be told from its back */
+.cat-sleepy-head .cat-fur {
+  stroke: color-mix(in oklch, var(--fur) 72%, var(--background));
+  stroke-width: 1.2;
+}
+.cat-sleepy-head {
+  animation: cat-head-breath 4.6s ease-in-out 40;
+}
+.cat-tail-around {
+  stroke: color-mix(in oklch, var(--fur) 88%, var(--background));
+  animation: none;
+}
+.cat-asleep {
+  stroke-width: 1.8;
+}
+.party-zzz {
+  position: absolute;
+  left: 40%;
+  top: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--foreground);
+}
+.party-zzz i {
+  position: absolute;
+  opacity: 0;
+  animation: cat-zzz 4.6s ease-out 40;
+}
+.party-zzz i:nth-child(2) {
+  left: 8px;
+  top: -7px;
+  animation-delay: 0.7s;
+}
+.party-zzz i:nth-child(3) {
+  left: 17px;
+  top: -14px;
+  animation-delay: 1.4s;
+}
+
+.party-purr {
+  position: absolute;
+  left: 50%;
+  top: -20px;
+  font-size: 0.8rem;
+  font-style: italic;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--foreground);
+  animation: purr-floats 3s ease-out both;
+}
+
+/* ---- Dust ---- */
+
+@keyframes dust-blows {
+  35% { opacity: 0.75; }
+  to { opacity: 0; transform: translate3d(9%, -5%, 0) scale(1.05); }
+}
+.party-dust {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  /* So a finger wipes instead of scrolling */
+  touch-action: none;
+  animation: motion-fade-in 900ms ease-out;
+}
+.party-dust[data-blowing="true"] {
+  opacity: 0;
+  pointer-events: none;
+  animation: dust-blows 2.4s ease-in;
+}
+
+/* ---- Milestones ---- */
+
+@keyframes milestone-in {
+  from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.95); }
+}
+@keyframes milestone-shine {
+  from { transform: translate3d(-120%, 0, 0) skewX(-18deg); }
+  to { transform: translate3d(320%, 0, 0) skewX(-18deg); }
+}
+.party-milestone {
+  position: fixed;
+  right: calc(1rem + var(--safe-right, 0px));
+  bottom: calc(8.5rem + var(--safe-bottom, 0px));
+  z-index: 65;
+  width: min(22rem, calc(100vw - 2rem));
+  overflow: hidden;
+  padding: 1.15rem;
+  border: 1px solid color-mix(in oklch, var(--primary) 45%, var(--border));
+  border-radius: var(--radius-2xl, 1rem);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.35);
+  animation: milestone-in 520ms var(--ease-spring);
+}
+/* Messages take the place above the bar there */
+@media (max-width: 767px) {
+  .party-milestone {
+    top: calc(4rem + var(--safe-top, 0px));
+    bottom: auto;
+  }
+}
+.party-milestone-fill {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 130% at 0% 0%, color-mix(in oklch, var(--primary) 20%, transparent), transparent 70%);
+}
+.party-milestone-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 32%;
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--foreground) 14%, transparent), transparent);
+  transform: translate3d(-120%, 0, 0) skewX(-18deg);
+  animation: milestone-shine 1800ms ease-in-out 500ms;
+}
+
+/* Without motion there's no weather, and the cat just sits there */
+:root:is([data-motion="minimal"], [data-reduce-motion="true"]) {
+  .party-weather, .party-star {
+    display: none;
+  }
+  .party-wash, .party-tint, .logo-tap, .party-cat, .party-cat *, .party-dust, .party-milestone, .party-milestone-fill::after {
+    animation: none !important;
+  }
+  .party-purr {
+    transform: translateX(-50%);
+  }
+  .party-zzz i {
+    opacity: 0.6;
+  }
+}

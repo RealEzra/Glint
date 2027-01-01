@@ -1,0 +1,36 @@
+name: Deploy Website (Cloudflare Workers)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Build & Deploy glintmedia.app + demo.glintmedia.app
+    runs-on: ubuntu-latest
+    # Only auto-deploy on stable release tags (skip -dev.X / -alpha / -beta prereleases), or manual dispatch
+    if: github.event_name == 'workflow_dispatch' || !contains(github.ref_name, '-')
+    steps:
+      - name: Checkout repository (SHA-256)
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build landing page & web demo
+        run: bun run build:site
+
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

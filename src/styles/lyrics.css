@@ -1,0 +1,78 @@
+/* How lyrics move with the music. */
+
+/* A glow the shape of the words. It's drawn once, and only its opacity follows the music. */
+.lyric-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: transparent;
+  text-shadow: 0 0 0.45em color-mix(in oklch, var(--primary) 75%, transparent);
+  opacity: calc(0.22 + var(--energy, 0) * 0.6 + var(--beat, 0) * 0.14);
+  transform: scale(calc(1 + var(--beat, 0) * 0.008));
+  transform-origin: left center;
+  will-change: opacity, transform;
+  pointer-events: none;
+}
+
+.lyric-glow-word {
+  display: inline-block;
+}
+
+.lyric-glow-word::before {
+  content: attr(data-text);
+}
+
+.lyric-line[data-paused="true"] .lyric-glow {
+  opacity: 0.12;
+}
+
+:root[data-reduce-motion="true"] .lyric-glow {
+  transform: none;
+}
+
+/* The glow takes the place of a shadow on every word */
+.lyric-line.lyric-line-active[data-active="true"][data-paused] {
+  text-shadow: none;
+}
+
+/* Lines keep the arrow away too once the Ambient player hides it */
+.ambient-shell[data-controls="hidden"] .lyric-line {
+  cursor: inherit;
+}
+
+.lyric-line:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 0.15em;
+  border-radius: 0.35em;
+  opacity: 1;
+}
+
+/* A line that's too long shows its end halfway through, instead of sliding there */
+:root[data-reduce-motion="true"] .one-line-lyric {
+  transform: translateX(calc(clamp(0, (var(--line-progress, 0) - 0.5) * 100000, 1) * var(--line-shift, 0px) * -1));
+}
+
+/* A whole window of lyrics. The first and last lines can reach the middle. Layouts can set their own room around it. */
+:where(.lyrics-large) {
+  padding-block: 32vh;
+  /* So the glow isn't cut off beside the words */
+  padding-inline: 0.75rem;
+}
+
+.lyrics-large .lyric-line {
+  margin-block: 0.42em;
+  padding-right: 4%;
+  font-size: calc(clamp(1.6rem, min(3.2vw, 6.5vh), 3.6rem) * var(--lyrics-scale, 1));
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.lyrics-large .lyric-line[data-active="true"][data-paused] {
+  opacity: 1;
+}
+
+.lyrics-fade {
+  -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 84%, transparent);
+  mask-image: linear-gradient(transparent, #000 14%, #000 84%, transparent);
+}

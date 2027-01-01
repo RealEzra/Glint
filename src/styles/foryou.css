@@ -1,0 +1,386 @@
+/* The For you page. Cards wear the colors of a cover, always dark enough for white text. */
+
+.fy-card {
+  position: relative;
+  overflow: hidden;
+  /* Some styles have very round corners, which would cut into cards this size */
+  border-radius: min(var(--radius) * 2.2, 1.75rem);
+  color: #fff;
+  background-color: var(--fy-2);
+  background-image:
+    radial-gradient(90% 120% at 100% 0%, rgb(255 255 255 / 0.13), transparent 60%),
+    linear-gradient(135deg, var(--fy-1), var(--fy-2));
+  --ring: #fff;
+  --primary: #fff;
+}
+/* The songs inside sit on a plain surface again */
+.fy-card .bg-card {
+  --primary: var(--fy-plain-primary);
+  --ring: var(--fy-plain-primary);
+}
+:root {
+  --fy-plain-primary: var(--primary);
+}
+
+/* Smart DJ, with the week beside it where there's room */
+.fy-top {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+.fy-top > :first-child {
+  align-self: stretch;
+}
+@media (min-width: 1200px) {
+  .fy-top:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+  }
+}
+
+.fy-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px dashed color-mix(in srgb, var(--foreground) 22%, transparent);
+  border-radius: calc(var(--radius) * 2);
+}
+.fy-empty > div {
+  flex: 1 1 14rem;
+}
+.fy-empty > p {
+  flex: 1 1 14rem;
+}
+
+.fy-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.fy-button,
+.fy-button-soft,
+.fy-chip,
+.fy-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease-out;
+}
+.fy-button,
+.fy-button-soft {
+  min-height: 2.25rem;
+  padding: 0.4rem 1rem;
+}
+.fy-button {
+  background-color: #fff;
+  color: #17151f;
+}
+.fy-button-big {
+  min-height: 2.75rem;
+  padding-inline: 1.5rem;
+  font-size: 1rem;
+}
+.fy-button-soft,
+.fy-chip {
+  background-color: rgb(255 255 255 / 0.16);
+  color: #fff;
+}
+.fy-chip {
+  min-height: 2.125rem;
+  max-width: 100%;
+  padding: 0.3rem 0.85rem;
+  font-weight: 500;
+}
+.fy-chip[aria-pressed="true"] {
+  background-color: #fff;
+  color: #17151f;
+}
+.fy-icon-button {
+  width: 2rem;
+  height: 2rem;
+  color: inherit;
+}
+:is(.fy-button, .fy-button-soft, .fy-chip, .fy-icon-button) svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+:is(.fy-button, .fy-button-soft, .fy-chip):disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+@media (hover: hover) {
+  .fy-button:not(:disabled):hover {
+    background-color: rgb(255 255 255 / 0.88);
+  }
+  :is(.fy-button-soft, .fy-chip[aria-pressed="false"]):not(:disabled):hover,
+  .fy-icon-button:hover {
+    background-color: rgb(255 255 255 / 0.26);
+  }
+}
+@media (pointer: coarse) {
+  .fy-chip,
+  .fy-button-soft,
+  .fy-button {
+    min-height: 2.5rem;
+  }
+  .fy-icon-button {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}
+.fy-card :is(button, input):focus-visible,
+.fy-game-card:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+button.fy-game-card:focus-visible {
+  outline-color: var(--foreground);
+}
+
+.fy-arc {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.6rem 0.35rem 0.5rem;
+  border-radius: calc(var(--radius) * 1.4);
+  background-color: rgb(255 255 255 / 0.12);
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.fy-arc[aria-pressed="true"] {
+  background-color: #fff;
+  color: #17151f;
+}
+
+.fy-card .fy-field {
+  border-color: rgb(255 255 255 / 0.4);
+  background-color: rgb(0 0 0 / 0.22);
+  color: #fff;
+}
+.fy-card .fy-field::placeholder {
+  color: rgb(255 255 255 / 0.72);
+}
+.fy-option[aria-selected="true"] {
+  background-color: rgb(255 255 255 / 0.18);
+}
+
+/* ---- Smart DJ ---- */
+
+.fy-dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 9999px;
+  background: #fff;
+}
+.fy-dot[data-playing] {
+  transform: scale(2);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.35);
+}
+.fy-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+  background-color: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---- Moments and memories ---- */
+
+.fy-moment[data-gone] {
+  filter: grayscale(1);
+  opacity: 0.75;
+}
+@keyframes fy-time {
+  from {
+    transform: scaleX(0);
+  }
+}
+.fy-moment-time {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: #fff;
+  transform-origin: left;
+  animation: fy-time linear both;
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .fy-moment-time {
+  animation: none;
+}
+
+.fy-song {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem;
+  border-radius: calc(var(--radius) * 1.5);
+  background-color: rgb(0 0 0 / 0.2);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease-out;
+}
+.fy-song:hover {
+  background-color: rgb(0 0 0 / 0.32);
+}
+
+/* ---- Guess the song ---- */
+
+.fy-game-card {
+  display: flex;
+  width: 100%;
+  min-height: 9rem;
+  align-items: flex-end;
+  padding: 1.25rem;
+  cursor: pointer;
+}
+.fy-game-icon {
+  position: absolute;
+  top: -0.75rem;
+  right: -0.75rem;
+  width: 7rem;
+  height: 7rem;
+  opacity: 0.16;
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+@media (hover: hover) {
+  .fy-game-card:hover .fy-game-icon {
+    transform: rotate(-8deg) scale(1.08);
+  }
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .fy-game-card .fy-game-icon {
+  transform: none;
+}
+
+.fy-game.fy-card {
+  position: fixed;
+  overflow-y: auto;
+}
+.fy-step {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.25);
+}
+.fy-step[data-state="now"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.fy-step[data-state="right"] {
+  background: #fff;
+}
+.fy-step[data-state="wrong"] {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.fy-listen {
+  position: relative;
+  display: flex;
+  width: 8.5rem;
+  height: 8.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background-color: rgb(255 255 255 / 0.18);
+  cursor: pointer;
+}
+.fy-listen:hover {
+  background-color: rgb(255 255 255 / 0.26);
+}
+.fy-listen-ring {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  animation: fy-ring linear both;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-dasharray: 1;
+}
+@keyframes fy-ring {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fy-appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.fy-line,
+.fy-reveal {
+  animation: fy-appear var(--dur-slow) var(--ease-out);
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) :is(.fy-line, .fy-reveal) {
+  animation: none;
+}
+
+.fy-answer {
+  display: flex;
+  width: 100%;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.9rem 0.5rem 0.65rem;
+  border-radius: calc(var(--radius) * 1.5);
+  background-color: rgb(255 255 255 / 0.14);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease-out;
+}
+.fy-answer:not(:disabled):hover {
+  background-color: rgb(255 255 255 / 0.24);
+}
+.fy-answer:disabled {
+  cursor: default;
+}
+.fy-answer[data-result="right"] {
+  background-color: #fff;
+  color: #17151f;
+}
+.fy-answer[data-result="wrong"] {
+  background-color: rgb(0 0 0 / 0.4);
+}
+.fy-answer[data-result="other"] {
+  opacity: 0.6;
+}
+.fy-answer-key {
+  display: flex;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, currentColor 16%, transparent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.fy-answer-key svg {
+  width: 1rem;
+  height: 1rem;
+}

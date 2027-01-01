@@ -1,0 +1,54 @@
+name: Mac tests
+
+# Apart from the other tests, because GitHub has few Macs and a release needs one more. Releases stop these.
+on:
+  push:
+    # main gets the same commits as development
+    branches-ignore: [main]
+    paths: ["src-tauri/**", ".github/workflows/mac-tests.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces the run before it
+concurrency:
+  group: mac-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rust:
+    name: Rust tests (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository (SHA-256)
+        run: |
+          git init --quiet --object-format=sha256 .
+          git fetch --quiet --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --quiet FETCH_HEAD
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Run Rust tests
+        working-directory: src-tauri
+        run: |
+          # Tauri looks for the built page, but the tests don't use it
+          mkdir -p ../dist
+          cargo test --lib --locked 2>&1 | tee test.log && exit
+          # On the page of the run, so nobody has to look for it in the whole log
+          grep -E -A 6 "^error|panicked at|^test result" test.log | head -c 3500 | awk '{ printf "%s%%0A", $0 }' | sed 's/^/::error title=Rust tests::/'
+          exit 1

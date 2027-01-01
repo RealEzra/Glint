@@ -1,0 +1,17 @@
+{
+  "app": "glint",
+  "type": "look",
+  "version": 1,
+  "name": "Soft Focus",
+  "author": "Glint",
+  "settings": {
+    "widgetLayout": "big-art",
+    "coverShape": "squircle",
+    "backgroundEffect": "wave",
+    "visualizerOptions": {
+      "speed": 0.5,
+      "intensity": 0.7,
+      "glow": 1.4
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "app": "glint",
+  "type": "look",
+  "version": 1,
+  "name": "Tape Machine",
+  "author": "Glint",
+  "settings": {
+    "theme": "light",
+    "uiStyle": "hardware",
+    "accent": "amber",
+    "adaptiveControls": false,
+    "widgetLayout": "classic-deck",
+    "coverShape": "square",
+    "idleIndicator": "eq",
+    "backgroundEffect": "spectrum",
+    "visualizerOptions": {
+      "colorMode": "custom",
+      "customColors": [
+        "#ff5a1f",
+        "#f59e0b",
+        "#3f3f3a"
+      ]
+    },
+    "eqStyle": "segmented",
+    "eqBarCount": 24,
+    "eqMirrored": false
+  }
+}

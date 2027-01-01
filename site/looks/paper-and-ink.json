@@ -1,0 +1,17 @@
+{
+  "app": "glint",
+  "type": "look",
+  "version": 1,
+  "name": "Paper and Ink",
+  "author": "Glint",
+  "settings": {
+    "theme": "light",
+    "uiStyle": "swiss",
+    "accent": "crimson",
+    "dynamicColors": false,
+    "adaptiveControls": false,
+    "coverShape": "square",
+    "lyricsSize": "lg",
+    "idleIndicator": "eq"
+  }
+}

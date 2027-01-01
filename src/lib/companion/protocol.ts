@@ -1,0 +1,63 @@
+// What the phone web player and the main window say to each other. src-tauri/src/remote.rs checks the requests.
+
+export type RemoteList = "songs" | "albums" | "artists" | "playlists";
+
+/** The songs of a list, or of one album, artist or playlist in it. */
+interface Songs {
+  list: RemoteList;
+  group?: string | null;
+  search?: string;
+}
+
+export type RemoteRequest =
+  | { type: "queue"; offset: number; limit: number }
+  | { type: "jump"; id: string; index: number }
+  | ({ type: "browse"; offset: number; limit: number } & Songs)
+  | ({ type: "play"; id?: string | null; shuffle?: boolean } & Songs)
+  | { type: "enqueue"; id: string; next?: boolean }
+  | { type: "cover"; id: string }
+  /** From the guest page, src-tauri/src/guest.html. The server never takes this one from phones. */
+  | { type: "guestAdd"; id: string }
+  /** From a stream's chat. The server never takes this one from phones. */
+  | { type: "stream"; command: StreamCommand; user: string; text: string };
+
+export type StreamCommand = "song" | "previous" | "next" | "request" | "requests" | "remove" | "skip";
+
+export interface RemoteSong {
+  /** Made up for this session. Never the file. */
+  id: string;
+  title: string;
+  artist: string;
+  album: string;
+  durationMs: number;
+  cover: string | null;
+}
+
+export interface RemoteGroup {
+  id: string;
+  name: string;
+  detail: string;
+  songs: number;
+  cover: string | null;
+}
+
+export interface RemotePage<T> {
+  /** Everything there is, not only this page. */
+  total: number;
+  items: T[];
+}
+
+export interface RemoteQueue extends RemotePage<RemoteSong> {
+  /** False while another app plays, which doesn't share its queue. */
+  known: boolean;
+}
+
+export interface RemoteBrowse extends RemotePage<RemoteSong | RemoteGroup> {
+  /** The computer is still reading its library. */
+  loading: boolean;
+}
+
+/** The largest page the server lets through. */
+export const PAGE_SIZE = 60;
+
+export const isGroup = (item: RemoteSong | RemoteGroup): item is RemoteGroup => "songs" in item;

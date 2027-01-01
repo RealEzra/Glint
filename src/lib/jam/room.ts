@@ -1,0 +1,387 @@
+/** One Jam: who's in it, what plays and what comes next. It knows nothing about connections, so tests and the demo can use it too. */
+import {
+  type ClientMessage,
+  type CloseReason,
+  DEFAULT_SETTINGS,
+  type HasSong,
+  JAM_VERSION,
+  type JamEntry,
+  type JamPlaying,
+  type JamSettings,
+  type JamState,
+  MAX_MEMBERS,
+  MAX_NAME,
+  MAX_QUEUE,
+  MAX_QUEUE_EACH,
+  positionAt,
+  type Refusal,
+  type ServerMessage,
+} from "./protocol";
+
+/** Someone whose connection is lost keeps their place this long. */
+export const KEEP_PLACE_MS = 2 * 60_000;
+/** A host who is gone this long hands over to the next person. */
+export const HOST_AWAY_MS = 20_000;
+/** An empty Jam ends after this. */
+export const EMPTY_MS = 10 * 60_000;
+/** No Jam lasts longer, in case someone forgets to leave. */
+export const MAX_AGE_MS = 24 * 60 * 60_000;
+/** This many people who left are remembered, so a locked Jam lets them in again. */
+const MAX_KNOWN = 50;
+/** A moment to open the next song, so nobody misses its start. */
+const GAP_MS = 700;
+
+interface Member {
+  id: number;
+  name: string;
+  /** Lets this person, and nobody else, take their place again. */
+  token: string;
+  goneAt: number | null;
+  has: HasSong;
+}
+
+/** What's kept while the server sleeps. */
+export interface SavedRoom {
+  code: string;
+  createdAt: number;
+  nextId: number;
+  members: Member[];
+  host: number | null;
+  /** In the order it was added or moved to. */
+  queue: JamEntry[];
+  now: JamPlaying | null;
+  votes: number[];
+  settings: JamSettings;
+  /** Whose song played last, for taking turns. */
+  lastBy: number | null;
+  emptySince: number | null;
+  /** Tokens of people who were in the Jam and weren't removed. Jams that began before this existed don't have it. */
+  known?: string[];
+}
+
+export type Out =
+  /** Without `to`, it's for everyone. */
+  | { to?: number; message: ServerMessage }
+  | { close: number; why: CloseReason };
+
+const newToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+/** One song from each person in turn, starting after the one whose song played last. Songs of people who left come at the end. */
+export function takeTurns(queue: JamEntry[], members: number[], lastBy: number | null): JamEntry[] {
+  const start = lastBy === null ? 0 : members.indexOf(lastBy) + 1;
+  const order = [...members.slice(start), ...members.slice(0, start)];
+  const waiting = order.map((id) => queue.filter((song) => song.by === id));
+  const turns: JamEntry[] = [];
+  for (let round = 0; waiting.some((songs) => songs.length > round); round++) {
+    for (const songs of waiting) if (songs[round]) turns.push(songs[round]);
+  }
+  return [...turns, ...queue.filter((song) => !members.includes(song.by))];
+}
+
+export const votesNeeded = (people: number) => Math.floor(people / 2) + 1;
+
+export class JamRoom {
+  ended = false;
+  /** Something changed that has to survive a restart. */
+  changed = true;
+  private out: Out[] = [];
+  private dirty = new Set<keyof JamState>();
+
+  private constructor(private readonly s: SavedRoom) {}
+
+  static create(code: string, now: number): JamRoom {
+    return new JamRoom({
+      code, createdAt: now, nextId: 1, members: [], host: null, queue: [], now: null, votes: [],
+      settings: { ...DEFAULT_SETTINGS }, lastBy: null, emptySince: now,
+    });
+  }
+
+  static restore(saved: SavedRoom): JamRoom {
+    const room = new JamRoom(saved);
+    room.changed = false;
+    return room;
+  }
+
+  save(): SavedRoom {
+    this.changed = false;
+    return this.s;
+  }
+
+  /** What to send since the last call, with everything that changed in one update. */
+  take(now: number): Out[] {
+    const out = this.out;
+    this.out = [];
+    if (this.dirty.size > 0 && !this.ended) {
+      const all = this.state();
+      const state = Object.fromEntries([...this.dirty].map((part) => [part, all[part]])) as Partial<JamState>;
+      out.unshift({ message: { type: "update", time: now, state } });
+    }
+    this.dirty.clear();
+    return out;
+  }
+
+  state(): JamState {
+    const { members, host, now, votes, settings } = this.s;
+    return {
+      members: members.map(({ id, name, goneAt, has }) => ({ id, name, here: goneAt === null, has })),
+      host,
+      queue: this.upcoming(),
+      now,
+      votes,
+      votesNeeded: votesNeeded(this.here().length),
+      settings,
+    };
+  }
+
+  /** Answers with the member's ID, or why they can't join. */
+  join(message: Extract<ClientMessage, { type: "join" }>, now: number): number | CloseReason {
+    this.tick(now);
+    if (this.ended) return "ended";
+    if (message.version !== JAM_VERSION) return "outdated";
+    const { s } = this;
+    let member = message.token ? s.members.find((m) => m.token === message.token) : undefined;
+    if (!member) {
+      const known = message.token !== undefined && s.known?.includes(message.token) ? message.token : null;
+      if (s.settings.locked && !known) return "locked";
+      if (s.members.length >= MAX_MEMBERS) return "full";
+      member = { id: s.nextId++, name: this.freeName(message.name), token: known ?? newToken(), goneAt: null, has: "looking" };
+      s.members.push(member);
+      if (known) s.known = s.known?.filter((token) => token !== known);
+    }
+    member.goneAt = null;
+    s.emptySince = null;
+    s.host ??= member.id;
+    this.touch("members", "host", "votesNeeded", ...(s.settings.turns ? ["queue" as const] : []));
+    const { id, token } = member;
+    // Only for them. The others get an update.
+    this.out.push({ to: id, message: { type: "welcome", code: s.code, you: id, token, time: now, state: this.state() } });
+    return id;
+  }
+
+  /** The connection is lost, and may come back. */
+  gone(id: number, now: number) {
+    const member = this.member(id);
+    if (!member || member.goneAt !== null) return;
+    member.goneAt = now;
+    this.touch("members");
+    this.afterLeaving(now);
+  }
+
+  handle(id: number, message: ClientMessage, now: number) {
+    this.tick(now);
+    const member = this.member(id);
+    if (!member || this.ended) return;
+    const { s } = this;
+    const isHost = s.host === id;
+    const controls = isHost || s.settings.everyoneControls;
+    const refuse = (why: Refusal) => void this.out.push({ to: id, message: { type: "refused", why } });
+
+    switch (message.type) {
+      case "join":
+        return;
+      case "leave":
+        return this.remove(id, now);
+      case "clock":
+        return void this.out.push({ to: id, message: { type: "clock", sent: message.sent, time: now } });
+      case "react":
+        return void this.out.push({ message: { type: "reaction", by: id, reaction: message.reaction } });
+      case "add": {
+        if (s.settings.hostAdds && !isHost) return refuse("not-allowed");
+        if (s.queue.length >= MAX_QUEUE) return refuse("queue-full");
+        if (s.queue.filter((song) => song.by === id).length >= MAX_QUEUE_EACH) return refuse("too-many-songs");
+        s.queue.push({ ...message.song, id: s.nextId++, by: id, byName: member.name });
+        this.touch("queue");
+        if (!s.now) this.next(now, Math.min(message.positionMs, message.song.durationMs));
+        return;
+      }
+      case "remove": {
+        const song = s.queue.find((q) => q.id === message.id);
+        if (!song) return;
+        if (!isHost && song.by !== id) return refuse("not-allowed");
+        s.queue = s.queue.filter((q) => q !== song);
+        return this.touch("queue");
+      }
+      case "move": {
+        // Whose turn it is decides the order then
+        if (!isHost || s.settings.turns) return refuse("not-allowed");
+        const song = s.queue.find((q) => q.id === message.id);
+        if (!song) return;
+        const rest = s.queue.filter((q) => q !== song);
+        rest.splice(message.to, 0, song);
+        s.queue = rest;
+        return this.touch("queue");
+      }
+      case "playNow": {
+        if (!controls) return refuse("not-allowed");
+        const song = s.queue.find((q) => q.id === message.id);
+        if (song) this.start(song, now, 0);
+        return;
+      }
+      case "playing":
+        if (!controls) return refuse("not-allowed");
+        if (!s.now || s.now.playing === message.on) return;
+        s.now = { ...s.now, playing: message.on, positionMs: positionAt(s.now, now), at: now };
+        return this.touch("now");
+      case "seek":
+        if (!controls) return refuse("not-allowed");
+        if (!s.now) return;
+        s.now = { ...s.now, positionMs: Math.min(message.positionMs, s.now.song.durationMs), at: now };
+        return this.touch("now");
+      case "skip":
+        return controls ? this.next(now) : refuse("not-allowed");
+      case "vote":
+        if (!s.now) return;
+        s.votes = [...s.votes.filter((v) => v !== id), ...(message.on ? [id] : [])];
+        this.touch("votes");
+        return this.countVotes(now);
+      case "has":
+        // An answer about the last song can come late
+        if (s.now?.song.id !== message.id || member.has === message.has) return;
+        member.has = message.has;
+        return this.touch("members");
+      case "settings": {
+        if (!isHost) return refuse("not-allowed");
+        s.settings = { ...s.settings, ...message.change };
+        // With only the host's songs, there are no turns to take
+        if (message.change.turns) s.settings.hostAdds = false;
+        else if (message.change.hostAdds) s.settings.turns = false;
+        return this.touch("settings", "queue");
+      }
+      case "host":
+        if (!isHost) return refuse("not-allowed");
+        if (this.member(message.member)?.goneAt !== null) return;
+        s.host = message.member;
+        return this.touch("host");
+      case "kick":
+        if (!isHost || message.member === id) return refuse("not-allowed");
+        if (!this.member(message.member)) return;
+        this.out.push({ close: message.member, why: "removed" });
+        s.queue = s.queue.filter((song) => song.by !== message.member);
+        this.touch("queue");
+        return this.remove(message.member, now, false);
+      case "end":
+        return isHost ? this.end() : refuse("not-allowed");
+    }
+  }
+
+  /** Does what's due: the next song, people who don't come back, a new host, or the end. */
+  tick(now: number) {
+    if (this.ended) return;
+    const { s } = this;
+    if (now >= s.createdAt + MAX_AGE_MS) return this.end();
+    for (const m of s.members.filter((m) => m.goneAt !== null && now >= m.goneAt + KEEP_PLACE_MS)) this.remove(m.id, now);
+    this.passHost(now);
+    if (s.emptySince !== null && now >= s.emptySince + EMPTY_MS) return this.end();
+    // While the server slept, several songs may have ended
+    for (let endsAt = this.songEnd(); endsAt !== null && endsAt <= now; endsAt = this.songEnd()) this.next(endsAt);
+  }
+
+  /** When `tick` has something to do next. */
+  wakeAt(): number {
+    const { s } = this;
+    const times = [s.createdAt + MAX_AGE_MS];
+    if (s.emptySince !== null) times.push(s.emptySince + EMPTY_MS);
+    else times.push(this.songEnd() ?? Infinity);
+    for (const { id, goneAt } of s.members) {
+      if (goneAt === null) continue;
+      times.push(goneAt + KEEP_PLACE_MS);
+      if (id === s.host && this.here().length > 0) times.push(goneAt + HOST_AWAY_MS);
+    }
+    return Math.min(...times);
+  }
+
+  private member(id: number) {
+    return this.s.members.find((m) => m.id === id);
+  }
+
+  private here() {
+    return this.s.members.filter((m) => m.goneAt === null);
+  }
+
+  private upcoming(): JamEntry[] {
+    const { queue, members, settings, now, lastBy } = this.s;
+    return settings.turns ? takeTurns(queue, members.map((m) => m.id), now?.song.by ?? lastBy) : queue;
+  }
+
+  private touch(...parts: (keyof JamState)[]) {
+    this.changed = true;
+    for (const part of parts) this.dirty.add(part);
+  }
+
+  /** Two people can't have the same name, or one could pass for the other. */
+  private freeName(name: string): string {
+    const taken = new Set(this.s.members.map((m) => m.name.toLowerCase()));
+    for (let i = 1; ; i++) {
+      const suffix = i === 1 ? "" : ` (${i})`;
+      const free = [...name].slice(0, MAX_NAME - suffix.length).join("").trim() + suffix;
+      if (!taken.has(free.toLowerCase())) return free;
+    }
+  }
+
+  private songEnd(): number | null {
+    const { now } = this.s;
+    return now?.playing ? now.at + now.song.durationMs - now.positionMs : null;
+  }
+
+  private next(now: number, positionMs = 0) {
+    const [song] = this.upcoming();
+    if (song) return this.start(song, now, positionMs);
+    this.s.lastBy = this.s.now?.song.by ?? this.s.lastBy;
+    this.s.now = null;
+    this.newSong();
+  }
+
+  private start(song: JamEntry, now: number, positionMs: number) {
+    const { s } = this;
+    s.queue = s.queue.filter((q) => q !== song);
+    // Someone who starts a Jam with the song they're playing shouldn't hear a gap
+    s.now = { song, playing: true, positionMs, at: positionMs > 0 ? now : now + GAP_MS };
+    s.lastBy = song.by;
+    this.newSong();
+  }
+
+  private newSong() {
+    this.s.votes = [];
+    for (const m of this.s.members) m.has = "looking";
+    this.touch("now", "queue", "votes", "members");
+  }
+
+  private countVotes(now: number) {
+    const { s } = this;
+    const here = this.here().map((m) => m.id);
+    const votes = s.votes.filter((id) => here.includes(id)).length;
+    if (s.now && votes > 0 && votes >= votesNeeded(here.length)) this.next(now);
+  }
+
+  private remove(id: number, now: number, mayReturn = true) {
+    const { s } = this;
+    const token = this.member(id)?.token;
+    if (token && mayReturn) s.known = [...(s.known ?? []), token].slice(-MAX_KNOWN);
+    s.members = s.members.filter((m) => m.id !== id);
+    s.votes = s.votes.filter((v) => v !== id);
+    if (s.host === id) s.host = this.here()[0]?.id ?? null;
+    this.touch("members", "host", "votes", "queue");
+    this.afterLeaving(now);
+  }
+
+  private afterLeaving(now: number) {
+    this.touch("votesNeeded");
+    if (this.here().length === 0) this.s.emptySince ??= now;
+    else this.countVotes(now);
+  }
+
+  private passHost(now: number) {
+    const { s } = this;
+    const host = s.host === null ? undefined : this.member(s.host);
+    const next = this.here()[0];
+    if (!next || (host && (host.goneAt === null || now < host.goneAt + HOST_AWAY_MS))) return;
+    s.host = next.id;
+    this.touch("host");
+  }
+
+  private end() {
+    this.ended = true;
+    this.changed = true;
+    for (const m of this.here()) this.out.push({ close: m.id, why: "ended" });
+  }
+}

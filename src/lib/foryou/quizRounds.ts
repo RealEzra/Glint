@@ -1,0 +1,91 @@
+import { getDemoLibraryLyrics } from "@/lib/demo/demoLibrary";
+import { type Answer, canAsk, makeChoices, pickCandidates, pickLines, type QuizMode, ROUNDS } from "@/lib/foryou/quiz";
+import { loadLocalCover } from "@/lib/local/covers";
+import { normalizeText } from "@/lib/local/libraryIndex";
+import { canReadSongFiles, readSongLyrics } from "@/lib/local/songFile";
+import type { LocalTrack } from "@/lib/local/types";
+import { readLocalLyrics } from "@/lib/lyrics/localLyrics";
+import type { LyricsResult } from "@/lib/lyrics/lrclib";
+import { findSong, readChosen, type SongLyricsMap } from "@/lib/lyrics/songLyrics";
+import { isDemoMode } from "@/lib/runtime";
+
+export interface QuizRound {
+  track: LocalTrack;
+  choices: Answer[];
+  /** For "lyrics": four lines, shown one after another. */
+  lines?: string[];
+  /** For "cover". */
+  cover?: string;
+  /** For "sound": how far into the song the snippet begins, from 0 to 1. */
+  at?: number;
+}
+
+export interface QuizSources {
+  tracks: LocalTrack[];
+  plays: (t: LocalTrack) => number;
+  /** Lyrics people picked or wrote themselves. */
+  songLyrics: SongLyricsMap;
+  /** Lyrics from LRCLIB that were shown before, by `lyricsKey`. Nothing new is asked for. */
+  seenLyrics: Map<string, LyricsResult>;
+  /** The song that's on now, which would be too easy. */
+  playing: { title: string; artist: string } | null;
+}
+
+export const lyricsKey = (title: string, artist: string) => normalizeText(`${title}|${artist.split(/,\s*|;\s*/)[0]}`);
+
+const AT_ONCE = 6;
+/** Most songs have no lyrics in many libraries, so it stops looking at some point. */
+const MAX_READ = 400;
+const MAX_WAIT_MS = 12_000;
+
+async function lyricsOf(track: LocalTrack, { songLyrics, seenLyrics }: QuizSources): Promise<string | null> {
+  const words = (l: LyricsResult | null | undefined) =>
+    !l || l.instrumental ? null : l.syncedLines.length > 0 ? l.syncedLines.map((line) => line.text).join("\n") : l.plainLyrics;
+  const chosen = findSong(songLyrics, track)?.lyrics;
+  if (chosen) return words(readChosen(chosen));
+  if (isDemoMode()) return words(getDemoLibraryLyrics(track.title, track.artist));
+  const seen = words(seenLyrics.get(lyricsKey(track.title, track.artist)));
+  if (seen || !canReadSongFiles()) return seen;
+  return words(readLocalLyrics(await readSongLyrics(track.path)));
+}
+
+/** Finds the songs for a game, with up to a few spare ones. `onFound` says how many there are so far. */
+export async function prepareRounds(
+  mode: QuizMode, sources: QuizSources, random: () => number, onFound: (count: number) => void, cancelled: () => boolean
+): Promise<QuizRound[]> {
+  const { tracks, plays, playing } = sources;
+  const playingKey = playing && lyricsKey(playing.title, playing.artist);
+  let candidates = pickCandidates(tracks, mode, plays, random).filter((t) => lyricsKey(t.title, t.artist) !== playingKey);
+  const pool = tracks.filter((t) => canAsk(t, mode));
+  const round = (track: LocalTrack, extra: Partial<QuizRound>): QuizRound => ({ track, choices: makeChoices(track, mode, pool, random), ...extra });
+  const usable = (rounds: QuizRound[]) => rounds.filter((r) => r.choices.length > 1);
+
+  // Not the very start, which is often quiet or gives the song away
+  if (mode === "sound") return usable(candidates.slice(0, ROUNDS * 2).map((t) => round(t, { at: 0.2 + random() * 0.35 })));
+
+  if (mode === "lyrics") {
+    // Ones that surely have lyrics don't need their file read
+    const sure = (t: LocalTrack) => Boolean(findSong(sources.songLyrics, t)?.lyrics) || sources.seenLyrics.has(lyricsKey(t.title, t.artist));
+    candidates = [...candidates.filter(sure), ...candidates.filter((t) => !sure(t))];
+  }
+
+  const rounds: QuizRound[] = [];
+  /** Words or pictures that were asked about already. */
+  const asked = new Set<string>();
+  const until = Date.now() + MAX_WAIT_MS;
+  let next = 0;
+  const work = async () => {
+    while (rounds.length < ROUNDS && next < Math.min(candidates.length, MAX_READ) && Date.now() < until && !cancelled()) {
+      const track = candidates[next++];
+      const clue = await (mode === "lyrics" ? lyricsOf(track, sources) : loadLocalCover(track)).catch(() => null);
+      if (!clue || asked.has(clue) || rounds.length >= ROUNDS || cancelled()) continue;
+      const lines = mode === "lyrics" ? pickLines(clue, track.title, random) : undefined;
+      if (lines === null) continue;
+      asked.add(clue);
+      rounds.push(round(track, lines ? { lines } : { cover: clue }));
+      onFound(rounds.length);
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, work));
+  return usable(rounds);
+}

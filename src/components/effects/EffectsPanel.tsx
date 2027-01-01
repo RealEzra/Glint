@@ -1,0 +1,199 @@
+import { useEffect, useRef } from "react";
+import { RotateCcw, SlidersVertical, X } from "lucide-react";
+import { EffectsPad } from "@/components/effects/EffectsPad";
+import { FilterKnob } from "@/components/effects/FilterKnob";
+import { HoldButtons } from "@/components/effects/HoldButtons";
+import { MidiOptions } from "@/components/effects/MidiOptions";
+import { PlayerPanel } from "@/components/player/PlayerPanel";
+import { InPanel, Segmented, SliderRow, SwitchRow } from "@/components/settings/controls";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { filterText } from "@/lib/effects/controls";
+import { startKaraoke, stopKaraoke } from "@/lib/effects/karaoke";
+import { hasMidi } from "@/lib/effects/midiController";
+import { MIN_KARAOKE, useEffectPrefs } from "@/lib/effects/prefs";
+import { anyEffect, type Effects, MOODS, NO_EFFECTS } from "@/lib/local/effects";
+import { useAppStore } from "@/store/appStore";
+import { useEffectsStore } from "@/store/effectsStore";
+
+interface EffectsPanelProps {
+  open: boolean;
+  onClose: () => void;
+  placement?: "bottom-right" | "top-right";
+}
+
+/** Only render this while the effects can be heard, see `useEffectsWork`. */
+export function EffectsPanel({ open, onClose, placement }: EffectsPanelProps) {
+  // It closes when the effects stop working, and shouldn't be open once they're back
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => () => close.current(), []);
+
+  return (
+    <PlayerPanel label="Effects" open={open} onClose={onClose} placement={placement}>
+      <InPanel.Provider value={true}>
+        <div className="fx">
+          <Header onClose={onClose} />
+          <div className="fx-body">
+            <div className="fx-deck">
+              <Filter />
+              <Pad />
+            </div>
+            <section aria-labelledby="fx-hold-title">
+              <h3 id="fx-hold-title" className="fx-heading">Hold <span>or keep 1 to 5 pressed</span></h3>
+              <HoldButtons />
+            </section>
+            <Moods />
+            <Amounts />
+            <AlsoOn />
+            <Karaoke />
+            {hasMidi() && <MidiOptions visible={open} />}
+          </div>
+          <Footer onClose={onClose} />
+        </div>
+      </InPanel.Provider>
+    </PlayerPanel>
+  );
+}
+
+function Header({ onClose }: { onClose: () => void }) {
+  const on = useEffectsStore((s) => anyEffect(s.effects) || s.effects.resonance !== NO_EFFECTS.resonance);
+  return (
+    <div className="flex shrink-0 items-center gap-1 py-2.5 pl-5 pr-3">
+      <h2 className="mr-auto text-base font-semibold leading-tight">Effects</h2>
+      <Button variant="ghost" size="sm" disabled={!on} onClick={() => useEffectsStore.getState().reset()}><RotateCcw /> Reset all</Button>
+      <Button aria-label="Close effects" variant="ghost" size="icon-sm" className="rounded-full" onClick={onClose}><X /></Button>
+    </div>
+  );
+}
+
+const percent = (value: number) => (value === 0 ? "Off" : `${Math.round(value * 100)}%`);
+
+function Filter() {
+  const filter = useEffectsStore((s) => s.effects.filter);
+  const resonance = useEffectsStore((s) => s.effects.resonance);
+  const { setEffects } = useEffectsStore.getState();
+  return (
+    <section aria-label="Filter" className="fx-module">
+      <div className="fx-module-top">
+        <h3 className="fx-heading">Filter</h3>
+        <output className="fx-readout tabular-nums">{filterText(filter)}</output>
+      </div>
+      <FilterKnob />
+      <div aria-hidden className="fx-knob-words"><span>Less treble</span><span>Less bass</span></div>
+      <SliderRow label="Resonance" value={resonance} shown={`${Math.round(resonance * 100)}%`} min={0} max={1} step={0.01} onChange={(value) => setEffects({ resonance: value })} />
+    </section>
+  );
+}
+
+const PAD_UP = [{ id: "echo", label: "Echo" }, { id: "reverb", label: "Reverb" }] as const;
+
+function Pad() {
+  const padUp = useEffectPrefs((s) => s.padUp);
+  const keeps = useEffectPrefs((s) => s.padKeeps);
+  const set = useEffectPrefs((s) => s.set);
+  return (
+    <section aria-label="Pad" className="fx-module">
+      <div className="fx-module-top">
+        <h3 className="fx-heading">Pad</h3>
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground" title="Leaves the effects on after you let go">
+          Keep <Switch aria-label="Keep the pad's effects after letting go" checked={keeps} onCheckedChange={(padKeeps) => set({ padKeeps })} />
+        </label>
+      </div>
+      <EffectsPad />
+      <div className="flex justify-center"><Segmented label="Up on the pad" options={PAD_UP} value={padUp} onChange={(next) => set({ padUp: next })} /></div>
+    </section>
+  );
+}
+
+function Moods() {
+  const mood = useEffectsStore((s) => s.mood);
+  const { toggleMood } = useEffectsStore.getState();
+  return (
+    <section aria-labelledby="fx-mood-title">
+      <h3 id="fx-mood-title" className="fx-heading">Moods</h3>
+      <div role="group" aria-labelledby="fx-mood-title" className="flex flex-wrap gap-1.5">
+        {MOODS.map(({ id, label }) => (
+          <button key={id} type="button" aria-pressed={mood === id} className="fx-chip" onClick={() => toggleMood(id)}>
+            <span aria-hidden className="fx-light" />{label}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const AMOUNTS = [
+  { id: "reverb", label: "Reverb" },
+  { id: "echo", label: "Echo" },
+  { id: "warmth", label: "Warmth" },
+  { id: "orbit", label: "8D, around your head" },
+  { id: "radio", label: "Old radio" },
+] as const satisfies { id: keyof Effects; label: string }[];
+
+function Amounts() {
+  const effects = useEffectsStore((s) => s.effects);
+  const { setEffects } = useEffectsStore.getState();
+  return (
+    <section aria-label="More effects" className="fx-amounts">
+      {AMOUNTS.map(({ id, label }) => (
+        <SliderRow key={id} label={label} value={effects[id]} shown={percent(effects[id])} min={0} max={1} step={0.01} onChange={(value) => setEffects({ [id]: value })} />
+      ))}
+    </section>
+  );
+}
+
+/** Effects with controls somewhere else, so it's clear why the button says something is on. */
+function AlsoOn() {
+  const { pitch, compressor } = useEffectsStore((s) => s.effects);
+  const { setEffects } = useEffectsStore.getState();
+  if (!pitch && !compressor.on) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      Also on:
+      {pitch !== 0 && <OffChip label={`Pitch ${pitch > 0 ? "+" : "−"}${Math.abs(pitch)}`} onClick={() => setEffects({ pitch: 0 })} />}
+      {compressor.on && <OffChip label="Compressor" onClick={() => setEffects({ compressor: { ...compressor, on: false } })} />}
+    </div>
+  );
+}
+
+function OffChip({ label, onClick }: { label: string; onClick: () => void }) {
+  return <button type="button" className="fx-chip fx-chip-small" title={`Turn off ${label}`} aria-label={`Turn off ${label}`} onClick={onClick}>{label}<X aria-hidden /></button>;
+}
+
+function Karaoke() {
+  const amount = useEffectsStore((s) => s.effects.lessVocals);
+  const set = useEffectPrefs((s) => s.set);
+  const change = (karaoke: number) => {
+    set({ karaoke });
+    useEffectsStore.getState().setEffects({ lessVocals: karaoke });
+  };
+  return (
+    <section aria-label="Karaoke" className="space-y-2.5">
+      <SwitchRow
+        label="Karaoke: quieter vocals"
+        desc="Turns down what's in the middle and shows large lyrics. Works best with studio recordings where the singer is in the middle. Some voices only get a little quieter, and drums can too."
+        checked={amount > 0}
+        onChange={(on) => (on ? startKaraoke() : stopKaraoke())}
+      />
+      {amount > 0 && <SliderRow label="How much" value={amount} shown={`${Math.round(amount * 100)}%`} min={MIN_KARAOKE} max={1} step={0.05} onChange={change} />}
+    </section>
+  );
+}
+
+function Footer({ onClose }: { onClose: () => void }) {
+  const equalizerOn = useAppStore((s) => s.equalizerOn);
+  const openEqualizer = () => {
+    onClose();
+    const { navigate, setAmbientOpen } = useAppStore.getState();
+    setAmbientOpen(false);
+    navigate({ type: "settings", tab: "sound" });
+  };
+  return (
+    <div className="shrink-0 border-t border-border/60 p-2">
+      <Button variant="ghost" size="sm" className="w-full" onClick={openEqualizer}><SlidersVertical /> Equalizer, speed and crossfade{equalizerOn && <span className="text-primary">Equalizer on</span>}</Button>
+    </div>
+  );
+}

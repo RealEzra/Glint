@@ -1,0 +1,49 @@
+name: Retry Mac build
+
+# Started by release.yml when GitHub had no Mac free. A run can't start its own jobs again, so this does it.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: "ID of the release run"
+        required: true
+        type: string
+      job:
+        description: "ID of its Mac job"
+        required: true
+        type: string
+
+permissions:
+  actions: write
+
+concurrency:
+  group: retry-mac-${{ inputs.run }}
+
+jobs:
+  retry:
+    name: Start the Mac build again
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+      JOB: ${{ inputs.job }}
+    steps:
+      - name: Give GitHub time to free up a Mac
+        run: sleep 900
+
+      - name: Wait for the rest of the release
+        run: |
+          until [ "$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq .status)" = completed ]; do sleep 30; done
+
+      - name: Stop Mac tests, so they don't take a Mac from the release
+        run: |
+          for status in queued in_progress; do
+            for run in $(gh run list --workflow mac-tests.yml --status "$status" --json databaseId --jq '.[].databaseId'); do
+              gh run cancel "$run" || true
+            done
+          done
+
+      - name: Start the Mac build again
+        run: gh api --method POST "repos/$GH_REPO/actions/jobs/$JOB/rerun"

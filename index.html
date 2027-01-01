@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      // Before anything is drawn: the theme, the page's color and the accent of the last song. startLook.ts saves them.
+      (function () {
+        try {
+          var root = document.documentElement;
+          var read = function (key) { return JSON.parse(localStorage.getItem(key) || "{}") || {}; };
+          var prefs = read("glint_companion_prefs_v1"), accent = read("glint_last_accent"), page = read("glint_last_background");
+          var tauri = window.__TAURI_INTERNALS__;
+          var widget = !!tauri && tauri.metadata.currentWindow.label === "mini";
+          var style = (widget && prefs.miniStyle && prefs.miniStyle !== "same" ? prefs.miniStyle : prefs.uiStyle) || "material";
+          // Retro Hi-Fi has no light colors
+          var dark = prefs.theme !== "light" || style === "hifi";
+          root.classList.toggle("dark", dark);
+          // The widget and the stream overlays are see-through
+          if (!widget && !/[?&]mode=obs/.test(location.search)) root.style.background = page.dark === dark ? page.color : dark ? "#08090c" : "#fafafa";
+          root.dataset.style = style;
+          var follows = prefs[style === "material" ? "dynamicColors" : "adaptiveControls"] !== false && !(prefs.customTheme && prefs.customTheme.enabled);
+          if (follows && accent.hex && accent.dark === dark) {
+            root.dataset.lastAccent = accent.hex;
+            root.style.setProperty("--accent-hue", accent.hue);
+            root.style.setProperty("--primary", accent.primary);
+            root.style.setProperty("--ring", accent.primary);
+            root.style.setProperty("--primary-foreground", accent.text);
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <title>Glint — Media Player</title>
+  </head>
+  <body class="bg-background text-foreground antialiased selection:bg-primary/25">
+    <div id="root"></div>
+    <script>
+      // TVs and old tablets can have a browser that shows Glint without its colors. Written so those can still run it.
+      (function () {
+        if (!/mode=tv/.test(location.search) && !/TV|Web0S|NetCast|CrKey|AFT[A-Z]/.test(navigator.userAgent)) return;
+        if (window.CSS && CSS.supports && CSS.supports("color", "oklch(50% 0 0)") && CSS.supports("color", "color-mix(in srgb, red, blue)")) return;
+        var note = document.createElement("p");
+        note.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99999;margin:0;padding:24px;background:#111;color:#fff;font:24px sans-serif;text-align:center";
+        note.appendChild(document.createTextNode("This browser is too old to show Glint properly. Update it, or connect a streaming stick or Raspberry Pi with a newer one."));
+        document.body.appendChild(note);
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

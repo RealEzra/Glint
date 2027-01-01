@@ -1,0 +1,19 @@
+Glint
+Copyright (C) 2026 Ezra Dulaney
+https://github.com/RealEzra/Glint
+
+Glint is free software under the GNU Affero General Public License, version 3.
+The full text is in the file LICENSE. Glint comes with no warranty.
+
+ADDITIONAL TERM UNDER SECTION 7(b) OF THE GNU AGPLv3
+
+If you convey Glint, or a work based on it, you must keep this notice and the
+following author attribution in that material, and in the Appropriate Legal
+Notices displayed by works containing it:
+
+    Based on Glint by Ezra Dulaney
+    https://github.com/RealEzra/Glint
+
+This term applies to the parts of Glint whose copyright Ezra Dulaney holds.
+Parts by others keep their own licenses, listed in
+public/THIRD-PARTY-NOTICES.txt.

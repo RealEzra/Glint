@@ -1,0 +1,1093 @@
+/* The Studio page: metal fronts that follow the theme, with dark glass that glows in the app's color */
+.studio {
+  --studio-metal-high: color-mix(in oklab, var(--card) 88%, white);
+  --studio-metal-low: color-mix(in oklab, var(--card) 91%, black);
+  --studio-edge: color-mix(in oklab, var(--foreground) 16%, transparent);
+  --studio-shine: rgb(255 255 255 / 0.85);
+  --studio-shade: rgb(0 0 0 / 0.14);
+  --studio-engrave: 0 1px 0 rgb(255 255 255 / 0.8);
+  --studio-cap: #f3f3f3;
+  --studio-cap-low: #c4c4c8;
+  --studio-paper: color-mix(in oklab, #fbeecb 88%, var(--studio-glow, #9e8));
+  --studio-paper-low: color-mix(in oklab, #e9bd72 84%, var(--studio-glow, #9e8));
+  container-type: inline-size;
+}
+
+.dark .studio {
+  --studio-metal-high: color-mix(in oklab, var(--card) 89%, white);
+  --studio-metal-low: color-mix(in oklab, var(--card) 97%, white);
+  --studio-shine: rgb(255 255 255 / 0.13);
+  --studio-shade: rgb(0 0 0 / 0.5);
+  --studio-engrave: 0 -1px 0 rgb(0 0 0 / 0.75);
+  --studio-cap: #55575e;
+  --studio-cap-low: #1f2024;
+}
+
+.studio-rack {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.875rem;
+}
+
+.studio-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 0.875rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--primary) 40%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--primary) 9%, var(--card));
+}
+
+/* ------------------------------------------------ The front of a tool */
+
+.studio-tool {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-basis: min(100%, var(--likes));
+  flex-direction: column;
+  border: 1px solid var(--studio-edge);
+  border-radius: var(--radius);
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.022) 0 1px, transparent 1px 3px, rgb(0 0 0 / 0.018) 3px 4px, transparent 4px 7px),
+    linear-gradient(175deg, var(--studio-metal-high), var(--studio-metal-low));
+  box-shadow: inset 0 1px 0 var(--studio-shine), 0 1px 2px var(--studio-shade), 0 8px 22px -14px rgb(0 0 0 / 0.55);
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.studio-tool[data-dragged] {
+  opacity: 0.45;
+}
+
+.studio-tool[data-landing]::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -0.625rem;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--primary);
+}
+
+.studio-tool[data-landing="after"]::after {
+  inset: 0 -0.625rem 0 auto;
+}
+
+.studio-tool > header {
+  display: flex;
+  height: 2.375rem;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0 0.75rem;
+}
+
+.studio-tool h2,
+.studio-engraved {
+  color: color-mix(in oklab, var(--foreground) 72%, transparent);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-shadow: var(--studio-engrave);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.studio-tool h2 {
+  color: color-mix(in oklab, var(--foreground) 88%, transparent);
+}
+
+.studio-screw {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: linear-gradient(42deg, transparent 42%, rgb(0 0 0 / 0.6) 42% 58%, transparent 58%), linear-gradient(150deg, var(--studio-cap), var(--studio-cap-low));
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.22), 0 1px 0 1px var(--studio-shine);
+}
+
+.studio-screw:last-child {
+  rotate: 65deg;
+}
+
+.studio-handle {
+  display: flex;
+  height: 100%;
+  min-width: 1.5rem;
+  flex: 1;
+  cursor: grab;
+  touch-action: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted-foreground);
+  opacity: 0.45;
+}
+
+.studio-handle svg {
+  width: 1rem;
+}
+
+.studio-handle:active {
+  cursor: grabbing;
+}
+
+.studio-tool-buttons {
+  display: flex;
+  gap: 0.125rem;
+}
+
+.studio-tool-buttons button {
+  display: grid;
+  width: 1.625rem;
+  height: 1.625rem;
+  cursor: pointer;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+}
+
+.studio-tool-buttons button:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  color: var(--foreground);
+}
+
+.studio-tool-buttons button:disabled {
+  cursor: default;
+  opacity: 0.3;
+}
+
+.studio-tool-buttons svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+@media (hover: hover) {
+  .studio-handle,
+  .studio-tool-buttons {
+    transition: opacity var(--dur-fast) var(--ease-out);
+  }
+
+  .studio-tool-buttons {
+    opacity: 0.45;
+  }
+
+  .studio-tool:hover :is(.studio-handle, .studio-tool-buttons),
+  .studio-tool-buttons:focus-within {
+    opacity: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .studio-tool > header {
+    height: 2.75rem;
+  }
+
+  .studio-tool-buttons button {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+}
+
+.studio-tool-body {
+  min-height: 0;
+  flex: 1;
+  padding: 0 0.75rem 0.75rem;
+}
+
+.studio :is(button, [role="slider"]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.studio-key {
+  display: inline-flex;
+  min-height: 1.875rem;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--studio-edge);
+  border-radius: 7px;
+  background: linear-gradient(var(--studio-metal-high), var(--studio-metal-low));
+  box-shadow: inset 0 1px 0 var(--studio-shine), 0 1px 2px var(--studio-shade);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 550;
+}
+
+.studio-key:hover {
+  border-color: color-mix(in oklab, var(--foreground) 32%, transparent);
+}
+
+.studio-key:active,
+.studio-key[aria-pressed="true"] {
+  box-shadow: inset 0 2px 4px var(--studio-shade);
+}
+
+.studio-key[aria-pressed="true"] {
+  border-color: var(--primary);
+}
+
+.studio-key svg {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+
+.studio-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  font-size: 0.75rem;
+}
+
+.studio-values dt {
+  color: var(--muted-foreground);
+}
+
+.studio-values dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* ------------------------------------------------ Glass screens */
+
+.studio-screen {
+  position: relative;
+  overflow: hidden;
+  border-radius: calc(var(--radius) * 0.7);
+  background: radial-gradient(120% 100% at 50% 0%, color-mix(in oklab, var(--studio-glow, #9e8) 11%, #0b0d0f), #07080a 75%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.7), inset 0 3px 12px rgb(0 0 0 / 0.75), 0 1px 0 var(--studio-shine);
+  color: var(--studio-bright);
+}
+
+.studio-screen > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.studio-screen-note {
+  color: color-mix(in oklab, var(--studio-bright, #fff) 68%, transparent);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.studio-readout {
+  color: color-mix(in oklab, var(--studio-bright, #fff) 75%, transparent);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.studio-readout b {
+  color: var(--studio-glow);
+  font-size: 2.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  text-shadow: 0 0 18px color-mix(in oklab, var(--studio-glow, #9e8) 55%, transparent);
+}
+
+.studio-row-mark {
+  position: absolute;
+  left: 0.5rem;
+  translate: 0 50%;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+
+/* ------------------------------------------------ Needles */
+
+.studio-dial {
+  overflow: hidden;
+  border-radius: calc(var(--radius) * 0.7);
+  background: radial-gradient(75% 95% at 50% 88%, #fff8e2, var(--studio-paper) 42%, var(--studio-paper-low) 100%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.55), inset 0 4px 14px rgb(70 35 0 / 0.5), inset 0 0 26px rgb(120 60 0 / 0.28), 0 1px 0 var(--studio-shine);
+}
+
+.studio-dial svg {
+  display: block;
+  width: 100%;
+}
+
+.studio-dial line {
+  stroke: #2a1c10;
+  stroke-width: 1.3;
+}
+
+.studio-dial text {
+  fill: #2a1c10;
+  font-size: 8.5px;
+  font-weight: 650;
+  text-anchor: middle;
+}
+
+.studio-dial .studio-dial-name {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  white-space: pre;
+}
+
+.studio-dial .studio-dial-small {
+  font-size: 5.5px;
+}
+
+.studio-dial-line,
+.studio-dial-red {
+  fill: none;
+  stroke: #2a1c10;
+  stroke-width: 1.3;
+}
+
+.studio-dial-red {
+  stroke: #c2281c;
+  stroke-width: 4;
+}
+
+.studio-dial-hot line {
+  stroke: #c2281c;
+}
+
+.studio-dial-hot text {
+  fill: #b02015;
+}
+
+.studio-needle {
+  filter: drop-shadow(1.5px 2px 1px rgb(60 30 0 / 0.4));
+  transform-origin: 100px 128px;
+  will-change: transform;
+}
+
+.studio-dial .studio-needle line {
+  stroke: #17100a;
+  stroke-width: 1.5;
+}
+
+.studio-dial-foot {
+  fill: #1b1714;
+}
+
+/* Lit from behind by warm tubes, with glowing marks on dark glass */
+@keyframes studio-tubes-warm-up {
+  0% { filter: brightness(0.25); }
+  12% { filter: brightness(0.8); }
+  17% { filter: brightness(0.35); }
+  55% { filter: brightness(1.2); }
+  100% { filter: brightness(1); }
+}
+
+.studio-dial[data-tubes] {
+  background: radial-gradient(62% 78% at 50% 104%, #c9641a, #5a2408 52%, #1a0a04 100%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.7), inset 0 0 26px rgb(255 130 30 / 0.22), 0 0 16px rgb(255 130 30 / 0.2);
+  animation: studio-tubes-warm-up 1500ms ease-out;
+}
+
+.studio-dial[data-tubes] :is(line, .studio-dial-line) {
+  stroke: #ffc77d;
+}
+
+.studio-dial[data-tubes] text {
+  fill: #ffd091;
+}
+
+.studio-dial[data-tubes] :is(.studio-dial-red, .studio-dial-hot line) {
+  stroke: #ff6a45;
+}
+
+.studio-dial[data-tubes] .studio-dial-hot text {
+  fill: #ff9576;
+}
+
+.studio-dial[data-tubes] .studio-needle line {
+  stroke: #fff0d6;
+}
+
+:root:is([data-motion="minimal"], [data-reduce-motion="true"]) .studio-dial[data-tubes] {
+  animation: none;
+}
+
+.studio-lamp {
+  fill: #6b2a1c;
+  stroke: rgb(0 0 0 / 0.45);
+}
+
+.studio-lamp-lit {
+  opacity: 0;
+  transition: opacity 90ms linear;
+}
+
+.studio-lamp-lit circle:first-child {
+  fill: rgb(255 60 30 / 0.4);
+}
+
+.studio-lamp-lit circle:last-child {
+  fill: #ff4a2e;
+}
+
+/* ------------------------------------------------ Knobs */
+
+.studio-knob {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.studio-knob .studio-engraved {
+  font-size: 0.625rem;
+  letter-spacing: 0.05em;
+}
+
+.studio-knob-turn {
+  position: relative;
+  width: min(100%, 3.5rem);
+  aspect-ratio: 1;
+  cursor: ns-resize;
+  touch-action: none;
+  border-radius: 50%;
+}
+
+.studio-knob-turn svg {
+  position: absolute;
+  inset: 0;
+  rotate: 135deg;
+}
+
+.studio-knob-turn circle {
+  fill: none;
+  stroke: color-mix(in oklab, var(--foreground) 16%, transparent);
+  stroke-linecap: round;
+  stroke-width: 4;
+}
+
+.studio-knob-turn .studio-knob-value {
+  stroke: var(--primary);
+}
+
+.studio-knob-cap {
+  position: absolute;
+  inset: 17%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 58%, rgb(0 0 0 / 0.16) 60% 62%, transparent 64%),
+    linear-gradient(155deg, var(--studio-cap), var(--studio-cap-low));
+  box-shadow: inset 0 1px 1px var(--studio-shine), 0 3px 6px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+
+.studio-knob-cap i {
+  position: absolute;
+  inset: 0;
+  rotate: var(--turn);
+}
+
+.studio-knob-cap i::before {
+  content: "";
+  position: absolute;
+  top: 9%;
+  left: calc(50% - 1.25px);
+  width: 2.5px;
+  height: 30%;
+  border-radius: 2px;
+  background: var(--foreground);
+}
+
+.studio-knob-shown {
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------ Equalizer and compressor curves */
+
+.studio-eq {
+  position: absolute;
+  inset: 0 0 18px;
+}
+
+.studio-eq svg,
+.studio-curve svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.studio-eq :is(line, path),
+.studio-curve :is(line, path) {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.studio-eq line {
+  stroke: color-mix(in oklab, var(--studio-hot, #fb4) 35%, transparent);
+  stroke-dasharray: 3 4;
+}
+
+.studio-eq .studio-eq-line {
+  stroke: var(--studio-hot);
+  stroke-width: 2.25;
+}
+
+.studio-eq .studio-eq-fill {
+  fill: color-mix(in oklab, var(--studio-hot, #fb4) 15%, transparent);
+}
+
+/* Someone made the equalizer smile */
+.studio-eq-eyes {
+  position: absolute;
+  top: 25%;
+  display: flex;
+  gap: clamp(1.75rem, 9cqw, 4.5rem);
+  pointer-events: none;
+  translate: -50% 0;
+  transition: left var(--dur-fast) var(--ease-out);
+  animation: motion-fade-in 700ms ease-out;
+}
+
+.studio-eq-eyes i {
+  width: 12px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--studio-hot);
+  animation: cat-blink 5.2s linear 1s infinite;
+}
+
+.studio-eq-off > svg {
+  opacity: 0.4;
+}
+
+.studio-eq-off .studio-eq-point i {
+  opacity: 0.55;
+}
+
+.studio-eq-point {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  width: clamp(1.75rem, 8.5cqw, 2.75rem);
+  height: 2.75rem;
+  cursor: ns-resize;
+  touch-action: none;
+  place-items: center;
+  border-radius: 10px;
+  translate: -50% -50%;
+}
+
+.studio-eq-point i,
+.studio-grip i {
+  width: 13px;
+  height: 13px;
+  border: 2px solid #0a0a0a;
+  border-radius: 50%;
+  background: var(--studio-hot);
+  box-shadow: 0 0 0 1.5px var(--studio-hot), 0 0 12px color-mix(in oklab, var(--studio-hot, #fb4) 60%, transparent);
+  transition: scale var(--dur-fast) var(--ease-out);
+}
+
+:is(.studio-eq-point, .studio-grip):is(:hover, :active, :focus-visible) i {
+  scale: 1.25;
+}
+
+.studio-eq-point span {
+  position: absolute;
+  bottom: calc(50% + 14px);
+  padding: 0.1875rem 0.4375rem;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.82);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  opacity: 0;
+  pointer-events: none;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.studio-eq-point:is(:hover, :active, :focus-visible) {
+  z-index: 2;
+}
+
+.studio-eq-point:is(:hover, :active, :focus-visible) span {
+  opacity: 1;
+}
+
+/* High points have no room above them */
+.studio-eq-point[aria-valuenow="12"] span,
+.studio-eq-point[aria-valuenow^="11"] span,
+.studio-eq-point[aria-valuenow^="10"] span,
+.studio-eq-point[aria-valuenow^="9"] span {
+  top: calc(50% + 14px);
+  bottom: auto;
+}
+
+/* The first and last point would push theirs over the edge */
+.studio-eq-point:nth-of-type(1) span {
+  left: 0;
+}
+
+.studio-eq-point:nth-last-of-type(1) span {
+  right: 0;
+}
+
+.studio-compressor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.studio-curve {
+  flex: 1 1 15rem;
+  min-height: 15rem;
+  max-height: 26rem;
+  overflow: visible;
+}
+
+.studio-curve line {
+  stroke: color-mix(in oklab, var(--studio-bright, #fff) 10%, transparent);
+}
+
+.studio-curve .studio-curve-plain {
+  stroke: color-mix(in oklab, var(--studio-bright, #fff) 35%, transparent);
+  stroke-dasharray: 3 4;
+}
+
+.studio-curve .studio-curve-from {
+  stroke: color-mix(in oklab, var(--studio-hot, #fb4) 45%, transparent);
+}
+
+.studio-curve .studio-curve-line {
+  stroke: var(--studio-glow);
+  stroke-width: 2.5;
+}
+
+.studio-curve .studio-curve-fill {
+  fill: color-mix(in oklab, var(--studio-hot, #fb4) 16%, transparent);
+}
+
+.studio-curve-off > svg {
+  opacity: 0.5;
+}
+
+.studio-curve-dot {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms linear;
+}
+
+.studio-curve-dot::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--studio-bright);
+  box-shadow: 0 0 14px 4px var(--studio-glow);
+}
+
+.studio-grip {
+  position: absolute;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  touch-action: none;
+  place-items: center;
+  border-radius: 10px;
+  translate: -50% -50%;
+}
+
+.studio-grip-end {
+  translate: calc(-50% - 6px) -50%;
+}
+
+.studio-compressor-side {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 17rem;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+/* ------------------------------------------------ Stereo and tempo */
+
+.studio-alike {
+  position: relative;
+  height: 0.75rem;
+  overflow: hidden;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #a62c1f, #b3822a 45%, var(--studio-glow) 70%);
+  box-shadow: inset 0 1px 4px rgb(0 0 0 / 0.6);
+}
+
+.studio-alike i {
+  position: absolute;
+  inset: 0;
+}
+
+.studio-alike i::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -2.5px;
+  width: 5px;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.7);
+}
+
+.studio-metronome {
+  width: auto;
+  height: 7.5rem;
+  max-width: 45%;
+  align-self: center;
+  overflow: visible;
+}
+
+.studio-metronome-body {
+  fill: color-mix(in oklab, var(--studio-glow, #9e8) 16%, #14100d);
+  stroke: color-mix(in oklab, var(--studio-glow, #9e8) 42%, transparent);
+  stroke-linejoin: round;
+}
+
+.studio-metronome-base {
+  fill: color-mix(in oklab, var(--studio-glow, #9e8) 26%, #14100d);
+}
+
+.studio-metronome-scale {
+  fill: none;
+  stroke: color-mix(in oklab, var(--studio-bright, #fff) 32%, transparent);
+}
+
+.studio-metronome-arm {
+  transform-origin: 45px 92px;
+  will-change: transform;
+}
+
+.studio-metronome-arm line {
+  stroke: var(--studio-bright);
+  stroke-width: 2;
+}
+
+.studio-metronome-arm path {
+  fill: var(--studio-hot);
+}
+
+.studio-beat-light {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--studio-hot);
+  box-shadow: 0 0 14px 3px var(--studio-hot);
+  opacity: 0;
+}
+
+.studio-tap {
+  min-height: 2.75rem;
+  touch-action: manipulation;
+}
+
+.studio-tap:active {
+  translate: 0 1px;
+}
+
+/* ------------------------------------------------ Tape */
+
+.studio-tape {
+  display: grid;
+  gap: 0.625rem;
+  justify-items: center;
+}
+
+.studio-cassette {
+  position: relative;
+  width: 100%;
+  max-width: 19.5rem;
+  container-type: inline-size;
+}
+
+.studio-cassette svg {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 5px 7px rgb(0 0 0 / 0.35));
+}
+
+.studio-cassette-back {
+  fill: color-mix(in oklab, var(--primary) 30%, #1d1f24);
+  stroke: rgb(255 255 255 / 0.16);
+}
+
+.studio-cassette-strip {
+  fill: none;
+  stroke: #0e0a08;
+  stroke-width: 3;
+}
+
+.studio-spool {
+  fill: #2e1c13;
+  stroke: #120a06;
+  will-change: transform;
+}
+
+.studio-hub {
+  fill: #ece8e0;
+  will-change: transform;
+}
+
+.studio-hub-hole {
+  fill: #101114;
+}
+
+.studio-hub-mark {
+  stroke: var(--primary);
+  stroke-width: 5;
+}
+
+.studio-cassette-foot {
+  fill: rgb(0 0 0 / 0.3);
+  stroke: rgb(255 255 255 / 0.13);
+}
+
+.studio-cassette-hole {
+  fill: rgb(0 0 0 / 0.75);
+  stroke: rgb(255 255 255 / 0.16);
+}
+
+.studio-cassette-screw circle {
+  fill: rgb(200 200 205 / 0.65);
+}
+
+.studio-cassette-screw path {
+  stroke: #222;
+  stroke-width: 1.5;
+}
+
+.studio-cassette-label {
+  position: absolute;
+  inset: 7.5% 8.5% auto;
+  display: flex;
+  height: 25%;
+  align-items: center;
+  gap: 3%;
+  padding: 0 3%;
+  border-radius: 5px;
+  background: linear-gradient(transparent 82%, var(--primary) 82% 91%, transparent 91%), #f6f1e4;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  color: #1c1a17;
+  font-size: 12px;
+  font-size: max(9.5px, 4.3cqw);
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.studio-cassette-label > :is(span, button) {
+  font-size: 1.7em;
+  font-weight: 800;
+}
+
+.studio-cassette-label > button {
+  position: relative;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+/* Easier to hit than the letter alone */
+.studio-cassette-label > button::after {
+  content: "";
+  position: absolute;
+  inset: -0.35em -0.5em;
+}
+
+.studio-cassette-label > button:focus-visible {
+  outline: 2px solid #1c1a17;
+}
+
+/* The same half turn, to the edge and from it */
+@keyframes studio-turn-away {
+  to { transform: perspective(900px) rotateY(90deg); }
+}
+
+@keyframes studio-turn-back {
+  from { transform: perspective(900px) rotateY(-90deg); }
+}
+
+.studio-cassette[data-moved] {
+  animation: studio-turn-back 210ms ease-out;
+}
+
+.studio-cassette[data-turning="true"] {
+  animation: studio-turn-away 210ms ease-in forwards;
+}
+
+/* Side B: another tape maker, and written by hand */
+.studio-cassette[data-side="B"] .studio-cassette-back {
+  fill: #b4553a;
+}
+
+.studio-cassette[data-side="B"] .studio-hub-mark {
+  stroke: #b4553a;
+}
+
+.studio-cassette[data-side="B"] .studio-cassette-label {
+  background: linear-gradient(transparent 82%, #b4553a 82% 91%, transparent 91%), #f3e3c3;
+  color: #23305e;
+}
+
+.studio-cassette[data-side="B"] .studio-cassette-label p {
+  font-family: "Segoe Print", "Bradley Hand", "Ink Free", "Comic Sans MS", cursive;
+}
+
+:root:is([data-motion="minimal"], [data-reduce-motion="true"]) .studio-cassette {
+  animation: none !important;
+}
+
+.studio-cassette-label p + p {
+  font-size: 0.8em;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.studio-tape-keys {
+  display: grid;
+  width: 100%;
+  max-width: 19.5rem;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  padding: 3px 3px 6px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.55);
+}
+
+.studio-tape-keys button {
+  display: grid;
+  height: 2.5rem;
+  cursor: pointer;
+  place-items: center;
+  border-radius: 4px;
+  background: linear-gradient(var(--studio-cap), var(--studio-cap-low));
+  box-shadow: inset 0 1px 0 var(--studio-shine), 0 4px 0 color-mix(in oklab, var(--studio-cap-low) 70%, black);
+  color: var(--foreground);
+  transition: translate var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.studio-tape-keys button:disabled {
+  cursor: default;
+  color: var(--muted-foreground);
+}
+
+.studio-tape-keys button:active:not(:disabled),
+.studio-tape-keys button[data-down] {
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.35);
+  translate: 0 3px;
+}
+
+.studio-tape-keys button[data-down] {
+  color: var(--primary);
+}
+
+.studio-tape-keys svg {
+  width: 1.0625rem;
+  height: 1.0625rem;
+  fill: currentcolor;
+}
+
+.studio-counter {
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.studio-counter span {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+
+.studio-boombox {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr) minmax(0, 1fr);
+  align-items: center;
+  margin-top: 1.375rem;
+  padding: 0.75rem;
+  border-radius: 14px;
+  background: linear-gradient(color-mix(in oklab, var(--primary) 32%, #35373d), color-mix(in oklab, var(--primary) 14%, #17181b));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 6px 14px -4px rgb(0 0 0 / 0.55);
+}
+
+/* The handle */
+.studio-boombox::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 18%;
+  right: 18%;
+  height: 1.25rem;
+  border: 7px solid color-mix(in oklab, var(--primary) 20%, #3a3c42);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+}
+
+.studio-boombox .studio-tape-keys,
+.studio-lights {
+  grid-column: 1 / -1;
+}
+
+.studio-boombox .studio-tape-keys {
+  max-width: none;
+}
+
+.studio-lights {
+  display: flex;
+  width: 100%;
+  gap: 3px;
+}
+
+.studio-lights i {
+  height: 5px;
+  flex: 1;
+  border-radius: 2px;
+  background: var(--studio-glow);
+  opacity: 0.16;
+}
+
+.studio-lights i[data-hot] {
+  background: #ff5638;
+}
+
+.studio-speaker {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #0c0d0f;
+  box-shadow: inset 0 0 0 4px #2f3136, inset 0 0 0 5px rgb(255 255 255 / 0.16), 0 0 0 1px rgb(0 0 0 / 0.5);
+}
+
+.studio-speaker i {
+  position: absolute;
+  inset: 15%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #4b4e55 0 21%, #101114 23% 25%, #2b2d32 27%, #17181b 62%, #33353a 66%, #141517 70%);
+  will-change: transform;
+}
+
+/* The grille in front of it */
+.studio-speaker::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 34%, rgb(0 0 0 / 0.55) 40%) 0 0 / 5px 5px;
+  opacity: 0.7;
+}

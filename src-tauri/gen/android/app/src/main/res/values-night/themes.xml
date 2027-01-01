@@ -1,0 +1,10 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Theme.glint" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Shown while Glint starts. MainActivity switches to the light one for a light theme in Glint. -->
+        <item name="android:windowBackground">@color/start_dark</item>
+    </style>
+    <style name="Theme.glint.Light">
+        <item name="android:windowBackground">@color/start_light</item>
+    </style>
+</resources>

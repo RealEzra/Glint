@@ -1,0 +1,79 @@
+{
+  "app": "glint",
+  "type": "look",
+  "version": 2,
+  "name": "Hyperspace",
+  "author": "Glint",
+  "settings": {
+    "uiStyle": "glass",
+    "accent": "violet",
+    "widgetLayout": "pill-player",
+    "coverShape": "circle",
+    "backgroundEffect": "custom"
+  },
+  "visualizer": {
+    "id": "look",
+    "name": "Hyperspace",
+    "backgroundFade": 0.3,
+    "blendMode": "lighter",
+    "useAlbumColors": false,
+    "palette": [
+      "#7c5cff",
+      "#22d3ee",
+      "#f472b6"
+    ],
+    "zoom": 0.35,
+    "twist": 0.25,
+    "bloom": 0.5,
+    "layers": [
+      {
+        "id": "l0",
+        "type": "tunnel",
+        "enabled": true,
+        "bandRange": "all",
+        "scale": 1,
+        "speed": 1,
+        "opacity": 0.85,
+        "density": 30,
+        "offsetY": 0,
+        "colorIndex": 0,
+        "mirror": false,
+        "spin": 8
+      },
+      {
+        "id": "l1",
+        "type": "starfield",
+        "enabled": true,
+        "bandRange": "treble",
+        "scale": 1,
+        "speed": 1,
+        "opacity": 0.65,
+        "density": 44,
+        "offsetY": 0,
+        "colorIndex": 1,
+        "mirror": false
+      },
+      {
+        "id": "l2",
+        "type": "shape",
+        "enabled": true,
+        "bandRange": "bass",
+        "scale": 1,
+        "speed": 1,
+        "opacity": 0.8,
+        "density": 8,
+        "offsetY": 0,
+        "colorIndex": 2,
+        "mirror": false,
+        "size": 0.55,
+        "reactions": [
+          {
+            "source": "beat",
+            "target": "size",
+            "amount": 0.35
+          }
+        ]
+      }
+    ]
+  }
+}

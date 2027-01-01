@@ -1,0 +1,68 @@
+{
+  "app": "glint",
+  "type": "look",
+  "version": 2,
+  "name": "Stained Glass",
+  "author": "Glint",
+  "settings": {
+    "accent": "amber",
+    "widgetLayout": "big-art",
+    "coverShape": "squircle",
+    "backgroundEffect": "custom"
+  },
+  "visualizer": {
+    "id": "look",
+    "name": "Stained Glass",
+    "backgroundFade": 0.4,
+    "blendMode": "lighter",
+    "useAlbumColors": false,
+    "palette": [
+      "#f59e0b",
+      "#e11d48",
+      "#2563eb"
+    ],
+    "zoom": 0.3,
+    "twist": -0.2,
+    "bloom": 0.35,
+    "layers": [
+      {
+        "id": "l0",
+        "type": "line",
+        "enabled": true,
+        "bandRange": "all",
+        "scale": 1.8,
+        "speed": 1,
+        "opacity": 0.75,
+        "density": 12,
+        "offsetY": 0,
+        "colorIndex": 0,
+        "mirror": true,
+        "copies": 5,
+        "spin": 6,
+        "smoothing": 0.5,
+        "thickness": 1.3,
+        "reactions": [
+          {
+            "source": "time",
+            "target": "hue",
+            "amount": 0.4,
+            "rate": 0.05
+          }
+        ]
+      },
+      {
+        "id": "l1",
+        "type": "particles",
+        "enabled": true,
+        "bandRange": "all",
+        "scale": 1,
+        "speed": 1,
+        "opacity": 0.45,
+        "density": 26,
+        "offsetY": 0,
+        "colorIndex": 1,
+        "mirror": false
+      }
+    ]
+  }
+}

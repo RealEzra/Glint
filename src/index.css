@@ -1,0 +1,1765 @@
+@import "tailwindcss";
+@import "./styles/player-bars.css";
+@import "./styles/immersion.css";
+@import "./styles/stage.css";
+@import "./styles/lyrics.css";
+@import "./styles/shell.css";
+@import "./styles/seek.css";
+@import "./styles/library.css";
+@import "./styles/effects.css";
+@import "./styles/studio.css";
+@import "./styles/jam.css";
+@import "./styles/party.css";
+@import "./styles/foryou.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  /* Space taken by system bars and camera cutouts. The Android app overrides these in safeArea.ts. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --background: oklch(0.985 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.62 0.19 149);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.95 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.95 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+  --accent: oklch(0.94 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.9 0 0);
+  --input: oklch(0.9 0 0);
+  --ring: oklch(0.62 0.19 149);
+  --radius: 0.625rem;
+  /* Motion tokens — overridden by [data-motion] and [data-reduce-motion] */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 140ms;
+  --dur-base: 240ms;
+  --dur-slow: 380ms;
+  --scale-press: 0.95;
+}
+
+:root[data-motion="expressive"] {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-snappy: cubic-bezier(0.22, 1.15, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-base: 260ms;
+  --dur-slow: 420ms;
+  --scale-press: 0.92;
+}
+
+:root[data-motion="smooth"] {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 140ms;
+  --dur-base: 240ms;
+  --dur-slow: 360ms;
+  --scale-press: 0.96;
+}
+
+:root[data-motion="minimal"] {
+  --ease-out: ease-out;
+  --ease-spring: ease-out;
+  --ease-snappy: ease-out;
+  --dur-fast: 100ms;
+  --dur-base: 140ms;
+  --dur-slow: 180ms;
+  --scale-press: 0.98;
+}
+
+.dark {
+  --background: oklch(0.115 0.005 260);
+  --foreground: oklch(0.97 0 0);
+  --card: oklch(0.155 0.005 260);
+  --card-foreground: oklch(0.97 0 0);
+  --popover: oklch(0.155 0.005 260);
+  --popover-foreground: oklch(0.97 0 0);
+  --primary: oklch(0.72 0.19 149);
+  --primary-foreground: oklch(0.12 0.02 149);
+  --secondary: oklch(0.21 0.006 260);
+  --secondary-foreground: oklch(0.95 0 0);
+  --muted: oklch(0.2 0.006 260);
+  --muted-foreground: oklch(0.66 0.01 260);
+  --accent: oklch(0.23 0.008 260);
+  --accent-foreground: oklch(0.97 0 0);
+  --destructive: oklch(0.62 0.22 25);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.25 0.006 260);
+  --input: oklch(0.25 0.006 260);
+  --ring: oklch(0.72 0.19 149);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    transition:
+      background-color var(--dur-base) var(--ease-out),
+      color var(--dur-base) var(--ease-out);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--foreground) 22%, transparent) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: color-mix(in oklch, var(--foreground) 22%, transparent);
+    border-radius: 9999px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklch, var(--foreground) 38%, transparent);
+  }
+}
+
+/* OBS Browser Source 100% transparent canvas mode */
+html.obs-transparent,
+html.obs-transparent body,
+html.obs-transparent #root {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* GPU-composited ambient backdrop keyframes */
+@keyframes ambient-orbit-a {
+  0% {
+    transform: translate3d(-10%, -8%, 0) scale(1.25) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(9%, -5%, 0) scale(1.36) rotate(9deg);
+  }
+  66% {
+    transform: translate3d(5%, 10%, 0) scale(1.3) rotate(-7deg);
+  }
+  100% {
+    transform: translate3d(-10%, -8%, 0) scale(1.25) rotate(0deg);
+  }
+}
+
+@keyframes ambient-orbit-b {
+  0% {
+    transform: translate3d(10%, 8%, 0) scale(1.28) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(-11%, -9%, 0) scale(1.4) rotate(-12deg);
+  }
+  100% {
+    transform: translate3d(10%, 8%, 0) scale(1.28) rotate(0deg);
+  }
+}
+
+@keyframes ambient-breathe {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: translate3d(-3%, 3%, 0) scale(1);
+  }
+  50% {
+    opacity: 0.58;
+    transform: translate3d(5%, -5%, 0) scale(1.16);
+  }
+}
+
+@keyframes vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-vinyl {
+  animation: vinyl-spin 14s linear infinite;
+  will-change: transform;
+}
+
+.animate-ambient-a {
+  animation: ambient-orbit-a 20s ease-in-out infinite;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.animate-ambient-b {
+  animation: ambient-orbit-b 26s ease-in-out infinite;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.animate-ambient-breathe {
+  animation: ambient-breathe 12s ease-in-out infinite;
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Smooth 60/120fps word-by-word karaoke sweep with elastic stretch & zero first-letter bleed */
+.karaoke-word {
+  --word-p: clamp(
+    0,
+    calc((var(--line-progress, 0) - var(--w-start, 0)) / var(--w-span, 0.1)),
+    1
+  );
+  --word-peak: calc(var(--word-p) * (1 - var(--word-p)) * 4);
+  --fill-pct: calc(var(--word-p) * 128% - 28%);
+  --feather-pct: calc(var(--word-p) * 128%);
+  background-image: linear-gradient(
+    90deg,
+    var(--foreground) 0%,
+    var(--foreground) var(--fill-pct),
+    color-mix(in oklch, var(--foreground) 55%, transparent) var(--feather-pct),
+    color-mix(in oklch, var(--foreground) 55%, transparent) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  /* The color only fills the word's box, so leave room for the tails of g, p and y */
+  padding-block: 0.15em;
+  margin-block: -0.15em;
+  transform-origin: center bottom;
+  transform: translate3d(
+      0,
+      calc(var(--word-peak) * -5.2px * var(--w-energy, 1) - var(--word-p) * 0.8px),
+      0
+    )
+    scale3d(
+      calc(1 + var(--word-peak) * 0.065 * var(--w-stretch, 1)),
+      calc(1 + var(--word-peak) * 0.165 * var(--w-stretch, 1)),
+      1
+    );
+  will-change: transform;
+}
+
+.lyric-line {
+  opacity: calc(var(--lyric-opacity, 0.6) + var(--lyric-more, 0));
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    opacity var(--dur-fast) ease-out,
+    filter var(--dur-base) var(--ease-out);
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lyric-line:hover {
+    opacity: 0.9;
+  }
+}
+
+.lyric-line[data-active="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1.035);
+  text-shadow: 0 0 18px color-mix(in oklch, var(--foreground) 18%, transparent);
+}
+
+.lyric-line.lyric-line-active {
+  transition:
+    transform var(--dur-base) var(--ease-spring),
+    opacity var(--dur-fast) ease-out,
+    filter var(--dur-base) var(--ease-out);
+  text-shadow: none;
+}
+
+.dark .lyric-line.lyric-line-active {
+  text-shadow: 0 0 24px color-mix(in oklch, var(--primary) 28%, transparent);
+}
+
+.lyric-line[data-active="true"][data-paused="true"] {
+  opacity: 0.78;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.lyric-line.lyric-line-far {
+  opacity: calc((var(--lyric-opacity, 0.55) + var(--lyric-more, 0)) * 0.78);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lyric-line.lyric-line-far {
+    filter: blur(0.6px);
+  }
+  .lyric-line.lyric-line-far:hover,
+  .lyric-line.lyric-line-far:focus-visible {
+    opacity: 0.92;
+    filter: none;
+  }
+}
+
+.lyric-line.lyric-line-far:focus-visible {
+  opacity: 0.92;
+  filter: none;
+}
+
+:root[data-reduce-motion="true"] .lyric-line.lyric-line-far,
+:root[data-motion="minimal"] .lyric-line.lyric-line-far {
+  filter: none;
+}
+
+/* Sonic burst rings on Play / Pause toggle */
+@keyframes play-burst-ring {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+    box-shadow: 0 0 0 2px var(--primary), 0 0 18px color-mix(in oklch, var(--primary) 60%, transparent);
+  }
+  100% {
+    transform: scale(1.95);
+    opacity: 0;
+    box-shadow: 0 0 0 1px var(--primary), 0 0 2px transparent;
+  }
+}
+
+@keyframes pause-burst-ring {
+  0% {
+    transform: scale(1.45);
+    opacity: 0.45;
+    box-shadow: 0 0 0 2px color-mix(in oklch, var(--foreground) 55%, transparent);
+  }
+  100% {
+    transform: scale(0.95);
+    opacity: 0;
+    box-shadow: 0 0 0 1px transparent;
+  }
+}
+
+.play-burst-ring {
+  animation: play-burst-ring 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.pause-burst-ring {
+  animation: pause-burst-ring 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* 3-dot interlude indicator */
+@keyframes dot-breathe {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0) scale(1.18);
+  }
+}
+
+.interlude-dot {
+  --dot-p: clamp(
+    0,
+    calc((var(--line-progress, 0) - var(--d-start, 0)) / var(--d-span, 0.33)),
+    1
+  );
+  opacity: calc(0.24 + var(--dot-p) * 0.76);
+  transform: translate3d(0, calc(var(--dot-p) * -2px), 0) scale(calc(0.85 + var(--dot-p) * 0.3));
+  box-shadow: 0 0 calc(var(--dot-p) * 14px) color-mix(in oklch, var(--foreground) 55%, transparent);
+  will-change: transform, opacity;
+}
+
+.interlude-dot-pulse {
+  animation: dot-breathe 1.6s ease-in-out infinite;
+}
+
+/* Animated graphical EQ bars */
+@keyframes eq-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.22);
+  }
+  50% {
+    transform: scaleY(var(--eq-scale, 1));
+  }
+}
+
+.eq-bar-active {
+  height: 100%;
+  animation: eq-bounce 650ms ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Dark on light, a see-through line fades more than light on dark does */
+:root:not(.dark) {
+  --lyric-more: 0.14;
+}
+
+/* Smooth Look / UI-Style / Theme surface morphing on glass panels (layered so utility transitions like transition-all/transition-opacity still win) */
+@layer components {
+  .glass-panel {
+    transition:
+      background-color var(--dur-base) var(--ease-out),
+      border-color var(--dur-base) var(--ease-out),
+      box-shadow var(--dur-base) var(--ease-out),
+      border-radius var(--dur-base) var(--ease-out),
+      color var(--dur-base) var(--ease-out);
+  }
+}
+
+/* Frosted glass surface (Studio Glass) */
+.glass-panel {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(255, 255, 255, 0.035) 100%
+  );
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 16px 48px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+:root[data-glass="subtle"] .glass-panel {
+  background: rgba(18, 18, 22, 0.62);
+  backdrop-filter: blur(10px) saturate(130%);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+:root:not(.dark) .glass-panel {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.38) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 14px 40px rgba(0, 0, 0, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* Panels over the pre-blurred ambient backdrop skip redundant live backdrop-filter passes */
+.ambient-shell .glass-panel {
+  background: linear-gradient(
+    135deg,
+    rgba(24, 24, 32, 0.52) 0%,
+    rgba(14, 14, 20, 0.42) 100%
+  );
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:root[data-glass="subtle"] .ambient-shell .glass-panel {
+  background: rgba(18, 18, 22, 0.66);
+}
+
+:root:not(.dark) .ambient-shell .glass-panel {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.74) 0%,
+    rgba(255, 255, 255, 0.54) 100%
+  );
+}
+
+:root[data-style="material"] .ambient-shell .glass-panel {
+  background: color-mix(in oklch, var(--card) 90%, transparent);
+}
+
+/* Material You (Material Design 3) Theme Mode */
+:root[data-style="material"] {
+  --radius: 1.15rem;
+  --background: oklch(0.975 0.012 var(--accent-hue, 149));
+  --foreground: oklch(0.18 0.018 var(--accent-hue, 149));
+  --card: oklch(0.945 0.022 var(--accent-hue, 149));
+  --card-foreground: oklch(0.18 0.018 var(--accent-hue, 149));
+  --popover: oklch(0.955 0.02 var(--accent-hue, 149));
+  --popover-foreground: oklch(0.18 0.018 var(--accent-hue, 149));
+  --secondary: oklch(0.89 0.045 var(--accent-hue, 149));
+  --secondary-foreground: oklch(0.2 0.03 var(--accent-hue, 149));
+  --muted: oklch(0.92 0.02 var(--accent-hue, 149));
+  --muted-foreground: oklch(0.45 0.025 var(--accent-hue, 149));
+  --accent: oklch(0.88 0.05 var(--accent-hue, 149));
+  --accent-foreground: oklch(0.18 0.03 var(--accent-hue, 149));
+  --border: oklch(0.84 0.025 var(--accent-hue, 149));
+  --input: oklch(0.84 0.025 var(--accent-hue, 149));
+}
+
+:root.dark[data-style="material"] {
+  --radius: 1.15rem;
+  --background: oklch(0.145 0.016 var(--accent-hue, 149));
+  --foreground: oklch(0.94 0.014 var(--accent-hue, 149));
+  --card: oklch(0.195 0.024 var(--accent-hue, 149));
+  --card-foreground: oklch(0.94 0.014 var(--accent-hue, 149));
+  --popover: oklch(0.21 0.026 var(--accent-hue, 149));
+  --popover-foreground: oklch(0.94 0.014 var(--accent-hue, 149));
+  --secondary: oklch(0.265 0.045 var(--accent-hue, 149));
+  --secondary-foreground: oklch(0.93 0.025 var(--accent-hue, 149));
+  --muted: oklch(0.23 0.026 var(--accent-hue, 149));
+  --muted-foreground: oklch(0.71 0.024 var(--accent-hue, 149));
+  --accent: oklch(0.28 0.052 var(--accent-hue, 149));
+  --accent-foreground: oklch(0.96 0.018 var(--accent-hue, 149));
+  --border: oklch(0.31 0.028 var(--accent-hue, 149));
+  --input: oklch(0.31 0.028 var(--accent-hue, 149));
+}
+
+:root[data-style="material"] .glass-panel {
+  background: color-mix(in oklch, var(--card) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in oklch, var(--border) 75%, transparent);
+  box-shadow:
+    0 6px 24px rgba(0, 0, 0, 0.22),
+    0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+:root[data-style="material"] button.rounded-md,
+:root[data-style="material"] button.rounded-lg {
+  border-radius: 9999px;
+}
+
+:root[data-style="material"] body,
+:root[data-style="material"] footer,
+:root[data-style="material"] aside,
+:root[data-style="material"] header,
+:root[data-style="material"] .glass-panel {
+  transition:
+    background-color 650ms ease,
+    border-color 650ms ease,
+    box-shadow var(--dur-base) var(--ease-out),
+    border-radius var(--dur-base) var(--ease-out),
+    color 400ms ease;
+}
+
+/* Material 3 Expressive player bar & morphing play animations */
+/* Both run all the time, so they only change what the graphics card can move or fade without drawing again */
+@keyframes m3-wave-slide {
+  to {
+    transform: translateX(24px);
+  }
+}
+
+/*
+ * Whatever moves on its own makes a phone draw its whole screen again, up to 120 times a second. These are slow or small
+ * enough for 10 to 30 steps a second.
+ */
+:root[data-android] .animate-ambient-a {
+  animation-timing-function: steps(100);
+}
+:root[data-android] .animate-ambient-b {
+  animation-timing-function: steps(195);
+}
+:root[data-android] .app-wash-drift {
+  animation-timing-function: steps(450);
+}
+:root[data-android][data-style="material"] .m3-play-glow[data-playing="true"]::before {
+  animation-timing-function: steps(26);
+}
+:root[data-android][data-style="material"] [data-slot="slider-root"][data-wavy="true"] [data-slot="slider-range"]::before {
+  animation-timing-function: steps(33);
+}
+
+/* For party mode, where the gradient has to stay in place while the wave moves */
+@keyframes m3-wave-mask {
+  to {
+    -webkit-mask-position-x: 24px;
+    mask-position-x: 24px;
+  }
+}
+
+@keyframes m3-fab-pulse {
+  50% {
+    opacity: 1;
+  }
+}
+
+:root[data-style="material"] .m3-player-bar {
+  background-color: color-mix(in oklch, var(--card) 96%, var(--primary) 4%);
+  border-top: 1px solid color-mix(in oklch, var(--primary) 18%, var(--border));
+  box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-style="material"] .m3-play-fab {
+  border-radius: 50% !important;
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  transition:
+    border-radius var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-spring),
+    background-color var(--dur-slow) ease,
+    box-shadow var(--dur-base) ease;
+  box-shadow: 0 4px 14px color-mix(in oklch, var(--primary) 38%, transparent);
+}
+
+:root[data-style="material"] .m3-play-fab:hover {
+  transform: scale(1.06);
+}
+
+:root[data-style="material"] .m3-play-fab:active {
+  transform: scale(var(--scale-press));
+}
+
+:root[data-style="material"] .m3-play-fab[data-playing="true"] {
+  border-radius: 34% !important;
+}
+
+/* Around the button, not on it, because the button cuts off what's outside */
+:root[data-style="material"] .m3-play-glow[data-playing="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 34%;
+  box-shadow: 0 6px 24px color-mix(in oklch, var(--primary) 50%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  animation: m3-fab-pulse 2.6s ease-in-out infinite;
+}
+
+:root[data-style="material"] .m3-tonal-btn {
+  background-color: color-mix(in oklch, var(--secondary) 90%, transparent);
+  color: var(--secondary-foreground);
+  border-radius: 9999px !important;
+  transition:
+    background-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-spring);
+}
+
+:root[data-style="material"] .m3-tonal-btn:hover {
+  background-color: var(--accent);
+  transform: scale(1.06);
+}
+
+:root[data-style="material"] .m3-tonal-btn:active {
+  transform: scale(var(--scale-press));
+}
+
+:root[data-style="material"] .m3-toggle-btn {
+  border-radius: 9999px !important;
+  transition:
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-spring);
+}
+
+:root[data-style="material"] .m3-toggle-btn[data-active="true"] {
+  background-color: color-mix(in oklch, var(--primary) 22%, var(--secondary));
+  color: var(--primary);
+}
+
+:root[data-style="material"] .m3-toggle-btn:active {
+  transform: scale(var(--scale-press));
+}
+
+/* Material 3 Expressive sliders (track, active range, vertical pill handle, wavy playback bar) */
+:root[data-style="material"] [data-slot="slider-track"] {
+  height: 6px;
+  border-radius: 9999px;
+  background-color: color-mix(in oklch, var(--primary) 20%, var(--secondary));
+  overflow: visible;
+}
+
+:root[data-style="material"] [data-slot="slider-range"] {
+  height: 6px;
+  border-radius: 9999px;
+  background-color: var(--primary);
+}
+
+:root[data-style="material"] [data-slot="slider-root"][data-wavy="true"] [data-slot="slider-track"] {
+  height: 10px;
+  background-color: transparent;
+}
+
+:root[data-style="material"] [data-slot="slider-root"][data-wavy="true"] [data-slot="slider-track"]::before {
+  content: "";
+  position: absolute;
+  top: 3.5px;
+  bottom: 3.5px;
+  left: min(100%, calc(var(--slider-pct, 0%) + 6px));
+  right: 0;
+  border-radius: 9999px;
+  background-color: color-mix(in oklch, var(--primary) 24%, var(--secondary));
+}
+
+:root[data-style="material"] [data-slot="slider-root"][data-wavy="true"] [data-slot="slider-range"] {
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 5 Q 6 1.5, 12 5 T 24 5' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
+  height: 10px;
+  top: 0;
+  background-color: transparent;
+  overflow: hidden;
+  contain: paint;
+}
+
+:root[data-style="material"] [data-slot="slider-root"][data-wavy="true"] [data-slot="slider-range"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 -24px;
+  background-color: var(--primary);
+  -webkit-mask: var(--wave) repeat-x 0 0 / 24px 10px;
+  mask: var(--wave) repeat-x 0 0 / 24px 10px;
+  animation: m3-wave-slide 1.1s linear infinite;
+}
+
+:root[data-party][data-style="material"] [data-slot="slider-root"][data-wavy="true"] [data-slot="slider-range"][data-party-wide] {
+  -webkit-mask: var(--wave) repeat-x 0 0 / 24px 10px;
+  mask: var(--wave) repeat-x 0 0 / 24px 10px;
+  animation: m3-wave-mask 1.1s linear infinite;
+}
+
+:root[data-party] [data-slot="slider-range"][data-party-wide]::before {
+  display: none;
+}
+
+:root[data-style="material"] [data-slot="slider-thumb"] {
+  transform: scale(1) !important;
+  width: 6px;
+  height: 20px;
+  border-radius: 9999px;
+  background-color: var(--primary);
+  border: 2px solid var(--card);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.38);
+  transition: height 180ms ease, width 180ms ease, background-color 300ms ease;
+}
+
+:root[data-style="material"] [data-slot="slider-root"]:hover [data-slot="slider-thumb"],
+:root[data-style="material"] [data-slot="slider-thumb"]:focus-visible {
+  height: 22px;
+  width: 7px;
+}
+
+/* Checkered transparency preview canvas for OBS Studio Customizer */
+.obs-checkerboard {
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.05) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.05) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+}
+
+/* Application-wide animation presets & lyric pill transitions */
+@keyframes lyric-slide-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Text that doesn't fit slides to its end and back */
+@keyframes marquee {
+  0%,
+  15% {
+    transform: none;
+  }
+  50%,
+  65% {
+    transform: translateX(var(--shift));
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.marquee > [data-moving="true"] {
+  animation: marquee 10s ease-in-out infinite;
+}
+
+:root[data-reduce-motion="true"] .marquee > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: none;
+}
+
+.one-line-lyric {
+  transform: translateX(calc(clamp(0, var(--line-progress, 0) * 1.4 - 0.2, 1) * var(--line-shift, 0px) * -1));
+}
+
+.mini-lyrics {
+  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+}
+
+.mini-lyrics .lyric-line {
+  font-size: 0.95rem;
+}
+
+/* Keeps the widget's text readable over whatever is behind it */
+[data-mini-widget][data-see-through="true"] {
+  text-shadow: 0 0 6px var(--background), 0 1px 2px color-mix(in oklch, var(--background) 70%, transparent);
+}
+
+[data-mini-widget][data-see-through="true"] button {
+  text-shadow: none;
+}
+
+.animate-lyric-in {
+  animation: lyric-slide-in var(--dur-base) var(--ease-out);
+}
+
+/* Reusable enter/exit animations driven by motion tokens */
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes motion-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-content-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes dialog-content-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.97);
+  }
+}
+
+@keyframes dialog-sheet-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes dialog-sheet-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0);
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes menu-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -3px, 0) scale(0.97);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ambient-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ambient-exit {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+}
+
+@keyframes widget-switch-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes view-switch-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cover-crossfade-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.dialog-overlay-anim[data-state="open"] {
+  animation: motion-fade-in var(--dur-base) var(--ease-out) both;
+}
+
+.dialog-overlay-anim[data-state="closed"] {
+  animation: motion-fade-out var(--dur-fast) ease-in both;
+}
+
+.dialog-content-anim[data-state="open"] {
+  animation: dialog-content-in var(--dur-base) var(--ease-out) both;
+}
+
+.dialog-content-anim[data-state="closed"] {
+  animation: dialog-content-out var(--dur-fast) ease-in both;
+}
+
+@media (max-width: 639px) {
+  .dialog-content-anim[data-state="open"] {
+    animation: dialog-sheet-in var(--dur-base) var(--ease-out) both;
+  }
+
+  .dialog-content-anim[data-state="closed"] {
+    animation: dialog-sheet-out var(--dur-fast) ease-in both;
+  }
+}
+
+.dropdown-menu-anim {
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin, top center);
+}
+
+.dropdown-menu-anim[data-state="open"] {
+  animation: menu-in var(--dur-fast) var(--ease-out) both;
+}
+
+.dropdown-menu-anim[data-state="closed"] {
+  animation: menu-out var(--dur-fast) ease-in both;
+}
+
+.toast-anim {
+  animation: toast-in var(--dur-base) var(--ease-spring) both;
+}
+
+.ambient-shell[data-state="open"] {
+  animation: ambient-enter var(--dur-base) var(--ease-out) backwards;
+}
+
+.ambient-shell[data-state="closing"] {
+  animation: ambient-exit var(--dur-fast) ease-in both;
+}
+
+.widget-switch-anim {
+  animation: widget-switch-in var(--dur-base) var(--ease-out) backwards;
+}
+
+[data-lyrics-backdrop="true"] {
+  animation: motion-fade-in var(--dur-slow) ease-out both;
+}
+
+[data-lyrics-backdrop="false"] {
+  animation: motion-fade-out var(--dur-slow) ease-out both;
+}
+
+.view-switch-anim {
+  animation: view-switch-in var(--dur-fast) var(--ease-out) backwards;
+}
+
+.cover-crossfade-in {
+  animation: cover-crossfade-in var(--dur-base) var(--ease-out) backwards;
+  will-change: transform, opacity;
+}
+
+:root[data-motion="minimal"] .animate-ambient-a,
+:root[data-motion="minimal"] .animate-ambient-b,
+:root[data-motion="minimal"] .animate-ambient-breathe,
+:root[data-motion="minimal"] .play-burst-ring,
+:root[data-motion="minimal"] .pause-burst-ring {
+  animation: none !important;
+}
+
+:root[data-motion="minimal"] .dialog-content-anim[data-state="open"],
+:root[data-motion="minimal"] .dropdown-menu-anim[data-state="open"],
+:root[data-motion="minimal"] .toast-anim,
+:root[data-motion="minimal"] .ambient-shell[data-state="open"],
+:root[data-motion="minimal"] .widget-switch-anim,
+:root[data-motion="minimal"] .view-switch-anim,
+:root[data-motion="minimal"] .cover-crossfade-in {
+  animation: motion-fade-in var(--dur-fast) ease-out both;
+}
+
+:root[data-motion="minimal"] .dialog-content-anim[data-state="closed"],
+:root[data-motion="minimal"] .dropdown-menu-anim[data-state="closed"],
+:root[data-motion="minimal"] .ambient-shell[data-state="closing"] {
+  animation: motion-fade-out var(--dur-fast) ease-out both;
+}
+
+/* Morphing Theme Settings Panel anchored to PlayerBar or AmbientNowPlaying */
+.theme-morph-panel {
+  border-radius: 999px;
+  opacity: 0;
+  transform: translate3d(0, 26px, 0) scale(0.16, 0.12);
+  clip-path: inset(0 round 999px);
+  transition:
+    transform var(--dur-slow) var(--ease-spring),
+    opacity var(--dur-base) ease,
+    border-radius var(--dur-slow) var(--ease-out),
+    clip-path var(--dur-slow) var(--ease-out);
+  will-change: transform, opacity;
+}
+
+.theme-morph-panel[data-placement="top-right"] {
+  transform: translate3d(0, -26px, 0) scale(0.16, 0.12);
+}
+
+.theme-morph-panel[data-open="true"] {
+  border-radius: 24px;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1, 1);
+  clip-path: inset(0 round 24px);
+}
+
+:root[data-motion="minimal"] .theme-morph-panel {
+  transition: opacity 140ms ease;
+  transform: none;
+  border-radius: 20px;
+  clip-path: none;
+}
+
+/* Settings over the player. See-through panels let lyrics show between the options, so this one is solid. */
+.solid-panel {
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+
+/* On phones the settings slide up from the bottom, so the player stays visible above them */
+@media (max-width: 639px) {
+  .ambient-shell .theme-morph-panel {
+    position: fixed;
+    inset: auto 0 0 0;
+    width: 100%;
+    max-width: none;
+    height: 52vh;
+    max-height: 52vh;
+    padding-bottom: var(--safe-bottom, 0px);
+    border-radius: 24px 24px 0 0;
+    clip-path: none;
+    transform: translate3d(0, 100%, 0);
+    transform-origin: bottom center;
+  }
+
+  .ambient-shell .theme-morph-panel[data-open="true"] {
+    border-radius: 24px 24px 0 0;
+    clip-path: none;
+    transform: none;
+  }
+}
+
+/* The Ambient player's buttons fade out when nobody has touched anything for a while */
+.ambient-shell .ambient-chrome {
+  transition: opacity 500ms ease;
+}
+
+.ambient-shell[data-controls="hidden"] {
+  cursor: none;
+}
+
+.ambient-shell[data-controls="hidden"] .ambient-chrome {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* They don't have to be drawn while nobody can see them */
+.ambient-shell[data-controls="hidden"] .ambient-chrome :is(*, *::before, *::after) {
+  animation-play-state: paused !important;
+}
+
+/* The tap that brings the buttons back shouldn't also press one */
+.ambient-shell[data-controls="waking"] .ambient-chrome {
+  pointer-events: none;
+  transition-duration: 150ms;
+}
+
+/* Up Next panel: CSS Grid track + GPU-composited transform & opacity (no width/margin thrashing) */
+.queue-morph-panel {
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transform: translate3d(16px, 0, 0) scale(0.97);
+  transition:
+    grid-template-columns var(--dur-slow) var(--ease-out),
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-slow) var(--ease-out);
+  will-change: transform, opacity;
+}
+
+.queue-morph-panel[data-open="true"] {
+  grid-template-columns: 1fr;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* Material You (M3 Expressive) spring-morph animation for the Up Next panel */
+:root[data-style="material"] .queue-morph-panel .queue-morph-inner {
+  border-radius: 44px;
+  transform-origin: left center;
+  transform: translate3d(-14px, 8px, 0) scale(0.9, 0.94);
+  clip-path: inset(4% 3% 4% 0 round 44px);
+  transition:
+    transform var(--dur-base) var(--ease-snappy),
+    border-radius var(--dur-base) ease-in,
+    clip-path var(--dur-base) var(--ease-snappy);
+}
+
+:root[data-style="material"] .queue-morph-panel[data-open="true"] .queue-morph-inner {
+  border-radius: 28px;
+  transform: translate3d(0, 0, 0) scale(1, 1);
+  clip-path: inset(0 round 28px);
+  transition:
+    transform var(--dur-slow) var(--ease-spring),
+    border-radius var(--dur-slow) var(--ease-out),
+    clip-path var(--dur-slow) var(--ease-out);
+}
+
+:root[data-style="material"] .queue-morph-panel .queue-morph-content {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  transition:
+    opacity var(--dur-fast) ease-in,
+    transform var(--dur-fast) ease-in;
+}
+
+:root[data-style="material"] .queue-morph-panel[data-open="true"] .queue-morph-content {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity var(--dur-base) ease-out 90ms,
+    transform var(--dur-slow) var(--ease-out) 70ms;
+}
+
+:root[data-motion="minimal"] .queue-morph-panel,
+:root[data-motion="minimal"] .queue-morph-panel[data-open="true"],
+:root[data-style="material"][data-motion="minimal"] .queue-morph-panel .queue-morph-inner,
+:root[data-style="material"][data-motion="minimal"] .queue-morph-panel[data-open="true"] .queue-morph-inner {
+  transition: grid-template-columns var(--dur-base) ease-out, opacity var(--dur-fast) ease-out;
+  transform: none;
+  border-radius: 24px;
+  clip-path: none;
+}
+
+:root[data-style="material"][data-motion="minimal"] .queue-morph-panel .queue-morph-content,
+:root[data-style="material"][data-motion="minimal"] .queue-morph-panel[data-open="true"] .queue-morph-content {
+  transition: opacity var(--dur-fast) ease-out;
+  transform: none;
+}
+
+/* ============================================================================
+   Additional Iconic Design Languages (Liquid Glass, Tactile Hardware,
+   Neubrutalism, Neumorphism, Retro Hi-Fi, Swiss Editorial, Windows Fluent)
+   ============================================================================ */
+
+/* 0. Classic Open (minimal borderless dark canvas with floating artwork & controls) */
+:root[data-style="classic"] {
+  --radius: 1.25rem;
+}
+:root[data-style="classic"] .glass-panel,
+:root[data-style="classic"] .ambient-shell .glass-panel {
+  background: rgba(12, 13, 18, 0.36);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32);
+}
+:root:not(.dark)[data-style="classic"] .glass-panel,
+:root:not(.dark)[data-style="classic"] .ambient-shell .glass-panel {
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+}
+
+/* 1. Liquid Glass (visionOS / iOS 26 high-refraction capsules) */
+:root[data-style="liquid"] {
+  --radius: 1.5rem;
+}
+:root[data-style="liquid"] .glass-panel,
+:root[data-style="liquid"] .ambient-shell .glass-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.08) 48%,
+    rgba(255, 255, 255, 0.14) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    0 20px 56px rgba(0, 0, 0, 0.34),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.55),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.14);
+}
+:root:not(.dark)[data-style="liquid"] .glass-panel,
+:root:not(.dark)[data-style="liquid"] .ambient-shell .glass-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(255, 255, 255, 0.52) 55%,
+    rgba(255, 255, 255, 0.72) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 18px 46px rgba(15, 23, 42, 0.12),
+    inset 0 2px 1px rgba(255, 255, 255, 0.95);
+}
+:root[data-style="liquid"] .queue-morph-panel .queue-morph-inner {
+  border-radius: 40px;
+  transform: translate3d(14px, 0, 0) scale(0.92);
+  transition:
+    transform var(--dur-slow) var(--ease-spring),
+    border-radius var(--dur-slow) var(--ease-out);
+}
+:root[data-style="liquid"] .queue-morph-panel[data-open="true"] .queue-morph-inner {
+  border-radius: 30px;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* 2. Tactile Hardware (Braun / Teenage Engineering industrial chassis) */
+:root[data-style="hardware"] {
+  --radius: 0.375rem;
+  --background: #e9e8e3;
+  --foreground: #171717;
+  --card: #f2f1ec;
+  --card-foreground: #171717;
+  --popover: #f2f1ec;
+  --popover-foreground: #171717;
+  --secondary: #dfddd6;
+  --secondary-foreground: #1c1c1c;
+  --muted: #e2e0d9;
+  --muted-foreground: #5c5b57;
+  --accent: #d7d5cd;
+  --accent-foreground: #141414;
+  --border: #c5c3ba;
+  --input: #c5c3ba;
+}
+:root.dark[data-style="hardware"] {
+  --background: #141517;
+  --foreground: #efeee9;
+  --card: #1c1e21;
+  --card-foreground: #efeee9;
+  --popover: #1c1e21;
+  --popover-foreground: #efeee9;
+  --secondary: #26292e;
+  --secondary-foreground: #e5e4df;
+  --muted: #222529;
+  --muted-foreground: #8f939b;
+  --accent: #2c3036;
+  --accent-foreground: #f4f3ee;
+  --border: #33373e;
+  --input: #33373e;
+}
+:root[data-style="hardware"] .glass-panel,
+:root[data-style="hardware"] .ambient-shell .glass-panel {
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--border);
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+:root[data-style="hardware"] .m3-tonal-btn,
+:root[data-style="hardware"] .m3-toggle-btn {
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
+  transition: transform 90ms ease, box-shadow 90ms ease;
+}
+:root[data-style="hardware"] .m3-tonal-btn:active,
+:root[data-style="hardware"] .m3-toggle-btn:active {
+  transform: translateY(1.5px);
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0.22);
+}
+
+/* Large cards follow the theme's corners too, so sharp themes stay sharp */
+:root:is([data-style="hardware"], [data-style="brutalist"], [data-style="hifi"], [data-style="swiss"], [data-style="fluent"]) {
+  --radius-2xl: calc(var(--radius) + 2px);
+  --radius-3xl: calc(var(--radius) + 4px);
+}
+
+/* 3. Neubrutalism (bold ink borders + hard offset shadows) */
+:root[data-style="brutalist"] {
+  --radius: 0.25rem;
+  --background: #f6f1e7;
+  --foreground: #111111;
+  --card: #fffdf7;
+  --card-foreground: #111111;
+  --popover: #fffdf7;
+  --popover-foreground: #111111;
+  --secondary: #ebe3d3;
+  --secondary-foreground: #111111;
+  --muted: #ece5d8;
+  --muted-foreground: #444038;
+  --accent: #e4d9c3;
+  --accent-foreground: #111111;
+  --border: #111111;
+  --input: #111111;
+}
+:root.dark[data-style="brutalist"] {
+  --background: #101012;
+  --foreground: #f7f5ee;
+  --card: #18181c;
+  --card-foreground: #f7f5ee;
+  --popover: #18181c;
+  --popover-foreground: #f7f5ee;
+  --secondary: #24242b;
+  --secondary-foreground: #f7f5ee;
+  --muted: #202026;
+  --muted-foreground: #b4b2a8;
+  --accent: #2c2c35;
+  --accent-foreground: #f7f5ee;
+  --border: #f2efe4;
+  --input: #f2efe4;
+}
+:root[data-style="brutalist"] .glass-panel,
+:root[data-style="brutalist"] .ambient-shell .glass-panel {
+  background: var(--card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 2.5px solid var(--border);
+  border-radius: 10px !important;
+  box-shadow: 6px 6px 0 var(--border);
+}
+:root[data-style="brutalist"] button {
+  transition: transform 90ms ease, box-shadow 90ms ease;
+}
+:root[data-style="brutalist"] .m3-tonal-btn,
+:root[data-style="brutalist"] .m3-play-fab {
+  border: 2px solid var(--border);
+  box-shadow: 3px 3px 0 var(--border);
+}
+:root[data-style="brutalist"] .m3-tonal-btn:active,
+:root[data-style="brutalist"] .m3-play-fab:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--border);
+}
+
+/* 4. Neumorphism (Soft extruded & recessed monochrome surfaces) */
+:root[data-style="neumorphic"] {
+  --radius: 1.25rem;
+  --background: #e3e7ee;
+  --foreground: #1e2430;
+  --card: #e3e7ee;
+  --card-foreground: #1e2430;
+  --popover: #e3e7ee;
+  --popover-foreground: #1e2430;
+  --secondary: #dbe0e9;
+  --secondary-foreground: #1e2430;
+  --muted: #dadfe8;
+  --muted-foreground: #5d6678;
+  --accent: #d4dae5;
+  --accent-foreground: #1e2430;
+  /* Cards and the page have the same color, so without this the lines beside and between them are gone */
+  --border: rgba(30, 36, 48, 0.09);
+  --input: #cdd4e0;
+}
+:root.dark[data-style="neumorphic"] {
+  --background: #1b1f26;
+  --foreground: #eef1f7;
+  --card: #1e222a;
+  --card-foreground: #eef1f7;
+  --popover: #1e222a;
+  --popover-foreground: #eef1f7;
+  --secondary: #222731;
+  --secondary-foreground: #eef1f7;
+  --muted: #212630;
+  --muted-foreground: #8f98ab;
+  --accent: #272d38;
+  --accent-foreground: #eef1f7;
+  --border: rgba(255, 255, 255, 0.04);
+  --input: #2c3340;
+}
+:root[data-style="neumorphic"] .glass-panel,
+:root[data-style="neumorphic"] .ambient-shell .glass-panel {
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    10px 10px 22px rgba(163, 173, 190, 0.55),
+    -8px -8px 18px rgba(255, 255, 255, 0.85);
+}
+:root.dark[data-style="neumorphic"] .glass-panel,
+:root.dark[data-style="neumorphic"] .ambient-shell .glass-panel {
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  box-shadow:
+    10px 10px 24px rgba(8, 10, 14, 0.72),
+    -8px -8px 18px rgba(46, 53, 66, 0.42);
+}
+
+/* 5. Retro Hi-Fi / VFD Deck (brushed dark metal + phosphor glow) */
+:root[data-style="hifi"] {
+  --radius: 0.35rem;
+  --background: #0b0d10;
+  --foreground: #e6f4ee;
+  --card: #12151a;
+  --card-foreground: #e6f4ee;
+  --popover: #12151a;
+  --popover-foreground: #e6f4ee;
+  --secondary: #1b2027;
+  --secondary-foreground: #d8ece3;
+  --muted: #171b21;
+  --muted-foreground: #7e948c;
+  --accent: #202730;
+  --accent-foreground: #e6f4ee;
+  --border: #2a323c;
+  --input: #2a323c;
+}
+:root[data-style="hifi"] .glass-panel,
+:root[data-style="hifi"] .ambient-shell .glass-panel {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(180deg, rgba(24, 28, 34, 0.94) 0%, rgba(12, 15, 19, 0.96) 100%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid color-mix(in oklch, var(--primary) 35%, #2f3844);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 0 18px color-mix(in oklch, var(--primary) 16%, transparent);
+}
+:root[data-style="hifi"] .tabular-nums {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  text-shadow: 0 0 8px color-mix(in oklch, var(--primary) 45%, transparent);
+}
+
+/* 6. Swiss Editorial Minimal (sharp hairlines, high contrast, zero clutter) */
+:root[data-style="swiss"] {
+  --radius: 0.125rem;
+  --background: #ffffff;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #09090b;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --accent: #e4e4e7;
+  --accent-foreground: #09090b;
+  --border: #d4d4d8;
+  --input: #d4d4d8;
+}
+:root.dark[data-style="swiss"] {
+  --background: #060607;
+  --foreground: #fafafa;
+  --card: #0b0b0d;
+  --card-foreground: #fafafa;
+  --popover: #0b0b0d;
+  --popover-foreground: #fafafa;
+  --secondary: #141417;
+  --secondary-foreground: #fafafa;
+  --muted: #121215;
+  --muted-foreground: #8b8b94;
+  --accent: #1d1d22;
+  --accent-foreground: #fafafa;
+  --border: #27272c;
+  --input: #27272c;
+}
+:root[data-style="swiss"] .glass-panel,
+:root[data-style="swiss"] .ambient-shell .glass-panel {
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--border);
+  border-radius: 4px !important;
+  box-shadow: none;
+}
+
+/* 7. Windows 11 Fluent / Mica */
+:root[data-style="fluent"] {
+  --radius: 0.625rem;
+  --background: #f3f3f3;
+  --foreground: #1a1a1a;
+  --card: #fbfbfb;
+  --card-foreground: #1a1a1a;
+  --popover: #fcfcfc;
+  --popover-foreground: #1a1a1a;
+  --secondary: #eaeaea;
+  --secondary-foreground: #1a1a1a;
+  --muted: #eeeeee;
+  --muted-foreground: #5f5f5f;
+  --accent: #e5e5e5;
+  --accent-foreground: #1a1a1a;
+  --border: rgba(0, 0, 0, 0.08);
+  --input: rgba(0, 0, 0, 0.12);
+}
+:root.dark[data-style="fluent"] {
+  --background: #202020;
+  --foreground: #f5f5f5;
+  --card: #2b2b2b;
+  --card-foreground: #f5f5f5;
+  --popover: #2c2c2c;
+  --popover-foreground: #f5f5f5;
+  --secondary: #333333;
+  --secondary-foreground: #f5f5f5;
+  --muted: #2e2e2e;
+  --muted-foreground: #a6a6a6;
+  --accent: #383838;
+  --accent-foreground: #ffffff;
+  --border: rgba(255, 255, 255, 0.08);
+  --input: rgba(255, 255, 255, 0.12);
+}
+:root[data-style="fluent"] .glass-panel,
+:root[data-style="fluent"] .ambient-shell .glass-panel {
+  background: color-mix(in srgb, var(--card) 86%, transparent);
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  border: 1px solid var(--border);
+  border-top-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+:root[data-style="fluent"] .ambient-shell .glass-panel {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Where the keyboard is. An outline, because most styles above set their own shadow over the usual ring. */
+:is(.glint-bar-btn, .m3-play-fab, .m3-tonal-btn, .m3-toggle-btn, [data-slot="slider-thumb"]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  --tw-ring-shadow: 0 0 #0000;
+}
+
+/* User Custom Theme Overrides (layers cleanly over any base theme) */
+:root[data-custom-theme="true"] {
+  --radius-2xl: calc(var(--custom-radius) * 0.75);
+  --radius-3xl: var(--custom-radius);
+}
+:root[data-custom-theme="true"] .glass-panel,
+:root[data-custom-theme="true"] .ambient-shell .glass-panel {
+  border-radius: var(--custom-radius, 18px) !important;
+  border-width: var(--custom-border-width, 1px) !important;
+  background: color-mix(
+    in srgb,
+    var(--custom-surface, var(--card)) calc(var(--custom-panel-opacity, 0.72) * 100%),
+    transparent
+  ) !important;
+}
+
+/* Less motion when the system asks for it. Disables spatial transforms, orbits, and pulses
+   while preserving gentle 120ms opacity fades instead of jarring 0.01ms snaps.
+   Loading spinners keep turning, so waiting still looks like waiting. */
+:root[data-reduce-motion="true"] {
+  --ease-out: ease-out;
+  --ease-spring: ease-out;
+  --ease-snappy: ease-out;
+  --dur-fast: 120ms;
+  --dur-base: 120ms;
+  --dur-slow: 120ms;
+  --scale-press: 1;
+}
+
+:root[data-reduce-motion="true"] .animate-ambient-a,
+:root[data-reduce-motion="true"] .animate-ambient-b,
+:root[data-reduce-motion="true"] .animate-ambient-breathe,
+:root[data-reduce-motion="true"] .animate-vinyl,
+:root[data-reduce-motion="true"] .play-burst-ring,
+:root[data-reduce-motion="true"] .pause-burst-ring,
+:root[data-reduce-motion="true"] .interlude-dot-pulse,
+:root[data-reduce-motion="true"] .eq-bar-active,
+:root[data-reduce-motion="true"] .animate-obs-pulse,
+:root[data-reduce-motion="true"] .m3-play-glow[data-playing="true"]::before,
+:root[data-reduce-motion="true"] [data-slot="slider-root"][data-wavy="true"] [data-slot="slider-range"],
+:root[data-reduce-motion="true"] [data-slot="slider-root"][data-wavy="true"] [data-slot="slider-range"]::before {
+  animation: none !important;
+}
+
+:root[data-reduce-motion="true"] *:not(.animate-spin),
+:root[data-reduce-motion="true"] *::before,
+:root[data-reduce-motion="true"] *::after {
+  transition-duration: 120ms !important;
+  transition-delay: 0ms !important;
+}
+
+:root[data-reduce-motion="true"] .dialog-overlay-anim[data-state="open"],
+:root[data-reduce-motion="true"] .dialog-content-anim[data-state="open"],
+:root[data-reduce-motion="true"] .dropdown-menu-anim[data-state="open"],
+:root[data-reduce-motion="true"] .toast-anim,
+:root[data-reduce-motion="true"] .ambient-shell[data-state="open"],
+:root[data-reduce-motion="true"] .widget-switch-anim,
+:root[data-reduce-motion="true"] .view-switch-anim,
+:root[data-reduce-motion="true"] .cover-crossfade-in,
+:root[data-reduce-motion="true"] .animate-lyric-in {
+  animation: motion-fade-in 120ms ease-out both !important;
+}
+
+:root[data-reduce-motion="true"] .dialog-overlay-anim[data-state="closed"],
+:root[data-reduce-motion="true"] .dialog-content-anim[data-state="closed"],
+:root[data-reduce-motion="true"] .dropdown-menu-anim[data-state="closed"],
+:root[data-reduce-motion="true"] .ambient-shell[data-state="closing"] {
+  animation: motion-fade-out 120ms ease-out both !important;
+}
+
+/* The words still light up in time, they just stay still; panels fade without sliding/scaling */
+:root[data-reduce-motion="true"] .karaoke-word,
+:root[data-reduce-motion="true"] .lyric-line,
+:root[data-reduce-motion="true"] .interlude-dot,
+:root[data-reduce-motion="true"] .theme-morph-panel,
+:root[data-reduce-motion="true"] .queue-morph-panel,
+:root[data-reduce-motion="true"] .queue-morph-panel .queue-morph-inner,
+:root[data-reduce-motion="true"] .queue-morph-panel .queue-morph-content {
+  transform: none !important;
+  clip-path: none !important;
+}
+
+/* Fingers need a bigger target than a mouse. Grow the area that responds without moving the layout. */
+@media (pointer: coarse) {
+  button[data-size="icon-sm"]:not(.absolute),
+  button[data-size="sm"]:not(.absolute) {
+    position: relative;
+  }
+  button[data-size="icon-sm"]::before,
+  button[data-size="sm"]::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+}
+
+/* The setting that search just jumped to */
+.setting-found {
+  width: fit-content;
+  color: var(--primary);
+  outline: none;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+/* The stream overlay's preview, when it pulses with the music */
+@keyframes obs-pulse {
+  0%,
+  60%,
+  100% {
+    transform: scale(1);
+  }
+  11% {
+    transform: scale(1.025);
+  }
+}
+
+.animate-obs-pulse {
+  animation: obs-pulse 550ms cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+
+/* The web demo's bar makes room for dialogs, menus and panels, and messages go above it */
+body:has(
+    [role="dialog"][data-state="open"]:not([data-demo-screen] *),
+    [role="menu"][data-state="open"]:not([data-demo-menu]),
+    .theme-morph-panel[data-open="true"]
+  )
+  [data-demo-switcher] {
+  visibility: hidden;
+}
+
+body:has([data-demo-switcher]) [data-messages] {
+  translate: 0 -3rem;
+}
+
+/* Space above a setting that search or the demo scrolls to */
+[id^="setting-"] {
+  scroll-margin-top: 1.5rem;
+}

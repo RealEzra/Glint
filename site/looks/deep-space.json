@@ -1,0 +1,27 @@
+{
+  "app": "glint",
+  "type": "look",
+  "version": 1,
+  "name": "Deep Space",
+  "author": "Glint",
+  "settings": {
+    "uiStyle": "glass",
+    "accent": "sky",
+    "adaptiveControls": false,
+    "glassIntensity": "subtle",
+    "widgetLayout": "pill-player",
+    "coverShape": "circle",
+    "backgroundEffect": "starfield",
+    "visualizerOptions": {
+      "speed": 0.7,
+      "density": 1.8,
+      "glow": 1.2,
+      "colorMode": "custom",
+      "customColors": [
+        "#9bd8ff",
+        "#ffffff",
+        "#7c8cff"
+      ]
+    }
+  }
+}

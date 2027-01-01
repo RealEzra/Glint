@@ -1,0 +1,544 @@
+import { create } from "zustand";
+import { JamClock } from "@/lib/jam/clock";
+import { openAndroidSocket } from "@/lib/jam/androidSocket";
+import { type Ending, JamConnection, type JamSocket } from "@/lib/jam/connection";
+import { DemoJam } from "@/lib/jam/demoJam";
+import { type CopySource, type FollowState, JamFollower } from "@/lib/jam/follow";
+import { GlintPlayer, type OwnCopy, toShared } from "@/lib/jam/player";
+import {
+  cleanName,
+  type ClientMessage,
+  DEFAULT_SETTINGS,
+  isCode,
+  type JamState,
+  jamLink,
+  positionAt,
+  type Reaction,
+  readCode,
+  readSong,
+  type Refusal,
+  type ServerMessage,
+} from "@/lib/jam/protocol";
+import type { LocalTrack } from "@/lib/local/types";
+import { getAndroidBridge, isDemoMode } from "@/lib/runtime";
+import { useLibraryStore } from "@/store/libraryStore";
+import { useMessageStore } from "@/store/messageStore";
+import { usePlayerStore } from "@/store/playerStore";
+
+/** Only while Glint is developed, to try another server. The demo uses it too then, instead of made-up friends. */
+const OTHER_RELAY = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_JAM_RELAY;
+const RELAY = OTHER_RELAY ?? "https://glintmedia.app";
+/** The friends in this Jam are made up. */
+export const isDemoJam = () => isDemoMode() && !OTHER_RELAY;
+const NAME_KEY = "glint_jam_name";
+/** Only until the window closes, so opening Glint tomorrow doesn't start to play a friend's music. */
+const PLACE_KEY = "glint_jam_place";
+
+export const JAM_PROBLEMS: Record<Ending | "code" | "start" | "busy", string> = {
+  ended: "This Jam has ended.",
+  removed: "The host removed you from this Jam.",
+  unknown: "There's no Jam with this code. Check it, or ask for a new one. Jams end 10 minutes after the last person leaves.",
+  full: "This Jam is full. Up to 16 people can listen together.",
+  locked: "The host has locked this Jam, so nobody new can join right now.",
+  flood: "You were disconnected because too much was sent at once. You can join again.",
+  elsewhere: "You joined this Jam in another window.",
+  outdated: "This Jam needs another version of Glint. Update Glint, and ask your friends to update too.",
+  invalid: "The Jam server didn't answer as expected. Try again.",
+  offline: "The Jam server can't be reached. Check your internet connection and try again.",
+  code: "That isn't a Jam code or link. A code has 8 letters and numbers, such as ABCD-2345.",
+  start: "A Jam can't be started right now. Try again in a moment.",
+  busy: "You started or joined several Jams in a short time. Wait a minute and try again.",
+};
+
+/** After these, the same place is still there for a while, or someone may let them in again. */
+const CAN_RETURN: Ending[] = ["flood", "offline", "full", "invalid"];
+
+const REFUSED: Record<Refusal, string> = {
+  "not-allowed": "Only the host can do that.",
+  "queue-full": "The Jam's queue is full. Wait until some songs have played.",
+  "too-many-songs": "You already have 30 songs waiting. Wait until some have played.",
+  "too-fast": "That's a bit fast. Wait a moment.",
+};
+
+export interface ShownReaction {
+  id: number;
+  /** Who sent it. */
+  by: number;
+  name: string;
+  reaction: Reaction;
+}
+
+const EMPTY: JamState = { members: [], host: null, queue: [], now: null, votes: [], votesNeeded: 1, settings: DEFAULT_SETTINGS };
+const NOT_FOLLOWING: FollowState = { songId: null, has: "looking", source: null, following: "jam" };
+
+export type JamPhase = "off" | "joining" | "on" | "reconnecting";
+
+interface JamStore extends JamState {
+  /** Asked for once, and only shared with the people in a Jam. */
+  name: string;
+  phase: JamPhase;
+  /** Why it didn't work or is over. */
+  problem: string | null;
+  code: string | null;
+  /** The Jam that this person fell out of, to join it again. */
+  lost: string | null;
+  you: number | null;
+  follow: FollowState;
+  reactions: ShownReaction[];
+  /** The person's own Up next from before the Jam, to go back to. */
+  before: LocalTrack[] | null;
+  /** The Join button on their Discord profile. Off again with each new Jam, because anyone who sees it can join. */
+  onDiscord: boolean;
+
+  setName: (name: string) => void;
+  start: () => Promise<void>;
+  join: (typed: string) => void;
+  /** Takes the place again after the window was reloaded. */
+  resume: () => void;
+  leave: () => void;
+  dismissProblem: () => void;
+  /** False when it couldn't be sent, and then the person has been told. */
+  send: (message: ClientMessage) => boolean;
+  add: (tracks: LocalTrack[]) => void;
+  /** The song that plays right now, from whichever app. */
+  addPlaying: () => void;
+  /** Votes, or takes the vote back. */
+  vote: () => void;
+  react: (reaction: Reaction) => void;
+  dropReaction: (id: number) => void;
+  rejoin: () => void;
+  playBefore: () => void;
+  setOnDiscord: (on: boolean) => void;
+  /** Where the Jam's song is right now, in milliseconds. */
+  position: () => number;
+}
+
+function read(storage: "localStorage" | "sessionStorage", key: string): string {
+  try {
+    return globalThis[storage]?.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function write(storage: "localStorage" | "sessionStorage", key: string, value: string | null) {
+  try {
+    if (value === null) globalThis[storage]?.removeItem(key);
+    else globalThis[storage]?.setItem(key, value);
+  } catch {
+    // Storage is full or blocked, so it's asked again next time
+  }
+}
+
+export const isJamOn = (s: Pick<JamStore, "phase">) => s.phase === "on" || s.phase === "reconnecting";
+export const isHost = (s: Pick<JamStore, "you" | "host">) => s.you !== null && s.you === s.host;
+/** Whether this person may pause, skip and seek for everyone. */
+export const hasControls = (s: Pick<JamStore, "you" | "host" | "settings">) => isHost(s) || s.settings.everyoneControls;
+export const canAdd = (s: Pick<JamStore, "you" | "host" | "settings">) => isHost(s) || !s.settings.hostAdds;
+
+const MAX_ADD = 10;
+/** Holding an arrow key on the seek bar seeks many times a second. The others only hear where it ends. */
+const SEEK_REST_MS = 200;
+const MAX_REACTIONS = 24;
+/** A phone in a pocket may sleep after this long without music, so a forgotten Jam doesn't empty its battery. */
+const REST_AFTER_MS = 30 * 60_000;
+
+export const useJamStore = create<JamStore>((set, get) => {
+  let connection: JamConnection | null = null;
+  let player: GlintPlayer | null = null;
+  let follower: JamFollower<OwnCopy> | null = null;
+  let clock = new JamClock();
+  let stopTimers: (() => void) | null = null;
+  let nextReaction = 1;
+  /** Started here, so the song that plays becomes the first one. */
+  let starting = false;
+  /** Takes this person's place again after they left or fell out, so a locked Jam still lets them in. */
+  let place: { code: string; token: string } | null = null;
+  let seek: { songId: number; positionMs: number; at: number; timer: number } | null = null;
+
+  const say = (text: string) => useMessageStore.getState().show(text);
+  const serverTime = () => Date.now() + clock.offset;
+
+  /** Tells the others where the person went in the song. */
+  const sendSeek = () => {
+    if (!seek) return;
+    const { songId, positionMs, at, timer } = seek;
+    window.clearTimeout(timer);
+    seek = null;
+    const { now } = get();
+    // Another song may have come on meanwhile
+    if (now?.song.id === songId) {
+      const played = now.playing ? Date.now() - at : 0;
+      send({ type: "seek", positionMs: Math.min(now.song.durationMs, positionMs + played) });
+    }
+    follower?.seeks(false);
+  };
+
+  const send = (message: ClientMessage): boolean => {
+    // In the order it happened
+    sendSeek();
+    if (connection?.send(message)) return true;
+    if (connection) say("You're not connected to the Jam right now. Glint keeps trying.");
+    return false;
+  };
+
+  const onlyHost = () => say("Only the host can do that. You can vote to skip the song.");
+
+  const controls = {
+    togglePlay: () => {
+      const s = get();
+      if (s.follow.following !== "jam") {
+        // Something of their own, which they can play and pause as they like
+        if (s.follow.following === "own" || usePlayerStore.getState().isPlaying) return true;
+        s.rejoin();
+      } else if (hasControls(s) && s.now) send({ type: "playing", on: !s.now.playing });
+      else if (s.now?.playing && s.follow.has === "yes") {
+        follower?.pause();
+        say("You paused only for yourself. Press play to catch up.");
+      } else if (s.now && !s.now.playing) say("The Jam is paused. Only the host can go on.");
+      else return true;
+      return false;
+    },
+    next: () => {
+      const s = get();
+      if (!s.now || s.follow.following === "own") return true;
+      // Players go on by themselves at the end of a song, and so does the Jam
+      if (s.position() > s.now.song.durationMs - 1500) return false;
+      if (hasControls(s)) send({ type: "skip" });
+      else {
+        if (!s.votes.includes(s.you ?? 0)) say("You voted to skip this song.");
+        send({ type: "vote", on: true });
+      }
+      return false;
+    },
+    previous: () => {
+      const s = get();
+      if (!s.now || s.follow.following === "own") return true;
+      if (hasControls(s)) send({ type: "seek", positionMs: 0 });
+      else onlyHost();
+      return false;
+    },
+    seek: (positionMs: number) => {
+      const s = get();
+      if (!s.now || s.follow.following !== "jam" || s.follow.has !== "yes") return true;
+      if (hasControls(s)) {
+        if (seek) window.clearTimeout(seek.timer);
+        seek = {
+          songId: s.now.song.id,
+          positionMs: Math.max(0, Math.min(s.now.song.durationMs, Math.round(positionMs))),
+          at: Date.now(),
+          timer: window.setTimeout(sendSeek, SEEK_REST_MS),
+        };
+        follower?.seeks(true);
+        return true;
+      }
+      onlyHost();
+      usePlayerStore.setState({ progressMs: s.position(), progressUpdatedAt: Date.now() });
+      return false;
+    },
+    add: (tracks: LocalTrack[]) => get().add(tracks),
+  };
+
+  /** What the Jam's own things need while it's on. */
+  const settle = () => {
+    clock = new JamClock();
+    // Before the Jam opens anything of its own
+    const upNext = usePlayerStore.getState().localUpNext();
+    player = new GlintPlayer(controls);
+    follower = new JamFollower<OwnCopy>(player, {
+      onChange: (follow) => {
+        const before = get().follow;
+        set({ follow });
+        if (follow.songId !== null && follow.has !== "looking" && (follow.has !== before.has || follow.songId !== before.songId)) {
+          connection?.send({ type: "has", id: follow.songId, has: follow.has });
+        }
+        if (follow.following === "own" && before.following !== "own") say("You're playing something else now. The Jam goes on without you.");
+      },
+      onToggle: (playing) => {
+        const s = get();
+        // Only Glint's own player says for sure that it was a person who pressed something
+        if (!hasControls(s) || (s.follow.source !== "library" && s.follow.source !== "server")) return false;
+        return connection?.send({ type: "playing", on: playing }) ?? false;
+      },
+    });
+    set({ before: upNext.length > 0 ? upNext : null });
+
+    const measure = () => connection?.send({ type: "clock", sent: Date.now() });
+    // On Android, the page only goes on with the screen off when it asks for that
+    const phone = getAndroidBridge();
+    let awake = false;
+    let usedAt = Date.now();
+    const stayAwake = () => {
+      if (!document.hidden || get().now?.playing) usedAt = Date.now();
+      const needed = Date.now() - usedAt < REST_AFTER_MS;
+      if (needed !== awake) phone?.setInJam?.((awake = needed));
+    };
+    const again = () => {
+      if (document.hidden && !awake) return;
+      connection?.tryNow();
+      clock.reset();
+      measure();
+    };
+    const onShown = () => {
+      if (document.hidden) return;
+      // Android refuses while Glint isn't on the screen, so ask again
+      awake = false;
+      stayAwake();
+      again();
+    };
+    const step = () => {
+      stayAwake();
+      follower?.align(serverTime());
+      follower?.lookAgain();
+    };
+    const tick = () => {
+      connection?.tick();
+      // Its own timer doesn't run while Android has the page asleep
+      if (seek && Date.now() - seek.at >= SEEK_REST_MS) sendSeek();
+      step();
+    };
+    stayAwake();
+    const stopErrors = usePlayerStore.subscribe(({ actionError }, before) => {
+      if (actionError && actionError !== before.actionError) follower?.failed();
+    });
+    const align = window.setInterval(step, 1000);
+    window.addEventListener("glint-jam-tick", tick);
+    const measuring = window.setInterval(measure, 5 * 60_000);
+    window.addEventListener("online", again);
+    document.addEventListener("visibilitychange", onShown);
+    stopTimers = () => {
+      stopErrors();
+      phone?.setInJam?.(false);
+      window.removeEventListener("glint-jam-tick", tick);
+      window.clearInterval(align);
+      window.clearInterval(measuring);
+      window.removeEventListener("online", again);
+      document.removeEventListener("visibilitychange", onShown);
+    };
+  };
+
+  /** Back to how things were before the Jam. The song plays on. */
+  const close = (problem: string | null, lost: string | null = null) => {
+    connection = null;
+    window.clearTimeout(seek?.timer);
+    seek = null;
+    follower?.stop();
+    follower = null;
+    player?.release();
+    player = null;
+    stopTimers?.();
+    stopTimers = null;
+    write("sessionStorage", PLACE_KEY, null);
+    set({ ...EMPTY, phase: "off", problem, code: null, lost, you: null, follow: NOT_FOLLOWING, reactions: [], onDiscord: false });
+  };
+
+  /** Says who came and went, but not when this person joins. */
+  const announce = (before: JamState, after: Partial<JamState>) => {
+    const { you } = get();
+    if (after.members) {
+      const known = new Set(before.members.map((m) => m.id));
+      const came = after.members.filter((m) => !known.has(m.id) && m.id !== you);
+      const left = before.members.filter((m) => m.id !== you && !after.members!.some((a) => a.id === m.id));
+      if (came.length > 0) say(`${came.map((m) => m.name).join(" and ")} joined the Jam`);
+      else if (left.length > 0) say(`${left.map((m) => m.name).join(" and ")} left the Jam`);
+    }
+    if (after.host !== undefined && after.host === you && before.host !== null && before.host !== you) say("You're the host of this Jam now");
+  };
+
+  /** After a song that already played before the Jam, the rest of their own Up next would follow. */
+  const takeOwnQueue = (now: JamState["now"]) => {
+    if (!now || get().follow.following !== "jam" || !player?.heard(now.song)) return;
+    const { localUpNext, clearQueue } = usePlayerStore.getState();
+    if (localUpNext().length > 1) clearQueue();
+  };
+
+  const onMessage = (message: ServerMessage) => {
+    const received = Date.now();
+    switch (message.type) {
+      case "welcome": {
+        clock.guess(message.time, received);
+        const { code, you, token, state } = message;
+        write("sessionStorage", PLACE_KEY, `${code} ${token}`);
+        place = { code, token };
+        const again = get().you === you;
+        set({ ...state, code, you });
+        if (!again && starting && usePlayerStore.getState().isPlaying) get().addPlaying();
+        starting = false;
+        // The connection was gone, so the server may not know this yet
+        const { follow } = get();
+        if (follow.songId === state.now?.song.id && follow.has !== "looking" && follow.songId !== null) {
+          send({ type: "has", id: follow.songId, has: follow.has });
+        }
+        // A few at once, since the quickest answer is the most exact
+        for (let i = 0; i < 4; i++) window.setTimeout(() => connection?.send({ type: "clock", sent: Date.now() }), i * 250);
+        takeOwnQueue(state.now);
+        follower?.update(state.now, serverTime());
+        return;
+      }
+      case "update": {
+        const before = get();
+        announce(before, message.state);
+        set(message.state);
+        if (message.state.now === undefined) return;
+        takeOwnQueue(message.state.now);
+        follower?.update(message.state.now, serverTime());
+        return;
+      }
+      case "clock":
+        return clock.add(message.sent, message.time, received);
+      case "reaction": {
+        const { members, reactions } = get();
+        const name = members.find((m) => m.id === message.by)?.name;
+        if (!name) return;
+        set({ reactions: [...reactions, { id: nextReaction++, by: message.by, name, reaction: message.reaction }].slice(-MAX_REACTIONS) });
+        return;
+      }
+      case "refused":
+        return say(REFUSED[message.why]);
+    }
+  };
+
+  const connect = (code: string, open: () => JamSocket, token?: string) => {
+    if (connection) return;
+    set({ phase: "joining", problem: null, code, lost: null });
+    if (token) place = { code, token };
+    let settled = false;
+    connection = new JamConnection({
+      open,
+      name: get().name,
+      token,
+      onConnected: (connected) => {
+        if (connected && !settled) {
+          settled = true;
+          settle();
+        }
+        set({ phase: connected ? "on" : "reconnecting" });
+      },
+      onMessage,
+      onEnd: (why) => {
+        const canReturn = CAN_RETURN.includes(why);
+        if (!canReturn && place?.code === code) place = null;
+        close(JAM_PROBLEMS[why], canReturn && !isDemoJam() ? code : null);
+        if (settled) useMessageStore.getState().showError(JAM_PROBLEMS[why]);
+      },
+    });
+  };
+
+  const openSocket = (code: string) => () =>
+    (OTHER_RELAY ? null : openAndroidSocket(code)) ?? (new WebSocket(`${RELAY.replace(/^http/, "ws")}/api/jam/${code}`) as unknown as JamSocket);
+
+  return {
+    ...EMPTY,
+    name: cleanName(read("localStorage", NAME_KEY)),
+    phase: "off",
+    problem: null,
+    code: null,
+    lost: null,
+    you: null,
+    follow: NOT_FOLLOWING,
+    reactions: [],
+    before: null,
+    onDiscord: false,
+
+    setName: (typed) => {
+      const name = cleanName(typed);
+      write("localStorage", NAME_KEY, name || null);
+      set({ name });
+    },
+
+    start: async () => {
+      if (get().phase !== "off" || !get().name) return;
+      set({ phase: "joining", problem: null });
+      if (isDemoJam()) {
+        await useLibraryStore.getState().init();
+        const demo = new DemoJam(useLibraryStore.getState().tracks);
+        starting = true;
+        return connect(demo.code, () => demo.open());
+      }
+      let problem = JAM_PROBLEMS.start;
+      try {
+        const res = await fetch(`${RELAY}/api/jam`, { method: "POST", signal: AbortSignal.timeout(10_000) });
+        if (res.status === 429) problem = JAM_PROBLEMS.busy;
+        const { code } = (await res.json()) as { code?: unknown };
+        // They may have pressed Cancel meanwhile
+        if (get().phase !== "joining") return;
+        if (typeof code === "string" && isCode(code)) {
+          starting = true;
+          return connect(code, openSocket(code));
+        }
+      } catch (err) {
+        // No answer at all, or a page instead of one
+        if (!(err instanceof SyntaxError)) problem = JAM_PROBLEMS.offline;
+      }
+      if (get().phase === "joining") set({ phase: "off", problem });
+    },
+
+    join: (typed) => {
+      if (get().phase !== "off" || !get().name) return;
+      const code = readCode(typed);
+      if (!code) return set({ problem: JAM_PROBLEMS.code });
+      starting = false;
+      if (isDemoJam()) return void get().start();
+      connect(code, openSocket(code), place?.code === code ? place.token : undefined);
+    },
+
+    resume: () => {
+      const [code, token] = read("sessionStorage", PLACE_KEY).split(" ");
+      if (isDemoJam() || get().phase !== "off" || !get().name || !code || !token || !isCode(code)) return;
+      connect(code, openSocket(code), token);
+    },
+
+    leave: () => {
+      connection?.leave();
+      close(null);
+    },
+    dismissProblem: () => set({ problem: null }),
+    send,
+
+    add: (tracks) => {
+      if (!canAdd(get())) return say("Only the host adds songs to this Jam.");
+      // The server says nothing about songs that it doesn't take
+      const songs = tracks.map(toShared).filter(readSong).slice(0, MAX_ADD);
+      if (songs.length === 0) {
+        return say(tracks.some((t) => t.durationMs > 0) ? "Songs in a Jam can be from 5 seconds to 6 hours long." : "This song has no length, so it can't be shared.");
+      }
+      if (!songs.every((song) => send({ type: "add", song, positionMs: 0 }))) return;
+      const what = songs.length === 1 ? `“${songs[0].title}”` : `${songs.length} songs`;
+      say(tracks.length > songs.length ? `Added the first ${what} to the Jam` : `Added ${what} to the Jam`);
+    },
+
+    addPlaying: () => {
+      const { track } = usePlayerStore.getState();
+      if (!track?.durationMs) return;
+      const positionMs = Math.max(0, Math.min(track.durationMs, Math.round(player?.look().positionMs ?? 0)));
+      send({ type: "add", song: toShared(track), positionMs });
+    },
+
+    vote: () => send({ type: "vote", on: !get().votes.includes(get().you ?? 0) }),
+    react: (reaction) => send({ type: "react", reaction }),
+    dropReaction: (id) => set((s) => ({ reactions: s.reactions.filter((r) => r.id !== id) })),
+    rejoin: () => follower?.rejoin(serverTime()),
+
+    playBefore: () => {
+      const { before } = get();
+      set({ before: null });
+      if (before) void usePlayerStore.getState().playLocalTracks(before);
+    },
+    setOnDiscord: (onDiscord) => set({ onDiscord }),
+    position: () => {
+      const { now } = get();
+      return now ? positionAt(now, serverTime()) : 0;
+    },
+  };
+});
+
+export const SOURCE_NAMES: Record<CopySource, string> = {
+  library: "your library",
+  server: "your music server",
+  spotify: "Spotify",
+  other: "another app",
+};
+
+/** The link for the Discord button, or null when it shouldn't be there. A locked Jam would only turn people away. */
+export const discordJamUrl = (s: Pick<JamStore, "onDiscord" | "code" | "phase" | "settings">) =>
+  s.onDiscord && s.code && isJamOn(s) && !s.settings.locked ? jamLink(s.code) : null;

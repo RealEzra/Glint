@@ -1,0 +1,25 @@
+import { useEffect, useState } from "react";
+import { jamLink } from "@/lib/jam/protocol";
+import { useJamStore } from "@/store/jamStore";
+import { useMessageStore } from "@/store/messageStore";
+
+/** Copies the link to the Jam. `copied` is true for a moment after. */
+export function useCopyLink() {
+  const code = useJamStore((s) => s.code);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  const copy = async () => {
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(jamLink(code));
+      setCopied(true);
+    } catch {
+      useMessageStore.getState().showError("The link couldn't be copied. Read out the code instead.");
+    }
+  };
+  return { copied, copy };
+}

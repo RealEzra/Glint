@@ -1,0 +1,50 @@
+/* What's marked on the seek bar. It sits around the line, because each style draws that in its own way. */
+.seek-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.seek-marks > * {
+  position: absolute;
+  top: 50%;
+}
+.seek-marks > [data-kind="loop"] {
+  height: 18px;
+  margin-top: -9px;
+  min-width: 4px;
+  border-inline: 2px solid var(--primary);
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--primary) 24%, transparent);
+}
+.seek-marks > [data-kind="moment"] {
+  height: 2px;
+  margin-top: 7px;
+  min-width: 4px;
+  border-radius: 1px;
+  background: color-mix(in oklch, var(--foreground) 65%, transparent);
+}
+.seek-marks > [data-kind="bookmark"] {
+  width: 5px !important;
+  height: 5px;
+  margin: -11px 0 0 -2.5px;
+  border-radius: 9999px;
+  background: var(--foreground);
+}
+
+/* The lines of the lyrics that repeat, and the one chosen first */
+.lyric-line:is([data-repeats], [data-picked])::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.12em;
+  left: -0.4em;
+  width: 0.12em;
+  min-width: 3px;
+  border-radius: 9999px;
+  background: var(--primary);
+}
+.lyric-line:is([data-repeats], [data-picked]) {
+  position: relative;
+}
+.lyric-line[data-picked] {
+  opacity: 1;
+}

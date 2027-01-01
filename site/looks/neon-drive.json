@@ -1,0 +1,28 @@
+{
+  "app": "glint",
+  "type": "look",
+  "version": 1,
+  "name": "Neon Drive",
+  "author": "Glint",
+  "settings": {
+    "uiStyle": "liquid",
+    "adaptiveControls": false,
+    "customTheme": {
+      "enabled": true,
+      "accentHex": "#ff2e93",
+      "radiusPx": 22,
+      "panelOpacity": 0.6
+    },
+    "backgroundEffect": "matrix",
+    "visualizerOptions": {
+      "speed": 1.2,
+      "glow": 1.3,
+      "colorMode": "custom",
+      "customColors": [
+        "#ff2e93",
+        "#00f0ff",
+        "#a855f7"
+      ]
+    }
+  }
+}

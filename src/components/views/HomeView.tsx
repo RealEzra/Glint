@@ -1,0 +1,368 @@
+import { useMemo, useState } from "react";
+import {
+  ExternalLink,
+  Headphones,
+  Loader2,
+  Pin,
+  Play,
+  Plus,
+  Radio,
+  Tablet,
+  Trash2,
+  Tv,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { HomeRecap } from "@/components/foryou/Recap";
+import { useReplay } from "@/components/library/useReplay";
+import { LibraryShortcuts, NowPlayingSection, WelcomeSection } from "@/components/views/HomeSections";
+import { LocalMusicSection } from "@/components/views/LocalMusicSection";
+import { allowOnPhone } from "@/lib/android/phone";
+import { getCoverShapeClass } from "@/lib/coverShape";
+import {
+  canPlayLocal,
+  isAndroidRuntime,
+  isDemoMode,
+  isMainWindow,
+  openExternalUrl,
+} from "@/lib/runtime";
+import { cn, formatDuration } from "@/lib/utils";
+import { useAppStore } from "@/store/appStore";
+import type { ListeningRecord } from "@/lib/history/types";
+import { useExtrasStore } from "@/store/extrasStore";
+import { usePlayerStore } from "@/store/playerStore";
+
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+/** A song from the listening history. Shows whether pressing it plays the song or looks it up on Spotify. */
+function RecentRow({ item, plays, run }: { item: ListeningRecord; plays: boolean; run: () => void }) {
+  const Icon = plays ? Play : ExternalLink;
+  return (
+    <button
+      type="button"
+      onClick={run}
+      title={plays ? undefined : "Find this song on Spotify"}
+      aria-label={plays ? `Play ${item.name} by ${item.artist}` : `Find ${item.name} by ${item.artist} on Spotify`}
+      className="group flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-accent/50"
+    >
+      <span className="list-cover relative h-10 w-10 shrink-0 overflow-hidden bg-muted">
+        {item.albumArt ? <img src={item.albumArt} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">♪</span>}
+        <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <Icon className={cn("h-4 w-4", plays && "fill-current")} />
+        </span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{item.name}</span>
+        <span className="block truncate text-xs text-muted-foreground">{item.artist}</span>
+      </span>
+      <span className="text-xs tabular-nums text-muted-foreground">{formatDuration(item.durationMs)}</span>
+    </button>
+  );
+}
+
+export function HomeView() {
+  const navigate = useAppStore((s) => s.navigate);
+  const coverShape = useAppStore((s) => s.coverShape);
+
+  const track = usePlayerStore((s) => s.track);
+  const isNativeBridge = usePlayerStore((s) => s.isNativeBridge);
+  const androidNeedsPermission = usePlayerStore((s) => s.androidNeedsPermission);
+  const soloistStatus = usePlayerStore((s) => s.soloistStatus);
+  const isAndroid = isAndroidRuntime();
+  const loadPreviewTrack = usePlayerStore((s) => s.loadPreviewTrack);
+  const playTrackUri = usePlayerStore((s) => s.playTrackUri);
+  const addToQueue = usePlayerStore((s) => s.addToQueue);
+
+  const history = useExtrasStore((s) => s.listeningHistory);
+  const replay = useReplay();
+  const pinnedCollections = useExtrasStore((s) => s.pinnedCollections);
+  const pinSpotifyLink = useExtrasStore((s) => s.pinSpotifyLink);
+  const unpinCollection = useExtrasStore((s) => s.unpinCollection);
+  const recentLocal = useMemo(() => {
+    const latest = new Map<string, (typeof history)[number]>();
+    for (let i = history.length - 1; i >= 0 && latest.size < 5; i--) {
+      if (!latest.has(history[i].trackId)) latest.set(history[i].trackId, history[i]);
+    }
+    return [...latest.values()];
+  }, [history]);
+
+  const welcomeDone = useAppStore((s) => s.welcomeDone);
+  const showWelcome = !welcomeDone && history.length === 0 && canPlayLocal() && !isDemoMode();
+
+  const [demoTitle, setDemoTitle] = useState("Blinding Lights");
+  const [demoArtist, setDemoArtist] = useState("The Weeknd");
+  const [pinInput, setPinInput] = useState("");
+  const [pinning, setPinning] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
+
+  const handlePinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pinInput.trim() || pinning) return;
+    setPinning(true);
+    setPinError(null);
+    const res = await pinSpotifyLink(pinInput);
+    setPinning(false);
+    if (res.ok) {
+      setPinInput("");
+    } else {
+      setPinError(res.error ?? "Could not pin link.");
+    }
+  };
+
+  // Every style has its own glass-panel
+  const panel = "glass-panel";
+
+  return (
+    <div className="relative min-h-full overflow-hidden">
+      <div className="relative z-10 mx-auto max-w-6xl space-y-7 p-4 sm:p-6">
+        <div className="pt-1">
+          <h1 className="text-2xl sm:text-4xl font-bold tracking-tight">{getGreeting()}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {track ? "Here's what's on." : "Play something, and it shows up here."}
+          </p>
+        </div>
+
+        {isAndroid && androidNeedsPermission && (
+          <section className={cn("rounded-3xl p-5 space-y-3 ring-1 ring-primary/40", panel)}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <h2 className="text-base font-semibold">Let Glint see what's playing</h2>
+                <p className="text-xs text-muted-foreground">
+                  Android calls this notification access. Glint uses it to show and control music from Spotify, YouTube Music, TIDAL, VLC and other apps.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                className="rounded-full"
+                onClick={() => void allowOnPhone("notifications")}
+              >
+                Allow access
+              </Button>
+            </div>
+          </section>
+        )}
+
+        {showWelcome && <WelcomeSection className={panel} />}
+
+        <NowPlayingSection className={panel} />
+
+        {!track && !showWelcome && (
+          <section className={cn("rounded-3xl p-5 sm:p-6 space-y-4", panel)}>
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary">
+                <Radio className="h-6 w-6" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-lg font-semibold">
+                  {isAndroid
+                    ? "Play any music on this device"
+                    : isNativeBridge
+                    ? "Play any song in your media player"
+                    : "Try a song"}
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  {isAndroid
+                    ? "Start a song in Spotify, YouTube Music, TIDAL, VLC or another app, and Glint shows it here."
+                    : isNativeBridge
+                    ? "Start a song in Spotify, TIDAL, VLC, your browser or another app, and Glint shows it here and on your other screens."
+                    : "The desktop app follows whatever you play. Here, type any song to see its lyrics and how it looks on other screens."}
+                </p>
+              </div>
+            </div>
+
+            {!isNativeBridge && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (demoTitle.trim() && demoArtist.trim()) {
+                    loadPreviewTrack(demoTitle.trim(), demoArtist.trim());
+                  }
+                }}
+                className="flex flex-col sm:flex-row gap-2 pt-1"
+              >
+                <Input value={demoTitle} onChange={(e) => setDemoTitle(e.target.value)} placeholder="Song title..." className="flex-1" />
+                <Input value={demoArtist} onChange={(e) => setDemoArtist(e.target.value)} placeholder="Artist..." className="flex-1" />
+                <Button type="submit" className="rounded-full px-5">
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  Show song
+                </Button>
+              </form>
+            )}
+          </section>
+        )}
+
+        {canPlayLocal() && <HomeRecap />}
+
+        {canPlayLocal() && <LibraryShortcuts className={panel} />}
+
+        {isMainWindow() && <LocalMusicSection className={panel} />}
+
+        {/* Recently played */}
+        <section className={cn("space-y-3 rounded-3xl p-4 sm:p-5", panel)}>
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-lg font-semibold tracking-tight">Recently played</h2>
+            {recentLocal.length > 0 && (
+              <Button variant="ghost" size="sm" onClick={() => navigate({ type: "stats" })}>
+                See all stats
+              </Button>
+            )}
+          </div>
+          {recentLocal.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-8 text-center text-muted-foreground">
+              <Headphones className="h-8 w-8 opacity-40" />
+              <p className="text-sm">Songs you play for 20 seconds or more show up here. The list stays on this device.</p>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              {recentLocal.map((item, idx) => (
+                <RecentRow key={`${item.trackId}-${idx}`} item={item} {...replay(item)} />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Pinned Spotify links */}
+        <section className={cn("rounded-3xl p-4 sm:p-5 space-y-4", panel)}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-bold tracking-tight">
+                <Pin className="h-4 w-4 text-primary" />
+                Pinned from Spotify
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                {isAndroid
+                  ? "Paste a Spotify link to keep it one tap away."
+                  : "Paste a Spotify link to keep it one click away."}
+              </p>
+            </div>
+            <form onSubmit={handlePinSubmit} className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[320px]">
+              <Input
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value)}
+                aria-label="Spotify link"
+                placeholder="Playlist, album or song link"
+                className="h-8 text-xs flex-1"
+              />
+              <Button type="submit" size="sm" className="h-8 rounded-full px-3.5 text-xs shrink-0" disabled={pinning}>
+                {pinning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                Pin
+              </Button>
+            </form>
+          </div>
+
+          {pinError && <p className="text-xs text-destructive">{pinError}</p>}
+
+          {pinnedCollections.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {pinnedCollections.map((item) => (
+                <div
+                  key={item.uri}
+                  className="group relative flex items-center gap-3 rounded-2xl border border-border/60 bg-background/40 p-2.5 hover:border-primary/40 transition-colors"
+                >
+                  <div className="relative h-14 w-14 shrink-0 overflow-hidden bg-muted/50 rounded-xl">
+                    <div className={cn("h-full w-full overflow-hidden", getCoverShapeClass(coverShape, false))}>
+                      {item.coverUrl ? (
+                        <img
+                          src={item.coverUrl}
+                          alt=""
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-lg text-muted-foreground">♪</div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold leading-tight">{item.title}</p>
+                    <span className="mt-0.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      {item.kind}
+                    </span>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    {soloistStatus === "connected" && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="rounded-full text-primary hover:bg-primary/15"
+                        aria-label={`Play ${item.title}`}
+                        title="Play"
+                        onClick={() => playTrackUri(item.uri)}
+                      >
+                        <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                      </Button>
+                    )}
+                    {item.kind === "track" && soloistStatus === "connected" && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="rounded-full"
+                        aria-label={`Add ${item.title} to the queue`}
+                        title="Add to queue"
+                        onClick={() => addToQueue(item.uri)}
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="rounded-full"
+                      aria-label={`Open ${item.title} in Spotify`}
+                      title="Open in Spotify"
+                      onClick={() => openExternalUrl(item.spotifyUrl)}
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="rounded-full text-muted-foreground hover:text-destructive"
+                      aria-label={`Unpin ${item.title}`}
+                      title="Unpin"
+                      onClick={() => unpinCollection(item.uri)}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* These have no place in the sidebar, unlike Lyrics, Stats and Ambient */}
+        {!isAndroid && (
+          <section aria-label="Other screens" className="space-y-3">
+            <h2 className="px-1 text-lg font-semibold tracking-tight">Show it on other screens</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                { title: "Stream overlay", desc: "Show the current song in OBS", icon: Tv, onClick: () => navigate({ type: "obs" }) },
+                { title: "Phone, tablet or Car Thing", desc: "Open Glint on another device", icon: Tablet, onClick: () => navigate({ type: "deskthing" }) },
+              ].map((card) => (
+                <button
+                  key={card.title}
+                  type="button"
+                  onClick={card.onClick}
+                  className={cn("flex cursor-pointer items-center gap-3.5 rounded-2xl p-4 text-left hover:bg-accent/50", panel)}
+                >
+                  <card.icon className="h-6 w-6 shrink-0 text-primary" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">{card.title}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{card.desc}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}

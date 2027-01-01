@@ -1,0 +1,140 @@
+/* The main window: the album's color behind every page, the player bar's glow and seek line, and search. */
+
+/* ---- Album color behind the app ---- */
+
+@keyframes app-wash-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes app-wash-drift {
+  from { transform: translate3d(-3%, -2%, 0) scale(1); }
+  to { transform: translate3d(4%, 3%, 0) scale(1.1); }
+}
+
+.app-wash {
+  background-color: var(--background);
+  animation: app-wash-in 1200ms ease-in-out;
+}
+.app-wash-colors {
+  background:
+    radial-gradient(70% 75% at 14% 10%, var(--wash-0), transparent 78%),
+    radial-gradient(60% 80% at 96% 22%, var(--wash-1), transparent 74%),
+    radial-gradient(90% 65% at 58% 104%, var(--wash-2), transparent 76%),
+    linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--wash-0) 62%, var(--background)),
+      color-mix(in srgb, var(--wash-1) 52%, var(--background)) 55%,
+      color-mix(in srgb, var(--wash-2) 62%, var(--background))
+    );
+}
+.app-wash-drift {
+  animation: app-wash-drift 45s ease-in-out infinite alternate;
+  animation-play-state: paused;
+}
+.app-backdrop[data-moving="true"] .app-wash-drift {
+  animation-play-state: running;
+}
+/* Rises from the player bar in the big parts of a song */
+.app-wash-swell {
+  background: radial-gradient(85% 60% at 50% 108%, var(--wash-0), transparent 78%);
+  opacity: calc(var(--energy, 0) * 0.35 + var(--mood, 0) * 0.65);
+}
+
+/* Windows tints its own windows this lightly */
+:root[data-style="fluent"] .app-backdrop {
+  opacity: 0.7;
+}
+/* Its panels add a lot of white of their own */
+:root.dark[data-style="liquid"] .app-backdrop {
+  opacity: 0.5;
+}
+
+:root:is([data-motion="minimal"], [data-reduce-motion="true"]) :is(.app-wash, .app-wash-drift) {
+  animation: none;
+}
+
+/* Nothing scrolls behind these, and blurring what's already soft would only cost time on every frame */
+:root[data-style] [data-app-backdrop] :is([data-sidebar], [data-top-bar], .glint-player-bar),
+:root[data-style] main .glass-panel {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root[data-style="material"] [data-app-backdrop] .glint-player-bar {
+  background-color: color-mix(in oklch, var(--card) 72%, transparent);
+}
+
+:root[data-style] [data-app-backdrop] [data-sidebar] {
+  background-color: color-mix(in oklch, var(--card) 42%, transparent);
+}
+:root[data-style] [data-app-backdrop] [data-top-bar] {
+  background-color: color-mix(in oklch, var(--background) 34%, transparent);
+}
+
+/* White glass over a color is brighter than over black, so gray text on it has to be too */
+:root.dark[data-style="glass"] [data-app-backdrop] {
+  --muted-foreground: oklch(0.78 0.01 260);
+}
+:root.dark[data-style="liquid"] [data-app-backdrop] {
+  --muted-foreground: oklch(0.92 0.01 260);
+}
+:root:not(.dark)[data-style] [data-app-backdrop] {
+  --muted-foreground: oklch(0.44 0.01 260);
+}
+:root:not(.dark)[data-style="material"] [data-app-backdrop] {
+  --muted-foreground: oklch(0.42 0.025 var(--accent-hue, 149));
+}
+
+/* ---- Player bar ---- */
+
+/* Sits under everything in the bar and lights up with the beat. Flat themes have no light in them. */
+.bar-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.bar-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, transparent 8%, color-mix(in oklch, var(--primary) 70%, transparent) 50%, transparent 92%) top / 100% 1px no-repeat,
+    radial-gradient(48% 130% at 50% 0%, color-mix(in oklch, var(--primary) 26%, transparent), transparent 100%);
+  opacity: calc(var(--energy, 0) * 0.45 + var(--beat, 0) * 0.35);
+}
+:root:is([data-style="swiss"], [data-style="brutalist"], [data-style="hardware"], [data-style="neumorphic"]) .bar-glow {
+  display: none;
+}
+
+/* On narrow screens the line on top of the bar is also the seek bar */
+:root[data-style] .bar-seek-line [data-slot="slider-track"] {
+  height: 3px;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in oklch, var(--foreground) 16%, transparent);
+  box-shadow: none;
+  transition: height var(--dur-fast) var(--ease-out);
+}
+:root[data-style] .bar-seek-line [data-slot="slider-range"] {
+  height: 100%;
+  border-radius: 0;
+}
+:root[data-style] .bar-seek-line [data-slot="slider-thumb"] {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--card);
+  border-radius: 9999px;
+  background: var(--primary);
+  transform: scale(0) !important;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+:root[data-style] .bar-seek-line[data-dragging="true"] [data-slot="slider-track"],
+:root[data-style] .bar-seek-line:has(:focus-visible) [data-slot="slider-track"] {
+  height: 6px;
+}
+:root[data-style] .bar-seek-line[data-dragging="true"] [data-slot="slider-thumb"],
+:root[data-style] .bar-seek-line [data-slot="slider-thumb"]:focus-visible {
+  transform: scale(1) !important;
+}

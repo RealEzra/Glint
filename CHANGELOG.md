@@ -1,0 +1,272 @@
+# Changelog
+
+What's new in each version of Glint. The app shows this file too, so write it for the people who use Glint.
+
+## 0.7.0 - 2026-12-31
+
+### New
+- **Party guests can add songs:** show the Party Jukebox code on your TV, and anyone who scans it can add songs from your library. They can add five songs each, then one every two minutes, and can't change anything else. It works while Glint plays your own music. Turn it on with **Party Jukebox QR** in **Settings > Phones and TVs**.
+- **Credits for every song:** open **View credits** in the player's **•••** menu to see who wrote, played, and produced a song. Glint only asks MusicBrainz if you allow it.
+- **Queue songs from search:** press Ctrl+K, find a song, and press Shift+Enter to play it next or Ctrl+Enter to add it to the queue.
+- **Get your queue back:** when another song replaces your queue, choose **Undo**.
+- **Weekly backups:** Glint saves a backup on your device every week and keeps the last three. Go back to any of them in **Settings > Backup and storage**. If your listening history ever gets lost, Glint offers to bring it back.
+- **Problem report:** if something doesn't work, save a list of errors to add to a bug report. Glint leaves out personal details and never sends it. Find it in **Settings > General**.
+- **BPM and key from your files:** Glint uses the tempo and key that your music files already have, and the tempo from your music server.
+- **Overlays that follow your design:** change your stream overlay in Glint, and OBS shows the new design by itself. Copy the new link into OBS once.
+- **The right address for your phone:** if your computer has several networks or a VPN, choose which address to show in **Settings > Phones and TVs**.
+- **Play files from anywhere:** drop songs or folders onto any page of Glint to play them.
+- **More in search:** press Ctrl+K to open the sleep timer, effects, lyrics, playlists, and more. Every setting can be found there too.
+- **Snow on more screens:** in December, it snows on TVs and in the web player too. Turn off **Small surprises** if you don't want it.
+- **More small surprises:** a few hide in the Studio, one waits on songs you haven't played for a very long time, and one appears when friends in a Jam feel the same.
+- **X–Y view on the oscilloscope** in the Studio: see the left side of the sound drawn against the right one, in loops and knots.
+- **Choose music from the sofa:** press OK on the TV remote and choose **Choose music** to play your playlists, albums, artists, and songs, or to see what's up next.
+- **Your library on the Car Thing:** choose music and see what's up next with the dial. Swipe down from the top and tap **Library**. Install the new `glint-deskthing.zip` for this.
+- **Repeat a verse:** on the Lyrics page, choose **Repeat a verse** and pick the lines you want to hear again. Choose **Practice** to slow them down or change the key.
+- **More on the seek bar:** it shows your bookmarks, your moments, and the part you repeat. Click a bookmark to jump right to it. After you open a song's lyrics, point at the seek bar to see what's sung there.
+- **A look for your TV:** the TV window on another display can have its own theme and layout.
+- **Fix a light without starting over:** pair a hub again, enter a new token, or change an address, and Glint keeps the lights you chose.
+
+### Improved
+- **Lyrics for more songs:** Glint finds lyrics for music videos and files without tags, and reads lyrics that programs such as Mp3tag and MusicBee save in FLAC, Ogg, and Opus files. Live versions and remixes no longer get the timing of the original.
+- **BPM, key, and credits for more songs**, including videos and songs with several artists.
+- **Karaoke** sounds more even, and changing the pitch no longer clicks.
+- **The filter in Effects** no longer gets painfully loud at high resonance.
+- **Cooler phones:** the Ambient player uses less power on Android.
+- **Effects** that are off use much less of your processor.
+- Glint opens in your own colors right away, without a flash.
+- **Phones:** the Ambient player has fewer buttons at the top, with the rest listed by name under **More**. Lyrics stay in view in Split Karaoke, and the sleep timer shows how long is left.
+- **Light mode** is easier to read, with darker gray text, clearer lyrics, and visible edges around cards.
+- **Keyboard:** you can always see which player button is selected, and Stats no longer stops at every square of a chart.
+- **Stats** count an artist once however the name is written, show the right streak for every range, and compare today with the same hours of the day before.
+- **Stream overlays** in OBS look like their preview, so some may look a little different now. The recommended size follows the scale you chose.
+- **Car Thing:** looks you choose are kept, buttons are easier to hit, and volume, shuffle, and repeat work without Soloist.
+- **Music and translation servers:** on a computer, connect by name, such as `nas:4533`, without typing http://.
+- **Testing a translation server** works when it has only a few languages, and tells you which ones it has.
+- **Meters in the Studio** show Glint's own songs without listening to your whole computer.
+- **Mini widget:** close it or turn off click-through in **Settings > Mini widget**. It opens at the right size, and the Tab key reaches its hidden buttons.
+- TVs show who requested a song.
+- Home follows the style you picked, and Retro Hi-Fi always stays dark.
+- The smart playlist window shows more of its rules and suggests a name.
+- The Car Thing finds the same lyrics as Glint. Install the new `glint-deskthing.zip` for this.
+- Glint is better protected against other devices and websites that try to block it or misuse it.
+
+### Fixed
+- **Jam:** songs keep playing for everyone when you skip quickly, the same song can play twice in a row, and the media keys on your keyboard work for the whole Jam. Moving through a song with the arrow keys no longer disconnects you, and people who were in a locked Jam can come back.
+- **Jam on Android** keeps going with the screen off, and the buttons on the lock screen and your headphones work for the whole Jam.
+- **Shuffle** includes the songs above the one you clicked, and they no longer show up under **Recently played**.
+- **Lyrics** stay in time while you use effects, blend songs, or listen on speakers with a delay.
+- **Lights** get their own look back after a crash or an update on Windows. WLED strips that are off stay off, and Govee lights that were off keep their own color.
+- **Finding lights** works when you use a VPN or have several networks. Lights fade evenly, and all of them get their own colors back when Glint closes.
+- **Phones and tablets** always have playback buttons, show your computer's real volume, and return to it when you unmute.
+- **Stream overlays:** three designs show their background in OBS again, and lyrics stay readable with every cover color.
+- **TV:** the Party Jukebox code no longer covers the song or lyrics.
+- **TV remotes:** Back closes the menu every time.
+- **iPhones and iPads:** the web player stays clear of the notch and the home bar, and keeps its layout when you turn an iPad.
+- **Android:** Glint follows other apps after you pause your own music, and Play and Pause no longer flip back.
+- **Android:** the volume no longer drops a step when you set it.
+- **Android:** songs in Dolby Atmos play, and Glint shows covers from more apps.
+- **Visualizers** keep listening when you switch to other headphones or speakers on Windows, and rest in silence on Linux.
+- **Discord status** comes back by itself after Discord stops answering on Windows.
+- **Library:** albums with a folder for each disc are one album, songs that start with a quote or bracket are sorted by their first letter, and moved files keep the date they were added. Importing a playlist no longer picks another artist's song with the same name.
+- **Searching your library** finds titles with curly quotes, such as “Don’t Stop”, when you type a straight one. Similar names in Hindi and Japanese are no longer mixed up.
+- **Mini widget:** Space plays or pauses after you click a button, instead of pressing that button again.
+- **Linux:** Glint shows and controls the player that's playing when several are open.
+- **Blending songs:** the beats line up when you change the next song at the last moment, and in files with large covers.
+- Glint uses less memory when you listen to other apps for a long time.
+- Queues, backups, lights, and unsaved lyrics no longer get lost in rare cases, and Glint tells you when there's no room left to save.
+
+## 0.6.0 - 2026-12-29
+
+### New
+- **Glint Jam:** listen to the same song as your friends, at the same time. Start a Jam and share its link, then add songs together, vote to skip, and send reactions. Your music is never sent: everyone plays their own copy, and Glint shows who doesn't have a song.
+- **Effects:** open **Effects** in the player for a filter, an echo and reverb pad, and moods such as **Slowed + reverb**, **Nightcore**, **Lo-fi**, and **8D**. Hold the keys 1 to 5 for quick effects, or connect a MIDI controller. For music that Glint plays itself, on desktop.
+- **Studio:** a page of tools you can rearrange, with VU meters, loudness, a spectrum, a tape deck, an oscilloscope, and more. While Glint plays your own music, you can also shape the equalizer and a compressor there.
+- **More ways to blend songs:** filter sweep, echo, tape stop, vinyl spin-down, beat-matched, and radio static, or let Glint pick. Choose one in **Settings > Sound** after you turn on **Blend songs together**.
+- **Scratch the record:** with your own music on desktop, drag the spinning vinyl and hear it.
+- **Practice:** repeat a part of a song, slow it down, and change its pitch. Glint can speed up a little after each loop.
+- **Karaoke:** make the vocals quieter and sing along. It works best with studio recordings.
+- **For you:** a new page with mixes from **Smart DJ**, where each song leads into the next, songs you played on this day or haven't heard in a while, a recap of your week, and **Guess the song**, a quiz about your own music.
+- **Moments:** save your favorite part of a song and play them all one after another.
+- **Small surprises:** some come with the season, and some you have to find. The Glint logo may be a good place to start. Turn most of them off in **Settings > Appearance**.
+
+### Improved
+- **Settings > Sound** and the other sound controls only show while Glint plays your own music, since they can't change the sound of other apps.
+- The cover in the **Stage** layout is smaller and no longer keeps growing on large screens.
+
+### Fixed
+- Covers from your library look sharp in the **Stage** layout instead of blurry.
+
+## 0.5.0 - 2026-12-27
+
+### New
+- **Stage, a new Ambient layout:** the cover and large lyrics fill the window, and the controls get out of the way while you listen. New installs start with it. To switch, choose **Stage** in **Settings > Player**.
+- **Glint moves with the music:** the cover swells on the beat, the current lyric glows, and the background is calmer in quiet parts and brighter in big ones. Turn on **React to the music** once and Glint remembers it. Change how much moves in **Settings > Visualizer**.
+- **Search everything:** press Ctrl+K (Cmd+K on a Mac) to find songs, albums, artists, playlists, pages, and settings.
+- **Full screen:** a button in the Ambient player fills your whole screen, and the screen stays on while music plays.
+- **Album colors everywhere:** a soft glow from the playing song's cover sits behind the app, and album, artist, and playlist pages take on the colors of their own cover. Turn the glow off with **Album colors behind the app** in **Settings > Appearance**.
+- **Real word timing:** lyrics files that say when each word is sung now light up each word at the right moment.
+- **Play albums from the grid:** point at an album and press its play button.
+- **More ways to control the player:** press the left and right arrow keys to go back or forward 5 seconds, scroll over the volume to change it, and click the time to see how much is left. Click the song or artist in the player bar to open its album or artist page.
+- **Pick a look:** choose how Glint looks when you first open it. **Settings > Appearance** has more starter looks to try.
+- **Rebuilt Stats:** see trends, a leaderboard of songs, artists, and albums, when you listen by day and hour, and where your music comes from. Pick any range of dates, and share or export it.
+- **More rules for smart playlists:** choose songs by BPM, length, and plays, leave out an artist or genre, and preview the result.
+- **Queue songs from your phone:** in the phone web player's library, play a song next or add it to the queue.
+
+### Improved
+- Covers, titles, and colors change together when the next song starts, and the cover grows from the player bar into the Ambient player.
+- During long parts without singing, the lyrics step back and the cover comes forward.
+- Backgrounds and visualizers use distinct colors from the cover, and black-and-white covers get a silver look.
+- Small covers in lists show the whole picture instead of a circle.
+- The Lyrics page has more room, and its buttons stay in place while you scroll.
+- In small windows, you can now seek and change the volume from the player bar.
+
+### Fixed
+- The seek bar no longer jumps back while you drag it.
+- Lyrics follow when you seek while paused, when you change the speed, and when you click a line after changing the timing.
+- Japanese and Chinese lyrics light up word by word instead of a whole line at once.
+- The Ambient player fits in smaller windows.
+- You can drag songs in a queue or playlist past the edge of the list.
+
+## 0.4.0 - 2026-12-27
+
+### New
+- **TV mode:** show what's playing on a TV, tablet, or Raspberry Pi, with menus for your remote and movement that helps prevent burn-in. You can also fill a display that's connected to your computer. Find both in **Settings > Phones and TVs**.
+- **Lights that follow the music:** RAM, motherboards, and coolers through OpenRGB, LIFX, Govee, and WLED lights, and smart bulbs through Home Assistant, Philips Hue, or IKEA DIRIGERA. Set them up in **Settings > Lights**.
+- **Music servers:** browse and play music from Downtify, Navidrome, and other Subsonic servers on desktop. Connect yours in **Settings > Music server**.
+- **Chat commands:** viewers can ask for the current, last, or next song through Streamer.bot and similar tools. Turn them on in **Settings > Chat and requests**.
+- **Song requests:** let viewers request songs from your library, with limits, a block list, and your approval if you want it.
+- **Songs you played on stream:** copy or save the list, with timestamps.
+- **More stream overlays:** overlays can pulse with the music, and a new one shows song requests.
+- **Looks:** save your theme, layout, colors, and visualizer together, and share them with a link or file. Find more looks at glintmedia.app/looks.
+- **Stats for nerds:** see a song's audio quality, BPM, key, and credits from its file, and a frame rate counter for the visualizers. Turn it on in **Settings > General**.
+- **BPM, key, and credits for more songs:** see a song's tempo and key from GetSongBPM, and who wrote, produced, and played on it from MusicBrainz. It works with music from other apps too, including Spotify with crossfade. Turn on **Look up BPM, key and credits online** under Stats for nerds.
+- **ListenBrainz:** send the songs you play to your free ListenBrainz account. Plays wait safely while you're offline. Connect it in **Settings > Listening activity**.
+- **Discord status:** show the song you're playing on your Discord profile, with its cover and time. Turn it on in **Settings > Listening activity**.
+- **A new visualizer studio:** build visualizers from 13 kinds of layers, now with tunnels, shapes, lines, lava and dot walls. Move, spin, copy and color each layer, and choose what it reacts to, like growing on each beat. Start from a template, a built-in effect or **Surprise me**, watch it in a live preview, and undo any change. Find it in **Settings > Visualizer** under **Custom**.
+- **Smoother visualizers:** choose 30 or 60 frames per second, or as many as your screen can show, in **Settings > Visualizer**.
+- **Visualizers on the beat:** visualizers pulse with the song's beat while **React to the music** is on. Song details also shows an estimated BPM when the file and GetSongBPM don't have one. Turn the pulse off with **Follow the beat** in **Settings > Visualizer**.
+- **Your own lyrics:** songs you play from your computer can use a `.lrc` file with the same name in the same folder, or lyrics saved inside the music file, including synced lyrics in MP3 tags. They work offline.
+- **Song details and your own lyrics on Android:** see the audio quality, BPM, key, and credits of songs in your library, and use lyrics saved inside your music files. To use `.lrc` files next to your songs too, choose your music folder in **Library > Manage**.
+- **Backup and restore:** save your settings, playlists, favorites, notes, and listening history in one file, and bring them back on any computer or phone. Find it in **Settings > Backup and storage**.
+- **Fix wrong lyrics:** pick another version, write or paste your own, or hide them. Timing is now saved for each song. Choose **Change lyrics** on the Lyrics page.
+- **Start with the computer and close to the tray:** open Glint when you sign in, and keep it running after you close the window. Both are off until you turn them on in **Settings > General**.
+- **Smart playlists:** playlists that fill themselves, such as your most played, recently added, or never played songs. Choose by artist, genre, year, plays, or favorites. Find them in **Library > Playlists**.
+- **Import and export playlists:** open M3U playlists from other players, and save yours for them. Find both in **Library > Playlists**.
+- **Equalizer:** change how songs from your library sound with 10 bands, or pick a preset such as **More bass** or **Vocals**. Find it in **Settings > Sound**.
+- **Playback speed:** play songs from your library at half to double speed without changing their pitch. Find it in the player's **•••** menu or **Settings > Sound**.
+- **No pause between songs:** songs from your library now follow each other without a gap on desktop. To fade them into each other instead, turn on **Blend songs together** in **Settings > Sound**.
+- **Even out volume:** play loud and quiet songs from your library at about the same volume, using the ReplayGain values in their files. Turn it on in **Settings > Sound**.
+- **Year in review:** see your listening time, top artists, top songs, and habits for any year on cards you can save or share as pictures. Open it from **Stats**.
+- **The same lyrics everywhere:** the phone web player and Car Thing show your `.lrc` files, lyrics from music files, and the lyrics and timing you chose for a song. For the Car Thing, update the Glint app in DeskThing too.
+- **Pair your devices:** phones, tablets, and other computers now need a code before they can see or control your music, so pair each one once after this update. Scan the code in **Settings > Phones and TVs**, or open Glint on the device and type the digits. OBS and DeskThing on the same computer keep working. For OBS on another computer, copy the new link in **Settings > Stream overlay**.
+- **Lyrics in Latin letters:** sing along to Japanese, Korean, Chinese, Cyrillic, and Greek songs with the words spelled out below the lyrics or instead of them. It works offline. Turn it on in **Settings > Lyrics**.
+- **Continue your last queue:** after a restart, pick up your library songs where you stopped, with the same queue. Choose **Continue** in your library, or press play when nothing else is playing.
+- **Clear, undo, and save Up next:** clear the songs up next from your library, take back a change, or save the queue as a playlist.
+- **Select several songs:** hold a song on your phone, or click with Ctrl or Shift on a computer, then play, queue, favorite, or remove the songs together, or add them to a playlist.
+- **Browse by genre:** find your music by genre in **Library > Genres**.
+- **Find things faster in big libraries:** jump to a letter in your songs, albums, artists, and genres, and sort albums by artist, year, or when you added them.
+- **Follow other apps on a Mac:** Glint shows and controls what you play in Spotify, Apple Music, and VLC, and can change your Mac's volume. macOS asks you to allow each app the first time.
+- **Follow browsers on a Mac:** see songs from sites like YouTube, Spotify, and SoundCloud in Safari, Chrome, Brave, and other browsers. Needs macOS 14.2 or later.
+- **Visualizers on a Mac:** visualizers react to the music, whatever app plays it. Needs macOS 14.2 or later.
+- **Your queue and library on your phone:** see what's up next, search your library, and play it on your computer from the phone web player.
+- **Undo:** Glint tells you when songs are added to the queue or a playlist, and you can undo removing them.
+- **More in the Ambient player:** add songs to your favorites and fix lyrics without leaving it.
+- **Time lyrics by tapping:** make plain lyrics follow the song by tapping once per line. Choose **Change lyrics**, then **Tap the timing**.
+- **Translated lyrics:** see a translation under each line, using a LibreTranslate server you choose. Your lyrics are sent to that server. Off until you turn it on in **Settings > Lyrics**.
+- **Overlay presets:** save stream overlay looks by name, each with its own link for OBS.
+- **Overlay on song changes:** show the stream overlay for a few seconds with each new song. Refresh it once in OBS after this update.
+- **Time range in Stats:** choose 7 days, 30 days, this year, all time, or your own dates.
+- **All shortcuts:** press **?** to see every keyboard shortcut.
+- **Updates on Android:** Glint tells you when a new version is out and opens its release page.
+- **What's new:** Glint shows what changed after an update. You can find every version in **Settings > General**.
+
+### Improved
+- The volume in the Split Karaoke layout sits under the play button, and the player no longer stretches across narrow windows.
+- Circles in visualizers stay round on phones and in small windows.
+- Stats count the time you really listened, instead of the whole song.
+- Songs on repeat count each time they play.
+- Listening history has no limit anymore. It used to keep the last 2,000 plays.
+- Glint asks before removing a folder from your library.
+- **Easier settings:** a list of pages on the left, or page by page on your phone. Glint remembers the page you had open. Search shows what each setting does and where it is, and works with the arrow keys.
+- The stream overlay's preview stays in view while you change it. Chat commands and song requests have their own page.
+- **Reset** is in the same place on every settings page, and you can undo it. **Settings > Backup and storage** can reset everything and offers to save a backup first.
+- Right-click a song in your library to open its menu.
+- Windows open from the bottom on phones, scroll when they're tall, and have a bigger close button.
+- Glint asks less often. Deleting a playlist, a preset, or a stream's song list happens right away, and you can undo it.
+- The sleep timer has its own place in the player's **•••** menu.
+- **Theme and layout** in the player links to all settings.
+- Playback problems now show on every screen, including the Ambient player.
+- Songs from your computer fade out when the sleep timer ends.
+- The phone web player says when it lost your computer, and reconnects by itself.
+- **Settings > Phones and TVs** shows whether other devices can connect, and says when another app uses Glint's port.
+- Going back returns you to the same place in a list, with your library search still there.
+- The stream overlay hides when it loses its connection to Glint, and comes back by itself. Refresh it once in OBS after this update.
+- Websites can't use Glint's local server anymore. If a phone or other screen can't connect, open Glint by the computer's IP address.
+
+### Fixed
+- Downloading Spotify Soloist works on Macs with Apple silicon, and on Linux computers with ARM processors.
+- Plays could go missing from Stats after a restart.
+- Late-night listening could count toward the wrong day.
+- When LRCLIB was down for a moment, Glint could remember a song as having no lyrics for up to two weeks. Now it says so and lets you try again.
+- Shuffle and repeat no longer show where they did nothing, such as for music from other apps.
+- A note you were writing was lost when the next song started. Notes now stay on the song you opened them for, and save when you close them.
+- Back on Android closes menus and windows and goes back a page, instead of leaving Glint.
+- A problem on one page or in one music file no longer takes down all of Glint.
+- Lyrics on the stream overlay could be missing or stuck unless lyrics were also open in Glint.
+- The stream overlay's animations no longer restart twice a second, and a corner radius of 0 gives square corners.
+- Playing a song from the library's search results queues every match, not just the few shown.
+- Windows: covers that load late now appear, and the song position is up to date.
+- Linux: covers saved on your computer and streams without a length now show.
+- The background behind the player is smoothly blurred on Mac and Linux too, instead of showing a coarse copy of the cover.
+- Mac downloads are now signed, so macOS should let you open Glint from **System Settings > Privacy & Security** instead of calling it damaged.
+- Space presses the button you moved to with the keyboard, instead of always playing or pausing. Shortcuts like **L** and **F** no longer go off while a menu or window is open.
+
+## 0.3.1 - 2026-12-23
+
+### New
+- **A new mini widget:** bar, card, and large layouts with a see-through background. It snaps to screen edges, has a right-click menu, and can let clicks pass through.
+- **Your own shortcuts:** change or turn off the media shortcuts in **Settings > System**. They now start as `Ctrl+Alt+P` and `Ctrl+Alt` with the arrow keys.
+- **Up next panel:** see and edit the queue from the player bar.
+- **Better library search:** search songs, albums, artists, and playlists at once.
+
+### Improved
+- Play songs again from Recently played.
+- Button text is readable on every accent color.
+- Screen readers announce song changes.
+
+### Fixed
+- The taskbar icon follows the music again.
+- Glint finds updates more reliably, with fewer error messages.
+
+## 0.3.0 - 2026-12-23
+
+### New
+- **Settings search:** find any setting by typing what you're looking for.
+- **Connect with a QR code:** scan it to open Glint on your phone.
+- **Dock mode on Android:** open the player when the phone starts charging, with landscape, brightness, and Do Not Disturb options.
+- **Volume of each app on Android:** needs Shizuku and Android 13 or later.
+
+### Improved
+- Settings are sorted into sections, and each can be reset.
+- Every Ambient layout has the same tools, and they fade out when you're not using them.
+- Home starts with what's playing, what's next, and your library.
+- Glint follows your system's reduced motion setting.
+- Glint asks before clearing stats or deleting a playlist.
+
+### Fixed
+- Lyrics show on the Car Thing while it follows the Glint app.
+
+## 0.2.0 - 2026-12-23
+
+### New
+- **Music library:** browse, search, and play your own music on desktop and Android, with favorites and playlists.
+- **Open files and folders:** play music on desktop without adding it to the library.
+- **Edit the Spotify queue:** play, move, and remove songs through Soloist.
+- **Visualizers on Android**, plus a landscape layout and full screen.
+
+### Improved
+- Volume stays the same across the main window, mini widget, and Soloist.
+
+## 0.1.0 - 2026-12-22
+
+The first version of Glint: an ambient player, synced lyrics, visualizers, listening stats, a mini widget, and overlays for OBS and DeskThing.

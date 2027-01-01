@@ -1,0 +1,59 @@
+{
+  "app": "glint",
+  "type": "look",
+  "version": 2,
+  "name": "Stage Lights",
+  "author": "Glint",
+  "settings": {
+    "uiStyle": "hardware",
+    "accent": "crimson",
+    "widgetLayout": "classic-deck",
+    "coverShape": "square",
+    "eqStyle": "segmented",
+    "backgroundEffect": "custom"
+  },
+  "visualizer": {
+    "id": "look",
+    "name": "Stage Lights",
+    "backgroundFade": 1,
+    "blendMode": "lighter",
+    "useAlbumColors": false,
+    "palette": [
+      "#ff3b30",
+      "#ffb020",
+      "#ff2e93"
+    ],
+    "bloom": 0.55,
+    "layers": [
+      {
+        "id": "l0",
+        "type": "dots",
+        "enabled": true,
+        "bandRange": "all",
+        "scale": 1.2,
+        "speed": 1,
+        "opacity": 0.8,
+        "density": 48,
+        "offsetY": 0,
+        "colorIndex": 0,
+        "mirror": false,
+        "smoothing": 0.35
+      },
+      {
+        "id": "l1",
+        "type": "bars",
+        "enabled": true,
+        "bandRange": "all",
+        "scale": 0.7,
+        "speed": 1,
+        "opacity": 0.8,
+        "density": 40,
+        "offsetY": 0,
+        "colorIndex": 1,
+        "mirror": true,
+        "style": "segmented",
+        "peaks": true
+      }
+    ]
+  }
+}

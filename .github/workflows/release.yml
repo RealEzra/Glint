@@ -1,0 +1,310 @@
+name: Release Glint
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0-dev.1)"
+        required: true
+        type: string
+      only:
+        description: "What to build. Pick one Mac version to add it to a release that is missing it."
+        type: choice
+        default: all
+        options: [all, mac-arm64, mac-x64]
+
+permissions:
+  contents: write
+
+jobs:
+  create-release:
+    name: Prepare GitHub Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Stop Mac tests, so they don't take a Mac from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for status in queued in_progress; do
+            for run in $(gh run list --workflow mac-tests.yml --status "$status" --json databaseId --jq '.[].databaseId'); do
+              gh run cancel "$run" || true
+            done
+          done
+
+      - name: Ensure GitHub Release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          IS_PRERELEASE: ${{ contains(inputs.tag || github.ref_name, '-') }}
+        run: |
+          if ! gh release view "$RELEASE_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            EXTRA_ARGS=""
+            if [ "$IS_PRERELEASE" = "true" ]; then
+              EXTRA_ARGS="--prerelease"
+            fi
+            gh release create "$RELEASE_TAG" \
+              --repo "${{ github.repository }}" \
+              --title "Glint $RELEASE_TAG" \
+              --notes "Glint Media Player $RELEASE_TAG. Note: This project is still in early development and some builds may not work as expected." \
+              $EXTRA_ARGS
+          fi
+
+  publish-tauri:
+    name: Build Desktop (${{ matrix.platform }})
+    needs: [create-release]
+    runs-on: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # One Mac builds both versions, because GitHub often has no second one free
+        platform: ${{ fromJSON(startsWith(inputs.only, 'mac-') && '["macos-latest"]' || '["windows-latest", "ubuntu-22.04", "macos-latest"]') }}
+
+    steps:
+      - name: Checkout repository (SHA-256)
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "${{ inputs.tag || github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Install Linux Tauri dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libasound2-dev
+
+      - name: Install frontend dependencies
+        run: bun install
+
+      - name: Sync release tag version into Tauri & package manifests
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: bun run scripts/sync-version.ts
+
+      - name: Build and publish Tauri bundles
+        if: inputs.only != 'mac-x64'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ inputs.tag || github.ref_name }}
+          releaseName: "Glint ${{ inputs.tag || github.ref_name }}"
+          releaseBody: "Glint Media Player release ${{ inputs.tag || github.ref_name }}. Help with opening it on a Mac or installing it on Linux: https://glintmedia.app/#install-help"
+          releaseDraft: false
+          prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}
+          args: ${{ matrix.platform == 'macos-latest' && '--target aarch64-apple-darwin' || matrix.platform == 'windows-latest' && contains(inputs.tag || github.ref_name, '-') && '--bundles nsis' || '' }}
+
+      - name: Build and publish Intel Mac bundles
+        if: ${{ !cancelled() && matrix.platform == 'macos-latest' && inputs.only != 'mac-arm64' }}
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ inputs.tag || github.ref_name }}
+          releaseName: "Glint ${{ inputs.tag || github.ref_name }}"
+          releaseBody: "Glint Media Player release ${{ inputs.tag || github.ref_name }}. Help with opening it on a Mac or installing it on Linux: https://glintmedia.app/#install-help"
+          releaseDraft: false
+          prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}
+          args: "--target x86_64-apple-darwin"
+
+  # GitHub gives up on a Mac job after 15 minutes without a free Mac. This starts it again later, for about 10 hours.
+  retry-mac:
+    name: Try again for a Mac
+    needs: [publish-tauri]
+    if: always() && needs.publish-tauri.result != 'success' && fromJSON(github.run_attempt) < 20
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start the Mac build again if it never got a Mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # A build that failed on a Mac would only fail again, and one that someone cancelled should stay that way
+          job=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" --jq '
+            .jobs[]
+            | select((.name | contains("macos")) and .conclusion == "cancelled" and .runner_id == 0)
+            | select((.completed_at | fromdate) - (.started_at | fromdate) >= 840)
+            | .id')
+          if [ -n "$job" ]; then
+            gh workflow run retry-mac.yml -f run="$GITHUB_RUN_ID" -f job="$job"
+          else
+            echo "The Mac build did get a Mac, or was cancelled by someone."
+          fi
+
+  build-deskthing:
+    name: Build DeskThing Package
+    runs-on: ubuntu-latest
+    needs: [create-release]
+    if: always() && needs.create-release.result == 'success' && !startsWith(inputs.only, 'mac-')
+    steps:
+      - name: Checkout repository (SHA-256)
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "${{ inputs.tag || github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Build glint-deskthing.zip
+        run: |
+          bun install --cwd deskthing-app
+          bun run build:deskthing
+
+      - name: Upload glint-deskthing.zip to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          gh release upload "$RELEASE_TAG" glint-deskthing.zip --clobber
+
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    needs: [create-release]
+    if: always() && needs.create-release.result == 'success' && !startsWith(inputs.only, 'mac-')
+    steps:
+      - name: Checkout repository (SHA-256)
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "${{ inputs.tag || github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK & NDK
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+
+      - name: Setup Rust with Android arm64 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: "android-aarch64"
+
+      - name: Install frontend dependencies
+        run: bun install
+
+      # Or a test version would think it's still the last release, and offer itself as an update
+      - name: Sync release tag version into Tauri & package manifests
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: bun run scripts/sync-version.ts
+
+      - name: Decode Android release keystore (if configured)
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/glint-release.jks"
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build Android Release APK (arm64)
+        env:
+          NDK_HOME: "${{ env.ANDROID_HOME }}/ndk/27.2.12479018"
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          bun run tauri android build --apk --target aarch64
+          APK_PATH=$(find src-tauri/gen/android/app/build/outputs/apk -name "*release*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            APK_PATH=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          fi
+          cp "$APK_PATH" glint-android.apk
+
+      - name: Upload Android APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          gh release upload "$RELEASE_TAG" glint-android.apk --clobber
+
+  virustotal-scan:
+    name: VirusTotal Scan & Release Notes
+    runs-on: ubuntu-latest
+    needs: [create-release, publish-tauri, build-deskthing, build-android]
+    # Later attempts only need a new scan once they've added something
+    if: always() && needs.create-release.result == 'success' && (github.run_attempt == 1 || needs.publish-tauri.result == 'success')
+    steps:
+      - name: Checkout repository (SHA-256)
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "${{ inputs.tag || github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Download release artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          mkdir -p release-assets
+          gh release download "$RELEASE_TAG" --repo "${{ github.repository }}" --dir release-assets --clobber || true
+
+      - name: Scan artifacts with VirusTotal & generate release notes
+        env:
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          bun run scripts/virustotal-release-notes.ts --tag "$RELEASE_TAG" --dir release-assets --out release-notes.md
+
+      - name: Update GitHub Release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          gh release edit "$RELEASE_TAG" --repo "${{ github.repository }}" --notes-file release-notes.md
+

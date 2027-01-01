@@ -1,0 +1,149 @@
+/* Library pages and covers. */
+
+/* The wash of color reaches past the page's own width, up to the edges of the window */
+.library-root {
+  isolation: isolate;
+  overflow-x: clip;
+}
+
+@keyframes library-page-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes library-header-in {
+  from {
+    transform: translateY(8px);
+  }
+}
+/* Only fades: lists measure where they are, and a page that moves would tell them wrong */
+.library-page {
+  animation: library-page-in var(--dur-base) var(--ease-out);
+}
+.library-header {
+  animation: library-header-in var(--dur-slow) var(--ease-out);
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .library-header {
+  animation: none;
+}
+
+/* Album, artist and playlist pages wear the colors of their own cover */
+.cover-page[data-tinted] {
+  --accent: color-mix(in srgb, var(--foreground) 13%, transparent);
+}
+.cover-wash {
+  position: absolute;
+  z-index: -1;
+  /* Starts above the page, so a message over the header doesn't leave an edge */
+  top: -12rem;
+  left: 50%;
+  width: 100vw;
+  height: 40rem;
+  margin-left: -50vw;
+  pointer-events: none;
+  background: linear-gradient(100deg, var(--wash-1) 25%, var(--wash-2) 85%);
+  /* More steps than a plain fade, which would show where it starts */
+  -webkit-mask-image: linear-gradient(#000 45%, rgb(0 0 0 / 0.74) 60%, rgb(0 0 0 / 0.38) 75%, rgb(0 0 0 / 0.12) 89%, transparent);
+  mask-image: linear-gradient(#000 45%, rgb(0 0 0 / 0.74) 60%, rgb(0 0 0 / 0.38) 75%, rgb(0 0 0 / 0.12) 89%, transparent);
+  animation: library-page-in 600ms ease-out;
+}
+:root[data-reduce-motion="true"] .cover-wash {
+  animation-duration: 120ms;
+}
+
+/* Small covers in lists. Styles with very round corners would turn them into circles and cut off the art. */
+.list-cover {
+  border-radius: min(var(--radius), 0.5rem);
+}
+
+/* Covers that arrive after their row. Ones that were ready are just there. */
+.cover-late {
+  opacity: 0;
+  transition: opacity var(--dur-base) ease-out;
+}
+.cover-late[data-loaded] {
+  opacity: 1;
+}
+
+/* Album cards. The card itself stays put and only its inside lifts, so the edge doesn't slip from under the pointer. */
+.album-card-body {
+  position: relative;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.album-card-body::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 1;
+  border-radius: 1rem;
+  box-shadow: 0 14px 28px -10px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+.album-card-open {
+  position: relative;
+  outline: none;
+}
+.album-card-open:focus-visible .album-card-cover,
+.album-card-play:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.album-card-play {
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity var(--dur-fast) ease-out,
+    transform var(--dur-base) var(--ease-out);
+}
+.album-card-play:disabled {
+  visibility: hidden;
+}
+.album-card:has(:focus-visible) .album-card-play {
+  opacity: 1;
+  transform: none;
+}
+.album-card-play[data-shown] {
+  opacity: 1;
+  transform: none;
+}
+@supports not selector(:has(*)) {
+  .album-card:focus-within .album-card-play {
+    opacity: 1;
+    transform: none;
+  }
+}
+.album-card:has(:focus-visible) .album-card-body {
+  transform: translateY(-4px);
+}
+.album-card:has(:focus-visible) .album-card-body::before {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .album-card:hover .album-card-body {
+    transform: translateY(-4px);
+  }
+  .album-card:hover .album-card-body::before,
+  .album-card:hover .album-card-play {
+    opacity: 1;
+  }
+  .album-card:hover .album-card-play {
+    transform: none;
+  }
+  .album-card .album-card-play:hover {
+    transform: scale(1.06);
+  }
+}
+.album-card .album-card-play:active {
+  transform: scale(var(--scale-press));
+}
+@media (hover: none), (pointer: coarse) {
+  .album-card-play {
+    opacity: 1;
+    transform: none;
+  }
+}
+:root[data-reduce-motion="true"] :is(.album-card, .album-card:hover, .album-card:has(:focus-visible)) .album-card-body,
+:root[data-reduce-motion="true"] .album-card .album-card-play {
+  transform: none;
+}

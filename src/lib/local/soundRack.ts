@@ -1,0 +1,427 @@
+import { type CompressorSettings, type Effects, filterCutoffs, filterQ, type HoldEffect, NO_EFFECTS, OPEN_HIGH_PASS, OPEN_LOW_PASS, ringLevel } from "@/lib/local/effects";
+import { PitchShifter } from "@/lib/local/pitchShifter";
+import { EQUALIZER_BANDS, EQUALIZER_Q, equalizerHeadroom, FLAT } from "@/lib/local/sound";
+
+/** Long enough that moving a slider doesn't click. */
+const EASE_SECONDS = 0.02;
+const MAX_ECHO_SECONDS = 2;
+/** After this many times the easing time, a control goes to its exact value. The rest of the way is less than anyone can hear. */
+const EASED = 12;
+/** A part that was just connected starts with a jump, so it's only heard after this. Sound is made some time ahead. */
+const WARM_UP_SECONDS = 0.1;
+/** Where the bass that karaoke keeps ends, in hertz. */
+const KARAOKE_BASS = 180;
+/** In decibels. A filter with this doesn't ring at all. */
+const FLAT_Q = -3;
+
+/** An effect that's mixed in with `wet`. */
+interface Part {
+  wet: GainNode;
+  /** What to leave of the sound without it. */
+  dry?: GainNode;
+  /** Connects it, the first time it's needed. Until then it costs nothing. */
+  make?: () => void;
+  /** When it was warm, on the audio context's clock. */
+  warmAt?: number;
+}
+
+/** The controls of one deck, for moving from one song to the next. */
+export interface DeckStrip {
+  /** From 0 to 1, on top of the audio element's own volume. */
+  volume: AudioParam;
+  /** Cutoffs in hertz. Open at OPEN_LOW_PASS and OPEN_HIGH_PASS. */
+  lowPass: AudioParam;
+  highPass: AudioParam;
+  /** How much goes into the echo, which keeps ringing after the song is gone. */
+  echo: AudioParam;
+}
+
+/**
+ * Changes the sound of the audio elements added to it: equalizer, effects and compressor. They can't leave it
+ * again, so everything that's off lets the sound through unchanged.
+ */
+export class SoundRack {
+  readonly context: AudioContext;
+  /** What comes out in the end, for meters. */
+  readonly output: GainNode;
+  /** After the output, so meters go on while it's muted. */
+  private speakers: GainNode;
+  private strips = new WeakMap<HTMLAudioElement, DeckStrip>();
+  private sources = new WeakMap<HTMLAudioElement, AudioNode>();
+  private decksIn: GainNode;
+  private echoIn: GainNode;
+  private echoDelay: DelayNode;
+  private echoFeedback: GainNode;
+  private preamp: GainNode;
+  private bands: BiquadFilterNode[];
+  private filterLevel: GainNode;
+  private lowPass: BiquadFilterNode;
+  private highPass: BiquadFilterNode;
+  /** `quieter` turns down everything but the bass. */
+  private vocals: Part & { quieter: BiquadFilterNode };
+  private pitch: { from: GainNode; dry: GainNode; to: GainNode; shifter: PitchShifter | null };
+  private radio: Part;
+  private warmth: Part;
+  private orbit: Part;
+  private loop: { input: GainNode; dry: GainNode; delay: DelayNode; feedback: GainNode; wet: GainNode };
+  private reverb: Part;
+  private echoSend: GainNode;
+  private room: GainNode;
+  private compressor: { node: DynamicsCompressorNode; makeup: GainNode; dry: GainNode; wet: GainNode };
+  private effects = NO_EFFECTS;
+  private held: HoldEffect | null = null;
+  private beatSeconds = 0.5;
+  private longTail = false;
+
+  constructor(context = new AudioContext({ latencyHint: "playback" })) {
+    this.context = context;
+    const gain = (value = 1) => new GainNode(context, { gain: value });
+
+    // Decks → equalizer
+    this.decksIn = gain();
+    this.preamp = gain();
+    this.bands = EQUALIZER_BANDS.map((frequency) => new BiquadFilterNode(context, { type: "peaking", frequency, Q: EQUALIZER_Q, gain: 0 }));
+    let last: AudioNode = this.decksIn.connect(this.preamp);
+    for (const band of this.bands) last = last.connect(band);
+
+    // Vocals: the middle is what both sides share. It's taken away, and comes back with only its bass at full volume.
+    const beforeSide = last;
+    const afterSide = gain();
+    beforeSide.connect(afterSide);
+    const quieter = new BiquadFilterNode(context, { type: "highshelf", frequency: KARAOKE_BASS, gain: 0 });
+    this.vocals = {
+      wet: gain(0),
+      quieter,
+      make: () => {
+        const middle = new GainNode(context, { gain: 1, channelCount: 1, channelCountMode: "explicit" });
+        beforeSide.connect(middle);
+        middle.connect(gain(-1)).connect(this.vocals.wet);
+        middle.connect(quieter).connect(this.vocals.wet).connect(afterSide);
+      },
+    };
+
+    // Pitch
+    const afterPitch = gain();
+    this.pitch = { from: afterSide, dry: gain(), to: afterPitch, shifter: null };
+    afterSide.connect(this.pitch.dry).connect(afterPitch);
+
+    // Stutter: a short piece goes around while nothing new comes in
+    this.loop = { input: gain(), dry: gain(), delay: new DelayNode(context, { maxDelayTime: 2, delayTime: 0.25 }), feedback: gain(0), wet: gain(0) };
+    const afterLoop = gain();
+    afterPitch.connect(this.loop.dry).connect(afterLoop);
+    afterPitch.connect(this.loop.input).connect(this.loop.delay);
+    this.loop.delay.connect(this.loop.feedback).connect(this.loop.delay);
+    this.loop.delay.connect(this.loop.wet).connect(afterLoop);
+
+    // Filter
+    this.filterLevel = gain();
+    this.lowPass = new BiquadFilterNode(context, { type: "lowpass", frequency: OPEN_LOW_PASS, Q: FLAT_Q });
+    this.highPass = new BiquadFilterNode(context, { type: "highpass", frequency: OPEN_HIGH_PASS, Q: FLAT_Q });
+    last = afterLoop.connect(this.filterLevel).connect(this.lowPass).connect(this.highPass);
+
+    // Old radio, then warmth
+    const beforeRadio = last;
+    const afterRadio = gain();
+    this.radio = {
+      dry: gain(),
+      wet: gain(0),
+      make: () =>
+        beforeRadio
+          .connect(new BiquadFilterNode(context, { type: "highpass", frequency: 450, Q: 0.9 }))
+          .connect(new BiquadFilterNode(context, { type: "lowpass", frequency: 2800, Q: 0.9 }))
+          .connect(new GainNode(context, { gain: 1.4, channelCount: 1, channelCountMode: "explicit" }))
+          .connect(this.radio.wet)
+          .connect(afterRadio),
+    };
+    beforeRadio.connect(this.radio.dry!).connect(afterRadio);
+    const afterWarmth = gain();
+    this.warmth = {
+      dry: gain(),
+      wet: gain(0),
+      make: () => afterRadio.connect(new WaveShaperNode(context, { curve: warmCurve(), oversample: "2x" })).connect(this.warmth.wet).connect(afterWarmth),
+    };
+    afterRadio.connect(this.warmth.dry!).connect(afterWarmth);
+
+    // Around your head
+    const panner = new StereoPannerNode(context, { pan: 0 });
+    this.orbit = {
+      wet: gain(0),
+      make: () => {
+        const turning = new OscillatorNode(context, { frequency: 0.1 });
+        turning.connect(this.orbit.wet).connect(panner.pan);
+        turning.start();
+      },
+    };
+    this.room = gain();
+    afterWarmth.connect(panner).connect(this.room);
+
+    // Echo and reverb are added on top
+    const wet = gain();
+    this.echoIn = gain();
+    this.echoSend = gain(0);
+    this.echoDelay = new DelayNode(context, { maxDelayTime: MAX_ECHO_SECONDS, delayTime: 0.375 });
+    this.echoFeedback = gain(0.45);
+    panner.connect(this.echoSend).connect(this.echoIn).connect(this.echoDelay);
+    this.echoDelay.connect(new BiquadFilterNode(context, { type: "lowpass", frequency: 5000, Q: FLAT_Q })).connect(this.echoFeedback).connect(this.echoDelay);
+    this.echoDelay.connect(wet);
+    this.reverb = {
+      wet: gain(0),
+      make: () => panner.connect(this.reverb.wet).connect(new ConvolverNode(context, { buffer: roomSound(context) })).connect(wet),
+    };
+
+    // Compressor
+    const beforeCompressor = gain();
+    this.room.connect(beforeCompressor);
+    wet.connect(beforeCompressor);
+    this.compressor = { node: new DynamicsCompressorNode(context), makeup: gain(), dry: gain(), wet: gain(0) };
+    this.output = gain();
+    beforeCompressor.connect(this.compressor.dry).connect(this.output);
+    beforeCompressor.connect(this.compressor.node).connect(this.compressor.makeup).connect(this.compressor.wet).connect(this.output);
+    this.speakers = gain();
+    this.output.connect(this.speakers).connect(context.destination);
+  }
+
+  add(audio: HTMLAudioElement) {
+    this.plug(audio, this.context.createMediaElementSource(audio));
+  }
+
+  /** Connects a deck through its own volume and filters. */
+  private plug(audio: HTMLAudioElement, source: AudioNode) {
+    const { context } = this;
+    const volume = new GainNode(context);
+    const lowPass = new BiquadFilterNode(context, { type: "lowpass", frequency: OPEN_LOW_PASS, Q: FLAT_Q });
+    const highPass = new BiquadFilterNode(context, { type: "highpass", frequency: OPEN_HIGH_PASS, Q: FLAT_Q });
+    const echo = new GainNode(context, { gain: 0 });
+    source.connect(volume).connect(lowPass).connect(highPass).connect(this.decksIn);
+    highPass.connect(echo).connect(this.echoIn);
+    this.sources.set(audio, source);
+    this.strips.set(audio, { volume: volume.gain, lowPass: lowPass.frequency, highPass: highPass.frequency, echo: echo.gain });
+  }
+
+  strip(audio: HTMLAudioElement): DeckStrip | undefined {
+    return this.strips.get(audio);
+  }
+
+  /** Puts a deck's controls back where they don't change anything. */
+  openStrip(audio: HTMLAudioElement) {
+    const strip = this.strips.get(audio);
+    if (!strip) return;
+    const now = this.context.currentTime;
+    for (const [param, value] of [[strip.volume, 1], [strip.lowPass, OPEN_LOW_PASS], [strip.highPass, OPEN_HIGH_PASS], [strip.echo, 0]] as const) {
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(value, now);
+    }
+  }
+
+  /** Lets the echo ring for longer, for a song that ends in it. */
+  setTail(on: boolean) {
+    this.longTail = on;
+    this.apply();
+  }
+
+  /** Plays a generated sound along with the songs, `delay` seconds from now. */
+  playNoise(samples: Float32Array<ArrayBuffer>, loudness: number, delay = 0): { setLoudness: (loudness: number) => void; stop: () => void } {
+    const { context } = this;
+    const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    const source = new AudioBufferSourceNode(context, { buffer });
+    const volume = new GainNode(context, { gain: loudness });
+    source.connect(volume).connect(this.decksIn);
+    source.onended = () => volume.disconnect();
+    source.start(context.currentTime + delay);
+    return {
+      setLoudness: (to) => this.ease(volume.gain, to),
+      stop: () => {
+        this.ease(volume.gain, 0, 0.01);
+        source.stop(context.currentTime + 0.05);
+      },
+    };
+  }
+
+  /** What a deck plays right now, before anything changes it. `length` is how many samples it keeps. */
+  listenTo(audio: HTMLAudioElement, length: number): { read: () => Float32Array; stop: () => void } | null {
+    const source = this.sources.get(audio);
+    if (!source) return null;
+    const analyser = new AnalyserNode(this.context, { fftSize: length });
+    const samples = new Float32Array(length);
+    source.connect(analyser);
+    return {
+      read: () => {
+        analyser.getFloatTimeDomainData(samples);
+        return samples;
+      },
+      stop: () => source.disconnect(analyser),
+    };
+  }
+
+  /** How long a song takes from here to someone's ears, in seconds. Bluetooth headphones make it longer. */
+  get delay(): number {
+    const { outputLatency, baseLatency, state } = this.context;
+    if (state !== "running") return 0;
+    return Math.min(1, outputLatency || baseLatency || 0) + (this.pitch.shifter?.delay ?? 0);
+  }
+
+  /** How much quieter the compressor makes the sound right now, in decibels. 0 or less. */
+  get reduction(): number {
+    return this.effects.compressor.on ? this.compressor.node.reduction : 0;
+  }
+
+  setEqualizer(gains: number[] | null) {
+    const shown = gains ?? FLAT;
+    this.ease(this.preamp.gain, 10 ** (-equalizerHeadroom(shown) / 20));
+    this.bands.forEach((band, i) => this.ease(band.gain, shown[i]));
+  }
+
+  setBeat(ms: number) {
+    this.beatSeconds = ms / 1000;
+    this.apply();
+  }
+
+  setEffects(effects: Effects) {
+    this.effects = effects;
+    this.apply();
+  }
+
+  /** An effect that lasts until this is called with null. */
+  hold(effect: HoldEffect | null) {
+    const started = effect !== this.held;
+    this.held = effect;
+    this.apply();
+    if (effect !== "echo-out" || !started) return;
+    // What just played goes into the echo, then only the echo is left
+    this.ease(this.echoSend.gain, 0, this.beatSeconds / 2, { from: 0.9 });
+  }
+
+  resume() {
+    void this.context.resume().catch(() => {});
+  }
+
+  setMuted(muted: boolean) {
+    this.speakers.gain.value = muted ? 0 : 1;
+  }
+
+  /** Lets go of the speakers while nothing plays. */
+  rest() {
+    void this.context.suspend().catch(() => {});
+  }
+
+  /** Goes to `value`, from where it is or from `from`. It can start a little later. */
+  private ease(param: AudioParam, value: number, seconds = EASE_SECONDS, { from, at }: { from?: number; at?: number } = {}) {
+    const now = this.context.currentTime;
+    const start = at ?? now;
+    param.cancelScheduledValues(now);
+    if (from !== undefined) param.setValueAtTime(from, now);
+    param.setTargetAtTime(value, start, seconds);
+    // It would get closer forever and never be there. Real silence lets the reverb rest.
+    param.setValueAtTime(value, start + seconds * EASED);
+  }
+
+  /** How much of an effect is heard, from 0 to 1. */
+  private blend(part: Part, amount: number, seconds = EASE_SECONDS) {
+    const { currentTime } = this.context;
+    if (amount > 0 && part.make) {
+      part.make();
+      part.make = undefined;
+      part.warmAt = currentTime + WARM_UP_SECONDS;
+    }
+    // This often runs twice in a row
+    const at = Math.max(currentTime, part.warmAt ?? 0);
+    if (part.dry) this.ease(part.dry.gain, 1 - amount, seconds, { at });
+    this.ease(part.wet.gain, amount, seconds, { at });
+  }
+
+  private setPitch(halfSteps: number) {
+    const { pitch } = this;
+    const { from, to, shifter } = pitch;
+    if (halfSteps && shifter) return shifter.set(halfSteps);
+    if (halfSteps) {
+      const made = (pitch.shifter = new PitchShifter(this.context, halfSteps));
+      from.connect(made.input);
+      made.output.connect(to);
+      this.ease(pitch.dry.gain, 0, EASE_SECONDS, { at: made.startsAt });
+    } else if (shifter) {
+      pitch.shifter = null;
+      shifter.stop(() => from.disconnect(shifter.input));
+      this.ease(pitch.dry.gain, 1);
+    }
+  }
+
+  private apply() {
+    const { effects: fx, held } = this;
+    const muffled = held === "underwater" || held === "next-room";
+    const { lowPass, highPass } = filterCutoffs(fx.filter);
+    this.ease(this.lowPass.frequency, muffled ? Math.min(lowPass, held === "underwater" ? 420 : 700) : lowPass, muffled ? 0.08 : EASE_SECONDS);
+    this.ease(this.highPass.frequency, highPass);
+    // The filter's own Q is in decibels here. It only rings while the filter does something.
+    const lowQ = held === "underwater" ? 4 : lowPass < OPEN_LOW_PASS ? filterQ(fx.resonance) : FLAT_Q;
+    const highQ = highPass > OPEN_HIGH_PASS ? filterQ(fx.resonance) : FLAT_Q;
+    this.ease(this.lowPass.Q, lowQ);
+    this.ease(this.highPass.Q, highQ);
+    this.ease(this.filterLevel.gain, 10 ** (ringLevel(lowQ, highQ) / 20));
+
+    if (fx.lessVocals) {
+      const { gain, frequency } = karaokeShelf(fx.lessVocals);
+      this.ease(this.vocals.quieter.gain, gain);
+      this.ease(this.vocals.quieter.frequency, frequency);
+    }
+    this.blend(this.vocals, fx.lessVocals ? 1 : 0);
+    this.setPitch(fx.pitch);
+    this.blend(this.radio, fx.radio);
+    this.blend(this.warmth, fx.warmth);
+    this.blend(this.orbit, fx.orbit * 0.9, 0.2);
+
+    const stutter = held === "stutter";
+    if (!stutter) this.ease(this.loop.delay.delayTime, Math.min(2, this.beatSeconds / 2), 0.001);
+    this.ease(this.loop.input.gain, stutter ? 0 : 1, 0.002);
+    this.ease(this.loop.feedback.gain, stutter ? 1 : 0, 0.002);
+    this.ease(this.loop.dry.gain, stutter ? 0 : 1, 0.004);
+    this.ease(this.loop.wet.gain, stutter ? 1 : 0, 0.004);
+
+    const echoOut = held === "echo-out";
+    this.ease(this.echoDelay.delayTime, Math.min(MAX_ECHO_SECONDS, this.beatSeconds * 0.75), 0.05);
+    this.ease(this.echoFeedback.gain, echoOut ? 0.72 : this.longTail ? 0.62 : 0.45);
+    // Only when the hold starts, or else a new tempo would let more of the song in
+    if (!echoOut) this.ease(this.echoSend.gain, fx.echo * 0.7);
+    this.ease(this.room.gain, echoOut ? 0 : held === "next-room" ? 0.55 : 1, echoOut ? 0.06 : EASE_SECONDS);
+    this.blend(this.reverb, Math.max(fx.reverb, held === "underwater" ? 0.4 : held === "next-room" ? 0.25 : 0));
+
+    this.setCompressor(fx.compressor);
+  }
+
+  private setCompressor({ on, threshold, ratio, knee, attack, release, makeup }: CompressorSettings) {
+    const { node } = this.compressor;
+    this.ease(node.threshold, threshold);
+    this.ease(node.ratio, ratio);
+    this.ease(node.knee, knee);
+    this.ease(node.attack, attack);
+    this.ease(node.release, release);
+    this.ease(this.compressor.makeup.gain, 10 ** (makeup / 20));
+    this.blend(this.compressor, on ? 1 : 0);
+  }
+}
+
+/**
+ * Turns the middle down by `amount`, from 0 to 1, and leaves its bass. The deeper the shelf the wider its slope, so it
+ * moves up to keep the same bass.
+ */
+export function karaokeShelf(amount: number): { gain: number; frequency: number } {
+  const gain = Math.max(-40, 20 * Math.log10(Math.max(0.01, 1 - amount)));
+  return { gain, frequency: KARAOKE_BASS * 10 ** (-gain / 80) };
+}
+
+function warmCurve(): Float32Array<ArrayBuffer> {
+  const curve = new Float32Array(1025);
+  for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(((i / 512) - 1) * 2.2) / Math.tanh(2.2) * 0.8;
+  return curve;
+}
+
+/** Noise that dies away, which sounds like a room when songs are played through it. */
+function roomSound(context: BaseAudioContext): AudioBuffer {
+  const length = Math.round(context.sampleRate * 2.4);
+  const buffer = context.createBuffer(2, length, context.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const data = buffer.getChannelData(c);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
+  }
+  return buffer;
+}

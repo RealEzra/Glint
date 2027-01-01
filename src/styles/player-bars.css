@@ -1,0 +1,1048 @@
+/* ============================================================================
+   Glint Signature Player Bars (All 9 Non-Material Design Styles)
+   - Leaves [data-style="material"] (Material 3 Expressive) 100% untouched.
+   - Supports Dark & Light modes, md+ desktop layout, and data-reduce-motion.
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   Shared: Cover art crossfade & default LED hide
+   ---------------------------------------------------------------------------- */
+@keyframes glint-cover-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes glint-led-pulse {
+  0%,
+  100% {
+    opacity: 0.78;
+    filter: brightness(0.95);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.2);
+  }
+}
+
+.glint-cover-enter {
+  animation: glint-cover-in 320ms var(--ease-out) both;
+  will-change: opacity, transform;
+}
+
+.glint-hifi-led {
+  display: none;
+}
+
+:root:not([data-style="material"]) .glint-player-bar {
+  transition:
+    background-color var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    border-radius var(--dur-base) var(--ease-out),
+    margin var(--dur-base) var(--ease-out);
+}
+
+/* ============================================================================
+   1. LIQUID GLASS (visionOS / Apple-style floating luminous glass capsule)
+   ============================================================================ */
+:root[data-style="liquid"] .glint-player-bar {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.06) 52%,
+    rgba(255, 255, 255, 0.13) 100%
+  );
+  backdrop-filter: blur(32px) saturate(200%);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
+  border-top: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.12),
+    0 -10px 36px rgba(0, 0, 0, 0.3);
+}
+
+:root:not(.dark)[data-style="liquid"] .glint-player-bar {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(255, 255, 255, 0.56) 54%,
+    rgba(255, 255, 255, 0.76) 100%
+  );
+  border-top: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.06),
+    0 -8px 28px rgba(15, 23, 42, 0.09);
+}
+
+@media (min-width: 768px) {
+  :root[data-style="liquid"] .glint-player-bar {
+    margin: 0 1rem 0.75rem 1rem;
+    border-radius: 28px;
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    box-shadow:
+      0 20px 50px rgba(0, 0, 0, 0.36),
+      inset 0 1px 0 rgba(255, 255, 255, 0.42),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+  }
+
+  :root:not(.dark)[data-style="liquid"] .glint-player-bar {
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+      0 18px 42px rgba(15, 23, 42, 0.12),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+      inset 0 -1px 0 rgba(15, 23, 42, 0.06);
+  }
+}
+
+:root[data-style="liquid"] .glint-bar-cover {
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.26);
+}
+
+:root:not(.dark)[data-style="liquid"] .glint-bar-cover {
+  box-shadow:
+    0 6px 16px rgba(15, 23, 42, 0.14),
+    0 0 0 1px rgba(255, 255, 255, 0.85);
+}
+
+:root[data-style="liquid"] .glint-bar-transport {
+  padding: 3px 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 4px 14px rgba(0, 0, 0, 0.14);
+}
+
+:root:not(.dark)[data-style="liquid"] .glint-bar-transport {
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 12px rgba(15, 23, 42, 0.07);
+}
+
+:root[data-style="liquid"] .glint-bar-btn {
+  border-radius: 9999px;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-spring);
+}
+
+:root[data-style="liquid"] .glint-bar-btn:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+  transform: scale(1.06);
+}
+
+:root:not(.dark)[data-style="liquid"] .glint-bar-btn:hover {
+  background-color: rgba(15, 23, 42, 0.07);
+}
+
+:root[data-style="liquid"] .glint-bar-play {
+  border-radius: 9999px;
+  box-shadow:
+    0 6px 20px color-mix(in oklch, var(--primary) 46%, transparent),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.45);
+  transition:
+    transform var(--dur-fast) var(--ease-spring),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+:root[data-style="liquid"] .glint-bar-play:hover {
+  transform: scale(1.07);
+  box-shadow:
+    0 8px 26px color-mix(in oklch, var(--primary) 60%, transparent),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55);
+}
+
+:root[data-style="liquid"] .glint-bar-seek [data-slot="slider-track"] {
+  height: 5px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.22);
+  transition: height var(--dur-fast) var(--ease-spring);
+}
+
+:root:not(.dark)[data-style="liquid"] .glint-bar-seek [data-slot="slider-track"] {
+  background-color: rgba(15, 23, 42, 0.12);
+  box-shadow: inset 0 1px 1px rgba(15, 23, 42, 0.1);
+}
+
+:root[data-style="liquid"] .glint-bar-seek:hover [data-slot="slider-track"] {
+  height: 8px;
+}
+
+:root[data-style="liquid"] .glint-bar-seek [data-slot="slider-range"] {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--primary) 82%, white) 0%,
+    var(--primary) 100%
+  );
+  box-shadow: 0 0 12px color-mix(in oklch, var(--primary) 65%, transparent);
+}
+
+:root[data-style="liquid"] .glint-bar-seek [data-slot="slider-thumb"] {
+  width: 14px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 2px solid var(--primary);
+  box-shadow:
+    0 0 12px color-mix(in oklch, var(--primary) 72%, transparent),
+    0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+/* ============================================================================
+   2. RETRO HI-FI / VFD STEREO RECEIVER DECK
+   ============================================================================ */
+:root[data-style="hifi"] .glint-player-bar {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.022) 0px,
+      rgba(255, 255, 255, 0.022) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(180deg, #1b2028 0%, #101318 100%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-top: 1px solid color-mix(in oklch, var(--primary) 34%, #38424f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 -10px 30px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-style="hifi"] .glint-bar-cover {
+  border-radius: 3px;
+  border: 1px solid #323c48;
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+:root[data-style="hifi"] .glint-bar-meta {
+  padding: 5px 24px 5px 10px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #06090c 0%, #0a0f14 100%);
+  border: 1px solid color-mix(in oklch, var(--primary) 28%, #26313d);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.85),
+    0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+:root[data-style="hifi"] .glint-bar-meta p:first-of-type {
+  color: color-mix(in oklch, var(--primary) 26%, var(--foreground));
+  text-shadow: 0 0 10px color-mix(in oklch, var(--primary) 38%, transparent);
+}
+
+:root[data-style="hifi"] .glint-hifi-led {
+  display: block;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #28323c;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.85);
+  transition:
+    background-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+:root[data-style="hifi"] .glint-hifi-led[data-playing="true"] {
+  background: var(--primary);
+  box-shadow:
+    0 0 8px var(--primary),
+    0 0 16px color-mix(in oklch, var(--primary) 65%, transparent),
+    inset 0 1px 1px rgba(255, 255, 255, 0.65);
+  animation: glint-led-pulse 1.8s ease-in-out infinite;
+}
+
+:root[data-style="hifi"] .glint-bar-btn {
+  border-radius: 4px;
+  border: 1px solid #2b333e;
+  background: linear-gradient(180deg, #212730 0%, #161a21 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-style="hifi"] .glint-bar-btn:hover {
+  border-color: color-mix(in oklch, var(--primary) 45%, #3c4654);
+  background: linear-gradient(180deg, #28303b 0%, #1b2028 100%);
+}
+
+:root[data-style="hifi"] .glint-bar-btn[data-active="true"] {
+  border-color: color-mix(in oklch, var(--primary) 65%, #3c4654);
+  color: var(--primary);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.7),
+    0 0 8px color-mix(in oklch, var(--primary) 26%, transparent);
+}
+
+:root[data-style="hifi"] .glint-bar-play {
+  border-radius: 4px;
+  border: 1px solid color-mix(in oklch, var(--primary) 70%, white);
+  box-shadow:
+    0 0 16px color-mix(in oklch, var(--primary) 42%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+:root[data-style="hifi"] .glint-bar-seek [data-slot="slider-track"] {
+  height: 8px;
+  border-radius: 2px;
+  background-color: #070a0d;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.07) 0px,
+    rgba(255, 255, 255, 0.07) 5px,
+    transparent 5px,
+    transparent 7px
+  );
+  border: 1px solid #26303c;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+:root[data-style="hifi"] .glint-bar-seek [data-slot="slider-range"] {
+  border-radius: 1px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--primary) 0px,
+    var(--primary) 5px,
+    transparent 5px,
+    transparent 7px
+  );
+  filter: drop-shadow(0 0 5px color-mix(in oklch, var(--primary) 75%, transparent));
+}
+
+:root[data-style="hifi"] .glint-bar-seek [data-slot="slider-thumb"] {
+  transform: scale(1);
+  width: 4px;
+  height: 15px;
+  border-radius: 1px;
+  background: var(--foreground);
+  border: none;
+  box-shadow: 0 0 8px var(--primary);
+}
+
+:root[data-style="hifi"] .glint-bar-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: color-mix(in oklch, var(--primary) 82%, var(--foreground));
+  text-shadow: 0 0 8px color-mix(in oklch, var(--primary) 55%, transparent);
+}
+
+/* ============================================================================
+   3. TACTILE HARDWARE (Teenage Engineering / Braun Console)
+   ============================================================================ */
+:root[data-style="hardware"] .glint-player-bar {
+  background: var(--card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-top: 1px solid var(--border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 -4px 16px rgba(0, 0, 0, 0.06);
+}
+
+:root.dark[data-style="hardware"] .glint-player-bar {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 -6px 20px rgba(0, 0, 0, 0.36);
+}
+
+:root[data-style="hardware"] .glint-bar-cover {
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+:root[data-style="hardware"] .glint-bar-meta {
+  padding-right: 16px;
+}
+
+:root[data-style="hardware"] .glint-hifi-led {
+  display: block;
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--border);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.25);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+:root[data-style="hardware"] .glint-hifi-led[data-playing="true"] {
+  background: var(--primary);
+  box-shadow:
+    0 0 7px color-mix(in oklch, var(--primary) 80%, transparent),
+    inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+
+:root[data-style="hardware"] .glint-bar-btn {
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  box-shadow:
+    0 2px 0 color-mix(in srgb, var(--foreground) 18%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transition:
+    transform 80ms ease,
+    box-shadow 80ms ease,
+    background-color var(--dur-fast) ease;
+}
+
+:root.dark[data-style="hardware"] .glint-bar-btn {
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root[data-style="hardware"] .glint-bar-btn:hover {
+  background: var(--accent);
+}
+
+:root[data-style="hardware"] .glint-bar-btn:active {
+  transform: translateY(1px);
+  box-shadow:
+    0 0 0 transparent,
+    inset 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-style="hardware"] .glint-bar-btn[data-active="true"] {
+  border-color: color-mix(in oklch, var(--primary) 55%, var(--border));
+  color: var(--primary);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--foreground) 14%, transparent),
+    inset 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+:root[data-style="hardware"] .glint-bar-play {
+  border-radius: 6px;
+  border: 1px solid color-mix(in oklch, var(--primary) 72%, black);
+  box-shadow:
+    0 2px 0 color-mix(in oklch, var(--primary) 45%, black),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transition:
+    transform 80ms ease,
+    box-shadow 80ms ease;
+}
+
+:root[data-style="hardware"] .glint-bar-play:active {
+  transform: translateY(1px);
+  box-shadow:
+    0 0 0 transparent,
+    inset 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+:root[data-style="hardware"] .glint-bar-seek [data-slot="slider-track"] {
+  height: 4px;
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--foreground) 16%, var(--muted));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+:root[data-style="hardware"] .glint-bar-seek [data-slot="slider-range"] {
+  border-radius: 2px;
+  background-color: var(--primary);
+}
+
+:root[data-style="hardware"] .glint-bar-seek [data-slot="slider-thumb"] {
+  transform: scale(1);
+  width: 12px;
+  height: 18px;
+  border-radius: 2px;
+  background-color: var(--card);
+  background-image: linear-gradient(
+    90deg,
+    transparent 42%,
+    var(--primary) 42%,
+    var(--primary) 58%,
+    transparent 58%
+  );
+  border: 1px solid var(--border);
+  box-shadow:
+    0 2px 3px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+:root.dark[data-style="hardware"] .glint-bar-seek [data-slot="slider-thumb"] {
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+:root[data-style="hardware"] .glint-bar-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+}
+
+/* ============================================================================
+   4. NEUBRUTALISM (Thick ink borders + hard offset drop-shadows)
+   ============================================================================ */
+:root[data-style="brutalist"] .glint-player-bar {
+  background: var(--card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-top: 2.5px solid var(--border);
+  box-shadow: none;
+}
+
+:root[data-style="brutalist"] .glint-bar-cover {
+  border-radius: 0px;
+  border: 2px solid var(--border);
+  box-shadow: 3px 3px 0 var(--primary);
+}
+
+:root[data-style="brutalist"] .glint-bar-btn {
+  border-radius: 0px;
+  border: 2px solid var(--border);
+  background: var(--secondary);
+  box-shadow: 2px 2px 0 var(--border);
+  transition:
+    transform 80ms ease,
+    box-shadow 80ms ease,
+    background-color 80ms ease;
+}
+
+:root[data-style="brutalist"] .glint-bar-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--border);
+}
+
+:root[data-style="brutalist"] .glint-bar-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 var(--border);
+}
+
+:root[data-style="brutalist"] .glint-bar-btn[data-active="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+:root[data-style="brutalist"] .glint-bar-play {
+  border-radius: 0px;
+  border: 2px solid var(--border);
+  box-shadow: 3px 3px 0 var(--primary);
+  transition:
+    transform 80ms ease,
+    box-shadow 80ms ease;
+}
+
+:root[data-style="brutalist"] .glint-bar-play:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--primary);
+}
+
+:root[data-style="brutalist"] .glint-bar-play:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--primary);
+}
+
+:root[data-style="brutalist"] .glint-bar-seek [data-slot="slider-track"] {
+  height: 10px;
+  border-radius: 0px;
+  border: 2px solid var(--border);
+  background: var(--secondary);
+}
+
+:root[data-style="brutalist"] .glint-bar-seek [data-slot="slider-range"] {
+  border-radius: 0px;
+  background: var(--primary);
+}
+
+:root[data-style="brutalist"] .glint-bar-seek [data-slot="slider-thumb"] {
+  transform: scale(1);
+  width: 12px;
+  height: 18px;
+  border-radius: 0px;
+  background: var(--foreground);
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--primary);
+}
+
+:root[data-style="brutalist"] .glint-bar-time {
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+/* ============================================================================
+   5. NEUMORPHISM (Soft-sculpted extruded & recessed monochrome deck)
+   ============================================================================ */
+:root[data-style="neumorphic"] {
+  --glint-neu-dark: rgba(163, 173, 190, 0.62);
+  --glint-neu-light: rgba(255, 255, 255, 0.92);
+}
+
+:root.dark[data-style="neumorphic"] {
+  --glint-neu-dark: rgba(8, 10, 14, 0.78);
+  --glint-neu-light: rgba(52, 60, 74, 0.44);
+}
+
+:root[data-style="neumorphic"] .glint-player-bar {
+  background: var(--card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 -8px 22px var(--glint-neu-dark);
+}
+
+:root.dark[data-style="neumorphic"] .glint-player-bar {
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
+  box-shadow: 0 -10px 26px var(--glint-neu-dark);
+}
+
+:root[data-style="neumorphic"] .glint-bar-cover {
+  box-shadow:
+    5px 5px 12px var(--glint-neu-dark),
+    -4px -4px 10px var(--glint-neu-light);
+}
+
+:root[data-style="neumorphic"] .glint-bar-btn {
+  border-radius: 9999px;
+  background: var(--card);
+  box-shadow:
+    4px 4px 9px var(--glint-neu-dark),
+    -4px -4px 9px var(--glint-neu-light);
+  transition:
+    box-shadow var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+:root[data-style="neumorphic"] .glint-bar-btn:hover {
+  background: var(--card);
+  box-shadow:
+    5px 5px 11px var(--glint-neu-dark),
+    -5px -5px 11px var(--glint-neu-light);
+}
+
+:root[data-style="neumorphic"] .glint-bar-btn:active,
+:root[data-style="neumorphic"] .glint-bar-btn[data-active="true"] {
+  box-shadow:
+    inset 3px 3px 7px var(--glint-neu-dark),
+    inset -3px -3px 7px var(--glint-neu-light);
+}
+
+:root[data-style="neumorphic"] .glint-bar-play {
+  border-radius: 9999px;
+  background: var(--card);
+  color: var(--primary);
+  box-shadow:
+    inset 3px 3px 7px var(--glint-neu-dark),
+    inset -3px -3px 7px var(--glint-neu-light),
+    0 0 0 2px color-mix(in oklch, var(--primary) 26%, transparent);
+  transition:
+    box-shadow var(--dur-base) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+:root[data-style="neumorphic"] .glint-bar-play[data-playing="true"] {
+  box-shadow:
+    inset 4px 4px 9px var(--glint-neu-dark),
+    inset -3px -3px 8px var(--glint-neu-light),
+    0 0 14px color-mix(in oklch, var(--primary) 42%, transparent),
+    0 0 0 2px color-mix(in oklch, var(--primary) 48%, transparent);
+}
+
+:root[data-style="neumorphic"] .glint-bar-play:hover {
+  background: var(--card);
+  color: var(--primary);
+}
+
+:root[data-style="neumorphic"] .glint-bar-seek [data-slot="slider-track"] {
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--card);
+  box-shadow:
+    inset 3px 3px 6px var(--glint-neu-dark),
+    inset -2px -2px 5px var(--glint-neu-light);
+}
+
+:root[data-style="neumorphic"] .glint-bar-seek [data-slot="slider-range"] {
+  border-radius: 9999px;
+  background: var(--primary);
+  box-shadow: 0 0 8px color-mix(in oklch, var(--primary) 45%, transparent);
+}
+
+:root[data-style="neumorphic"] .glint-bar-seek [data-slot="slider-thumb"] {
+  transform: scale(1);
+  width: 15px;
+  height: 15px;
+  background: var(--card);
+  border: 2px solid var(--primary);
+  box-shadow:
+    3px 3px 6px var(--glint-neu-dark),
+    -2px -2px 5px var(--glint-neu-light);
+}
+
+/* ============================================================================
+   6. SWISS EDITORIAL (Architectural hairlines, 0px radii, needle seek)
+   ============================================================================ */
+:root[data-style="swiss"] .glint-player-bar {
+  background: var(--card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-top: 1px solid var(--border);
+  box-shadow: none;
+}
+
+:root[data-style="swiss"] .glint-bar-cover {
+  border-radius: 0px;
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+
+:root[data-style="swiss"] .glint-bar-btn {
+  border-radius: 0px;
+  border: 1px solid transparent;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+:root[data-style="swiss"] .glint-bar-btn:hover {
+  background: var(--secondary);
+  border-color: var(--border);
+}
+
+:root[data-style="swiss"] .glint-bar-btn[data-active="true"] {
+  background: var(--secondary);
+  border-color: var(--foreground);
+  color: var(--foreground);
+}
+
+:root[data-style="swiss"] .glint-bar-play {
+  border-radius: 0px;
+  background: var(--foreground);
+  color: var(--background);
+  box-shadow: none;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+:root[data-style="swiss"] .glint-bar-play:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+:root[data-style="swiss"] .glint-bar-seek [data-slot="slider-track"] {
+  height: 2px;
+  border-radius: 0px;
+  background: var(--border);
+  overflow: visible;
+}
+
+:root[data-style="swiss"] .glint-bar-seek [data-slot="slider-range"] {
+  height: 2px;
+  border-radius: 0px;
+  background: var(--foreground);
+}
+
+:root[data-style="swiss"] .glint-bar-seek [data-slot="slider-thumb"] {
+  transform: scale(1);
+  width: 2px;
+  height: 14px;
+  border-radius: 0px;
+  background: var(--primary);
+  border: none;
+  box-shadow: none;
+  transition: width var(--dur-fast) var(--ease-out), height var(--dur-fast) var(--ease-out);
+}
+
+:root[data-style="swiss"] .glint-bar-seek:hover [data-slot="slider-thumb"] {
+  width: 3px;
+  height: 16px;
+}
+
+:root[data-style="swiss"] .glint-bar-time {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* ============================================================================
+   7. WINDOWS 11 FLUENT / MICA ACRYLIC DOCK
+   ============================================================================ */
+:root[data-style="fluent"] .glint-player-bar {
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  border-top: 1px solid var(--border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 -4px 18px rgba(0, 0, 0, 0.05);
+}
+
+:root.dark[data-style="fluent"] .glint-player-bar {
+  background: color-mix(in srgb, var(--card) 80%, transparent);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 -6px 24px rgba(0, 0, 0, 0.3);
+}
+
+:root[data-style="fluent"] .glint-bar-cover {
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+
+:root[data-style="fluent"] .glint-bar-btn {
+  position: relative;
+  border-radius: 6px;
+}
+
+:root[data-style="fluent"] .glint-bar-btn[data-active="true"]::after,
+:root[data-style="fluent"] .glint-player-bar button[aria-pressed="true"]::after,
+:root[data-style="fluent"] .glint-player-bar button[aria-expanded="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 12px;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--primary);
+}
+
+:root[data-style="fluent"] .glint-bar-play {
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+:root[data-style="fluent"] .glint-bar-seek [data-slot="slider-track"] {
+  height: 4px;
+  border-radius: 9999px;
+}
+
+:root[data-style="fluent"] .glint-bar-seek [data-slot="slider-thumb"] {
+  width: 14px;
+  height: 14px;
+  background: var(--primary);
+  border: 3px solid var(--card);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.32);
+}
+
+/* ============================================================================
+   8. STUDIO GLASS (Default — :root:not([data-style]) & [data-style="glass"])
+   ============================================================================ */
+:root:not([data-style]) .glint-player-bar,
+:root[data-style="glass"] .glint-player-bar {
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(255, 255, 255, 0.54) 100%
+    );
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border-top: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 -8px 28px rgba(15, 23, 42, 0.08);
+}
+
+:root.dark:not([data-style]) .glint-player-bar,
+:root.dark[data-style="glass"] .glint-player-bar {
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.09) 0%,
+      rgba(255, 255, 255, 0.025) 100%
+    ),
+    color-mix(in oklch, var(--card) 62%, transparent);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 -10px 32px rgba(0, 0, 0, 0.34);
+}
+
+@media (min-width: 768px) {
+  :root:not([data-style]) .glint-player-bar,
+  :root[data-style="glass"] .glint-player-bar {
+    margin: 0 0.75rem 0.625rem 0.75rem;
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    box-shadow:
+      0 14px 36px rgba(15, 23, 42, 0.1),
+      inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  }
+
+  :root.dark:not([data-style]) .glint-player-bar,
+  :root.dark[data-style="glass"] .glint-player-bar {
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow:
+      0 16px 40px rgba(0, 0, 0, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+}
+
+:root:not([data-style]) .glint-bar-cover,
+:root[data-style="glass"] .glint-bar-cover {
+  box-shadow:
+    0 6px 22px -2px color-mix(in oklch, var(--primary) 42%, transparent),
+    0 0 0 1px color-mix(in oklch, var(--primary) 24%, transparent);
+}
+
+:root:not([data-style]) .glint-bar-seek [data-slot="slider-range"],
+:root[data-style="glass"] .glint-bar-seek [data-slot="slider-range"] {
+  box-shadow: 0 0 10px color-mix(in oklch, var(--primary) 50%, transparent);
+}
+
+:root:not([data-style]) .glint-bar-seek [data-slot="slider-thumb"],
+:root[data-style="glass"] .glint-bar-seek [data-slot="slider-thumb"] {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 12px color-mix(in oklch, var(--primary) 75%, transparent),
+    0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+/* ============================================================================
+   9. CLASSIC (Clean, refined timeless desktop bar)
+   ============================================================================ */
+:root[data-style="classic"] .glint-player-bar {
+  background: color-mix(in oklch, var(--card) 94%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.05);
+}
+
+:root.dark[data-style="classic"] .glint-player-bar {
+  background: color-mix(in oklch, var(--card) 90%, transparent);
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.24);
+}
+
+:root[data-style="classic"] .glint-bar-btn {
+  border-radius: 9999px;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+:root[data-style="classic"] .glint-bar-btn:hover {
+  background-color: var(--accent);
+  transform: scale(1.04);
+}
+
+:root[data-style="classic"] .glint-bar-play {
+  box-shadow: 0 2px 10px color-mix(in oklch, var(--primary) 30%, transparent);
+}
+
+:root[data-style="classic"] .glint-bar-seek [data-slot="slider-track"] {
+  height: 4px;
+  transition: height var(--dur-fast) var(--ease-out);
+}
+
+:root[data-style="classic"] .glint-bar-seek:hover [data-slot="slider-track"] {
+  height: 6px;
+}
+
+/* ============================================================================
+   Ambient Player Deck Overrides (so all 9 styles shine in Ambient Mode too)
+   ============================================================================ */
+:root[data-style="liquid"] .glint-ambient-deck {
+  border-color: rgba(255, 255, 255, 0.34);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.38),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.44),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14);
+}
+
+:root:not(.dark)[data-style="liquid"] .glint-ambient-deck {
+  border-color: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 22px 54px rgba(15, 23, 42, 0.14),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96);
+}
+
+:root[data-style="hifi"] .glint-ambient-deck {
+  border: 1px solid color-mix(in oklch, var(--primary) 34%, rgba(255, 255, 255, 0.12));
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 0 36px -8px color-mix(in oklch, var(--primary) 26%, transparent);
+}
+
+:root[data-style="hardware"] .glint-ambient-deck {
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 6px 0 rgba(0, 0, 0, 0.45),
+    0 20px 44px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+:root:not(.dark)[data-style="hardware"] .glint-ambient-deck {
+  border-color: rgba(15, 23, 42, 0.18);
+  box-shadow:
+    0 5px 0 rgba(15, 23, 42, 0.16),
+    0 18px 36px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+:root[data-style="brutalist"] .glint-ambient-deck {
+  border-radius: 0;
+  border: 2.5px solid var(--foreground);
+  box-shadow: 7px 7px 0 var(--primary);
+}
+
+:root[data-style="swiss"] .glint-ambient-deck {
+  border-radius: 2px;
+  border: 1px solid color-mix(in oklch, var(--foreground) 24%, transparent);
+  box-shadow: none;
+}
+
+:root[data-style="fluent"] .glint-ambient-deck {
+  border-radius: 16px;
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 color-mix(in oklch, var(--primary) 42%, rgba(255, 255, 255, 0.3));
+}
+
+:root:not([data-style]) .glint-ambient-deck,
+:root[data-style="glass"] .glint-ambient-deck {
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.42),
+    0 0 42px -12px color-mix(in oklch, var(--primary) 32%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* ============================================================================
+   Reduced Motion
+   ============================================================================ */
+:root[data-reduce-motion="true"] .glint-cover-enter,
+:root[data-reduce-motion="true"] .glint-hifi-led[data-playing="true"] {
+  animation: none;
+}
+
+:root[data-reduce-motion="true"] .glint-bar-btn:hover,
+:root[data-reduce-motion="true"] .glint-bar-btn:active,
+:root[data-reduce-motion="true"] .glint-bar-play:hover,
+:root[data-reduce-motion="true"] .glint-bar-play:active {
+  transform: none;
+}

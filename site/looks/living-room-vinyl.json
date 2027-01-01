@@ -1,0 +1,25 @@
+{
+  "app": "glint",
+  "type": "look",
+  "version": 1,
+  "name": "Living Room Vinyl",
+  "author": "Glint",
+  "settings": {
+    "uiStyle": "hifi",
+    "accent": "amber",
+    "adaptiveControls": false,
+    "widgetLayout": "vinyl-card",
+    "coverShape": "vinyl",
+    "backgroundEffect": "embers",
+    "visualizerOptions": {
+      "speed": 0.6,
+      "density": 0.7,
+      "colorMode": "custom",
+      "customColors": [
+        "#ffb347",
+        "#ff7a3c",
+        "#ffd98a"
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Glint uses this to show and control the music this app plays.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Glint uses this to reach things on your network that you set up, such as lights or a lyrics translation server.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Glint uses the sound your Mac plays to move visualizers to the music. Nothing is recorded or saved.</string>
+</dict>
+</plist>

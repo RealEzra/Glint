@@ -1,0 +1,360 @@
+/* The full-window Ambient layout, and moving between the player bar and Ambient. */
+
+@keyframes cover-fade-in {
+  from { opacity: 0; }
+}
+.cover-fade-in {
+  animation: cover-fade-in ease-in-out;
+}
+:root[data-reduce-motion="true"] .cover-fade-in {
+  animation: none;
+}
+
+/* ---- The cover moves with the music ---- */
+
+.cover-pulse {
+  position: relative;
+  isolation: isolate;
+}
+.cover-swell {
+  position: relative;
+  z-index: 1;
+  transform: scale(calc(1 + var(--beat, 0) * 0.015));
+  transition: transform 70ms linear;
+}
+.cover-halo {
+  position: absolute;
+  inset: -9%;
+  opacity: calc(0.22 + var(--energy, 0) * 0.75);
+  transform: scale(calc(1 + var(--energy, 0) * 0.09));
+  transition: opacity 120ms linear, transform 120ms linear;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+/* Blurred on its own inside the part that moves, so the blur is drawn once and not for every frame */
+.cover-halo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 22%;
+  background: radial-gradient(circle, var(--primary) 45%, transparent 74%);
+  filter: blur(28px);
+}
+.cover-halo[data-round="true"]::before {
+  border-radius: 50%;
+}
+/* The music moves them 30 times a second. On phones, filling the time in between would redraw the screen at every refresh. */
+:root[data-android] [data-pulsing] :is(.cover-swell, .cover-halo) {
+  transition: none;
+}
+
+/* ---- The cover on its way between the player bar and Ambient ---- */
+
+.cover-flight {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.4);
+}
+.cover-flight img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---- Split Karaoke ---- */
+
+/* As large as the height allows, so the buttons below it stay in the window */
+.split-cover {
+  width: 100%;
+  max-width: clamp(130px, 100dvh - 480px, min(340px, 80vw));
+}
+/* The lyrics are below the card in narrow windows, and should be seen without scrolling */
+@media (max-width: 1023px) {
+  .split-deck[data-lyrics="true"] .split-cover {
+    max-width: min(180px, 24dvh);
+  }
+}
+@media (min-width: 1024px) {
+  .split-cover {
+    max-width: clamp(130px, 100vh - 508px, 340px);
+  }
+}
+
+/* ---- Stage ---- */
+
+.stage-box {
+  container-type: size;
+}
+/* --title fits both lines at their largest. --c is the cover, which stops growing before most covers get blurry. --l is the lyrics, --p the queue and --side what's beside the cover right now */
+.stage {
+  --head: 58px;
+  --controls: 100px;
+  --title: clamp(84px, 9.3cqh, 92px);
+  --gap: clamp(36px, 5cqw, 96px);
+  --c-max: clamp(480px, 46cqmin, 720px);
+  --c: min(100cqh - var(--controls) - var(--title) - 12px, 44cqh, 30cqw, var(--c-max));
+  --name: min(2 * var(--c), 100cqw - 112px);
+  --l: min(100cqw - 112px - var(--c) - var(--gap), 50rem);
+  --p: 396px;
+  --side: 0px;
+  --between: 0px;
+  position: absolute;
+  inset: 0;
+}
+.stage[data-lyrics="true"] {
+  --name: calc(var(--c) + var(--gap) * 0.8);
+  --side: var(--l);
+  --between: var(--gap);
+}
+.stage-scene {
+  position: absolute;
+  inset: 0 0 var(--controls);
+  transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.stage-song {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--c);
+  transform: translate(-50%, -50%) translateX(calc((var(--between) + var(--side)) / -2));
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.stage-title {
+  /* Wider than the cover, so long titles fit */
+  width: var(--name);
+  margin-left: calc((var(--c) - var(--name)) / 2);
+  height: var(--title);
+  padding-top: 18px;
+  text-align: center;
+}
+.stage-title h2 {
+  font-size: clamp(1.25rem, 3.4cqh, 2.1rem);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.stage-title p {
+  font-size: clamp(0.95rem, 2.2cqh, 1.3rem);
+  line-height: 1.35;
+  opacity: 0.8;
+}
+.stage-lyrics {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: var(--l);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(calc(-50% + (var(--c) + var(--gap)) / 2));
+  transition: opacity 200ms ease, visibility 200ms, transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-mask-image: linear-gradient(transparent, #000 20%, #000 78%, transparent);
+  mask-image: linear-gradient(transparent, #000 20%, #000 78%, transparent);
+}
+.stage[data-lyrics="true"] .stage-lyrics {
+  opacity: 1;
+  visibility: visible;
+  transition-duration: 600ms, 0ms, 700ms;
+}
+.stage-lines {
+  padding-block: 18cqh;
+}
+/* The first and last lines can reach the middle too */
+.stage-lines-synced {
+  padding-block: 38cqh;
+}
+.stage-queue {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  bottom: var(--controls);
+  width: var(--p);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  transform: translateX(calc(-50% + (var(--c) + var(--gap)) / 2));
+}
+
+/* Keeps text readable over a bright or busy cover */
+.stage-scrim {
+  position: absolute;
+  inset: calc(-1 * var(--head)) 0 0;
+  background:
+    linear-gradient(to top, color-mix(in srgb, var(--background) 62%, transparent), transparent 34%),
+    radial-gradient(ellipse 62% 85% at 74% 50%, color-mix(in srgb, var(--background) 48%, transparent), transparent);
+  transition: opacity 1s ease;
+}
+
+.stage-controls {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--controls);
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: 0 32px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.stage-buttons {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px 16px;
+}
+.stage-tools,
+.stage-volume {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.stage-volume {
+  justify-content: flex-end;
+}
+
+/* The cover and lyrics move to the middle while the controls are hidden */
+.ambient-shell[data-controls="hidden"] .stage-scene {
+  transform: translateY(calc((var(--controls) - var(--head)) / 2));
+}
+.stage[data-interlude="true"] .stage-song {
+  transform: translate(-50%, -50%) translateX(calc((var(--between) + var(--side)) / -2 * 0.86)) scale(1.04);
+  transition-duration: 1400ms;
+}
+.stage[data-interlude="true"] .stage-lyrics {
+  opacity: 0.3;
+  transform: translateX(calc(-50% + (var(--c) + var(--gap)) / 2 + 28px)) scale(0.95);
+  transition-duration: 1200ms, 0ms, 1400ms;
+}
+.stage[data-interlude="true"] .stage-scrim {
+  opacity: 0.35;
+}
+
+/* The queue takes the place of the lyrics. Smaller windows show it in a sheet instead. */
+@container (min-width: 1024px) and (min-aspect-ratio: 1/1) {
+  .stage[data-queue="true"] {
+    --name: calc(var(--c) + var(--gap) * 0.8);
+    --side: var(--p);
+    --between: var(--gap);
+  }
+  .stage[data-queue="true"] .stage-lyrics {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@container (min-width: 1280px) {
+  .stage {
+    --p: 450px;
+  }
+}
+/* Very wide windows have room for both */
+@container (min-width: 2100px) and (min-aspect-ratio: 1/1) {
+  .stage[data-queue="true"][data-lyrics="true"] {
+    --l: min(100cqw - 112px - var(--c) - 2 * var(--gap) - var(--p), 50rem);
+    --side: calc(var(--l) + var(--gap) + var(--p));
+  }
+  .stage[data-queue="true"][data-lyrics="true"] .stage-lyrics {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(calc(-50% + (var(--c) - var(--p)) / 2));
+  }
+  .stage[data-queue="true"][data-lyrics="true"] .stage-queue {
+    transform: translateX(calc(-50% + (var(--c) + 2 * var(--gap) + var(--l)) / 2));
+  }
+}
+
+@container (max-width: 900px) {
+  .stage {
+    --controls: 140px;
+  }
+  .stage-controls {
+    padding-inline: 20px;
+  }
+  .stage-buttons {
+    grid-template-columns: 1fr auto;
+  }
+  .stage-buttons > .ambient-chrome {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+}
+@container (max-width: 520px) {
+  .stage {
+    --controls: 184px;
+  }
+  .stage-buttons {
+    grid-template-columns: 1fr;
+  }
+  .stage-tools,
+  .stage-volume {
+    justify-content: center;
+  }
+}
+
+/* Upright windows and phones: the lyrics go below the cover */
+@container (max-aspect-ratio: 1/1) {
+  .stage {
+    --title: clamp(72px, 9.3cqh, 88px);
+    --c: min(84cqw, 100cqh - var(--controls) - var(--title) - 12px, var(--c-max));
+    --name: calc(100cqw - 40px);
+    --l: calc(100cqw - 48px);
+  }
+  .stage[data-lyrics="true"] {
+    --side: 0px;
+    --between: 0px;
+    --c: min(64cqw, 38cqh, var(--c-max));
+    --name: calc(100cqw - 40px);
+  }
+  .stage[data-lyrics="true"] .stage-song {
+    top: 4px;
+    transform: translate(-50%, 0);
+  }
+  .stage-lyrics,
+  .stage[data-interlude="true"] .stage-lyrics {
+    top: calc(var(--c) + var(--title) + 8px);
+    transform: translateX(-50%);
+  }
+  .stage-title {
+    padding-top: 12px;
+  }
+  .stage-lines-synced {
+    padding-block: 14cqh;
+  }
+  .stage-scrim {
+    background: linear-gradient(to top, color-mix(in srgb, var(--background) 62%, transparent), transparent 75%);
+  }
+  .ambient-shell[data-controls="hidden"] .stage-scene {
+    transform: translateY(calc((var(--controls) - var(--head)) / 2));
+  }
+}
+/* Upright monitors: the queue goes below the cover too, where the lyrics were */
+@container (min-width: 1024px) and (max-aspect-ratio: 1/1) {
+  .stage[data-queue="true"] {
+    --side: 0px;
+    --between: 0px;
+    --c: min(64cqw, 38cqh, var(--c-max));
+  }
+  .stage[data-queue="true"] .stage-song {
+    top: 4px;
+    transform: translate(-50%, 0);
+  }
+  .stage[data-queue="true"] .stage-lyrics {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .stage-queue {
+    top: calc(var(--c) + var(--title) + 24px);
+    transform: translateX(-50%);
+  }
+}
+
+:root[data-reduce-motion="true"] :is(.stage-scene, .stage-song, .stage-lyrics, .stage-scrim),
+:root[data-motion="minimal"] :is(.stage-scene, .stage-song, .stage-lyrics, .cover-swell, .cover-halo) {
+  transition: opacity 120ms ease !important;
+}

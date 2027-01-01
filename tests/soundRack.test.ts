@@ -1,0 +1,184 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { NO_EFFECTS } from "../src/lib/local/effects";
+import type { karaokeShelf, SoundRack } from "../src/lib/local/soundRack";
+
+/** Bun has no Web Audio, so these only write down what they're told. */
+class FakeParam {
+  events: { at: number; value: number; kind: "set" | "ease" }[] = [];
+  value = 0;
+  setValueAtTime(value: number, at: number) {
+    this.events.push({ kind: "set", value, at });
+  }
+  setTargetAtTime(value: number, at: number) {
+    this.events.push({ kind: "ease", value, at });
+  }
+  cancelScheduledValues(from: number) {
+    this.events = this.events.filter(({ at }) => at < from);
+  }
+}
+let made: FakeNode[] = [];
+class FakeNode {
+  to: (FakeNode | FakeParam)[] = [];
+  gain = new FakeParam();
+  frequency = new FakeParam();
+  Q = new FakeParam();
+  pan = new FakeParam();
+  delayTime = new FakeParam();
+  threshold = new FakeParam();
+  ratio = new FakeParam();
+  knee = new FakeParam();
+  attack = new FakeParam();
+  release = new FakeParam();
+  buffer: { data: Float32Array } | null = null;
+  loop = false;
+  stopsAt: number | null = null;
+  onended: (() => void) | null = null;
+  constructor(_context?: unknown, options: Record<string, unknown> = {}) {
+    made.push(this);
+    for (const [key, value] of Object.entries(options)) {
+      const param = (this as unknown as Record<string, unknown>)[key];
+      if (param instanceof FakeParam) param.value = value as number;
+    }
+  }
+  connect(node: FakeNode | FakeParam) {
+    this.to.push(node);
+    return node;
+  }
+  disconnect(node?: FakeNode) {
+    this.to = node ? this.to.filter((n) => n !== node) : [];
+  }
+  start() {}
+  stop(at: number) {
+    this.stopsAt = at;
+  }
+}
+const KINDS = ["GainNode", "DelayNode", "BiquadFilterNode", "WaveShaperNode", "StereoPannerNode", "OscillatorNode", "ConvolverNode", "DynamicsCompressorNode", "SourceNode"] as const;
+const kinds = Object.fromEntries(KINDS.map((name) => [name, class extends FakeNode {}])) as Record<(typeof KINDS)[number], typeof FakeNode>;
+const count = (name: (typeof KINDS)[number]) => made.filter((n) => n instanceof kinds[name]).length;
+
+class FakeContext {
+  currentTime = 0;
+  sampleRate = 48_000;
+  state = "running";
+  outputLatency = 0.05;
+  destination = new FakeNode();
+  createGain = () => new kinds.GainNode();
+  createDelay = () => new kinds.DelayNode();
+  createBufferSource = () => new kinds.SourceNode();
+  createBuffer = (_channels: number, length: number) => {
+    const data = new Float32Array(length);
+    return { data, getChannelData: () => data };
+  };
+}
+
+const real = new Map<string, unknown>();
+let Rack: typeof SoundRack;
+let shelf: typeof karaokeShelf;
+beforeAll(async () => {
+  for (const name of KINDS) {
+    real.set(name, (globalThis as Record<string, unknown>)[name]);
+    (globalThis as Record<string, unknown>)[name] = kinds[name];
+  }
+  ({ SoundRack: Rack, karaokeShelf: shelf } = await import("../src/lib/local/soundRack"));
+});
+afterAll(() => {
+  for (const [name, old] of real) (globalThis as Record<string, unknown>)[name] = old;
+});
+
+function makeRack() {
+  made = [];
+  const context = new FakeContext();
+  return { context, rack: new Rack(context as unknown as AudioContext) };
+}
+
+test("effects cost nothing until they're used", () => {
+  const { rack } = makeRack();
+  const heavy = () => [count("ConvolverNode"), count("WaveShaperNode"), count("OscillatorNode"), count("SourceNode")];
+  rack.setEffects(NO_EFFECTS);
+  rack.hold("stutter");
+  rack.hold(null);
+  expect(heavy()).toEqual([0, 0, 0, 0]);
+  rack.setEffects({ ...NO_EFFECTS, reverb: 0.5, warmth: 0.5, orbit: 1 });
+  rack.setEffects({ ...NO_EFFECTS, reverb: 0.6, warmth: 0.2, orbit: 1 });
+  expect(heavy()).toEqual([1, 1, 1, 0]);
+
+  // Only exact silence lets the reverb rest
+  const room = made.find((n) => n instanceof kinds.ConvolverNode)!;
+  const intoRoom = made.find((n) => n.to.includes(room))!;
+  rack.setEffects(NO_EFFECTS);
+  expect(intoRoom.gain.events.at(-1)).toMatchObject({ kind: "set", value: 0 });
+});
+
+test("a new pitch waits until nobody hears the delay that jumps", () => {
+  const { rack, context } = makeRack();
+  rack.setEffects({ ...NO_EFFECTS, pitch: 1 });
+  const loops = made.filter((n) => n instanceof kinds.SourceNode);
+  const startsAt = 0.2;
+  /** What a loop is at a moment. */
+  const loopAt = (loop: FakeNode, at: number) => {
+    const { data } = loop.buffer!;
+    return data[Math.round((at - startsAt) * 48_000) % data.length];
+  };
+  const jumps = new Set<string>();
+  for (let i = 0; i < 100; i++) {
+    context.currentTime = 1 + i * 0.013;
+    rack.setEffects({ ...NO_EFFECTS, pitch: (i % 12) + 1 });
+    for (const delay of made.filter((n) => n instanceof kinds.DelayNode)) {
+      const depths = made.filter((n) => n.to.includes(delay.delayTime));
+      const window = delay.to.find((n) => loops.some((loop) => loop.to.includes((n as FakeNode).gain))) as FakeNode | undefined;
+      if (!window || !depths.length) continue;
+      const loop = loops.find((l) => l.to.includes(window.gain))!;
+      for (const { at } of depths.flatMap((d) => d.gain.events)) {
+        jumps.add(at.toFixed(3));
+        for (const near of [-0.02, 0, 0.02]) expect(loopAt(loop, at + near)).toBe(0);
+        // Moving the slider all the time doesn't put it off
+        expect(at).toBeLessThan(context.currentTime + 0.27);
+      }
+    }
+  }
+  expect(jumps.size).toBeGreaterThan(10);
+  // Still the same two delays
+  expect(count("SourceNode")).toBe(6);
+});
+
+test("lyrics hear how late the sound is, also with another pitch", () => {
+  const { rack, context } = makeRack();
+  expect(rack.delay).toBeCloseTo(0.05, 6);
+  rack.setEffects({ ...NO_EFFECTS, pitch: 12 });
+  expect(rack.delay).toBeCloseTo(0.05 + 0.075, 6);
+  rack.setEffects({ ...NO_EFFECTS, pitch: -12 });
+  expect(rack.delay).toBeCloseTo(0.05 + 0.0375, 6);
+  context.currentTime = 5;
+  rack.setEffects(NO_EFFECTS);
+  expect(rack.delay).toBeCloseTo(0.05, 6);
+
+  // Everything is let go of once it has faded out
+  const loops = made.filter((n) => n instanceof kinds.SourceNode);
+  expect(loops.every((loop) => loop.stopsAt! > 5.2 && loop.stopsAt! < 6)).toBe(true);
+  const delays = made.filter((n) => made.some((moves) => moves.to.includes(n.delayTime)));
+  const input = made.find((n) => delays.some((d) => n.to.includes(d)))!;
+  expect(made.some((n) => n.to.includes(input))).toBe(true);
+  for (const loop of loops) loop.onended?.();
+  expect(made.some((n) => n.to.includes(input))).toBe(false);
+  rack.setEffects({ ...NO_EFFECTS, pitch: 2 });
+  expect(count("SourceNode")).toBe(12);
+});
+
+test("an effect that was just connected isn't heard right away", () => {
+  const { rack } = makeRack();
+  rack.setEffects({ ...NO_EFFECTS, warmth: 0.5 });
+  // The player tells the beat right after
+  rack.setBeat(400);
+  const shaper = made.find((n) => n instanceof kinds.WaveShaperNode)!;
+  const { events } = (shaper.to[0] as FakeNode).gain;
+  expect(events.map(({ value }) => value)).toEqual([0.5, 0.5]);
+  expect(events[0].at).toBeCloseTo(0.1, 6);
+});
+
+test("karaoke turns the middle down as much as asked, and all the way", () => {
+  expect(shelf(0.5).gain).toBeCloseTo(-6.02, 1);
+  expect(shelf(0.3).gain).toBeCloseTo(-3.1, 1);
+  expect(shelf(1).gain).toBe(-40);
+  // A deeper shelf is wider, so it starts higher
+  expect(shelf(1).frequency).toBeGreaterThan(shelf(0.5).frequency);
+});

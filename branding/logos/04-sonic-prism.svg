@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg4" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#151226"/>
+      <stop offset="100%" stop-color="#09080f"/>
+    </linearGradient>
+    <linearGradient id="eq4" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1db954"/>
+      <stop offset="55%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#f43f5e"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="120" fill="url(#bg4)"/>
+  <!-- Faceted Glint Diamond Frame -->
+  <rect x="132" y="132" width="248" height="248" rx="44"
+        transform="rotate(45 256 256)" fill="rgba(255,255,255,0.04)" stroke="url(#eq4)" stroke-width="14"/>
+  <!-- 5 Spectrum EQ Bars -->
+  <g fill="url(#eq4)">
+    <rect x="156" y="232" width="24" height="68" rx="12"/>
+    <rect x="198" y="188" width="24" height="136" rx="12"/>
+    <rect x="244" y="156" width="24" height="200" rx="12"/>
+    <rect x="290" y="196" width="24" height="120" rx="12"/>
+    <rect x="332" y="228" width="24" height="72" rx="12"/>
+  </g>
+</svg>

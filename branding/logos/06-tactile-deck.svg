@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg6" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#22252b"/>
+      <stop offset="100%" stop-color="#14161a"/>
+    </linearGradient>
+  </defs>
+  <!-- Tactile Braun / Teenage Engineering Hardware Chassis -->
+  <rect width="512" height="512" rx="112" fill="url(#bg6)"/>
+  <rect x="22" y="22" width="468" height="468" rx="92" fill="none" stroke="#363b45" stroke-width="6"/>
+  <!-- Recessed screen window -->
+  <rect x="76" y="106" width="360" height="214" rx="34" fill="#0b0d11" stroke="#363b45" stroke-width="5"/>
+  <!-- Clean sine wave inside screen -->
+  <path d="M112 213 Q152 140 192 213 T272 213 T352 213 T400 213"
+        fill="none" stroke="#1db954" stroke-width="18" stroke-linecap="round"/>
+  <!-- Tactile hardware status LED + dial dots -->
+  <circle cx="116" cy="390" r="24" fill="#1db954"/>
+  <circle cx="192" cy="390" r="24" fill="#2e333c"/>
+  <rect x="252" y="366" width="184" height="48" rx="24" fill="#2e333c"/>
+  <rect x="266" y="380" width="96" height="20" rx="10" fill="#f4f6fb"/>
+</svg>

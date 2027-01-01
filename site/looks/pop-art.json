@@ -1,0 +1,32 @@
+{
+  "app": "glint",
+  "type": "look",
+  "version": 1,
+  "name": "Pop Art",
+  "author": "Glint",
+  "settings": {
+    "theme": "light",
+    "uiStyle": "brutalist",
+    "adaptiveControls": false,
+    "customTheme": {
+      "enabled": true,
+      "accentHex": "#ff4fa0",
+      "surfaceHex": "#fff3b0",
+      "radiusPx": 0,
+      "panelOpacity": 1,
+      "borderWidthPx": 3
+    },
+    "widgetLayout": "classic-deck",
+    "coverShape": "square",
+    "backgroundEffect": "rings",
+    "visualizerOptions": {
+      "lineWidth": 6,
+      "colorMode": "custom",
+      "customColors": [
+        "#ff4fa0",
+        "#00b8d9",
+        "#ffb800"
+      ]
+    }
+  }
+}
