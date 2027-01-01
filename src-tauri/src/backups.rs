@@ -4,7 +4,7 @@ use serde::Serialize;
 use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 const KEPT: usize = 3;
 /// They can be large, so they cross to the app in parts.
@@ -27,7 +27,7 @@ pub struct Part {
 }
 
 pub fn dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let data = crate::devtools::data_dir(app).map_err(|e| e.to_string())?;
     // Android sends everything else in there to the person's Google account
     let data = if cfg!(target_os = "android") { data.join("no_backup") } else { data };
     Ok(data.join("backups"))

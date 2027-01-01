@@ -1,10 +1,13 @@
 import { Suspense, useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { DevHost } from "@/components/dev/DevHost";
+import { Breakable } from "@/components/dev/devScreen";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { Messages } from "@/components/shared/Messages";
 import { TapeTurn } from "@/components/tape/TapeTurn";
 import { attachQueryCachePersistence, hydrateQueryCache } from "@/lib/cache/queryCachePersistence";
+import { devEnabled } from "@/lib/dev/devState";
 import { lazyPage } from "@/lib/lazyPage";
 import { isCarThingSize, isDemoMode, isHandheld, isMiniWindow, isTauriRuntime } from "@/lib/runtime";
 import { isTvBrowser } from "@/lib/tv";
@@ -44,15 +47,18 @@ function isMobileOrCarThingViewport(): boolean {
   return isHandheld(navigator.userAgent, navigator.maxTouchPoints) || window.innerWidth <= 900;
 }
 
-const SCREENS = { main: MainShell, obs: ObsMode, mini: MiniMode, tv: TvMode, deskthing: DeskThingMode };
+const DevWindow = lazyPage(() => import("@/dev/DevWindow").then((m) => m.DevWindow));
+
+const SCREENS = { main: MainShell, obs: ObsMode, mini: MiniMode, tv: TvMode, deskthing: DeskThingMode, devtools: DevWindow };
 type Mode = keyof typeof SCREENS;
 
 /** What this window or browser shows. The standalone screens connect to players on this PC, so the demo shows its own versions instead. */
 function modeFor(smallScreen: boolean): Mode {
+  if (devEnabled() && new URLSearchParams(window.location.search).get("mode") === "devtools") return "devtools";
   if (isDemoMode()) return "main";
   if (isMiniWindow()) return "mini";
   const wanted = new URLSearchParams(window.location.search).get("mode") ?? (!isTauriRuntime() && isTvBrowser(navigator.userAgent) ? "tv" : smallScreen ? "deskthing" : "main");
-  return Object.keys(SCREENS).includes(wanted) ? (wanted as Mode) : "main";
+  return Object.keys(SCREENS).includes(wanted) && wanted !== "devtools" ? (wanted as Mode) : "main";
 }
 
 /** The widget's window is see-through, so it stays empty until there's something to show, and so does the stream overlay. */
@@ -85,10 +91,12 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={300}>
         <ErrorBoundary fallback={mode === "obs" ? <ReloadSoon /> : undefined}>
+          <Breakable part="everything" />
           <Suspense fallback={<Loading mode={mode} />}><Screen /></Suspense>
         </ErrorBoundary>
-        {mode !== "obs" && <Messages />}
+        {mode !== "obs" && mode !== "devtools" && <Messages />}
         <TapeTurn />
+        {mode !== "devtools" && <DevHost main={mode === "main"} />}
       </TooltipProvider>
     </QueryClientProvider>
   );

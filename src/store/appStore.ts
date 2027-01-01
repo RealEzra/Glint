@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { create } from "zustand";
 import type { VisualizerFps } from "@/lib/audio/frameStats";
 import type { EvenVolume } from "@/lib/local/replayGain";

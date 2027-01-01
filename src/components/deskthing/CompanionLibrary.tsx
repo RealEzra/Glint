@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { remote } from "@/lib/companion/client";
 import { isGroup, PAGE_SIZE, type RemoteGroup, type RemoteList, type RemotePage, type RemoteSong } from "@/lib/companion/protocol";
+import { devEnabled } from "@/lib/dev/devState";
 import { isDemoMode, isTauriRuntime } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import { useMessageStore } from "@/store/messageStore";
@@ -28,7 +29,7 @@ const SEARCH_WAIT_MS = 300;
 export const isWebPlayer = () => !isTauriRuntime();
 
 /** The device drawn around the player in the web demo, which this has to stay inside. */
-export const demoScreen = () => (isDemoMode() ? document.querySelector("[data-demo-screen]") : null);
+export const demoScreen = () => (isDemoMode() || devEnabled() ? document.querySelector("[data-demo-screen]") : null);
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

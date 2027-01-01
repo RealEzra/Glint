@@ -4,7 +4,7 @@ import { findCopy, isSameSong } from "@/lib/jam/match";
 import { type JamPlaying, type JamSong, readSong } from "@/lib/jam/protocol";
 import { keep } from "@/lib/keep";
 import type { LocalTrack } from "@/lib/local/types";
-import { isDemoJam, isJamOn, useJamStore } from "@/store/jamStore";
+import { isMadeUpJam, isJamOn, useJamStore } from "@/store/jamStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 /** A song counts after this long, or after half of a short one, so skipped ones are left out. */
@@ -59,7 +59,7 @@ const change = (next: Played) => {
   useJamPlayed.setState(next);
   const { code, startedAt, songs } = next;
   // The demo's friends are made up, and so is what they played
-  if (!isDemoJam()) keep(KEY, songs.length > 0 ? JSON.stringify({ code, startedAt, songs }) : null);
+  if (!isMadeUpJam()) keep(KEY, songs.length > 0 ? JSON.stringify({ code, startedAt, songs }) : null);
 };
 
 /** Notes each song of the Jam for as long as it runs. */

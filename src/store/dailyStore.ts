@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { isCalendarMoved } from "@/lib/clock";
 import { addTry, type DailyRecord, type DailyTry, readDaily, startDaily } from "@/lib/foryou/daily";
 import { keep } from "@/lib/keep";
 import type { LocalTrack } from "@/lib/local/types";
@@ -18,12 +19,16 @@ interface DailyStore extends DailyRecord {
   answer: (next: DailyTry) => void;
 }
 
+/** Back to what's saved, after a made-up day. */
+export const reloadDaily = () => useDailyStore.setState(load());
+
 /** The song of the day, and how it went so far. */
 export const useDailyStore = create<DailyStore>((set, get) => {
   const save = (next: DailyRecord) => {
     const { today, streak, best, wonDay, past } = next;
     set({ today, streak, best, wonDay, past });
-    keep(KEY, JSON.stringify({ today, streak, best, wonDay, past }));
+    // On a day that the dev tools made up, nothing counts
+    if (!isCalendarMoved()) keep(KEY, JSON.stringify({ today, streak, best, wonDay, past }));
   };
   return {
     ...load(),

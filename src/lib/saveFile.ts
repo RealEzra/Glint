@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { getAndroidBridge, isMainWindow } from "@/lib/runtime";
 
 /** The app and the Android bridge only take text, so pictures and videos go there as base64. */

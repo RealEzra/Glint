@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { isAndroidRuntime, isDemoMode, isTauriRuntime } from "@/lib/runtime";
 
 /** Servers limit how much they take at once, often to 2,000 characters. */

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { InBackdrop } from "@/components/party/InBackdrop";
 import { Met } from "@/components/party/Met";
+import { calendarNow } from "@/lib/clock";
 import { isHalloween } from "@/lib/party/eggs";
+import { useSummon } from "@/lib/party/summon";
 import { useReducedMotion } from "@/lib/motion";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -22,13 +24,14 @@ export function Halloween({ open }: { open: boolean }) {
     let timer = 0;
     const later = (ms: number) => {
       timer = window.setTimeout(() => {
-        if (!document.hidden && isHalloween(new Date())) setDark(true);
+        if (!document.hidden && isHalloween(calendarNow())) setDark(true);
         later(EVERY_MS);
       }, ms);
     };
     later(FIRST_MS);
     return () => window.clearTimeout(timer);
   }, [watches]);
+  useSummon("halloween", () => watches && setDark(true));
   useEffect(() => {
     if (!dark) return;
     const timer = window.setTimeout(() => setDark(false), DARK_MS);

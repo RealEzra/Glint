@@ -1,5 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
-import { emit, listen } from "@tauri-apps/api/event";
+import { emit, invoke, listen } from "@/lib/ipc";
 import { create } from "zustand";
 import { DEMO_TRACKS, type DemoTrack } from "@/lib/demo/demoData";
 import { DEMO_QUEUE } from "@/lib/demo/demoLibrary";
@@ -298,6 +297,11 @@ interface PlayerStore {
   disconnectSoloist: () => void;
   syncNativeSession: () => Promise<void>;
   setLiveLyrics: (current: string, next: string) => void;
+  /**
+   * Shows a song that doesn't exist, as if another app played it, until it's called with null. For the dev tools, which
+   * keep it out of the history. `ended` is called when someone plays a real one meanwhile.
+   */
+  pretendSong: (song: NativeMediaState | null, then?: { skip: (by: number) => void; ended: () => void }) => void;
   loadPreviewTrack: (
     title: string,
     artist: string,
@@ -426,11 +430,17 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     if (changes(get(), patch)) set(patch);
   };
 
+  /** What the dev tools play instead of a real song, and what was there before. Null almost always. */
+  let madeUp: { before: Partial<PlayerStore>; playing: boolean; skip: (by: number) => void; ended: () => void } | null = null;
+
   const applyNativeState = (native: NativeMediaState) => {
-    if (get().localActive) return;
+    if (madeUp || get().localActive) return;
     // When Spotify Soloist is actively connected and providing a track, prefer Soloist
     if (get().soloistStatus === "connected" && get().track) return;
+    showNativeState(native);
+  };
 
+  const showNativeState = (native: NativeMediaState) => {
     if (!native.active || !native.title) {
       setChanged({ track: null, isPlaying: false, sourceLabel: "Waiting for media...", playerHeard: true });
       return;
@@ -507,7 +517,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   const forgetQueueMessage = () => useMessageStore.getState().dismiss(QUEUE_MESSAGE);
 
   const pushVolume = (v: number) => {
-    if (controlLocal({ action: "set_volume", volume: v }) || isDemoMode()) return;
+    if (madeUp || controlLocal({ action: "set_volume", volume: v }) || isDemoMode()) return;
     // While Spotify is silenced, a new volume is applied when the sound comes back
     if (volumeHold.setVolume(v)) return;
     if (mainHoldsVolume) {
@@ -686,6 +696,12 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
 
   /** Pauses whatever else is playing and readies the player on desktop or in the demo. */
   const takeOver = async (): Promise<LocalPlayerApi> => {
+    if (madeUp) {
+      // Someone plays a real song, so that's what counts now
+      const { ended } = madeUp;
+      madeUp.playing = false;
+      ended();
+    }
     if (!get().localActive && get().isPlaying) await get().togglePlay();
     if (!localPlayer) {
       const player = new LocalPlayer({
@@ -841,7 +857,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
   /** Tells the Rust side who controls playback, so its OS media watcher does not overwrite it. */
   const syncMediaOwner = () => {
     if (!isMainWindow()) return;
-    const owner = get().localActive
+    // Other screens then show what this window says
+    const owner = get().localActive || madeUp
       ? "local"
       : get().soloistStatus === "connected" && get().track
       ? "soloist"
@@ -955,6 +972,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
           syncMediaOwner();
         },
         onUpdate: (snap) => {
+          if (madeUp) return;
           if (get().localActive) {
             if (snap.volume !== undefined) volumeHold.handleReport(snap.volume);
             // Keep the Spotify queue current in the background, but leave the display alone
@@ -1072,7 +1090,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         let cancelled = false;
         let cover: { key: number; url: string | null } = { key: 0, url: null };
         const pollAndroid = () => {
-          if (cancelled) return;
+          if (cancelled || madeUp) return;
           try {
             const parsed = JSON.parse(androidBridge.getMediaSessionJson(cover.key)) as NativeMediaState & {
               hasPermission?: boolean;
@@ -1311,7 +1329,37 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       get().setVolume(target);
     },
 
+    pretendSong: (song, { skip, ended } = { skip: () => {}, ended: () => {} }) => {
+      if (!song) {
+        if (!madeUp) return;
+        const { before, playing } = madeUp;
+        madeUp = null;
+        set(before);
+        lastNativeTrackId = "";
+        if (before.localActive && localPlayer) {
+          applyLocalState(localPlayer.state());
+          if (playing) localPlayer.toggle();
+        } else void get().syncNativeSession();
+        syncMediaOwner();
+        return pushSoloistStateToRustServer();
+      }
+      if (!madeUp) {
+        const { track, queue, previousTracks, isPlaying, progressMs, sourceLabel, localActive, speed, shuffle, repeat, actionError, soloistStatus } = get();
+        if (localActive && isPlaying) localPlayer?.toggle();
+        madeUp = {
+          before: { track, queue, previousTracks, isPlaying: isPlaying && !localActive, progressMs, progressUpdatedAt: Date.now(), sourceLabel, localActive, speed, shuffle, repeat, actionError, soloistStatus },
+          playing: isPlaying, skip, ended,
+        };
+        set({ localActive: false, queue: [], previousTracks: [], soloistStatus: "disconnected" });
+        syncMediaOwner();
+      }
+      showNativeState(song);
+      if (isMainWindow()) emit("media-session-update", song).catch(() => {});
+      pushSoloistStateToRustServer();
+    },
+
     togglePlay: async () => {
+      if (madeUp) return set({ isPlaying: !get().isPlaying, progressUpdatedAt: Date.now() });
       if (controlLocal({ action: "toggle_play" })) return;
       // With nothing else to play, carry on where the last queue stopped
       if (!get().track && get().savedQueue) return get().resumeSavedQueue();
@@ -1354,6 +1402,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     },
 
     nextTrack: async () => {
+      if (madeUp) return madeUp.skip(1);
       if (controlLocal({ action: "next" })) return;
       if (isDemoMode()) {
         const curIdx = Math.max(0, DEMO_TRACKS.findIndex((d) => d.id === get().track?.id));
@@ -1413,6 +1462,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     },
 
     previousTrack: async () => {
+      if (madeUp) return madeUp.skip(-1);
       if (controlLocal({ action: "previous" })) return;
       if (isDemoMode()) {
         if (get().progressMs > 4000) {
@@ -1476,7 +1526,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       const now = Date.now();
       scrub.dragging = false;
       set({ progressMs: clamped, progressUpdatedAt: now, authoritativeSyncAt: now });
-      if (controlLocal({ action: "seek", positionMs: clamped }) || isDemoMode()) return;
+      if (madeUp || controlLocal({ action: "seek", positionMs: clamped }) || isDemoMode()) return;
       const androidBridge = getAndroidBridge();
       if (androidBridge) {
         androidBridge.seekMs(clamped);

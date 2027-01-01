@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { InBackdrop } from "@/components/party/InBackdrop";
 import { Met } from "@/components/party/Met";
 import { HIDDEN_AFTER_MS, justEnded, LULLABY, LULLABY_BEAT_MS } from "@/lib/party/eggs";
+import { useSummon } from "@/lib/party/summon";
 import { Instrument } from "@/lib/studio/instrument";
 import { useExtrasStore } from "@/store/extrasStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -32,6 +33,7 @@ export function HiddenTrack({ open }: { open: boolean }) {
     });
   }, [open]);
 
+  useSummon("hidden", () => setPhase("playing"));
   useEffect(() => {
     if (phase !== "waiting") return;
     const timer = window.setTimeout(() => setPhase("playing"), HIDDEN_AFTER_MS);

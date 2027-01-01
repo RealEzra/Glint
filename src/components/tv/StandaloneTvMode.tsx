@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { TvScreen } from "@/components/tv/TvScreen";
 import { useAccentColor } from "@/hooks/useAccentColor";

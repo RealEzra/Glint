@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { isTauriRuntime } from "@/lib/runtime";
 
 /** "video" works in most browsers based on Chrome, but there's no way to check. */

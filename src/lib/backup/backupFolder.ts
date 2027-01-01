@@ -1,5 +1,5 @@
 /** Copies of the weekly backups in a folder the person picked. The app keeps the folder and writes there; pages can only ask for it. */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { create } from "zustand";
 import { makeFirstBackup } from "@/lib/backup/ownBackups";
 import { isMainWindow } from "@/lib/runtime";

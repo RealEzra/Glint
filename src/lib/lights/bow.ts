@@ -1,5 +1,6 @@
 /** Warm gold passes once along the lights when the milestone card shows. */
-import { invoke } from "@tauri-apps/api/core";
+import { mayReach } from "@/lib/dev/simulating";
+import { invoke } from "@/lib/ipc";
 import { isMainWindow } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -12,7 +13,7 @@ const BOW_MS = 4000;
  */
 export function bowLights() {
   const { surprises, animationPreset } = useAppStore.getState();
-  if (!isMainWindow() || !surprises || animationPreset === "minimal") return;
+  if (!isMainWindow() || !surprises || animationPreset === "minimal" || !mayReach("lights")) return;
   const send = (on: boolean) => void invoke("set_lights_bow", { on }).catch((e) => console.warn("Lights:", e));
   const song = usePlayerStore.getState().track?.id;
   send(true);

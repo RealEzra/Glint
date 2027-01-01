@@ -1,11 +1,12 @@
-/** A Jam for the web demo. The real room runs right in the page, and made-up friends join it. */
-import type { LocalTrack } from "@/lib/local/types";
+/** A Jam for the web demo and the dev tools. The real room runs right in the page, and made-up friends join it. */
 import type { JamSocket } from "./connection";
-import { type ClientMessage, JAM_VERSION, type JamSong, newCode, REACTIONS, type ServerMessage } from "./protocol";
+import { type ClientMessage, CLOSED, type CloseReason, JAM_VERSION, type JamSong, MAX_MEMBERS, newCode, REACTIONS, type ServerMessage } from "./protocol";
 import { JamRelay, type Peer, type PeerInfo } from "./relay";
 import { JamRoom } from "./room";
 
 const FRIENDS = ["Maya", "Theo", "Juno"];
+/** Who else can be asked to come. Together with the person and the first three, that fills a Jam. */
+const MORE = ["Ravi", "Noor", "Elif", "Sam", "Kaito", "Lucía", "Bo", "Ines", "Tomasz", "Ada", "Wren", "Otto"];
 
 class DemoPeer implements Peer {
   readonly key = this;
@@ -27,13 +28,22 @@ export class DemoJam {
   private readonly scored: number[] = [];
   private aux = false;
 
-  constructor(private readonly songs: readonly LocalTrack[]) {
+  /** The one whose connection this page has. */
+  private own: { peer: DemoPeer; socket: JamSocket } | null = null;
+  private readonly friends: DemoPeer[] = [];
+  private begun = false;
+  private cut = false;
+
+  /** With `friendHosts`, one of them was there before. */
+  constructor(private readonly songs: readonly Pick<JamSong, "title" | "artist" | "album" | "durationMs">[], private readonly friendHosts = false) {
     this.timers.add(window.setInterval(() => this.relay.wake(Date.now()), 500));
   }
 
   /** What the page uses instead of a WebSocket. */
   open(): JamSocket {
-    const socket: JamSocket = { send: () => {}, close: () => this.stop(), onopen: null, onmessage: null, onclose: null };
+    if (this.cut) throw new Error("There's no connection.");
+    // A lost connection comes back, and only leaving ends the Jam
+    const socket: JamSocket = { send: () => {}, close: () => this.own?.socket === socket && this.stop(), onopen: null, onmessage: null, onclose: null };
     const peer = new DemoPeer(
       (data) => this.later(0, () => socket.onmessage?.({ data })),
       (code) => this.later(0, () => {
@@ -42,17 +52,73 @@ export class DemoJam {
       })
     );
     this.peers.push(peer);
+    this.own = { peer, socket };
+    const again = this.begun;
+    this.begun = true;
+    if (this.friendHosts && !again) this.join(FRIENDS[0], 0);
     socket.send = (text) => this.relay.message(peer, text, Date.now());
     this.later(150, () => {
       socket.onopen?.();
-      FRIENDS.forEach((name, i) => this.later(900 + i * 1100, () => this.join(name, i)));
+      if (again) return;
+      FRIENDS.forEach((name, i) => {
+        if (i > 0 || !this.friendHosts) this.later(900 + i * 1100, () => this.join(name, i));
+      });
     });
     return socket;
+  }
+
+  // ---- What the dev tools make happen ----
+
+  /** The name of who comes, or null when the Jam is full. */
+  addFriend(): string | null {
+    const here = this.relay.room.state().members;
+    const name = [...FRIENDS, ...MORE].find((n) => !here.some((m) => m.name === n));
+    if (!name || here.length >= MAX_MEMBERS) return null;
+    this.join(name, this.friends.length);
+    return name;
+  }
+
+  /** The newest one leaves. False when nobody is left. */
+  removeFriend(): boolean {
+    const friend = this.friends.pop();
+    if (friend) this.say(friend, { type: "leave" });
+    return Boolean(friend);
+  }
+
+  /** Everyone does the same, as far as the Jam lets them. */
+  everyFriend(what: (song: number | null) => ClientMessage) {
+    const song = this.relay.room.state().now?.song.id ?? null;
+    for (const friend of this.friends) this.say(friend, what(song));
+  }
+
+  addSong() {
+    const friend = pick(this.friends);
+    if (friend) this.say(friend, { type: "add", song: this.anySong(), positionMs: 0 });
+  }
+
+  /** The person's connection breaks, and can't come back for this long. The friends stay. */
+  disconnect(ms: number) {
+    const { own } = this;
+    if (!own) return;
+    this.own = null;
+    this.cut = true;
+    this.later(ms, () => (this.cut = false));
+    this.relay.closed(own.peer, Date.now());
+    // Not one of the codes that say it's over
+    own.socket.onclose?.({ code: 1006 });
+  }
+
+  /** The server closes the connection for good. */
+  end(why: CloseReason) {
+    const { own } = this;
+    this.stop();
+    own?.socket.onclose?.({ code: CLOSED[why] });
   }
 
   private join(name: string, place: number) {
     const friend = new DemoPeer((text) => this.answer(friend, JSON.parse(text) as ServerMessage, place));
     this.peers.push(friend);
+    this.friends.push(friend);
     this.say(friend, { type: "join", version: JAM_VERSION, name });
     this.later(700 + place * 600, () => this.say(friend, { type: "add", song: this.anySong(), positionMs: 0 }));
     const react = () => {
@@ -109,6 +175,7 @@ export class DemoJam {
   }
 
   private stop() {
+    this.own = null;
     for (const timer of this.timers) window.clearTimeout(timer);
     this.timers.clear();
   }

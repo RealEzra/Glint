@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { Ban, Check, ChevronDown, Copy, ExternalLink, Tv, X } from "lucide-react";
 import { SettingRow, SliderRow, SwitchRow } from "@/components/settings/controls";
 import { Button } from "@/components/ui/button";

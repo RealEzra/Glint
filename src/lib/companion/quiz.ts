@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { create } from "zustand";
 import { fetchWithin } from "@/lib/companion/connection";
 import type { QuizAction, QuizView } from "@/lib/quiz/party";

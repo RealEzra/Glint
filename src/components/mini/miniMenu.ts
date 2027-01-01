@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { Menu } from "@tauri-apps/api/menu";
 import { MINI_LAYOUTS, MINI_OPACITY_OPTIONS, MINI_SIZES, type MiniSurface, type Size } from "@/lib/miniWidget";
 import { isMiniWindow } from "@/lib/runtime";

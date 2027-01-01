@@ -3,6 +3,7 @@ import { Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
 import { useMet } from "@/components/party/Met";
 import { Segmented } from "@/components/settings/controls";
 import { useFrames } from "@/components/studio/Screen";
+import { useSummon } from "@/lib/party/summon";
 import { useReducedMotion } from "@/lib/motion";
 import { spools } from "@/lib/studio/dsp";
 import { currentLevel } from "@/lib/studio/sound";
@@ -61,6 +62,7 @@ function useSides(calm: boolean) {
   const song = usePlayerStore((s) => s.track?.id ?? "");
   const [turnedDuring, setTurnedDuring] = useState<string | null>(null);
   const [{ side, moved }, setSide] = useState<{ side: "A" | "B"; moved: boolean }>({ side: "A", moved: false });
+  useSummon("side-b", () => setTurnedDuring(song));
   const up = surprises && turnedDuring === song ? "B" : "A";
   useEffect(() => {
     if (side === up) return;

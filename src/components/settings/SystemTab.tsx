@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { ChartNoAxesColumn, Download, Loader2, Maximize2, RefreshCw, ScrollText, Sparkles } from "lucide-react";
 import { version as appVersion } from "../../../package.json";

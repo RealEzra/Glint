@@ -1,4 +1,4 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { convertFileSrc } from "@/lib/ipc";
 import { invoke } from "@/lib/native";
 import type { LocalLyricsText } from "@/lib/lyrics/localLyrics";
 import type { ReplayGain } from "@/lib/local/replayGain";

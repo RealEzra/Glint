@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { ChevronLeft, ChevronRight, ListMusic, Maximize, Monitor, Moon, Palette, Pause, Play, QrCode as QrCodeIcon, SkipBack, SkipForward, Sparkles, Trophy, Turtle, UserRound, Wand2, WifiOff, X } from "lucide-react";
 import { ScreenWeather } from "@/components/party/AmbientWeather";
 import { AmbientBackdrop, preloadAlbumVisuals } from "@/components/shared/AmbientBackdrop";
@@ -393,10 +393,10 @@ type Page = "library" | "quiz";
 const stepInHistory = () => Number(window.history.state?.tvMenu ?? CLOSED);
 
 /** What's playing, big enough to see across a room. Works with a remote, a keyboard, touch or nothing at all. */
-export function TvScreen({ onExit, jukebox, phones }: { onExit?: () => void; jukebox?: Jukebox; /** Where phones open the player, to join a game. */ phones?: string }) {
+export function TvScreen({ onExit, jukebox, phones, inQuiz = false }: { /** Opens with “Guess the song”. */ inQuiz?: boolean; onExit?: () => void; jukebox?: Jukebox; /** Where phones open the player, to join a game. */ phones?: string }) {
   const root = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(CLOSED);
-  const [page, setPage] = useState<Page>("library");
+  const [open, setOpen] = useState(inQuiz ? LIBRARY : CLOSED);
+  const [page, setPage] = useState<Page>(inQuiz ? "quiz" : "library");
   const quiz = open >= LIBRARY && page === "quiz";
   /** A running game asks once more before Back ends it. */
   const mayLeave = useRef(() => true);

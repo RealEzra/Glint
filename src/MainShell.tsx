@@ -1,6 +1,5 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { invoke, listen } from "@/lib/ipc";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AppBackdrop, useAppBackdrop } from "@/components/layout/AppBackdrop";
@@ -64,6 +63,8 @@ import { lazyPage, preloadWhenIdle } from "@/lib/lazyPage";
 import { SEEK_STEP_MS, seekBy } from "@/lib/seekBy";
 import { codeInAddress, lookPrefs, parseLook } from "@/lib/looks";
 import { showsDark, useAppStore } from "@/store/appStore";
+import { setAvailableUpdate, useAvailableUpdate } from "@/store/updateStore";
+import { Breakable, useDevScreen } from "@/components/dev/devScreen";
 import { canWake } from "@/store/alarmStore";
 import { useExtrasStore } from "@/store/extrasStore";
 import { useLibraryStore } from "@/store/libraryStore";
@@ -166,7 +167,13 @@ export function MainShell() {
     const view = demoViewParam();
     return view === "deskthing" || view === "mobile" || view === "obs" || view === "tv" ? view : "desktop";
   });
-  const leaveTv = useCallback(() => setDemoSurface("desktop"), []);
+  const devSurface = useDevScreen((s) => s.surface);
+  const devInQuiz = useDevScreen((s) => s.inQuiz);
+  const shownSurface = devSurface ?? (demoMode ? demoSurface : null);
+  const leaveTv = useCallback(() => {
+    setDemoSurface("desktop");
+    useDevScreen.setState({ surface: null });
+  }, []);
   const uiStyle = useAppStore((s) => s.uiStyle);
   const dark = useAppStore(showsDark);
   const activeAccentHex = useAppStore((s) => s.activeAccentHex);
@@ -575,7 +582,7 @@ export function MainShell() {
   // Keeps scrolling and running animations where they are, which removing it wouldn't
   const under = covered ? ({ contentVisibility: "hidden" } as const) : undefined;
 
-  const [availableUpdate, setAvailableUpdate] = useState<{ version: string; installing: boolean } | null>(null);
+  const availableUpdate = useAvailableUpdate((s) => s.update);
 
   // Looks for updates when Glint opens and every few hours after that
   useEffect(() => {
@@ -588,7 +595,7 @@ export function MainShell() {
         try {
           const version = await invoke<string | null>("check_for_update", { channel });
           if (cancelled) return;
-          if (version) setAvailableUpdate({ version, installing: false });
+          if (version) setAvailableUpdate({ version });
           else checkIn(UPDATE_CHECK_MS);
         } catch {
           // Offline, or the update server is busy
@@ -604,13 +611,12 @@ export function MainShell() {
   }, [enableDevUpdates]);
 
   const installAvailableUpdate = async () => {
-    setAvailableUpdate((prev) => (prev ? { ...prev, installing: true } : null));
+    if (availableUpdate) setAvailableUpdate({ ...availableUpdate, installing: true });
     try {
       const channel = enableDevUpdates ? "dev" : "stable";
       const installed = await invoke<boolean>("install_update", { channel });
-      if (installed) {
-        await relaunch();
-      }
+      if (installed) await relaunch();
+      else setAvailableUpdate(null);
     } catch {
       setAvailableUpdate(null);
     }
@@ -705,8 +711,9 @@ export function MainShell() {
             <AndroidUpdateNotice />
             <ScrollArea ref={scrollRef} className="flex-1">
               <main id="content" tabIndex={-1} className="min-h-full pb-8 outline-none">
-                <ErrorBoundary resetKey={route}>
+                <ErrorBoundary retries resetKey={route}>
                   <div key={route.type} className="view-switch-anim min-h-full">
+                    <Breakable part="page" />
                     <Suspense>{renderView()}</Suspense>
                   </div>
                 </ErrorBoundary>
@@ -714,7 +721,8 @@ export function MainShell() {
             </ScrollArea>
           </div>
         </div>
-        <ErrorBoundary resetKey={track?.id}>
+        <ErrorBoundary retries bar resetKey={track?.id}>
+          <Breakable part="player" />
           <PlayerBar />
         </ErrorBoundary>
         <MobileNav />
@@ -735,12 +743,12 @@ export function MainShell() {
       <Party />
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
 
-      {demoMode && (demoSurface === "deskthing" || demoSurface === "mobile" || demoSurface === "obs") && (
-        <Suspense><DemoDeviceStage surface={demoSurface} /></Suspense>
+      {(shownSurface === "deskthing" || shownSurface === "mobile" || shownSurface === "obs") && (
+        <Suspense><DemoDeviceStage surface={shownSurface} /></Suspense>
       )}
 
-      {demoMode && demoSurface === "tv" && !ambientOpen && (
-        <div className="fixed inset-0 z-50"><Suspense><TvScreen onExit={leaveTv} /></Suspense></div>
+      {shownSurface === "tv" && !ambientOpen && (
+        <div className="fixed inset-0 z-50"><Suspense><TvScreen onExit={leaveTv} inQuiz={devSurface === "tv" && devInQuiz} /></Suspense></div>
       )}
 
       {demoSwitcher}

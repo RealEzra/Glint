@@ -1,13 +1,17 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ExternalLink, Loader2, RefreshCw, X } from "lucide-react";
 import { version as appVersion } from "../../../package.json";
 import { SettingRow, SwitchRow } from "@/components/settings/controls";
 import { SettingsCard } from "@/components/settings/SettingsCard";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAndroidUpdate, useAndroidUpdateChecks } from "@/hooks/useAndroidUpdate";
+import { devEnabled } from "@/lib/dev/devState";
 import { releasePage } from "@/lib/androidUpdates";
-import { openExternalUrl } from "@/lib/runtime";
+import { invoke } from "@/lib/ipc";
+import { getAndroidBridge, openExternalUrl } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
+import { useMessageStore } from "@/store/messageStore";
 
 function ReleaseButton({ version }: { version: string }) {
   return (
@@ -26,6 +30,46 @@ export function AndroidUpdateNotice() {
       <ReleaseButton version={version} />
       <Button variant="ghost" size="icon-sm" aria-label="Dismiss until the next version" onClick={dismiss}><X /></Button>
     </div>
+  );
+}
+
+const TAPS = 7;
+const TAP_MS = 800;
+
+/** Tapping it seven times offers the dev tools, as Android does with its own. A phone has no file to turn them on with. */
+function VersionNumber() {
+  const taps = useRef({ count: 0, at: 0 });
+  const [asks, setAsks] = useState(false);
+  const tap = () => {
+    if (devEnabled() || !getAndroidBridge()?.restartApp) return;
+    const now = Date.now();
+    taps.current = { count: now - taps.current.at < TAP_MS ? taps.current.count + 1 : 1, at: now };
+    if (taps.current.count < TAPS) return;
+    taps.current.count = 0;
+    setAsks(true);
+  };
+  const turnOn = async () => {
+    try {
+      await invoke("set_dev_tools", { enabled: true });
+      getAndroidBridge()?.restartApp?.();
+    } catch (problem) {
+      console.warn("Dev tools:", problem);
+      useMessageStore.getState().showError("Glint couldn't turn on the dev tools.");
+    }
+  };
+  return (
+    <>
+      <span onClick={tap}>Glint {appVersion}</span>
+      {asks && (
+        <ConfirmDialog
+          title="Turn on the dev tools?"
+          description="They're for finding bugs in Glint. They can make up songs and dates, and show what Glint does inside. You find them in search. Glint restarts."
+          action="Turn on"
+          onConfirm={() => void turnOn()}
+          onClose={() => setAsks(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -52,7 +96,7 @@ export function AndroidUpdatesCard({ children }: { children: ReactNode }) {
     <SettingsCard icon={RefreshCw} title="Updates">
       <SettingRow
         id="setting-android-updates"
-        label={`Glint ${appVersion}`}
+        label={<VersionNumber />}
         desc={<span role="status">{status ?? (version ? `Version ${version} is available. Download it from its release page.` : "Glint looks for new versions on GitHub once a day.")}</span>}
       >
         {version && !status ? (

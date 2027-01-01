@@ -4,7 +4,7 @@ use crate::storage;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 /// Enough detail to find a song again after its file moves.
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -55,7 +55,7 @@ pub struct PlaylistFile {
 pub struct PlaylistLock(Mutex<()>);
 
 fn file(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let dir = crate::devtools::data_dir(app).map_err(|e| e.to_string())?;
     Ok(dir.join("playlists.json"))
 }
 

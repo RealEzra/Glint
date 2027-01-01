@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { useToday } from "@/hooks/useToday";
 import { useReducedMotion } from "@/lib/motion";
+import { calendarNow } from "@/lib/clock";
 import { type SnowShape, snowDepth, snowGrown, snowShape } from "@/lib/party/coverSnow";
 import { weatherFor } from "@/lib/party/surprises";
 import { cn } from "@/lib/utils";
@@ -25,7 +26,7 @@ function Snow({ shrunk }: { shrunk: boolean }) {
   useToday();
   const song = usePlayerStore((s) => s.track?.id);
   const title = usePlayerStore((s) => s.track?.title);
-  const snows = Boolean(song) && weatherFor(new Date(), title) === "snow";
+  const snows = Boolean(song) && weatherFor(calendarNow(), title) === "snow";
   const box = useRef<HTMLDivElement | null>(null);
   const [cover, setCover] = useState<{ width: number; radius: number } | null>(null);
   useEffect(() => {

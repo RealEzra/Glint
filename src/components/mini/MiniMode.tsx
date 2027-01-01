@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { MiniPlayerView } from "@/components/mini/MiniPlayerView";
 import { useAccentColor } from "@/hooks/useAccentColor";
 import { useAppStore } from "@/store/appStore";

@@ -4,6 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <script>
+      // Dev tools. Almost always off: devtools.rs, the Android app or a developer turns them on.
+      (function () {
+        try {
+          var android = window.__GLINT_ANDROID__;
+          var dev = window.__GLINT_DEV__;
+          if (!dev && android && android.getDevJson) dev = JSON.parse(android.getDevJson());
+          if (!dev && !window.__TAURI_INTERNALS__) dev = JSON.parse(localStorage.getItem("glint_dev"));
+          window.__GLINT_DEV__ = dev && dev.enabled ? dev : undefined;
+          // Has to run before the next script reads anything, so it can't wait
+          if (dev && dev.enabled && dev.testData) document.write('<script src="./dev-data.js"><\/script>');
+        } catch (e) {}
+      })();
+    </script>
+    <script>
       // Before anything is drawn: the theme, the page's color and the accent of the last song. startLook.ts saves them.
       (function () {
         try {

@@ -213,7 +213,7 @@ fn move_to(win: &WebviewWindow, r: Rect) {
 }
 
 fn file(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_local_data_dir().ok().map(|d| d.join("mini_window_pos.json"))
+    crate::devtools::local_data_dir(app).ok().map(|d| d.join("mini_window_pos.json"))
 }
 
 fn load(app: &AppHandle) -> Saved {

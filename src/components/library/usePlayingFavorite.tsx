@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { emit, listen } from "@tauri-apps/api/event";
+import { emit, listen } from "@/lib/ipc";
 import { useFavorites } from "@/components/library/useLibrary";
 import { everyTrack } from "@/lib/local/hiddenCopies";
 import { isMiniWindow } from "@/lib/runtime";

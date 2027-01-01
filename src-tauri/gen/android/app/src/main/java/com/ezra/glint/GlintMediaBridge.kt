@@ -29,7 +29,7 @@ class GlintMediaBridge(
   private val player: LocalPlaybackClient
 ) {
   private val context: Context = activity.applicationContext
-  private val savedQueue = SavedQueue(context.filesDir)
+  private val savedQueue = SavedQueue(DevTools.filesDir(context))
   private var lastTrackKey: String = ""
   private var lastCoverDataUrl: String? = null
   /** Goes up with every new cover, so the page only gets a picture it doesn't have yet. */
@@ -41,6 +41,12 @@ class GlintMediaBridge(
 
   @JavascriptInterface
   fun isAndroidNative(): Boolean = true
+
+  @JavascriptInterface
+  fun getDevJson(): String = DevTools.json(context)
+
+  @JavascriptInterface
+  fun restartApp() = activity.runOnUiThread { activity.restartApp() }
 
   @JavascriptInterface
   fun hasNotificationAccess(): Boolean {

@@ -1765,6 +1765,35 @@ body:has([data-demo-switcher]) [data-messages] {
   translate: 0 -3rem;
 }
 
+/* The dev tools at the side. Glint makes room for them, and the transform keeps its full-window layers inside. */
+.dev-panel {
+  width: 26rem;
+}
+html[data-dev-panel] body > #root {
+  width: calc(100% - 26rem);
+  transform: translateZ(0);
+}
+/* An open dialog turns off the mouse for the whole page, and these have to work next to one */
+[data-glint-dev] {
+  pointer-events: auto;
+}
+/* Dialogs aren't in #root, so they make room by themselves */
+@media (min-width: 861px) {
+  html[data-dev-panel] body > [role="dialog"]:not(.ambient-shell) {
+    left: calc(50% - 13rem);
+    width: calc(100% - 28rem);
+  }
+}
+@media (max-width: 860px) {
+  .dev-panel {
+    width: 100%;
+  }
+  html[data-dev-panel] body > #root {
+    width: 100%;
+    transform: none;
+  }
+}
+
 /* Space above a setting that search or the demo scrolls to */
 [id^="setting-"] {
   scroll-margin-top: 1.5rem;

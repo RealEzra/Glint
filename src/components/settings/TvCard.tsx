@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { Tv } from "lucide-react";
 import { AddressRow } from "@/components/settings/AddressRow";
 import { ChoiceGrid, SettingRow, SwitchRow } from "@/components/settings/controls";

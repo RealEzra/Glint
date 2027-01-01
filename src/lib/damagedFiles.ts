@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { useMessageStore } from "@/store/messageStore";
 
 /** What each saved file holds, for people who never see the files. */

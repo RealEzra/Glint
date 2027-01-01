@@ -15,7 +15,7 @@ export interface Choice<T extends string> {
   desc?: string;
 }
 
-function RowText({ id, label, desc }: { id?: string; label: string; desc?: ReactNode }) {
+function RowText({ id, label, desc }: { id?: string; label: ReactNode; desc?: ReactNode }) {
   const inPanel = useContext(InPanel);
   return (
     <div className="min-w-0">
@@ -27,7 +27,7 @@ function RowText({ id, label, desc }: { id?: string; label: string; desc?: React
 
 /** A setting's name with its control on the right, or underneath when it needs the room. */
 export function SettingRow({ id, label, desc, stacked, children }: {
-  id?: string; label: string; desc?: ReactNode; stacked?: boolean; children: ReactNode;
+  id?: string; label: ReactNode; desc?: ReactNode; stacked?: boolean; children: ReactNode;
 }) {
   return (
     <div className={stacked ? "space-y-2.5" : "flex items-center justify-between gap-4"}>

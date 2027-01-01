@@ -1,6 +1,6 @@
 [package]
 name = "glint"
-version = "0.8.0"
+version = "0.9.0"
 description = "Glint - Media Player with live lyrics, visualizers and widgets"
 license = "AGPL-3.0-only"
 authors = ["you"]
@@ -38,6 +38,9 @@ ring = "0.17"
 subtle = "2"
 # Picks the network that multicast goes to. tokio uses it already.
 socket2 = "0.6"
+
+# Finds the app's data folder before the app is there. The same version as tauri
+dirs = "6"
 
 [target.'cfg(target_os = "android")'.dependencies]
 # The same version as tauri

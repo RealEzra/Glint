@@ -1,5 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { invoke, listen } from "@/lib/ipc";
 import { create } from "zustand";
 import { hearLevels, stopHearing } from "@/lib/audio/beatSync";
 import { androidFftToBands, decodeAndroidFrame } from "@/lib/audio/androidFft";
@@ -46,6 +45,15 @@ let usingNativeLoopback = false;
 let sharedSound: AudioNode | null = null;
 /** Goes up when listening starts or stops, so a start that was still waiting for something knows it's too late. */
 let turn = 0;
+
+/** Sound that the dev tools make up, or why there's none. */
+export type MadeUpSound = { levels: (now: number) => number[] } | { problem: string };
+let madeUp: MadeUpSound | null = null;
+
+/** Listens to this instead of the music, until it's called with null. */
+export function pretendSound(next: MadeUpSound | null) {
+  madeUp = next;
+}
 
 /** The shared sound while a browser listens, for the Studio's own meters. Null when the desktop app does the listening. */
 export const listenedNode = () => sharedSound;
@@ -164,17 +172,19 @@ export const useAudioVisualizerStore = create<AudioVisualizerStore>((set, get) =
     let mine = turn;
     set({ error: null });
 
+    if (madeUp && "problem" in madeUp) return set({ active: false, error: madeUp.problem });
     // The web demo knows its own music, so it doesn't have to listen
-    if (isDemoMode()) {
+    const levels = madeUp ? madeUp.levels : isDemoMode() ? demoBands : null;
+    if (levels) {
       const tickDemo = (now: number) => {
         rafId = window.requestAnimationFrame(tickDemo);
         if (now - lastEmitAt < 32) return;
         lastEmitAt = now;
         const sens = get().sensitivity;
         const eqBands = useAppStore.getState().eqBands;
-        const heard = demoBands();
+        const heard = levels(now);
         hearLevels(heard, now);
-        const bands = heard.map((v, i) => Math.min(1, Math.max(0.03, v * sens * getEqBandGain(i, 16, eqBands))));
+        const bands = heard.map((v, i) => Math.min(1, Math.max(isDemoMode() ? 0.03 : 0, v * sens * getEqBandGain(i, 16, eqBands))));
         const bass = Math.min(1, ((bands[0] + bands[1] + bands[2]) / 3) * 1.18);
         const energy = bands.reduce((a, b) => a + b, 0) / 16;
         const frame: AudioVisualizerFrame = { bands, bass, energy };

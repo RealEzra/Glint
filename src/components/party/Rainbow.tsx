@@ -3,6 +3,7 @@ import { InBackdrop } from "@/components/party/InBackdrop";
 import { Met } from "@/components/party/Met";
 import { useReducedMotion } from "@/lib/motion";
 import { bringsRainbow } from "@/lib/party/eggs";
+import { useSummon } from "@/lib/party/summon";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -20,6 +21,7 @@ export function Rainbow({ open }: { open: boolean }) {
     setOver(bringsRainbow(last.current?.title, title) ? id : null);
     last.current = { id, title };
   }, [id, title]);
+  useSummon("rainbow", () => setOver(id ?? null));
   if (!open || calm || reduced || !id || over !== id) return null;
   return (
     <InBackdrop>

@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { isTauriRuntime } from "@/lib/runtime";
 
 /** What the app writes to its log. It takes out everything personal first, in problems.rs. */

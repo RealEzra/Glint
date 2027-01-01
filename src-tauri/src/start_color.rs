@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use tauri::{window::Color, AppHandle, Manager, WebviewWindow};
 
 fn file(app: &AppHandle) -> Option<PathBuf> {
-    Some(app.path().app_data_dir().ok()?.join("window-color.txt"))
+    Some(crate::devtools::data_dir(app).ok()?.join("window-color.txt"))
 }
 
 /// Nothing for anything other than #rrggbb. Losing this file does no harm.

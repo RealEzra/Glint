@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { Check, ShieldCheck } from "lucide-react";
 import { SettingRow, SwitchRow } from "@/components/settings/controls";
 import { SettingsCard } from "@/components/settings/SettingsCard";

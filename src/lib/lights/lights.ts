@@ -1,4 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
+import { mayReach, subscribeSimulations } from "@/lib/dev/simulating";
+import { invoke } from "@/lib/ipc";
 import { coverLightColors, type LightColors } from "@/lib/lights/palette";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -100,13 +101,13 @@ export function startLights(reducedMotion: boolean): () => void {
         });
       }
     }
-    send(isPlaying && Boolean(track));
+    send(isPlaying && Boolean(track) && mayReach("lights"));
   };
   look();
   sendAgain = look;
-  const stop = usePlayerStore.subscribe(look);
+  const stops = [usePlayerStore.subscribe(look), subscribeSimulations(look)];
   return () => {
-    stop();
+    for (const stop of stops) stop();
     sendAgain = null;
   };
 }

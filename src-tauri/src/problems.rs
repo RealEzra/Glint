@@ -318,6 +318,7 @@ pub fn start(app: &tauri::AppHandle) {
 #[cfg(desktop)]
 pub fn warn(what: &str, message: impl std::fmt::Display) {
     eprintln!("{what}: {message}");
+    crate::devtools::tell("warn", what, &message.to_string());
     log().note(what, &message.to_string(), &[], 1, Vec::new(), now());
 }
 

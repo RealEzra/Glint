@@ -1,6 +1,5 @@
 import { useEffect } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { invoke, listen } from "@/lib/ipc";
 import type { RemoteRequest } from "@/lib/companion/protocol";
 import { NotFound, SharedLibrary } from "@/lib/companion/sharedLibrary";
 import { loadLocalCover } from "@/lib/local/covers";

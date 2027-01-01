@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useMet } from "@/components/party/Met";
 import { useToday } from "@/hooks/useToday";
+import { calendarNow } from "@/lib/clock";
+import { simulations } from "@/lib/dev/simulating";
 import { birthdayText, yearsToday } from "@/lib/party/eggs";
+import { useSummon } from "@/lib/party/summon";
 import { usePartyStore } from "@/lib/party/partyStore";
 import { isAndroidRuntime, isDemoMode, isMainWindow } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
@@ -29,12 +32,13 @@ export function Candle() {
   useToday();
   // Only the day of the first play matters, and that doesn't change while this is open
   const [years, setYears] = useState(0);
-  const today = new Date().toDateString();
+  const today = calendarNow().toDateString();
   useEffect(() => {
-    const now = new Date();
+    const now = calendarNow();
     const mine = isMainWindow() || isAndroidRuntime() || isDemoMode();
     setYears(on && mine && loaded && !wasBlown(now.getFullYear()) ? yearsToday(useExtrasStore.getState().listeningHistory, now) : 0);
   }, [on, loaded, today]);
+  useSummon("birthday", () => setYears(3));
   return years > 0 ? <Flame years={years} onGone={() => setYears(0)} /> : null;
 }
 
@@ -51,7 +55,8 @@ function Flame({ years, onGone }: { years: number; onGone: () => void }) {
     if (out) return;
     setOut(true);
     try {
-      localStorage.setItem(BLOWN_KEY, String(new Date().getFullYear()));
+      // One that the dev tools lit doesn't count
+      if (simulations().length === 0) localStorage.setItem(BLOWN_KEY, String(calendarNow().getFullYear()));
     } catch {
       // Then it burns again next time
     }

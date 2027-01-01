@@ -30,6 +30,9 @@ const OTHER_RELAY = (import.meta as unknown as { env?: Record<string, string | u
 const RELAY = OTHER_RELAY ?? "https://glintmedia.app";
 /** The friends in this Jam are made up. */
 export const isDemoJam = () => isDemoMode() && !OTHER_RELAY;
+/** The dev tools made up this Jam. Nothing about it is kept, or the next start would look for it on the real server. */
+let pretended = false;
+export const isMadeUpJam = () => pretended || isDemoJam();
 const NAME_KEY = "glint_jam_name";
 /** Only until the window closes, so opening Glint tomorrow doesn't start to play a friend's music. */
 const PLACE_KEY = "glint_jam_place";
@@ -107,6 +110,8 @@ interface JamStore extends JamState {
   react: (reaction: Reaction) => void;
   dropReaction: (id: number) => void;
   rejoin: () => void;
+  /** For the dev tools: a Jam that isn't on the server. `starts` brings along the song that plays. */
+  pretend: (code: string, open: () => JamSocket, starts: boolean) => void;
   playBefore: () => void;
   setOnDiscord: (on: boolean) => void;
   /** Where the Jam's song is right now, in milliseconds. */
@@ -360,8 +365,10 @@ export const useJamStore = create<JamStore>((set, get) => {
       case "welcome": {
         clock.guess(message.time, received);
         const { code, you, token, state } = message;
-        write("sessionStorage", PLACE_KEY, `${code} ${token}`);
-        place = { code, token };
+        if (!pretended) {
+          write("sessionStorage", PLACE_KEY, `${code} ${token}`);
+          place = { code, token };
+        }
         const again = get().you === you;
         set({ ...state, code, you });
         if (!again && starting && usePlayerStore.getState().isPlaying) get().addPlaying();
@@ -407,7 +414,7 @@ export const useJamStore = create<JamStore>((set, get) => {
     let settled = false;
     connection = new JamConnection({
       open,
-      name: get().name,
+      name: get().name || "You",
       token,
       onConnected: (connected) => {
         if (connected && !settled) {
@@ -420,7 +427,7 @@ export const useJamStore = create<JamStore>((set, get) => {
       onEnd: (why) => {
         const canReturn = CAN_RETURN.includes(why);
         if (!canReturn && place?.code === code) place = null;
-        close(JAM_PROBLEMS[why], canReturn && !isDemoJam() ? code : null);
+        close(JAM_PROBLEMS[why], canReturn && !isMadeUpJam() ? code : null);
         if (settled) useMessageStore.getState().showError(JAM_PROBLEMS[why]);
       },
     });
@@ -450,6 +457,7 @@ export const useJamStore = create<JamStore>((set, get) => {
 
     start: async () => {
       if (get().phase !== "off" || !get().name) return;
+      pretended = false;
       set({ phase: "joining", problem: null });
       if (isDemoJam()) {
         await useLibraryStore.getState().init();
@@ -479,7 +487,7 @@ export const useJamStore = create<JamStore>((set, get) => {
       if (get().phase !== "off" || !get().name) return;
       const code = readCode(typed);
       if (!code) return set({ problem: JAM_PROBLEMS.code });
-      starting = false;
+      starting = pretended = false;
       if (isDemoJam()) return void get().start();
       connect(code, openSocket(code), place?.code === code ? place.token : undefined);
     },
@@ -487,7 +495,15 @@ export const useJamStore = create<JamStore>((set, get) => {
     resume: () => {
       const [code, token] = read("sessionStorage", PLACE_KEY).split(" ");
       if (isDemoJam() || get().phase !== "off" || !get().name || !code || !token || !isCode(code)) return;
+      pretended = false;
       connect(code, openSocket(code), token);
+    },
+
+    pretend: (code, open, starts) => {
+      if (get().phase !== "off") throw new Error("Leave the Jam that's on first.");
+      pretended = true;
+      starting = starts;
+      connect(code, open);
     },
 
     leave: () => {

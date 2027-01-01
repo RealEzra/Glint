@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { anyPets, type Award, type Pet, type PetChoice, petsOf, readReached } from "@/lib/party/surprises";
+import { simulations } from "@/lib/dev/simulating";
 import { readFound, type Surprise } from "@/lib/party/shelf";
 import { useAppStore } from "@/store/appStore";
 
@@ -101,7 +102,8 @@ export const usePartyStore = create<PartyStore>((set, get) => ({
   },
   found: savedFound(),
   meet: (surprise) => {
-    if (get().found.includes(surprise)) return;
+    // What the dev tools brought wasn't found
+    if (get().found.includes(surprise) || simulations().length > 0) return;
     // Another window may have met someone in the meantime
     const found = [...new Set([...get().found, ...savedFound(), surprise])];
     set({ found });

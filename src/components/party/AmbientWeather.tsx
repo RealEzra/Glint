@@ -3,6 +3,8 @@ import { InBackdrop } from "@/components/party/InBackdrop";
 import { Met, useMet } from "@/components/party/Met";
 import { NewYear } from "@/components/party/NewYear";
 import { useToday } from "@/hooks/useToday";
+import { calendarNow } from "@/lib/clock";
+import { useSummon } from "@/lib/party/summon";
 import { startCalmLoop } from "@/lib/calmLoop";
 import { useReducedMotion } from "@/lib/motion";
 import { STAR_PATH } from "@/lib/party/star";
@@ -71,7 +73,7 @@ export function AmbientWeather({ open }: { open: boolean }) {
   const calm = useAppStore((s) => s.animationPreset === "minimal");
   useToday();
   const title = usePlayerStore((s) => s.track?.title);
-  const weather = weatherFor(new Date(), title);
+  const weather = weatherFor(calendarNow(), title);
   if (!open || !weather || reduced || calm) return null;
   return (
     <InBackdrop>
@@ -193,11 +195,12 @@ export function ShootingStar({ open }: { open: boolean }) {
   const calm = useAppStore((s) => s.animationPreset === "minimal");
   const falls = open && !reduced && !calm;
   const [star, setStar] = useState<{ id: number; style: CSSProperties } | null>(null);
+  const fall = () => setStar({ id: Date.now(), style: { left: `${between(35, 80)}%`, top: `${between(4, 22)}%` } });
+  useSummon("star", fall);
   useEffect(() => {
     if (!falls) return setStar(null);
     const timer = window.setInterval(() => {
-      if (document.hidden || !starFalls(new Date(), Math.random())) return;
-      setStar({ id: Date.now(), style: { left: `${between(35, 80)}%`, top: `${between(4, 22)}%` } });
+      if (!document.hidden && starFalls(calendarNow(), Math.random())) fall();
     }, 60_000);
     return () => window.clearInterval(timer);
   }, [falls]);

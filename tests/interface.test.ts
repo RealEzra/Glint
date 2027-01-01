@@ -24,7 +24,7 @@ test("arrow keys move through a chart's cells and stop at its edges", () => {
 
 test("Retro Hi-Fi is dark from the first moment, also with Dark mode off", () => {
   const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const script = page.match(/<script>([\s\S]*?)<\/script>/)![1];
+  const script = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes("Before anything is drawn"))!;
   const startsDark = (prefs: object) => {
     let dark = true;
     const documentElement = { dataset: {}, style: { setProperty() {} }, classList: { toggle: (_: string, on: boolean) => (dark = on) } };

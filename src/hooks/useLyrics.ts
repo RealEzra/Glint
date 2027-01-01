@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { useQuery } from "@tanstack/react-query";
+import { noteFact } from "@/lib/dev/facts";
+import { fakesMusic } from "@/lib/dev/simulating";
 import { getDemoLyrics } from "@/lib/demo/demoData";
 import { getDemoLibraryLyrics } from "@/lib/demo/demoLibrary";
 import { COMPUTER_WAIT_MS, type ComputerLyrics, isSameSong } from "@/lib/lyrics/computerLyrics";
@@ -82,7 +84,7 @@ export function useLyrics(track: Track, enabled = true, ask = true) {
     // Some players only know the length a moment later, and then the lyrics that fit can be told apart
     queryKey: ["lyrics", track?.id, track?.title, artistName, ...(track?.durationMs ? [] : ["no length"])],
     queryFn: () =>
-      (isDemoMode() && (getDemoLyrics(track!.title, artistName) ?? getDemoLibraryLyrics(track!.title, artistName))) ||
+      ((isDemoMode() || fakesMusic()) && (getDemoLyrics(track!.title, artistName) ?? getDemoLibraryLyrics(track!.title, artistName))) ||
       fetchLyrics({
         trackName: track!.title,
         artistName,
@@ -102,6 +104,9 @@ export function useLyrics(track: Track, enabled = true, ask = true) {
     [chosen, localData, onlineData, offsetMs]
   );
   const isHidden = chosen ? chosen.source === "none" : Boolean(computer?.hidden);
+  useEffect(() => {
+    if (enabled) noteFact("lyrics", { title: track?.title, from: chosen ? `chosen (${chosen.source})` : data ? data.source ?? "LRCLIB" : null, lines: data?.syncedLines.length ?? 0, plain: Boolean(data?.plainLyrics), instrumental: data?.instrumental, offsetMs, hidden: isHidden, askedOnline: needsOnline && ask, online: online.status, problem: online.error?.message });
+  });
   // Search finds songs by these words later
   const keeps = enabled && (isMainWindow() || isAndroidRuntime() || isDemoMode());
   useEffect(() => {

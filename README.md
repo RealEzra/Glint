@@ -290,11 +290,37 @@ Before building the DeskThing package, run `bun install --cwd deskthing-app`. An
 
 `bun run tauri build` also creates signed update files, which requires `TAURI_SIGNING_PRIVATE_KEY`. For a local build without a key, turn off `createUpdaterArtifacts` in [tauri.conf.json](src-tauri/tauri.conf.json).
 
+### Dev tools
+
+Glint has tools for finding bugs in Glint itself: they simulate songs, dates, surprises, Jams, devices and bad connections, and show logs, the current state and how fast everything runs. Open them with **Ctrl+Shift+D** (**⌘⇧D** on a Mac), or search for "Dev tools" with Ctrl+K. They can also have a window of their own.
+
+Development builds always have them. In an installed Glint they're off. To turn them on, put a file called `devtools.json` in Glint's data folder, then restart Glint:
+
+```json
+{ "enableDevToolsIKnowWhatImDoing": true }
+```
+
+| System | Data folder |
+| --- | --- |
+| Windows | `%APPDATA%\com.ezra.glint` |
+| macOS | `~/Library/Application Support/com.ezra.glint` |
+| Linux | `~/.local/share/com.ezra.glint` |
+| Android | No file needed: tap the version number in Settings seven times |
+
+**My data and test data.** Under **Data**, Glint can switch to a second set of settings, playlists, history and library, and back. Switching restarts Glint. Nothing done with test data changes your own, and it doesn't reach ListenBrainz, Discord, lights or weekly backups unless you allow it. It starts as a copy, without accounts and passwords, and can also begin empty or with a made-up library. Development builds start with test data. Both sets use the same music files, which Glint never changes.
+
+**Simulations** never count in your stats and aren't sent anywhere. They show things right away that normally need a wait, luck or a certain day, and open the page where you can see them. A badge at the top shows what's made up and stops it. The few that change what's saved only work with test data.
+
+**Bug snapshot**, under **Logs** and **Info**, saves logs, state and versions in one file. It can leave out songs, people, folders and addresses. Look through the file before you share it.
+
+Good to know: `tauri dev` can't restart by itself, so after switching the data, start it again. Logs are only kept in memory. Overlays and pages opened in a browser on the same computer report their errors there too, but other devices don't, and Android's own log is in `adb logcat`. To see the Android layout in a browser, run `bun run dev` and open `http://localhost:1420/?demo=1&android=1`.
+
 ### Project layout
 
 | Path | Contents |
 | --- | --- |
 | [`src/`](src) | React interface |
+| [`src/dev/`](src/dev) | Dev tools, only loaded when they're on |
 | [`src-tauri/src/`](src-tauri/src) | Rust backend: media, audio capture, local files, local server, Soloist |
 | [`src-tauri/gen/android/`](src-tauri/gen/android) | Android project and Kotlin media bridge |
 | [`deskthing-app/`](deskthing-app) | DeskThing app |

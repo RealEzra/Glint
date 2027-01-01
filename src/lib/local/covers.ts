@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { requestAndroidCover } from "@/lib/local/androidLibrary";
 import type { LocalTrack } from "@/lib/local/types";
 import { demoCover } from "@/lib/demo/demoLibrary";

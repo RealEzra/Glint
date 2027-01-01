@@ -1,10 +1,10 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { invoke, listen } from "@/lib/ipc";
 import { create } from "zustand";
 import { type Alarm, nextRing, readAlarm, TRY_RISE_MS } from "@/lib/alarm/alarm";
 import { chime } from "@/lib/alarm/chime";
 import { Ring, type Ringing } from "@/lib/alarm/ring";
 import { alarmSongs } from "@/lib/alarm/songs";
+import { mayReach } from "@/lib/dev/simulating";
 import { keep } from "@/lib/keep";
 import { isDemoMode, isMainWindow } from "@/lib/runtime";
 import { type Message, QUEUE_MESSAGE, useMessageStore } from "@/store/messageStore";
@@ -100,7 +100,7 @@ const ring = new Ring({
   setRepeat: (repeat) => player().setLocalRepeat(repeat),
   setLevel: (level) => player().setLocalRise(level),
   lights: (riseMs) => {
-    if (isMainWindow()) void invoke("set_lights_rise", { ms: riseMs }).catch(() => {});
+    if (isMainWindow() && (riseMs === null || mayReach("lights"))) void invoke("set_lights_rise", { ms: riseMs }).catch(() => {});
   },
   chime,
   show: () => {
@@ -130,6 +130,11 @@ export function lookAtClock(now: number) {
   arm({ ...alarm, on: again, nextAt: again ? next : null });
   if (now - due > LATE_MS) useAlarmStore.setState({ missedAt: due });
   else void ring.start(alarm, now);
+}
+
+/** Rings again right away, for the dev tools. */
+export function endSnooze() {
+  if (ring.state.kind === "snoozing") ring.tick(ring.state.until);
 }
 
 /** For the window that plays. */

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMet } from "@/components/party/Met";
+import { calendarNow } from "@/lib/clock";
 import { usePartyStore } from "@/lib/party/partyStore";
 import { rowNote, songNote } from "@/lib/party/songNote";
 import { awardFor, DustCloth, gathersDust } from "@/lib/party/surprises";
@@ -26,10 +27,10 @@ export function SongWatch() {
   useEffect(() => {
     const { track } = usePlayerStore.getState();
     const history = useExtrasStore.getState().listeningHistory;
-    setDusty(track && gathersDust(history, track, Date.now()) ? track.id : null);
+    setDusty(track && gathersDust(history, track, calendarNow().getTime()) ? track.id : null);
     const award = track && awardFor(history, track);
     setAward(award && { ...award, song: track.id });
-    const note = track && tellsNotes() ? songNote(history, track, new Date()) : null;
+    const note = track && tellsNotes() ? songNote(history, track, calendarNow()) : null;
     setNote(note ? { song: track!.id, text: note } : null);
   }, [song, loaded, setDusty, setAward, setNote]);
   useEffect(() => {

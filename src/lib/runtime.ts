@@ -76,6 +76,10 @@ export interface AndroidMediaBridge {
   takeDockRequest?: () => boolean;
   /** Goes to the home screen and keeps Glint running, like Back does in other apps. */
   leaveApp?: () => void;
+  /** A DevState, for index.html. */
+  getDevJson?: () => string;
+  /** Stops everything of Glint and opens it again. */
+  restartApp?: () => void;
 }
 
 declare global {

@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { create } from "zustand";
 import { sendAllTo } from "@/lib/local/outlets";
 import { saveChosen, saveEqualizer, savedOutputs } from "@/lib/local/savedOutputs";

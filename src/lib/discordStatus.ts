@@ -1,4 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
+import { mayReach, subscribeSimulations } from "@/lib/dev/simulating";
+import { invoke } from "@/lib/ipc";
 import { discordJamUrl, useJamStore } from "@/store/jamStore";
 import { appCounts, useExtrasStore } from "@/store/extrasStore";
 import { type CompanionTrack, usePlayerStore } from "@/store/playerStore";
@@ -65,7 +66,7 @@ export function startDiscordStatus(): () => void {
   };
   const current = () => {
     const playing = usePlayerStore.getState();
-    return appCounts(playing.sourceLabel) ? discordSong(playing, Date.now(), discordJamUrl(useJamStore.getState())) : null;
+    return appCounts(playing.sourceLabel) && mayReach("discord") ? discordSong(playing, Date.now(), discordJamUrl(useJamStore.getState())) : null;
   };
   const look = () => {
     if (timer !== undefined || sameStatus(current(), shown)) return;
@@ -76,7 +77,7 @@ export function startDiscordStatus(): () => void {
     }, SETTLE_MS);
   };
   look();
-  const stops = [usePlayerStore.subscribe(look), useJamStore.subscribe(look), useExtrasStore.subscribe((s, old) => s.ignoredApps !== old.ignoredApps && look())];
+  const stops = [usePlayerStore.subscribe(look), useJamStore.subscribe(look), useExtrasStore.subscribe((s, old) => s.ignoredApps !== old.ignoredApps && look()), subscribeSimulations(look)];
   return () => {
     for (const stop of stops) stop();
     window.clearTimeout(timer);

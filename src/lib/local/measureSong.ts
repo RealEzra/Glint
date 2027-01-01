@@ -1,4 +1,4 @@
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@/lib/ipc";
 import { demoSongUrl } from "@/lib/demo/demoSound";
 import type { SongSamples } from "@/lib/local/measure.worker";
 import { type Measured, saveMeasured } from "@/lib/local/measured";

@@ -5,11 +5,28 @@ import { Button } from "@/components/ui/button";
 import type { ListeningRecord } from "@/lib/history/types";
 import { bowLights } from "@/lib/lights/bow";
 import { usePartyStore } from "@/lib/party/partyStore";
+import { summon, useSummon } from "@/lib/party/summon";
 import { passMilestone } from "@/lib/party/surprises";
 import { isCovered, isTyping } from "@/lib/playerKeys";
 import { useExtrasStore } from "@/store/extrasStore";
+import { usePlayerStore } from "@/store/playerStore";
 
 const STAYS_S = 20;
+
+/** The number that the dev tools ask for. */
+let asked: number | null = null;
+let gone: (() => void) | null = null;
+/** `onGone` runs when the card leaves, whoever sends it away. */
+export function summonMilestone(mark: number, onGone: () => void): boolean {
+  asked = mark;
+  gone = onGone;
+  return summon("milestone");
+}
+
+export function dismissMilestone() {
+  asked = null;
+  summon("milestone");
+}
 
 interface Milestone {
   mark: number;
@@ -58,6 +75,23 @@ export function MilestoneCard({ quiet }: { quiet: boolean }) {
     };
   }, [shown]);
 
+  // Only a card that was there can leave
+  const wasShown = useRef(false);
+  useEffect(() => {
+    if (!shown && wasShown.current) {
+      const tell = gone;
+      gone = null;
+      tell?.();
+    }
+    wasShown.current = shown !== null;
+  }, [shown]);
+
+  useSummon("milestone", () => {
+    if (asked === null) return setShown(null);
+    const { track } = usePlayerStore.getState();
+    const song = useExtrasStore.getState().listeningHistory.slice(-1)[0] ?? { trackId: "", name: track?.title ?? "A song", artist: track?.artist ?? "Someone", durationMs: 0, playedAt: Date.now() };
+    setShown({ mark: asked, song });
+  });
   useMet("milestone", shown !== null && !quiet);
   if (!shown || quiet) return null;
   const { mark, song } = shown;

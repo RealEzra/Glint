@@ -5,7 +5,7 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
@@ -90,9 +90,7 @@ fn binary_name() -> &'static str {
 }
 
 fn soloist_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let base = app
-        .path()
-        .app_local_data_dir()
+    let base = crate::devtools::local_data_dir(app)
         .map_err(|e| format!("Could not resolve app data dir: {e}"))?;
     Ok(base.join("soloist"))
 }

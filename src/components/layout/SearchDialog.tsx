@@ -1,8 +1,10 @@
 import { type ReactNode, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
-  AlarmClock, BarChart3, Copy, Disc3, FolderPlus, GraduationCap, Heart, Home, Images, Keyboard, Library, ListEnd, ListMusic, ListPlus, ListStart, type LucideIcon, Maximize2, Mic2, Moon, Pause,
+  AlarmClock, BarChart3, Bug, Copy, Disc3, FolderPlus, GraduationCap, Heart, Home, Images, Keyboard, Library, ListEnd, ListMusic, ListPlus, ListStart, type LucideIcon, Maximize2, Mic2, Moon, Pause,
   PencilLine, PictureInPicture2, Play, Repeat, ScrollText, Search, Server, Settings, Share2, Shuffle, SkipBack, SkipForward, StickyNote, Sun, Timer, Tv, Volume2, VolumeX, Wand2, SlidersVertical, Sparkles, Users, Cat, PartyPopper, PawPrint, Rabbit,
 } from "lucide-react";
+import { useDevPanel } from "@/components/dev/devPanelStore";
+import { devEnabled } from "@/lib/dev/devState";
 import { effectsWork, practiceName } from "@/lib/effects/available";
 import { usePartyStore } from "@/lib/party/partyStore";
 import { PET_CHOICES, petsCalled } from "@/lib/party/surprises";
@@ -169,6 +171,7 @@ function useCommands(onShowShortcuts: () => void): { pages: Item[]; actions: Ite
       ...when(!android || ownSong, { id: "queue", name: "Up next", words: "queue coming songs order", art: icon(ListMusic), run: () => open("queue"), moves: true }),
       ...when(hasEffects, { id: "effects", name: "Effects", words: "sound nightcore slowed reverb echo filter tape stop dj speed pitch quieter vocals", art: icon(Disc3), run: () => open("effects"), moves: true }),
       { id: "sleep", name: "Sleep timer", words: "stop pause after minutes night bed turn off", art: icon(Moon), run: () => open("sleep"), moves: true },
+      ...when(devEnabled(), { id: "devtools", name: "Dev tools", words: "logs simulate debug state performance developer", art: icon(Bug), run: () => useDevPanel.getState().setOpen(true) }),
       ...when(canWake(), { id: "alarm", name: "Alarm", words: "wake up morning clock ring snooze sunrise", art: icon(AlarmClock), run: () => open("alarm"), moves: true }),
       { id: "practice", name: practiceName(ownSong), words: ownSong ? "loop repeat part learn slower faster speed pitch key half step" : "practice loop learn verse", art: icon(ownSong ? GraduationCap : Repeat), run: () => open("practice"), moves: true },
       { id: "focus", name: "Focus timer", words: "pomodoro study work break concentrate", art: icon(Timer), run: () => open("focus"), moves: true },

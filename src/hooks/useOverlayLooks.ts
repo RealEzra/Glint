@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { overlayLooks } from "@/lib/obs";
 import { isMainWindow } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";

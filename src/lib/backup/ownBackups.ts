@@ -1,7 +1,8 @@
 /** The backups Glint makes by itself. They stay in the app's folder, next to the playlists, where the system doesn't clear them. */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { version as appVersion } from "../../../package.json";
 import { type Backup, backupContents, backupParts, parseBackup } from "@/lib/backup/backup";
+import { mayReach } from "@/lib/dev/simulating";
 import { collectBackup } from "@/lib/backup/backupFile";
 import { readDeclined } from "@/lib/backup/declined";
 import { isAndroidRuntime, isMainWindow, isTauriRuntime } from "@/lib/runtime";
@@ -73,7 +74,7 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 
 /** Makes a backup when it's time. Returns one to bring back when the history was lost, and leaves all of them alone then. */
 export async function lookAfterBackups(plays: number): Promise<Backup | null> {
-  if (!makesOwnBackups()) return null;
+  if (!makesOwnBackups() || !mayReach("backups")) return null;
   return inTurn(async () => {
     const plan = planBackup(await invoke<SavedBackup[]>("list_backups"), plays, Date.now(), readDeclined());
     if (plan === "write") await write();

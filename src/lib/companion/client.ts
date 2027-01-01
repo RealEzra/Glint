@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { fetchWithin } from "@/lib/companion/connection";
 import { isDemoMode, isTauriRuntime } from "@/lib/runtime";
 import type { RemoteBrowse, RemoteQueue, RemoteRequest } from "@/lib/companion/protocol";

@@ -1,4 +1,4 @@
-import { Channel, invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@/lib/ipc";
 import { create } from "zustand";
 import { type AudioVisualizerFrame, listenedNode, subscribeAudioFrame, useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import { DEMO_RATE, DemoTap } from "@/lib/demo/demoSound";

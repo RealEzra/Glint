@@ -702,7 +702,7 @@ impl MusicServer {
 }
 
 fn file(app: &AppHandle) -> Result<PathBuf, Problem> {
-    let dir = app.path().app_data_dir().map_err(|e| Problem::other(e.to_string()))?;
+    let dir = crate::devtools::data_dir(app).map_err(|e| Problem::other(e.to_string()))?;
     Ok(dir.join("music-server.json"))
 }
 

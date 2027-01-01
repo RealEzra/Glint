@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { getCachedBpm } from "@/lib/credits/bpmCache";
+import { fakesMusic, mayReach } from "@/lib/dev/simulating";
 import { playingApp } from "@/lib/history/countedApps";
 import { PlayMeter } from "@/lib/history/playMeter";
 import type { ListeningRecord } from "@/lib/history/types";
@@ -108,11 +109,14 @@ export function useListeningLog() {
         playedAt: startedAt,
       };
       useExtrasStore.getState().recordPlay(record);
+      if (!mayReach("scrobbles")) return;
       scrobblePlay(song, startedAt, listenedMs);
       reportServerPlay(song, startedAt, listenedMs);
     });
 
     const look = () => {
+      // The dev tools made this song up. The one before it still counts.
+      if (fakesMusic()) return meter.look({ trackId: null, isPlaying: false, positionMs: 0, durationMs: 0 }, Date.now());
       const { track, isPlaying, progressMs, sourceLabel } = usePlayerStore.getState();
       const source = playingApp(sourceLabel);
       // Keep this song and the one before it
@@ -123,7 +127,7 @@ export function useListeningLog() {
         { trackId: track?.id ?? null, isPlaying: Boolean(track) && isPlaying, positionMs: progressMs, durationMs: track?.durationMs ?? 0 },
         Date.now()
       );
-      scrobbleNowPlaying(track, isPlaying && appCounts(source));
+      scrobbleNowPlaying(track, isPlaying && appCounts(source) && mayReach("scrobbles"));
     };
     look();
     const stop = usePlayerStore.subscribe(look);

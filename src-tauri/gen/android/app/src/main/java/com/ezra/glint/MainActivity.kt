@@ -1,5 +1,6 @@
 package com.ezra.glint
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -12,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.util.Base64
@@ -318,6 +320,18 @@ class MainActivity : TauriActivity() {
     if (json == safeAreaJson) return
     safeAreaJson = json
     webView?.evaluateJavascript("window.dispatchEvent(new Event('glint-safe-area'))", null)
+  }
+
+  /** Ends every process of Glint, so nothing keeps files of the other data open, and opens it again. */
+  fun restartApp() {
+    val again = packageManager.getLaunchIntentForPackage(packageName)?.component?.let(Intent::makeRestartActivityTask) ?: return
+    stopService(Intent(this, LocalPlaybackService::class.java))
+    setInJam(false)
+    val manager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    val own = Process.myPid()
+    manager.runningAppProcesses?.forEach { if (it.uid == Process.myUid() && it.pid != own) Process.killProcess(it.pid) }
+    startActivity(again)
+    Runtime.getRuntime().exit(0)
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {

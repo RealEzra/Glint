@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import type { LocalQueue, QueueSnapshot } from "@/lib/local/localQueue";
 import type { LocalTrack } from "@/lib/local/types";
 import { isDemoMode } from "@/lib/runtime";

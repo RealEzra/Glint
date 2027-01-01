@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
+import "@/lib/dev/fakeAndroid";
 // Before the rest of Glint, so it notes when that can't load
 import { problemLog } from "@/lib/problemLog";
 import App from "./App";

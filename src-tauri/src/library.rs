@@ -74,7 +74,7 @@ pub struct SharedLibrary(pub Arc<Library>);
 
 impl Library {
     fn file(app: &AppHandle) -> Result<PathBuf, String> {
-        let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+        let dir = crate::devtools::data_dir(app).map_err(|e| e.to_string())?;
         Ok(dir.join("library.json"))
     }
 

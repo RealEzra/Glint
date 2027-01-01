@@ -1,6 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { invoke, listen } from "@/lib/ipc";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Check, ChevronRight, Heart, MoreHorizontal, Pause, Play, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
 import { useWidgetFavorite } from "@/components/library/usePlayingFavorite";

@@ -6,6 +6,7 @@ mod backup_folder;
 mod backups;
 #[cfg(target_os = "macos")]
 mod core_audio;
+mod devtools;
 #[cfg(desktop)]
 mod discord;
 // Android lists its music itself, and only reads tags with this
@@ -575,6 +576,7 @@ pub fn run() {
     #[cfg(target_os = "windows")]
     taskbar_icon::use_live_icon();
 
+    let context = tauri::generate_context!();
     let shared_overlay = Arc::new(RwLock::new(OverlayState::new("#1db954", "material")));
 
     let builder = tauri::Builder::default()
@@ -597,6 +599,7 @@ pub fn run() {
             builder.plugin(tauri_plugin_single_instance::init(|app, _, _| widget::show_main(app)))
         };
         builder
+            .plugin(devtools::plugin(&devtools::prepare(&context.config().identifier)))
             .manage(SharedSoloist(soloist_mgr))
             .manage(widget::WidgetState::default())
             .manage(tv::TvState::default())
@@ -683,6 +686,10 @@ pub fn run() {
                 backup_folder::pick_backup_folder,
                 backup_folder::copy_backup_to_folder,
                 backup_folder::leave_backup_folder,
+                devtools::get_dev_info,
+                devtools::choose_dev_data,
+                devtools::set_dev_tools,
+                devtools::open_dev_window,
                 problems::report_problem,
                 problems::get_problem_report,
                 server::get_server_status,
@@ -744,15 +751,16 @@ pub fn run() {
             )
             .setup(move |app| {
                 problems::start(app.handle());
+                devtools::start(app.handle());
                 start_color::apply(app.handle());
-                let paired_devices = app.path().app_data_dir()?.join("paired-devices.json");
+                let paired_devices = devtools::data_dir(app.handle())?.join("paired-devices.json");
                 let pairing = Arc::new(pairing::Pairing::new(paired_devices));
                 app.manage(Arc::clone(&pairing));
                 app.manage(remote::SharedRemote::default());
                 app.manage(quiz::SharedQuiz::default());
-                app.manage(now_playing::NowPlayingFiles::new(app.path().app_data_dir()?.join("now-playing.json")));
-                app.manage(backup_folder::BackupFolder::new(app.path().app_data_dir()?.join("backup-folder.json")));
-                let stream_tools = stream::SharedStreamTools::new(stream::StreamTools::new(app.path().app_data_dir()?.join("stream-tools.json")));
+                app.manage(now_playing::NowPlayingFiles::new(devtools::data_dir(app.handle())?.join("now-playing.json")));
+                app.manage(backup_folder::BackupFolder::new(devtools::data_dir(app.handle())?.join("backup-folder.json")));
+                let stream_tools = stream::SharedStreamTools::new(stream::StreamTools::new(devtools::data_dir(app.handle())?.join("stream-tools.json")));
                 app.manage(Arc::clone(&stream_tools));
                 let guests = guests::SharedGuests::default();
                 app.manage(Arc::clone(&guests));
@@ -830,6 +838,7 @@ pub fn run() {
     #[cfg(not(desktop))]
     let builder = builder.setup(|app| {
         problems::start(app.handle());
+        devtools::start(app.handle());
         Ok(())
     }).invoke_handler(tauri::generate_handler![
         get_companion_port,
@@ -856,11 +865,14 @@ pub fn run() {
         backups::read_backup,
         backups::delete_backups,
         problems::report_problem,
-        problems::get_problem_report
+        problems::get_problem_report,
+        devtools::get_dev_info,
+        devtools::choose_dev_data,
+        devtools::set_dev_tools
     ]);
 
     builder
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while running tauri application")
         .run(|_app, _event| {
             #[cfg(desktop)]

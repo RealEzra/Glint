@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { emit, listen } from "@tauri-apps/api/event";
+import { emit, listen } from "@/lib/ipc";
 import { AlertCircle, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isMainWindow, isMiniWindow } from "@/lib/runtime";

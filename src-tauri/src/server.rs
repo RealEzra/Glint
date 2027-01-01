@@ -2,7 +2,7 @@
 
 #[cfg(desktop)]
 use crate::{
-    control_playback,
+    control_playback, devtools,
     guests::{self, GuestRequest, NoGuest, SharedGuests},
     host_remote::{self, HostAction, NotDone},
     lights::SharedLights,
@@ -149,6 +149,12 @@ fn is_this_computer(stream: &TcpStream) -> bool {
     };
     let from = from.ip().to_canonical();
     from.is_loopback() || stream.local_addr().is_ok_and(|to| to.ip().to_canonical() == from)
+}
+
+/// Whether the page on the other side tells the dev tools about its errors.
+#[cfg(desktop)]
+fn logs_pages(stream: &TcpStream) -> bool {
+    devtools::listens_to_pages() && is_this_computer(stream)
 }
 
 /// One value from the address, as it was written.
@@ -658,8 +664,18 @@ fn handle_connection(mut stream: TcpStream, server: &Server) {
                 Err(NoAnswer) => write_error(&mut stream, "503 Service Unavailable", NO_ANSWER),
             }
         }
+        // Only while the dev tools are on, and only from a page on this computer
+        ("POST", "/api/dev-log") if logs_pages(&stream) => {
+            if devtools::hear_page(&body) {
+                write_response(&mut stream, "200 OK", "application/json", r#"{"ok":true}"#);
+            } else {
+                write_error(&mut stream, "400 Bad Request", "That isn't a message");
+            }
+        }
         ("GET", "/obs") => {
-            write_bytes_response(&mut stream, "200 OK", "text/html; charset=utf-8", &cookie, overlay_page(look(server, raw_path)).as_bytes());
+            let page = overlay_page(look(server, raw_path));
+            let page = if logs_pages(&stream) { devtools::with_page_log(&page) } else { page };
+            write_bytes_response(&mut stream, "200 OK", "text/html; charset=utf-8", &cookie, page.as_bytes());
         }
         ("GET", "/deskthing" | "/deskthing/" | "/deskthing/index.html") => {
             // The web player's own small landscape page. Its files are only found from the main address.
@@ -667,7 +683,12 @@ fn handle_connection(mut stream: TcpStream, server: &Server) {
             write_bytes_response(&mut stream, "302 Found", "text/plain; charset=utf-8", &headers, b"");
         }
         ("GET", asset) => {
-            if let Some((bytes, mime)) = (server.asset)(asset) {
+            if let Some((mut bytes, mime)) = (server.asset)(asset) {
+                if matches!(asset, "/" | "/index.html") && logs_pages(&stream) {
+                    if let Ok(page) = std::str::from_utf8(&bytes) {
+                        bytes = devtools::with_page_log(page).into();
+                    }
+                }
                 write_bytes_response(&mut stream, "200 OK", &mime, &cookie, &bytes);
             } else {
                 write_response(&mut stream, "404 Not Found", "text/plain; charset=utf-8", "Not Found");
@@ -999,6 +1020,13 @@ mod tests {
         fn pair(&self, body: serde_json::Value) -> String {
             self.ask("POST", "/api/pair", "", &body.to_string())
         }
+    }
+
+    #[test]
+    fn pages_cant_write_in_a_log_that_nobody_reads() {
+        let server = start("http-dev-log", false);
+        assert!(server.ask("POST", "/api/dev-log", "", r#"{"level":"error","page":"/","message":"x"}"#).starts_with("HTTP/1.1 404 "));
+        assert!(!server.get("/obs", "").contains("/api/dev-log"));
     }
 
     #[test]

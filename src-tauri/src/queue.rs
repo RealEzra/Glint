@@ -4,13 +4,13 @@ use crate::storage;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 /// Two saves at once would write into the same temporary file.
 static SAVING: Mutex<()> = Mutex::new(());
 
 fn file(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let dir = crate::devtools::data_dir(app).map_err(|e| e.to_string())?;
     Ok(dir.join("queue.json"))
 }
 

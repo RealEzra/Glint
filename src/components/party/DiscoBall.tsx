@@ -5,6 +5,7 @@ import { useEstimatedBpm } from "@/lib/audio/beatSync";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import { useReducedMotion } from "@/lib/motion";
 import { DISCO_MS, NO_DISCO, watchForDisco } from "@/lib/party/surprises";
+import { useSummon } from "@/lib/party/summon";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -37,6 +38,7 @@ export function DiscoBall({ open }: { open: boolean }) {
     return () => window.clearInterval(timer);
   }, [looks]);
 
+  useSummon("disco", () => setPhase("here"));
   useEffect(() => {
     if (phase === "away") return;
     const timer = window.setTimeout(() => setPhase(phase === "here" ? "leaving" : "away"), phase === "here" ? DISCO_MS : LEAVE_MS);

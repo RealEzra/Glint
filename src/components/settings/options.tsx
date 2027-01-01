@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { Check, Disc3, Layers, RotateCcw } from "lucide-react";
 import { ChoiceGrid, InPanel, Segmented, SettingRow, SliderRow, SwitchRow, type Choice } from "@/components/settings/controls";
 import type { VisualizerFps } from "@/lib/audio/frameStats";

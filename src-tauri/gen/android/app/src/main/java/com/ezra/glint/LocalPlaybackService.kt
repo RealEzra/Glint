@@ -65,7 +65,7 @@ class LocalPlaybackService : MediaSessionService() {
     val playback = LocalPlayback(
       player,
       equalizer,
-      SavedQueue(filesDir),
+      SavedQueue(DevTools.filesDir(this)),
       onState = { session?.broadcastCustomCommand(STATE, it) },
       onButton = { action, positionMs ->
         session?.broadcastCustomCommand(BUTTON, Bundle().apply {

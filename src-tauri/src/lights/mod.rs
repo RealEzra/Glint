@@ -426,7 +426,7 @@ impl Lights {
 }
 
 pub fn start(app: &AppHandle) -> tauri::Result<()> {
-    let path = app.path().app_data_dir()?.join("lights.json");
+    let path = crate::devtools::data_dir(app)?.join("lights.json");
     let target = app.clone();
     app.manage(Arc::new(Lights::new(path, move |colors| {
         let _ = target.emit_to("main", "lights-preview", colors);

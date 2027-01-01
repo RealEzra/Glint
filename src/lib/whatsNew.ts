@@ -15,7 +15,7 @@ const lastVersion = (() => {
     const saved = localStorage.getItem(LAST_VERSION_KEY);
     if (saved) return saved;
     // Versions up to 0.3.1 didn't save theirs, but left other things behind
-    return Object.keys(localStorage).some((key) => key.startsWith("glint_")) ? "unknown" : null;
+    return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).some((key) => key?.startsWith("glint_")) ? "unknown" : null;
   } catch {
     return null;
   }

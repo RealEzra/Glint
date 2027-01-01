@@ -17,6 +17,7 @@ import { HomeRecap } from "@/components/foryou/Recap";
 import { useReplay } from "@/components/library/useReplay";
 import { LibraryShortcuts, NowPlayingSection, WelcomeSection } from "@/components/views/HomeSections";
 import { LocalMusicSection } from "@/components/views/LocalMusicSection";
+import { calendarNow, useCalendarMoves } from "@/lib/clock";
 import { allowOnPhone } from "@/lib/android/phone";
 import { getCoverShapeClass } from "@/lib/coverShape";
 import {
@@ -62,6 +63,7 @@ function RecentRow({ item, plays, run }: { item: ListeningRecord; plays: boolean
 }
 
 export function HomeView() {
+  useCalendarMoves();
   const navigate = useAppStore((s) => s.navigate);
   const coverShape = useAppStore((s) => s.coverShape);
 
@@ -119,7 +121,7 @@ export function HomeView() {
     <div className="relative min-h-full overflow-hidden">
       <div className="relative z-10 mx-auto max-w-6xl space-y-7 p-4 sm:p-6">
         <div className="pt-1">
-          <h1 className="text-2xl sm:text-4xl font-bold tracking-tight">{greeting(new Date())}</h1>
+          <h1 className="text-2xl sm:text-4xl font-bold tracking-tight">{greeting(calendarNow())}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {track ? "Here's what's on." : "Play something, and it shows up here."}
           </p>

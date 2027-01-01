@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/ipc";
 import { getAndroidBridge, isMainWindow } from "@/lib/runtime";
 import { rememberBackground } from "@/lib/theme/startLook";
 import { showsDark, useAppStore } from "@/store/appStore";
