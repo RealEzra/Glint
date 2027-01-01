@@ -2,7 +2,7 @@
 
 What's new in each version of Glint. The app shows this file too, so write it for the people who use Glint.
 
-## Unreleased
+## 0.9.0 - 2027-01-01
 
 ### New
 - **Karaoke:** the Lyrics page is now called Karaoke and has what you need to sing along: **Quieter vocals**, and **Practice** with speed, key and repeat right beside the lyrics.
@@ -25,6 +25,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Milestones** go on after 10,000 songs.
 
 ### Fixed
+- When the player has a problem, the rest of Glint stays usable instead of the window going empty. Pages and the player also try once more by themselves.
 - After a snooze, the alarm gets louder slowly again, instead of starting at full volume.
 - Songs you jumped over in Up next no longer show up as songs you played.
 - Clearing your stats also clears the song that's playing, which used to come back.
