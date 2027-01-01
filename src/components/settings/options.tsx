@@ -299,7 +299,7 @@ export function LyricsOptions() {
   const showLineOptions = inPanel && !split;
   return (
     <>
-      <SettingRow id="setting-lyrics-timing" label="Lyrics timing" desc="For all songs. To fix the timing or words of one song, open Lyrics while it plays.">
+      <SettingRow id="setting-lyrics-timing" label="Lyrics timing" desc="For all songs. To fix the timing or words of one song, open Karaoke while it plays.">
         <LyricsTiming />
       </SettingRow>
       <SettingRow
@@ -319,13 +319,13 @@ export function LyricsOptions() {
         <SwitchRow
           id="setting-furigana"
           label="Furigana"
-          desc="Small kana above the kanji in Japanese lyrics, on the Lyrics page. It works offline. Names are often read wrong."
+          desc="Small kana above the kanji in Japanese lyrics, on the Karaoke page. It works offline. Names are often read wrong."
           checked={furigana}
           onChange={setFurigana}
         />
       )}
       {showPanelOptions && (
-        <SettingRow id="setting-lyrics-size" label="Lyrics size" desc={inPanel ? undefined : "On the Lyrics page and in lyrics panels."}>
+        <SettingRow id="setting-lyrics-size" label="Lyrics size" desc={inPanel ? undefined : "On the Karaoke page and in lyrics panels."}>
           <Segmented<LyricsSize> label="Lyrics size" options={[{ id: "sm", label: "Small" }, { id: "md", label: "Medium" }, { id: "lg", label: "Large" }]} value={size} onChange={setSize} />
         </SettingRow>
       )}

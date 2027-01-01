@@ -153,7 +153,7 @@ export function findMemories(history: readonly ListeningRecord[], today: number)
       const ago = months < 12 ? `${Math.max(1, months)} month${months > 1 ? "s" : ""}` : months < 24 ? "a year" : `${Math.floor(months / 12)} years`;
       return entry.playedToday
         ? { entry, title: "Welcome back", text: `Today you played this again, after more than ${ago}.` }
-        : { entry, title: "Once a favorite", text: `You played this ${times(entry.plays)}, but not in the last ${ago === "a year" ? "year" : ago}.` };
+        : { entry, title: "Once a favorite", text: `You played this ${times(entry.plays)}, but not in the last ${ago.replace(/^(1|a) /, "")}.` };
     }));
 
   add("often", all

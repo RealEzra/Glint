@@ -1,8 +1,13 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Candle } from "@/components/party/Candle";
 import { CoverDust } from "@/components/party/CoverDust";
 import { CoverSnow } from "@/components/party/CoverSnow";
+import { useMet } from "@/components/party/Met";
+import { RecordRider } from "@/components/party/RecordRider";
 import { CrossfadeCover } from "@/components/shared/CrossfadeCover";
 import { VinylRecord } from "@/components/shared/VinylRecord";
+import { useEffectsWork } from "@/lib/effects/available";
+import { AT_45, otherSpeed, spinsFast } from "@/lib/party/eggs";
 import { usePartyStore } from "@/lib/party/partyStore";
 import { useMusicPulse } from "@/hooks/useMusicPulse";
 import { getCoverShapeClass } from "@/lib/coverShape";
@@ -12,6 +17,8 @@ import { isDemoSilent } from "@/lib/demo/demoSound";
 import { isAndroidRuntime, isDemoMode, isTauriRuntime } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import { type CoverShape, useAppStore } from "@/store/appStore";
+import { useEffectsStore } from "@/store/effectsStore";
+import { useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 interface AmbientCoverProps {
@@ -39,7 +46,8 @@ export function AmbientCover({
 }: AmbientCoverProps) {
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const pulse = useRef<HTMLDivElement | null>(null);
-  useMusicPulse(pulse, isPlaying);
+  const hush = usePartyStore((s) => s.hush);
+  useMusicPulse(pulse, isPlaying && !hush);
   const hasSong = usePlayerStore((s) => s.track !== null);
   const label = pausedLabel && hasSong && (
     <div
@@ -60,6 +68,7 @@ export function AmbientCover({
         {shape === "vinyl" ? (
           <>
             <PlayingRecord coverUrl={coverUrl} isPlaying={isPlaying} turntable={turntable} compact={compact} size={size} />
+            <Candle />
             {label}
           </>
         ) : (
@@ -78,6 +87,7 @@ export function AmbientCover({
               fallback={<div className={cn("flex h-full w-full items-center justify-center text-muted-foreground", noteClassName)}>♪</div>}
             />
             <CoverDust />
+            <Candle />
             {label}
           </CoverTilt>
         )}
@@ -86,6 +96,8 @@ export function AmbientCover({
   );
 }
 
+/** How far back Luna's paw sends the song. */
+const BAT_MS = 2000;
 /** Near the end, letting go of the record would start the next song by accident. */
 const KEEP_FROM_END_MS = 500;
 
@@ -109,6 +121,22 @@ function PlayingRecord({ coverUrl, isPlaying, turntable, compact, size }: { cove
   const song = usePlayerStore((s) => s.track?.id);
   const runsOut = useAppStore((s) => s.surprises);
   const canSeek = turntable && durationMs > 0;
+  const surprises = runsOut;
+  const fast = useEffectsStore((s) => spinsFast(s.effects));
+  const canSpeed = useEffectsWork() && surprises;
+  const [nudge, setNudge] = useState(0);
+  useMet("speed", fast);
+  const pushLabel = () => {
+    const { effects, mood, setEffects } = useEffectsStore.getState();
+    setEffects(otherSpeed(effects, mood));
+    useMessageStore.getState().show(fast ? "Back to 33 RPM" : "Playing at 45 RPM. Push the label again for 33.");
+  };
+  /** Luna hits the arm, and a bit of the song comes again. */
+  const batArm = () => {
+    setNudge(4);
+    window.setTimeout(() => setNudge(0), 260);
+    void seek(Math.max(0, usePlayerStore.getState().progressMs - BAT_MS));
+  };
   const heldSong = useRef<string | undefined>(undefined);
   const songId = () => usePlayerStore.getState().track?.id;
   return (
@@ -139,7 +167,10 @@ function PlayingRecord({ coverUrl, isPlaying, turntable, compact, size }: { cove
           : undefined
       }
       flight="ambient"
-      onDisc={<CoverDust />}
+      onDisc={<><CoverDust />{canSeek && surprises && <RecordRider onBat={batArm} />}</>}
+      spin={fast ? AT_45 : 1}
+      onLabel={canSpeed ? pushLabel : undefined}
+      nudge={nudge}
       award={award?.song === song ? award : null}
       runsOut={runsOut}
       className={cn("flex", turntable && "pr-4")}

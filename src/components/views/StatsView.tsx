@@ -31,6 +31,7 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
+import { eveningTracks, replayEvening } from "@/components/foryou/Evenings";
 import { tintStyle } from "@/components/foryou/tint";
 import { Segmented } from "@/components/settings/controls";
 import { PlayMenu } from "@/components/views/PlayMenu";
@@ -50,6 +51,7 @@ import { useCellKeys } from "@/hooks/useCellKeys";
 import { useToday } from "@/hooks/useToday";
 import { allowOnPhone } from "@/lib/android/phone";
 import { getCachedBpm } from "@/lib/credits/bpmCache";
+import { longestSitting } from "@/lib/history/evenings";
 import {
   dayToText,
   describeRange,
@@ -852,6 +854,12 @@ function Stats() {
 
   const finder = useMemo(() => new TrackFinder(libraryTracks, serverKey), [libraryTracks, serverKey]);
 
+  // The one with the most songs, if they're here to hear again
+  const longest = useMemo(() => {
+    const sitting = canPlayLocal() ? longestSitting(filterRecordsForRange(history, range, today)) : null;
+    return sitting && { sitting, tracks: eveningTracks(sitting, finder) };
+  }, [history, range, today, finder]);
+
   const handlePlayTrack = (track: LocalTrack) => {
     void playLocalTracks([track]);
   };
@@ -1463,6 +1471,11 @@ function Stats() {
                     {formatDurationMs(stats.sessions.longestMs)} · {stats.sessions.longestPlays} songs
                   </span>
                 </div>
+              )}
+              {longest && longest.tracks.length > 2 && (
+                <Button variant="secondary" size="sm" className="w-full" onClick={() => replayEvening(longest.sitting, longest.tracks)}>
+                  <Play className="fill-current" /> Play that one again, from {new Date(longest.sitting.from).toLocaleDateString(undefined, { month: "long", day: "numeric" })}
+                </Button>
               )}
             </div>
           </CardContent>

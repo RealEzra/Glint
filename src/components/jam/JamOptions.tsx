@@ -38,8 +38,10 @@ function DiscordOption() {
   );
 }
 
+/** Only Jam servers that know a setting say what it is. */
 const RULES: { key: keyof JamSettings; label: string; desc: string }[] = [
   { key: "turns", label: "Take turns as DJ", desc: "Each person's next song plays in turn." },
+  { key: "aux", label: "Pass the aux", desc: "Everyone picks one song at a time, in turn, and the others score it." },
   { key: "everyoneControls", label: "Everyone controls the music", desc: "Anyone can pause, skip and jump around, not just you." },
   { key: "hostAdds", label: "Only you add songs", desc: "The others can still vote to skip." },
   { key: "locked", label: "Lock the Jam", desc: "Nobody new can join, even with the link." },
@@ -54,7 +56,7 @@ export function JamOptions() {
   return (
     <Card className="space-y-4 p-4 sm:p-5">
       <h2 className="font-semibold">Options</h2>
-      {host && RULES.map(({ key, label, desc }) => (
+      {host && RULES.filter(({ key }) => settings[key] !== undefined).map(({ key, label, desc }) => (
         <SwitchRow key={key} label={label} desc={desc} checked={settings[key]} onChange={(on) => send({ type: "settings", change: { [key]: on } })} />
       ))}
       {discord && <DiscordOption />}

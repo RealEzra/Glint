@@ -174,6 +174,7 @@ test("milestones are celebrated once, and never for an older history", () => {
   expect(passMilestone(0, 99, 100)).toEqual({ reached: 100, celebrate: 100 });
   expect(passMilestone(100, 99, 100)).toEqual({ reached: 100, celebrate: null });
   expect(passMilestone(100, 999, 1000)).toEqual({ reached: 1000, celebrate: 1000 });
+  expect(passMilestone(10_000, 24_999, 25_000)).toEqual({ reached: 25_000, celebrate: 25_000 });
   // Loading or restoring a history
   expect(passMilestone(0, 0, 1200)).toEqual({ reached: 1000, celebrate: null });
   expect(passMilestone(1000, 1200, 1201)).toEqual({ reached: 1000, celebrate: null });

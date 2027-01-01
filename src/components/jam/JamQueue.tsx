@@ -5,12 +5,12 @@ import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { JamEntry } from "@/lib/jam/protocol";
 import { formatDuration } from "@/lib/utils";
-import { hasControls, isHost, useJamStore } from "@/store/jamStore";
+import { hasControls, inTurn, isHost, useJamStore } from "@/store/jamStore";
 
 function QueueRow({ song, index, count }: { song: JamEntry; index: number; count: number }) {
   const host = useJamStore(isHost);
   const controls = useJamStore(hasControls);
-  const turns = useJamStore((s) => s.settings.turns);
+  const turns = useJamStore(inTurn);
   const mine = useJamStore((s) => s.you === song.by);
   const { send } = useJamStore.getState();
   const canMove = host && !turns && count > 1;
@@ -45,14 +45,17 @@ function QueueRow({ song, index, count }: { song: JamEntry; index: number; count
 export function JamQueue({ onAdd }: { onAdd: (() => void) | null }) {
   const queue = useJamStore((s) => s.queue);
   const turns = useJamStore((s) => s.settings.turns);
+  const aux = useJamStore((s) => s.aux !== null);
+  const picked = useJamStore((s) => s.queue.some((q) => q.by === s.you));
   return (
     <Card className="overflow-hidden pb-2">
       <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-5">
         <div className="min-w-0">
           <h2 className="font-semibold">Up next</h2>
+          {aux && <p className="text-xs text-muted-foreground">One song each. Who picks next comes after the one whose song plays.</p>}
           {turns && <p className="text-xs text-muted-foreground">You take turns: one song from each person.</p>}
         </div>
-        {onAdd && <Button variant="outline" size="sm" onClick={onAdd}><Plus /> Add songs</Button>}
+        {onAdd && <Button variant="outline" size="sm" onClick={onAdd}><Plus /> {!aux ? "Add songs" : picked ? "Change my song" : "Pick my song"}</Button>}
       </div>
       {queue.length === 0 ? (
         <p className="px-4 pb-3 text-sm text-muted-foreground sm:px-5">{onAdd ? "No songs are waiting. Add one, and everyone hears it next." : "No songs are waiting. Only the host adds songs here."}</p>

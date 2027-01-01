@@ -136,6 +136,12 @@ interface VinylRecordProps {
   award?: Award | null;
   /** After the last song, the needle rides the last groove for a moment. */
   runsOut?: boolean;
+  /** How fast it turns. 1 is 33⅓ times a minute. */
+  spin?: number;
+  /** Somebody pushed the label in the middle, without turning the record. */
+  onLabel?: () => void;
+  /** Moves the arm a little to the outside, in degrees, as if a paw had hit it. */
+  nudge?: number;
 }
 
 export function VinylRecord({
@@ -154,6 +160,9 @@ export function VinylRecord({
   onDisc,
   award,
   runsOut = false,
+  spin = 1,
+  onLabel,
+  nudge = 0,
 }: VinylRecordProps) {
   const uid = useId().replace(/:/g, "");
   const reducedMotion = useReducedMotion();
@@ -182,7 +191,7 @@ export function VinylRecord({
   const runningOut = useRunOut(isPlaying, progressRatio, runsOut && showNeedle && !reducedMotion);
   useMet("groove", runningOut);
   const turns = isPlaying || runningOut;
-  const armAngle = isDragging ? dragAngle : isPlaying ? playAngle : runningOut ? RUN_OUT_ANGLE : REST_ANGLE;
+  const armAngle = isDragging ? dragAngle : isPlaying ? playAngle - nudge : runningOut ? RUN_OUT_ANGLE : REST_ANGLE;
   const miniArmAngle = isPlaying
     ? MINI_MIN_PLAY_ANGLE + clampedProgress * (MINI_MAX_PLAY_ANGLE - MINI_MIN_PLAY_ANGLE)
     : MINI_REST_ANGLE;
@@ -193,8 +202,8 @@ export function VinylRecord({
   const scrubAngleRef = useRef(0);
   const rafRef = useRef(0);
   const lastFrameRef = useRef(0);
-  const physicsStateRef = useRef({ isPlaying: turns, isDragging, reducedMotion, held, stopping, onScratch });
-  physicsStateRef.current = { isPlaying: turns, isDragging, reducedMotion, held, stopping, onScratch };
+  const physicsStateRef = useRef({ isPlaying: turns, isDragging, reducedMotion, held, stopping, onScratch, spin });
+  physicsStateRef.current = { isPlaying: turns, isDragging, reducedMotion, held, stopping, onScratch, spin };
 
   // A tape or record stops between two songs, so this one does too
   useEffect(() => {
@@ -263,7 +272,7 @@ export function VinylRecord({
       }
 
       const stop = s.stopping && s.isPlaying && !s.isDragging ? stoppingSpeed(s.stopping, now - s.stopping.at) : null;
-      const targetVel = stop ? stop.target : s.isPlaying && !s.isDragging ? TARGET_VELOCITY : 0;
+      const targetVel = stop ? stop.target : s.isPlaying && !s.isDragging ? TARGET_VELOCITY * s.spin : 0;
       const tau = stop
         ? stop.tau
         : s.isDragging
@@ -388,6 +397,11 @@ export function VinylRecord({
     return Math.atan2(e.clientY - rect.top - rect.height / 2, e.clientX - rect.left - rect.width / 2) * (180 / Math.PI);
   };
 
+  const isOnLabel = (e: React.PointerEvent): boolean => {
+    const rect = discRef.current!.getBoundingClientRect();
+    return Math.hypot(e.clientX - rect.left - rect.width / 2, e.clientY - rect.top - rect.height / 2) < rect.width * 0.29;
+  };
+
   const grabDisc = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!canScratch || e.button !== 0 || handRef.current) return;
     e.preventDefault();
@@ -414,6 +428,7 @@ export function VinylRecord({
     setHeld(false);
     if (hand.moved) onScrubCommit?.(scratchedTo(hand.fromMs, hand.degrees, durationMs) / durationMs);
     onScratch?.(null);
+    if (!hand.moved && e.type === "pointerup" && isOnLabel(e)) onLabel?.();
   };
 
   return (

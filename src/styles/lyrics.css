@@ -210,3 +210,71 @@
   width: 0.8125rem;
   height: 0.8125rem;
 }
+
+/* The typing game: one line to type, with the next one below it */
+.type-line {
+  font-size: clamp(1.75rem, min(4.6vw, 9vh), 3.5rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: color-mix(in oklab, var(--foreground) 62%, transparent);
+  overflow-wrap: break-word;
+  transition: opacity 200ms ease;
+  animation: type-line-in 220ms ease-out;
+}
+.type-line[data-ahead] {
+  opacity: 0.6;
+}
+.type-behind {
+  color: var(--foreground);
+}
+.type-due {
+  color: var(--foreground);
+  box-shadow: inset 0 -0.09em 0 var(--primary);
+}
+/* A space needs a width of its own to show the mark */
+.type-line > span {
+  white-space: pre-wrap;
+}
+.type-due[data-wrong] {
+  animation: type-wrong 260ms ease-out;
+}
+.type-time {
+  display: block;
+  height: 0.25rem;
+  margin-block: 1.25rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+.type-time > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 120ms linear;
+}
+.type-next {
+  min-height: 1.3em;
+  font-size: clamp(1.1rem, min(2.4vw, 5vh), 1.75rem);
+  font-weight: 600;
+  color: color-mix(in oklab, var(--foreground) 55%, transparent);
+}
+@keyframes type-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em);
+  }
+}
+@keyframes type-wrong {
+  from {
+    background: var(--destructive);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .type-line {
+    animation: none;
+  }
+}

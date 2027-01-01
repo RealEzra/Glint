@@ -76,3 +76,16 @@ test("days follow the local clock, and old plays count as the whole song", () =>
   expect(playedMs(old)).toBe(1000);
   expect(playedMs({ ...old, listenedMs: 400 })).toBe(400);
 });
+
+test("starts from zero after the history was cleared, while the song goes on", () => {
+  const plays: MeteredPlay[] = [];
+  const meter = new PlayMeter((p) => plays.push(p));
+  const look = (now: number) => meter.look({ trackId: "a", isPlaying: true, positionMs: now, durationMs: 300_000 }, now);
+  for (let t = 0; t <= 60_000; t += 1000) look(t);
+  plays.length = 0;
+  meter.restart();
+  for (let t = 61_000; t <= 75_000; t += 1000) look(t);
+  expect(plays).toEqual([]);
+  for (let t = 76_000; t <= 85_000; t += 1000) look(t);
+  expect(plays[0]).toEqual({ trackId: "a", startedAt: 61_000, listenedMs: 20_000 });
+});

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { Messages } from "@/components/shared/Messages";
+import { TapeTurn } from "@/components/tape/TapeTurn";
 import { attachQueryCachePersistence, hydrateQueryCache } from "@/lib/cache/queryCachePersistence";
 import { lazyPage } from "@/lib/lazyPage";
 import { isCarThingSize, isDemoMode, isHandheld, isMiniWindow, isTauriRuntime } from "@/lib/runtime";
@@ -87,6 +88,7 @@ export default function App() {
           <Suspense fallback={<Loading mode={mode} />}><Screen /></Suspense>
         </ErrorBoundary>
         {mode !== "obs" && <Messages />}
+        <TapeTurn />
       </TooltipProvider>
     </QueryClientProvider>
   );

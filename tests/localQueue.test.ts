@@ -323,6 +323,28 @@ describe("saving", () => {
     }
   });
 
+  test("songs that a jump passed over aren't recent, but Previous finds them", () => {
+    const q = new LocalQueue<string>(() => 0);
+    q.load([..."abcde"]);
+    q.next();
+    q.jumpTo(1);
+    expect(q.history.join("")).toBe("abc");
+    const copy = new LocalQueue<string>();
+    copy.restore(JSON.parse(JSON.stringify(q.snapshot())));
+    for (const queue of [q, copy]) expect(queue.recent(6).join("")).toBe("ba");
+    q.replace(["x"], { positionMs: 0, isPlaying: true });
+    q.undo();
+    expect(q.recent(6).join("")).toBe("ba");
+    // Going back to one is hearing it
+    expect(q.previous()).toBe("c");
+    q.next();
+    expect(q.recent(2).join("")).toBe("cb");
+    // The ones above the song that was picked weren't heard either
+    q.load([..."abcd"], 2);
+    q.next();
+    expect(q.recent(6).join("")).toBe("c");
+  });
+
   test("nothing to save without a current song", () => {
     expect(new LocalQueue<string>().snapshot()).toBeNull();
   });

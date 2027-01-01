@@ -16,10 +16,13 @@ export function startKaraoke() {
   if (widgetLayout !== "stage") setWidgetLayout("stage");
   if (!ambientLyrics) setAmbientLyrics(true);
   setAmbientOpen(true);
-  useEffectsStore.getState().setEffects({ lessVocals: useEffectPrefs.getState().karaoke });
+  setQuieterVocals(true);
 }
 
-export const stopKaraoke = () => useEffectsStore.getState().setEffects({ lessVocals: 0 });
+/** Only the singer, where large lyrics are there already or nobody asked for them. */
+export const setQuieterVocals = (on: boolean) => useEffectsStore.getState().setEffects({ lessVocals: on ? useEffectPrefs.getState().karaoke : 0 });
+
+export const stopKaraoke = () => setQuieterVocals(false);
 
 /** Brings back the layout from before karaoke, unless someone picked another one meanwhile. */
 export function restoreLayout() {

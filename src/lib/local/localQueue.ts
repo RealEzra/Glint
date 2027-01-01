@@ -6,6 +6,8 @@ export interface QueueSnapshot<T> {
   history: number[];
   /** How many songs at the start of the history nobody heard. Missing in older files. */
   unheard?: number;
+  /** Places in the history of songs that a jump passed over. Missing when there are none. */
+  passed?: number[];
   current: number;
   upcoming: number[];
   shuffle: boolean;
@@ -34,6 +36,7 @@ export interface Place {
 interface LastQueue<T> {
   history: T[];
   unheard: number;
+  passed: Set<number>;
   current: T;
   upcoming: T[];
   shuffle: boolean;
@@ -57,6 +60,8 @@ export class LocalQueue<T> {
   history: T[] = [];
   /** How many songs at the start of the history came before the one that was picked. Previous goes back to them, but nobody heard them. */
   unheard = 0;
+  /** Places in the history of songs that a jump passed over. Previous goes back to them too, but nobody heard them. */
+  private passed = new Set<number>();
   shuffle = false;
   repeat: LocalRepeat = "off";
   /** Goes up whenever the order or the current song changes. */
@@ -82,6 +87,7 @@ export class LocalQueue<T> {
     this.changed();
     this.history = [];
     this.unheard = 0;
+    this.passed = new Set();
     if (startIndex !== undefined && startIndex in tracks) {
       const before = tracks.slice(0, startIndex);
       const after = tracks.slice(startIndex + 1);
@@ -102,10 +108,10 @@ export class LocalQueue<T> {
 
   /** Like `load()`, but Undo can bring back the queue that was there, at its place. */
   replace(tracks: T[], place: Place, startIndex?: number, shuffle = this.shuffle): T | null {
-    const { history, unheard, current, upcoming, all } = this;
+    const { history, unheard, passed, current, upcoming, all } = this;
     let { edits } = this;
     if (current !== null && (upcoming.length > 0 || (this.repeat === "context" && all.length > 1))) {
-      const last = { history, unheard, current, upcoming, shuffle: this.shuffle, place, by: new Set(tracks) };
+      const last = { history, unheard, passed, current, upcoming, shuffle: this.shuffle, place, by: new Set(tracks) };
       edits = [...edits, { songs: [], moved: false, before: undefined, index: 0, all, last }];
       const queues = edits.filter((e) => e.last);
       if (queues.length > LAST_QUEUES) edits = edits.slice(edits.indexOf(queues[0]) + 1);
@@ -170,6 +176,7 @@ export class LocalQueue<T> {
       this.all = [...edit.all, ...added];
       this.history = last.history;
       this.unheard = last.unheard;
+      this.passed = last.passed;
       this.current = last.current;
       this.upcoming = [...last.upcoming, ...added];
       this.shuffle = last.shuffle;
@@ -206,11 +213,20 @@ export class LocalQueue<T> {
       return i;
     };
     // Songs that were taken out can still be in the history. Only the rest is worth keeping.
-    const kept = (tracks: T[]) => tracks.filter((t) => position.has(t)).map(at);
-    const unheard = kept(this.history.slice(0, this.unheard));
+    const firstKept = Math.max(this.unheard, this.history.length - HISTORY_KEPT);
+    const history: number[] = [];
+    const passed: number[] = [];
+    let unheard = 0;
+    this.history.forEach((track, i) => {
+      if (!position.has(track) || (i >= this.unheard && i < firstKept)) return;
+      if (i < this.unheard) unheard++;
+      if (this.passed.has(i)) passed.push(history.length);
+      history.push(at(track));
+    });
     return {
-      history: [...unheard, ...kept(this.history.slice(this.unheard).slice(-HISTORY_KEPT))],
-      unheard: unheard.length,
+      history,
+      unheard,
+      passed: passed.length > 0 ? passed : undefined,
       current: at(this.current),
       upcoming: this.upcoming.map(at),
       songs,
@@ -219,12 +235,13 @@ export class LocalQueue<T> {
     };
   }
 
-  restore({ songs, history, unheard = 0, current, upcoming, shuffle, repeat }: QueueSnapshot<T>): T | null {
+  restore({ songs, history, unheard = 0, passed = [], current, upcoming, shuffle, repeat }: QueueSnapshot<T>): T | null {
     this.load(songs);
     this.shuffle = shuffle;
     this.repeat = repeat;
     this.history = history.map((i) => songs[i]);
     this.unheard = Math.min(unheard, history.length);
+    this.passed = new Set(passed);
     this.current = songs[current] ?? null;
     this.upcoming = upcoming.map((i) => songs[i]);
     return this.current;
@@ -257,6 +274,7 @@ export class LocalQueue<T> {
   previous(): T | null {
     const prev = this.history.pop();
     if (!prev) return null;
+    this.passed.delete(this.history.length);
     this.unheard = Math.min(this.unheard, this.history.length);
     this.changed();
     if (this.current) this.upcoming.unshift(this.current);
@@ -271,8 +289,17 @@ export class LocalQueue<T> {
     if (this.current) this.history.push(this.current);
     const passed = this.upcoming.splice(0, index + 1);
     this.current = passed.pop()!;
-    this.history.push(...passed);
+    for (const track of passed) this.passed.add(this.history.push(track) - 1);
     return this.current;
+  }
+
+  /** The last songs that were really played, newest first. */
+  recent(most: number): T[] {
+    const found: T[] = [];
+    for (let i = this.history.length - 1; i >= this.unheard && found.length < most; i--) {
+      if (!this.passed.has(i)) found.push(this.history[i]);
+    }
+    return found;
   }
 
   removeAt(index: number) {
@@ -331,6 +358,7 @@ export class LocalQueue<T> {
       const loaded = new Set(this.all);
       const above = this.history.slice(0, this.unheard).filter((t) => loaded.has(t));
       this.history = this.history.slice(this.unheard);
+      this.passed = new Set([...this.passed].map((i) => i - this.unheard));
       this.unheard = 0;
       this.upcoming = this.arrange([...above, ...this.upcoming]);
     } else {

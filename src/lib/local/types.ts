@@ -35,12 +35,17 @@ export interface LocalTrack {
   onServer?: { albumId?: string; artistId?: string; coverId?: string };
 }
 
+/** How many songs `recent` has at most. */
+export const RECENT_SHOWN = 6;
+
 export interface LocalPlayerState {
   current: LocalTrack | null;
   upcoming: LocalTrack[];
   history: LocalTrack[];
   /** How many songs at the start of the history nobody heard, because someone picked a later one. */
   unheard: number;
+  /** The last few songs that were really played, newest first. */
+  recent: LocalTrack[];
   isPlaying: boolean;
   positionMs: number;
   durationMs: number;

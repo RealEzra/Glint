@@ -1,12 +1,30 @@
 /** Guess the song for a room: the TV asks, phones answer. The rules only, so songs, sound and the time come from outside. */
-import { answerFor, MIN_ROUNDS, ROUNDS, sameAnswer } from "@/lib/foryou/quiz";
-import type { QuizRound } from "@/lib/foryou/quizRounds";
+import { MIN_ROUNDS, ROUNDS, sameAnswer } from "@/lib/foryou/quiz";
+import { type QuizRound, rightAnswer } from "@/lib/foryou/quizRounds";
 
-export type PartyGame = "cover" | "sound";
+export type PartyGame = "cover" | "sound" | "finish" | "first" | "plays";
 export const PARTY_GAMES: { id: PartyGame; label: string }[] = [
   { id: "cover", label: "From the cover" },
   { id: "sound", label: "From the sound" },
+  { id: "finish", label: "Finish the lyric" },
+  { id: "first", label: "Which came first?" },
+  { id: "plays", label: "Which was played more?" },
 ];
+/** What's asked in each round. */
+export const PARTY_QUESTIONS: Record<PartyGame, string> = {
+  cover: "Which album is this?",
+  sound: "Which song is this?",
+  finish: "What comes next?",
+  first: "Which of these came out first?",
+  plays: "Which of these was played the most here?",
+};
+const TOO_FEW: Record<PartyGame, string> = {
+  cover: "This game needs a few different albums with covers in your library.",
+  sound: "Glint couldn't open enough songs from your library.",
+  finish: "This game needs more songs with lyrics in your library.",
+  first: "This game needs more songs in your library whose files say when they came out.",
+  plays: "This game needs a longer listening history.",
+};
 
 export const MOST_PLAYERS = 6;
 export const NAME_LENGTH = 16;
@@ -58,6 +76,8 @@ export interface QuizView {
   rounds: number;
   leftMs: number;
   choices: { label: string; detail: string }[];
+  /** The lines before the one that's asked for. */
+  lines: string[];
   /** Only once the round is over. */
   right: number | null;
   players: QuizPlayerView[];
@@ -138,7 +158,8 @@ export class PartyQuiz {
       round: this.index + 1,
       rounds: this.rounds.length,
       leftMs: round ? Math.max(0, this.endsAt - now) : 0,
-      choices: round?.choices.map(({ label, detail }) => ({ label, detail })) ?? [],
+      choices: round?.choices.map(({ label, detail, fact }) => ({ label, detail: told && fact ? `${fact} · ${detail}` : detail })) ?? [],
+      lines: this.game === "finish" ? round?.lines ?? [] : [],
       right: round && told ? this.rightOf(round) : null,
       players: this.players.map((p) => ({
         name: p.name,
@@ -231,7 +252,7 @@ export class PartyQuiz {
   private isAway = (p: Player) => this.tools.now() - p.seenAt > AWAY_AFTER_MS;
 
   private rightOf(round: QuizRound): number {
-    const answer = answerFor(round.track, this.game);
+    const answer = rightAnswer(round, this.game);
     return round.choices.findIndex((c) => sameAnswer(c, answer));
   }
 
@@ -271,7 +292,7 @@ export class PartyQuiz {
     if (found.length < MIN_ROUNDS) {
       this.phase = "lobby";
       this.setQuiet(false);
-      this.problem = this.game === "cover" ? "This game needs a few different albums with covers in your library." : "Glint couldn't open enough songs from your library.";
+      this.problem = TOO_FEW[this.game];
       return;
     }
     this.id = this.tools.id();

@@ -2,6 +2,34 @@
 
 What's new in each version of Glint. The app shows this file too, so write it for the people who use Glint.
 
+## Unreleased
+
+### New
+- **Karaoke:** the Lyrics page is now called Karaoke and has what you need to sing along: **Quieter vocals**, and **Practice** with speed, key and repeat right beside the lyrics.
+- **Type along:** a typing game on the Karaoke page. Type each line while it's sung, and try to beat your best for each song. Find it under **More**.
+- **Mixtapes:** make a tape with two sides of 30 or 45 minutes, a label and a color. When side A is over, you turn it over yourself, or let Glint do it. Find them in **For you**.
+- **Find a song by its words:** press Ctrl+K and type a few words of the lyrics. Choose the line you find, and the song starts right there. This works for lyrics Glint has on your device.
+- **Crate digging:** flip through albums you own but never played, and pull one out to hear it. In **For you**.
+- **Music map:** see your songs as stars, from calm to lively and from slow to fast. Draw a line, and the songs along it become your queue. In **For you**.
+- **Song of the day:** one song from your library, six tries, and a little more to hear each time. In **For you**.
+- **Play an evening again:** your best nights of music are in **For you**, ready to replay. In **Stats**, you can play your longest binge again.
+- **Three new quiz games:** finish the lyric, which song came first, and which one you played more. They work in **For you** and with friends on your TV.
+- **Your moments as a video:** put your favorite moments into one video, with their music, covers and notes. Choose **Make a video** under **Moments**. On Windows and macOS.
+- **Pass the aux:** in a Jam, everyone picks one song at a time, in turn, and the others give it up to five stars. The host turns it on under **Options**.
+- **More small surprises:** nine new ones are waiting. **Settings > Appearance** has hints.
+
+### Improved
+- **Ambient player:** fewer buttons when Glint plays your own music. Everything else is under **More**, with its name next to it.
+- **Effects** now has speed and key for karaoke, next to quieter vocals.
+- **Focus timer** has its own place, apart from practicing a song.
+- **Milestones** go on after 10,000 songs.
+
+### Fixed
+- After a snooze, the alarm gets louder slowly again, instead of starting at full volume.
+- Songs you jumped over in Up next no longer show up as songs you played.
+- Clearing your stats also clears the song that's playing, which used to come back.
+- A few memories in **For you** had a wrong word in them.
+
 ## 0.8.0 - 2026-12-31
 
 **On Android, uninstall the old Glint before you install this one.** This is needed once, because Glint now has a permanent key, and later updates install as usual. Uninstalling deletes Glint's data on the phone, so save a backup first in **Settings > Backup and storage**.

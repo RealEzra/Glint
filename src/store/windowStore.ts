@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { create } from "zustand";
 
 /** Windows and panels that search opens, although the player or a page draws them. */
-export type AskedWindow = "queue" | "effects" | "sleep" | "alarm" | "timers" | "notes" | "lyrics" | "card" | "credits" | "playlist" | "smartPlaylist" | "year";
+export type AskedWindow = "queue" | "effects" | "sleep" | "alarm" | "practice" | "focus" | "notes" | "lyrics" | "card" | "credits" | "playlist" | "smartPlaylist" | "year";
 
 /** Longer than a page needs to appear. What nobody could open by then shouldn't pop up later. */
 const GIVE_UP_MS = 2000;

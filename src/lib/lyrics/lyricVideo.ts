@@ -86,7 +86,8 @@ function edgeAt(row: Row, atMs: number): number {
   return x;
 }
 
-function shorten(ctx: CanvasRenderingContext2D, text: string, width: number): string {
+/** Cuts a text that's too wide, with the font that's set. */
+export function shorten(ctx: CanvasRenderingContext2D, text: string, width: number): string {
   if (ctx.measureText(text).width <= width) return text;
   const chars = Array.from(text);
   while (chars.length > 1 && ctx.measureText(`${chars.join("").trimEnd()}…`).width > width) chars.pop();
@@ -94,7 +95,7 @@ function shorten(ctx: CanvasRenderingContext2D, text: string, width: number): st
 }
 
 /** Fine grain, which keeps dark gradients from turning into stripes when they're compressed. */
-function makeGrain(): HTMLCanvasElement {
+export function makeGrain(): HTMLCanvasElement {
   const tile = document.createElement("canvas");
   tile.width = tile.height = 256;
   const ctx = tile.getContext("2d")!;
@@ -108,7 +109,7 @@ function makeGrain(): HTMLCanvasElement {
 }
 
 /** A tiny picture drawn larger step by step is a soft one, also where canvases can't blur. */
-function soften(cover: CanvasImageSource): HTMLCanvasElement {
+export function soften(cover: CanvasImageSource): HTMLCanvasElement {
   let from = cover;
   let last!: HTMLCanvasElement;
   for (const size of [64, 16, 6, 12, 24, 48, 96, 192]) {

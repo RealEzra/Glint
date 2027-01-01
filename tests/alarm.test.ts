@@ -136,6 +136,34 @@ describe("ringing", () => {
     expect(now.volume).toBe(80);
   });
 
+  test("gets loud again after a snooze, also when the volume isn't the alarm's anymore", async () => {
+    const afterSnooze = () => {
+      ring.snooze(2 * MINUTE);
+      const rings = 2 * MINUTE + SNOOZE_MS;
+      const levels = [0, SNOOZED_RISE_MS / 2, SNOOZED_RISE_MS].map((ms) => {
+        ring.tick(rings + ms);
+        return now.level;
+      });
+      expect(levels[0]).toBe(0.01);
+      expect(levels[1]).toBeGreaterThan(0.01);
+      expect(levels[2]).toBe(1);
+    };
+    // Someone turned it up
+    await ring.start(ALARM, 0);
+    now.volume = 60;
+    ring.tick(MINUTE);
+    expect(now.level).toBe(1);
+    afterSnooze();
+    expect(now.volume).toBe(60);
+    ring.stop();
+    // The music was already on
+    begin();
+    await ring.start({ ...ALARM, music: "last" }, 0);
+    ring.tick(MINUTE);
+    expect(now.level).toBe(1);
+    afterSnooze();
+  });
+
   test("can be stopped while it snoozes, and doesn't return when someone plays something", async () => {
     await ring.start(ALARM, 0);
     ring.snooze(0);

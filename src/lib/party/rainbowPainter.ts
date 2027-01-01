@@ -23,7 +23,7 @@ const WORDS = ".karaoke-word, .lyric-line[data-active='true']";
 const LIT = `[class*="primary"], .m3-play-fab, [data-slot="slider-thumb"], [data-glint-logo], .party-lit, .glint-player-bar, ${FILLS}, ${WORDS}`;
 const VARIABLES = ["--primary", "--party-ink", "--party-fill"];
 
-/** The backdrop behind the Ambient player, the lyrics page and the widget. Its bloom sits two levels below it. */
+/** The backdrop behind the Ambient player, the Karaoke page and the widget. Its bloom sits two levels below it. */
 const findBackdrops = () => [...document.querySelectorAll(".backdrop-bloom")].flatMap((bloom) => bloom.parentElement?.parentElement ?? []);
 
 function drawCanvas(canvas: HTMLCanvasElement, box: DOMRect, turn: number, kind: "dark" | "light" | "tint") {

@@ -15,6 +15,12 @@ export type SavedQueue = QueueSnapshot<LocalTrack>;
 const isTrack = (t: unknown): t is LocalTrack =>
   typeof t === "object" && t !== null && ["path", "title", "artist", "album"].every((k) => typeof (t as Record<string, unknown>)[k] === "string");
 
+/** Where the songs that were passed over are once those marked null are gone. Undefined when there are none. */
+function placesOf(passed: (boolean | null)[]): number[] | undefined {
+  const places = passed.filter((p) => p !== null).flatMap((p, i) => (p ? [i] : []));
+  return places.length > 0 ? places : undefined;
+}
+
 /** Checks a queue read from a file. Null when it can't be used. */
 export function readSnapshot(value: unknown): SavedQueue | null {
   const v = value as Partial<SavedQueue> | null;
@@ -23,10 +29,12 @@ export function readSnapshot(value: unknown): SavedQueue | null {
   const history = Array.isArray(v.history) ? v.history : [];
   const inList = (i: unknown): i is number => Number.isInteger(i) && (i as number) in songs;
   if (!inList(v.current)) return null;
+  const skipped = new Set(Array.isArray(v.passed) ? v.passed : []);
   return {
     songs: songs.map((t) => ({ ...t, durationMs: Number(t.durationMs) || 0 })),
     history: history.filter(inList),
     unheard: Number.isInteger(v.unheard) ? history.slice(0, Math.max(0, v.unheard!)).filter(inList).length : 0,
+    passed: placesOf(history.map((i, at) => (inList(i) ? skipped.has(at) : null))),
     current: v.current,
     upcoming: Array.isArray(v.upcoming) ? v.upcoming.filter(inList) : [],
     shuffle: v.shuffle === true,
@@ -47,7 +55,9 @@ export function updateSnapshot(saved: SavedQueue, find: (song: LocalTrack) => Lo
   const current = places[saved.current] >= 0 ? places[saved.current] : upcoming.shift();
   if (current === undefined) return null;
   const unheard = move(saved.history.slice(0, saved.unheard ?? 0)).length;
-  return { ...saved, songs, history: move(saved.history), unheard, current, upcoming };
+  const skipped = new Set(saved.passed);
+  const passed = placesOf(saved.history.map((i, at) => (places[i] >= 0 ? skipped.has(at) : null)));
+  return { ...saved, songs, history: move(saved.history), unheard, passed, current, upcoming };
 }
 
 const POSITION_KEY = "glint_queue_position";

@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MoreOptions } from "@/components/ui/more-options";
 import { saveBackup } from "@/lib/backup/backupFile";
 import { clearPersistedCache, getPersistedCacheCount } from "@/lib/cache/queryCachePersistence";
+import { clearWords, countWords } from "@/lib/lyrics/wordStore";
 import { isAndroidRuntime } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
 import { useMessageStore } from "@/store/messageStore";
@@ -83,19 +84,19 @@ function StorageCard() {
   const serverPort = usePlayerStore((s) => s.serverPort);
 
   useEffect(() => {
-    void getPersistedCacheCount().then(setCached);
+    void Promise.all([getPersistedCacheCount(), countWords()]).then(([saved, words]) => setCached(saved + words));
   }, []);
 
   return (
     <SettingsCard icon={Database} title="Storage and connections">
-      <SettingRow id="setting-clear-cached-lyrics" label="Saved lyrics and credits" desc={`${cached} ${cached === 1 ? "item" : "items"} kept so they load faster. Clearing them keeps your notes, bookmarks and stats.`}>
+      <SettingRow id="setting-clear-cached-lyrics" label="Saved lyrics and credits" desc={`${cached} ${cached === 1 ? "item" : "items"} kept so they load faster and search finds songs by their words. Clearing them keeps your notes, bookmarks and stats.`}>
         <Button
           variant="outline"
           size="sm"
           className="shrink-0"
           disabled={cached === 0}
           onClick={async () => {
-            await clearPersistedCache();
+            await Promise.all([clearPersistedCache(), clearWords()]);
             queryClient.clear();
             setCached(0);
           }}

@@ -5,7 +5,7 @@ import { PlayMeter } from "@/lib/history/playMeter";
 import type { ListeningRecord } from "@/lib/history/types";
 import { everyTrack } from "@/lib/local/hiddenCopies";
 import type { LocalTrack } from "@/lib/local/types";
-import { appCounts, useExtrasStore } from "@/store/extrasStore";
+import { appCounts, onStatsCleared, useExtrasStore } from "@/store/extrasStore";
 import { useLibraryStore } from "@/store/libraryStore";
 import { type CompanionTrack, usePlayerStore } from "@/store/playerStore";
 import { reportServerPlay } from "@/store/serverStore";
@@ -128,8 +128,10 @@ export function useListeningLog() {
     look();
     const stop = usePlayerStore.subscribe(look);
     const timer = window.setInterval(look, 1000);
+    const stopClearing = onStatsCleared(() => meter.restart());
     return () => {
       stop();
+      stopClearing();
       window.clearInterval(timer);
       meter.flush();
       stopScrobbling();

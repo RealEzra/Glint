@@ -1,4 +1,4 @@
-import { type VideoSample, type VideoTrack, writeMp4 } from "@/lib/video/mp4";
+import { type SoundTrack, type VideoSample, type VideoTrack, writeMp4 } from "@/lib/video/mp4";
 
 /** H.264 plays everywhere. The better profile first. */
 const CODECS = ["avc1.640028", "avc1.4d0028", "avc1.42e028"];
@@ -28,7 +28,8 @@ export async function videoConfig(size: VideoSize): Promise<VideoEncoderConfig |
 
 /** Draws each picture and makes an MP4 of them, faster than it plays. `onProgress` goes from 0 to 1. */
 export async function encodeVideo(
-  config: VideoEncoderConfig, size: VideoSize, seconds: number, draw: (atMs: number) => HTMLCanvasElement, signal: AbortSignal, onProgress: (part: number) => void
+  config: VideoEncoderConfig, size: VideoSize, seconds: number, draw: (atMs: number) => HTMLCanvasElement, signal: AbortSignal, onProgress: (part: number) => void,
+  sound?: SoundTrack
 ): Promise<Blob> {
   const { width, height, fps } = size;
   const frames = Math.round(seconds * fps);
@@ -65,7 +66,7 @@ export async function encodeVideo(
     await encoder.flush();
     if (failed) throw failed;
     if (!about || samples.length !== frames) throw new Error("The video came out incomplete.");
-    return new Blob([writeMp4({ width, height, fps, samples, ...(about as Pick<VideoTrack, "description" | "colors">) })], { type: "video/mp4" });
+    return new Blob([writeMp4({ width, height, fps, samples, sound, ...(about as Pick<VideoTrack, "description" | "colors">) })], { type: "video/mp4" });
   } finally {
     if (encoder.state !== "closed") encoder.close();
   }

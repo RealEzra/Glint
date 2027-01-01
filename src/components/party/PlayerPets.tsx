@@ -2,6 +2,7 @@ import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BunniesLying, BunniesSitting } from "@/components/party/Bunnies";
 import { LunaSitting, LunaSleeping } from "@/components/party/Luna";
+import { PartyHats, useShelfFull } from "@/components/party/FullShelf";
 import { useMet } from "@/components/party/Met";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
@@ -11,11 +12,12 @@ import { useMusicPulse } from "@/hooks/useMusicPulse";
 import { usePartyStore } from "@/lib/party/partyStore";
 import { afterPetting, choiceOf, type Pet, PET_CHOICES, type PetChoice, petComesBy, type PetMood, petNext, PETS, whoComesBy } from "@/lib/party/surprises";
 import { useAppStore } from "@/store/appStore";
+import { useExtrasStore } from "@/store/extrasStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 /**
  * Luna, or Quinn and Chunky, sit on the player bar for a while. Typing a name calls them, "pet" calls anyone, and very
- * rarely they come by themselves. While the music is paused they nap, and while the Ambient player covers the bar, they wait.
+ * rarely they come by themselves. While the music is paused or someone focuses they nap, and while the Ambient player covers the bar, they wait.
  */
 export function PlayerPets() {
   const pets = usePartyStore((s) => s.pets);
@@ -118,16 +120,19 @@ function PetOnBar({ pet, stay }: { pet: Pet; stay: boolean }) {
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const [mood, setMood] = useState<PetMood>("sitting");
   const ref = useRef<HTMLButtonElement | null>(null);
-  useMusicPulse(ref, isPlaying && mood === "sitting");
+  const hush = usePartyStore((s) => s.hush);
+  const hats = useShelfFull();
+  useMusicPulse(ref, isPlaying && !hush && mood === "sitting");
   useMet(pet);
+  const focusing = useExtrasStore((s) => s.pomodoroRunning && s.pomodoroMode === "focus");
 
   useEffect(() => {
-    const next = petNext(mood, isPlaying);
+    const next = petNext(mood, isPlaying, focusing);
     // Nobody leaves while you choose
     if (!next || (stay && next.mood === "leaving")) return;
     const timer = window.setTimeout(() => (next.mood === "gone" ? sendAway(pet) : setMood(next.mood)), next.afterMs);
     return () => window.clearTimeout(timer);
-  }, [mood, isPlaying, stay, pet, sendAway]);
+  }, [mood, isPlaying, focusing, stay, pet, sendAway]);
 
   const pat = () => {
     setMood(afterPetting);
@@ -135,8 +140,8 @@ function PetOnBar({ pet, stay }: { pet: Pet; stay: boolean }) {
   };
   const { label, Awake, Asleep, thanks } = LOOKS[pet];
   return (
-    <button ref={ref} type="button" aria-label={label} data-pet={pet} data-mood={mood} className="party-pet" onClick={pat}>
-      {mood === "napping" || mood === "dreaming" ? <Asleep /> : <Awake />}
+    <button ref={ref} type="button" aria-label={label} data-pet={pet} data-mood={mood} data-still={hush} className="party-pet" onClick={pat}>
+      {mood === "napping" || mood === "dreaming" ? <Asleep /> : <>{hats && <PartyHats pet={pet} />}<Awake /></>}
       {mood === "napping" && <span aria-hidden className="party-zzz"><i>z</i><i>z</i><i>z</i></span>}
       {mood === "purring" && <span role="status" className="party-purr">{thanks}</span>}
       {/* Bunnies purr too, with their teeth */}

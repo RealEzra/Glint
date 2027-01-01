@@ -1,7 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AudioWaveform, Maximize2, PencilLine, Repeat, Share2 } from "lucide-react";
+import { AudioWaveform, GraduationCap, Keyboard, Maximize2, MicOff, MoreHorizontal, PencilLine, Repeat, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PracticeTools } from "@/components/effects/Practice";
 import { useRepeatLines } from "@/components/effects/RepeatLines";
+import { PracticeDialog } from "@/components/player/PracticeDialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AmbientBackdrop } from "@/components/shared/AmbientBackdrop";
 import { LyricCardDialog } from "@/components/shared/LyricCardDialog";
@@ -9,14 +12,20 @@ import { EditLyricsDialog } from "@/components/shared/EditLyricsDialog";
 import { SongTiming } from "@/components/settings/LyricsTiming";
 import { PlayLyrics, usePlayLyrics } from "@/components/shared/PlayLyrics";
 import { SyncedLyrics } from "@/components/shared/SyncedLyrics";
+import { TypeAlong, useTypeAlong } from "@/components/shared/TypeAlong";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { practiceName, useEffectsWork } from "@/lib/effects/available";
+import { setQuieterVocals } from "@/lib/effects/karaoke";
+import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
+import { useEffectsStore } from "@/store/effectsStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 /** Longer than the slowest fade in index.css. */
 const FADE_MS = 450;
 
 /**
- * Behind the whole window while the lyrics page is open. It fades over the other pages' backdrop, so it isn't part of
+ * Behind the whole window while the Karaoke page is open. It fades over the other pages' backdrop, so it isn't part of
  * the page itself. `still` holds it while something covers it.
  */
 export function LyricsBackdrop({ shown, still }: { shown: boolean; still: boolean }) {
@@ -38,12 +47,19 @@ export function LyricsBackdrop({ shown, still }: { shown: boolean; still: boolea
   );
 }
 
+/** Lyrics to sing along with, and what helps with that: quieter vocals, another key, and practicing part by part. */
 export function LyricsView() {
   const track = usePlayerStore((s) => s.track);
+  const localActive = usePlayerStore((s) => s.localActive);
   const ambientOpen = useAppStore((s) => s.ambientOpen);
   const setAmbientOpen = useAppStore((s) => s.setAmbientOpen);
+  const works = useEffectsWork();
+  const quieter = useEffectsStore((s) => s.effects.lessVocals > 0);
   const [cardOpen, setCardOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [practicing, setPracticing] = useState(false);
+  // Beside the lyrics there's only room in wider windows
+  const wide = useMediaQuery("(min-width: 1024px)");
 
   // As tall as the page's own scroll area, so only the lyrics scroll and the title and buttons stay in place
   const viewRef = useRef<HTMLDivElement | null>(null);
@@ -58,46 +74,86 @@ export function LyricsView() {
     return () => watcher.disconnect();
   }, []);
 
-  const repeat = useRepeatLines();
+  const repeat = useRepeatLines(() => setPracticing(true));
   const words = usePlayLyrics();
+  const typing = useTypeAlong();
+  const game = words.on || typing.song !== null;
+  const afterMenu = useRef<(() => void) | null>(null);
 
-  const actions = [
-    ...(repeat.canStart && !words.on ? [{ label: "Repeat a verse", icon: Repeat, onClick: repeat.start }] : []),
-    ...(words.can && !words.on && !repeat.picking ? [{ label: "Play the lyrics", icon: AudioWaveform, onClick: words.start }] : []),
-    { label: "Change lyrics", icon: PencilLine, onClick: () => setEditOpen(true) },
-    { label: "Share a lyric card", icon: Share2, onClick: () => setCardOpen(true) },
-    { label: "Ambient player", icon: Maximize2, onClick: () => setAmbientOpen(true) },
+  const more = [
+    ...(repeat.canStart && !game ? [{ label: "Repeat a verse", icon: Repeat, run: repeat.start }] : []),
+    ...(words.can && !game && !repeat.picking ? [{ label: "Play the lyrics", icon: AudioWaveform, run: words.start }] : []),
+    ...(typing.can && !game && !repeat.picking ? [{ label: "Type along", icon: Keyboard, run: typing.start }] : []),
+    { label: "Change lyrics", icon: PencilLine, run: () => setEditOpen(true) },
+    { label: "Share a lyric card", icon: Share2, run: () => setCardOpen(true) },
+    { label: "Ambient player", icon: Maximize2, run: () => setAmbientOpen(true) },
   ];
+  const pill = "rounded-full bg-foreground/8 hover:bg-foreground/15";
+  const docked = practicing && wide && Boolean(track);
 
   return (
     // Takes back the room the page leaves at its end
     <div ref={viewRef} className="lyrics-page relative -mb-8 flex min-h-80 flex-col overflow-clip">
-      <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pt-5 pb-2 sm:px-10">
+      <div className={cn("relative z-10 mx-auto flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pt-5 pb-2 sm:px-10", docked ? "max-w-7xl" : "max-w-5xl")}>
         <div className="min-w-0 max-w-full flex-1 basis-52">
           <h1 className="truncate text-xl font-bold tracking-tight">{track?.title ?? "Nothing playing"}</h1>
-          {track && <p className="truncate text-sm text-foreground/75">{track.artist}</p>}
+          <p className="truncate text-sm text-foreground/75">{track?.artist ?? "Play a song to sing along."}</p>
         </div>
         {track && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <SongTiming song={track} />
-            {actions.map(({ label, icon: Icon, onClick }) => (
-              <Button key={label} variant="ghost" size="sm" aria-label={label} title={label} onClick={onClick} className="rounded-full bg-foreground/8 hover:bg-foreground/15">
-                <Icon className="h-3.5 w-3.5" />
-                <span className="hidden lg:inline">{label}</span>
+            {works && (
+              <Button variant="ghost" size="sm" aria-pressed={quieter} title="Turns the singer down. It works best with studio recordings." onClick={() => setQuieterVocals(!quieter)} className={cn(pill, quieter && "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground")}>
+                <MicOff className="h-3.5 w-3.5" /> Quieter vocals
               </Button>
-            ))}
+            )}
+            <Button variant="ghost" size="sm" aria-expanded={practicing} onClick={() => setPracticing((on) => !on)} className={cn(pill, practicing && "text-primary")}>
+              {localActive ? <GraduationCap className="h-3.5 w-3.5" /> : <Repeat className="h-3.5 w-3.5" />} {practiceName(localActive)}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className={pill}><MoreHorizontal className="h-3.5 w-3.5" /> More</Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                onCloseAutoFocus={() => {
+                  // Wait until the menu has given focus back, so what opens next can take it
+                  const run = afterMenu.current;
+                  afterMenu.current = null;
+                  if (run) window.setTimeout(run);
+                }}
+              >
+                {more.map(({ label, icon: Icon, run }) => (
+                  <DropdownMenuItem key={label} onSelect={() => (afterMenu.current = run)}><Icon /> {label}</DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         )}
       </div>
 
-      {!words.on && repeat.bar}
+      {!game && repeat.bar}
 
-      {words.on ? <PlayLyrics onEnd={words.stop} /> : <ScrollArea className="lyrics-fade relative z-10 min-h-0 flex-1">
-        <div className="mx-auto max-w-5xl px-2 sm:px-7">
-          <SyncedLyrics large furigana visible={!ambientOpen} picking={repeat.picking} onEdit={() => setEditOpen(true)} />
+      <div className={cn("relative z-10 mx-auto flex min-h-0 w-full flex-1", docked ? "max-w-7xl" : "max-w-none")}>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {words.on ? <PlayLyrics onEnd={words.stop} /> : typing.song ? <TypeAlong song={typing.song} onEnd={typing.stop} /> : <ScrollArea className="lyrics-fade min-h-0 flex-1">
+            <div className="mx-auto max-w-5xl px-2 sm:px-7">
+              <SyncedLyrics large furigana visible={!ambientOpen} picking={repeat.picking} onEdit={() => setEditOpen(true)} />
+            </div>
+          </ScrollArea>}
         </div>
-      </ScrollArea>}
+        {docked && (
+          <aside aria-label={practiceName(localActive)} className="mb-5 mr-10 flex w-80 shrink-0 flex-col self-start overflow-hidden rounded-3xl border border-border/60 bg-card/85 shadow-lg xl:w-88" style={{ maxHeight: "calc(100% - 1.25rem)" }}>
+            <div className="flex items-center justify-between py-2.5 pl-5 pr-3">
+              <h2 className="text-base font-semibold">{practiceName(localActive)}</h2>
+              <Button aria-label="Close practice" variant="ghost" size="icon-sm" className="rounded-full" onClick={() => setPracticing(false)}><X /></Button>
+            </div>
+            <div className="min-h-0 overflow-y-auto px-5 pb-5"><PracticeTools /></div>
+          </aside>
+        )}
+      </div>
 
+      <PracticeDialog open={practicing && !wide} onOpenChange={setPracticing} />
       <LyricCardDialog open={cardOpen} onOpenChange={setCardOpen} />
       <EditLyricsDialog open={editOpen} onOpenChange={setEditOpen} />
     </div>

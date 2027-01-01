@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { findMemories, memoriesFor } from "../src/lib/foryou/memories";
 import { fitMoment, mergeMoments, type Moment, momentAround, readMoments } from "../src/lib/foryou/moments";
-import { allAnswers, answerFor, makeChoices, pickCandidates, pickLines, pointsFor, sameAnswer, suggest } from "../src/lib/foryou/quiz";
+import { allAnswers, answerFor, fillWrong, makeChoices, pickCandidates, pickFinish, pickGroup, pickLines, pointsFor, sameAnswer, suggest } from "../src/lib/foryou/quiz";
 import { seeded } from "../src/lib/foryou/random";
 import { type ReelMove, type ReelPart, type ReelSeen, type ReelState, startReel, stepReel } from "../src/lib/foryou/reel";
 import { arcTarget, djSong, type DjSong, guessEnergy, keyClash, planMinutes, planQueue, rankEnergy, swapSong, tempoClash, wheelName, wheelPlace } from "../src/lib/foryou/smartDj";
@@ -244,6 +244,7 @@ describe("memories", () => {
     const history = often("Gold", "G", range(100, 109));
     const rested = (list: ListeningRecord[]) => findMemories(list, today).flat().find((m) => m.kind === "rested");
     expect(rested(history)?.text).toBe("You played this 10 times, but not in the last 3 months.");
+    expect(rested(often("Gold", "G", range(61, 70)))?.text).toBe("You played this 10 times, but not in the last month.");
     expect(rested([...history, play("Gold", "G", at(0, 9))])?.title).toBe("Welcome back");
     expect(rested([...history, play("Gold", "G", at(20))])).toBeUndefined();
   });
@@ -373,5 +374,50 @@ describe("guess the song", () => {
     expect(suggest(all, "halo").map((a) => a.label)).toEqual(["Halo", "Say Halo"]);
     expect(suggest(all, "beyonce")).toHaveLength(1);
     expect(suggest(all, " ")).toEqual([]);
+  });
+});
+
+describe("more quiz rounds", () => {
+  const song = (n: number, more: Partial<LocalTrack> = {}): LocalTrack => ({ path: `/${n}.mp3`, title: `Song ${n}`, artist: `Artist ${n}`, album: `Album ${n}`, durationMs: 200_000, ...more });
+
+  test("the next line has one right answer, and wrong ones from the same song", () => {
+    const lyrics = ["We walk along the river", "The lights are going down", "I hear a distant engine", "You turn your collar up", "There's nothing left to borrow", "And no one in the town", "The morning finds us sleeping"].join("\n");
+    for (let seed = 0; seed < 30; seed++) {
+      const found = pickFinish(lyrics, seeded(seed))!;
+      const all = lyrics.split("\n");
+      expect(all[all.indexOf(found.lines[2]) + 1]).toBe(found.next);
+      expect(new Set([found.next, ...found.wrong]).size).toBe(4);
+      expect(found.wrong.some((w) => found.lines.includes(w))).toBe(false);
+    }
+  });
+
+  test("a line that goes on in two ways isn't asked about", () => {
+    const lyrics = ["One more night with you", "Falling down the stairs", "Hold me closer now", "Under northern skies", "Hold me closer now", "Over southern seas"].join("\n");
+    for (let seed = 0; seed < 30; seed++) expect(pickFinish(lyrics, seeded(seed))?.lines[2]).not.toBe("Hold me closer now");
+    expect(pickFinish("One two three\nFour five six", seeded(1))).toBeNull();
+    expect(fillWrong("A b c", ["D e f"], ["a B, c", "G h i", "D e f", "J k l"], seeded(1)).sort()).toEqual(["D e f", "G h i", "J k l"]);
+  });
+
+  test("the oldest of four is right, and no two are from the same year", () => {
+    const pool = Array.from({ length: 30 }, (_, i) => song(i, { year: 1990 + (i % 12) }));
+    for (let seed = 0; seed < 20; seed++) {
+      const { track, choices } = pickGroup("first", pool, () => 0, new Set(), seeded(seed))!;
+      const years = choices.map((c) => Number(c.fact));
+      expect(new Set(years).size).toBe(4);
+      expect(track.year).toBe(Math.min(...years));
+    }
+    expect(pickGroup("first", [song(1), song(2), song(3), song(4)], () => 0, new Set(), seeded(1))).toBeNull();
+  });
+
+  test("plays have to be far enough apart to know", () => {
+    const pool = Array.from({ length: 20 }, (_, i) => song(i));
+    const plays = (t: LocalTrack) => 2 + Number(t.title.slice(5)) * 3;
+    for (let seed = 0; seed < 20; seed++) {
+      const group = pickGroup("plays", pool, plays, new Set(), seeded(seed));
+      if (!group) continue;
+      const counts = group.choices.map((c) => plays(c.track)).sort((a, b) => a - b);
+      for (let i = 1; i < 4; i++) expect(counts[i]).toBeGreaterThanOrEqual(counts[i - 1] * 1.3);
+      expect(plays(group.track)).toBe(counts[3]);
+    }
   });
 });

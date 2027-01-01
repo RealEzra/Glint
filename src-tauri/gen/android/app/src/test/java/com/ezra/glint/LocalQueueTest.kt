@@ -100,6 +100,23 @@ class LocalQueueTest {
   }
 
   @Test
+  fun passedOverSongsAreNotRecent() {
+    val q = queue()
+    q.load(songs)
+    q.next()
+    q.jumpTo(1)
+    assertEquals(listOf("a", "b", "c"), q.history)
+    assertEquals(listOf("b", "a"), q.recent(6))
+    val copy = queue()
+    copy.restore(q.snapshot()!!)
+    assertEquals(listOf("b", "a"), copy.recent(6))
+    // Going back to it is hearing it
+    assertEquals("c", q.previous())
+    q.next()
+    assertEquals(listOf("c", "b", "a"), q.recent(6))
+  }
+
+  @Test
   fun songsThatCantBePlayedComeBackInOrder() {
     val q = queue()
     q.load(listOf("a", "b", "c", "d"), 1)

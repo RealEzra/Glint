@@ -1,6 +1,7 @@
 import { compareNumbers } from "@/lib/changelog";
 import { type ChosenLyrics, MAX_SONG_OFFSET_MS, type SongLyrics, type SongLyricsMap } from "@/lib/lyrics/songLyrics";
 import { type Moment, readMoments } from "@/lib/foryou/moments";
+import { type Mixtape, readTapes } from "@/lib/tape/mixtape";
 import { readRemixes, type Remix } from "@/lib/studio/remix";
 import type { ListeningRecord } from "@/lib/history/types";
 import { TrackFinder, type Playlist, type PlaylistFile, type TrackRef } from "@/lib/local/playlists";
@@ -22,6 +23,7 @@ export interface BackupData {
   /** Favorite parts of songs. Backups from before 0.6 have none. */
   moments?: Moment[];
   remixes?: Remix[];
+  tapes?: Mixtape[];
 }
 
 export interface Backup extends BackupData {
@@ -193,13 +195,14 @@ export function parseBackup(raw: string, appVersion: string): Backup {
     playlists: readPlaylists(file.playlists),
     ...(file.moments !== undefined && { moments: readMoments(file.moments) }),
     ...(file.remixes !== undefined && { remixes: readRemixes(file.remixes) }),
+    ...(file.tapes !== undefined && { tapes: readTapes(file.tapes) }),
   };
 }
 
 const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 /** What's in a backup besides settings, such as "3 playlists" and "120 plays". */
-export function backupContents({ notes, songLyrics, pinned, plays, playlists, moments = [], remixes = [] }: BackupData): string[] {
+export function backupContents({ notes, songLyrics, pinned, plays, playlists, moments = [], remixes = [], tapes = [] }: BackupData): string[] {
   const parts: [number, string][] = [
     [playlists.playlists.length, "playlist"],
     [playlists.favorites.length, "favorite"],
@@ -209,6 +212,7 @@ export function backupContents({ notes, songLyrics, pinned, plays, playlists, mo
     [Object.values(songLyrics).flat().length, "song with changed lyrics"],
     [moments.length, "saved moment"],
     [remixes.length, "remix"],
+    [tapes.length, "mixtape"],
     [pinned.length, "pinned Spotify link"],
     [plays.length, "play"],
   ];

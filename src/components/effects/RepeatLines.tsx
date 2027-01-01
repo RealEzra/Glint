@@ -6,10 +6,9 @@ import { useSongLoop } from "@/hooks/useSongLoop";
 import { formatDuration } from "@/lib/utils";
 import { useExtrasStore } from "@/store/extrasStore";
 import { usePlayerStore } from "@/store/playerStore";
-import { useWindowStore } from "@/store/windowStore";
 
-/** Chooses lines of the lyrics page to repeat. `bar` goes above the lyrics. */
-export function useRepeatLines() {
+/** Chooses lines of the Karaoke page to repeat. `bar` goes above the lyrics, and `onPractice` opens the other tools. */
+export function useRepeatLines(onPractice: () => void) {
   const lyrics = useLyricLoop();
   const loop = useSongLoop();
   const song = usePlayerStore((s) => s.track?.id);
@@ -50,7 +49,7 @@ export function useRepeatLines() {
     bar = (
       <RepeatBar text={`Repeating ${formatDuration(loop.from)} to ${formatDuration(loop.to)}`}>
         {lyrics && <Button size="sm" variant="ghost" className="rounded-full" onClick={start}>Other lines</Button>}
-        <Button size="sm" variant="ghost" className="rounded-full" onClick={() => useWindowStore.getState().ask("timers")}>{localActive ? "Practice" : "Adjust"}</Button>
+        <Button size="sm" variant="ghost" className="rounded-full" onClick={onPractice}>{localActive ? "Practice" : "Adjust"}</Button>
         <Button size="sm" variant="ghost" className="rounded-full" onClick={() => useExtrasStore.getState().clearLoop()}><X /> Stop repeating</Button>
       </RepeatBar>
     );

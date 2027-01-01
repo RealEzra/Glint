@@ -4,6 +4,7 @@ import {
   AlarmClock,
   Disc3,
   ExternalLink,
+  GraduationCap,
   Info,
   ListMusic,
   Maximize,
@@ -52,16 +53,17 @@ import { TrackDetailsDialog } from "@/components/shared/TrackDetailsDialog";
 import { TrackNotesDialog } from "@/components/shared/TrackNotesDialog";
 import { FavoriteButton } from "@/components/library/FavoriteButton";
 import { RatingButton, RatingDialog } from "@/components/library/Rating";
-import { usePlayingRating } from "@/components/library/useRatings";
+import { usePlayingRating, useRatings } from "@/components/library/useRatings";
 import { CompanionLibraryButton } from "@/components/deskthing/CompanionLibrary";
 import { HostRemoteButton } from "@/components/deskthing/HostRemote";
 import { PhoneQuizButton } from "@/components/deskthing/PhoneQuiz";
 import { DeskThingPlayer } from "@/components/deskthing/DeskThingPlayer";
-import { EffectsButton, KaraokeButton, useAnyEffect } from "@/components/effects/EffectsButton";
+import { EffectsButton, useAnyEffect } from "@/components/effects/EffectsButton";
 import { EffectsPanel } from "@/components/effects/EffectsPanel";
 import { AmbientCover } from "@/components/player/AmbientCover";
 import { useSaveMoment } from "@/components/foryou/useSaveMoment";
-import { PlaybackToolsDialog } from "@/components/player/PlaybackToolsDialog";
+import { FocusTimerDialog } from "@/components/player/FocusTimerDialog";
+import { PracticeDialog } from "@/components/player/PracticeDialog";
 import { SleepTimerDialog } from "@/components/player/SleepTimerDialog";
 import { PlayPauseButton } from "@/components/player/PlayPauseButton";
 import { QueueActions } from "@/components/player/QueueActions";
@@ -82,9 +84,10 @@ import { useSleepLabel } from "@/hooks/useSleepLabel";
 import { flyCover } from "@/lib/coverFlight";
 import { coverReady } from "@/lib/coverReady";
 import { allowOnPhone } from "@/lib/android/phone";
-import { useEffectsWork } from "@/lib/effects/available";
+import { practiceName, useEffectsWork } from "@/lib/effects/available";
 import { startKaraoke, stopKaraoke } from "@/lib/effects/karaoke";
 import { useReducedMotion } from "@/lib/motion";
+import { usePartyStore } from "@/lib/party/partyStore";
 import {
   canPlayLocal,
   isAndroidRuntime,
@@ -98,6 +101,7 @@ import {
   useAppStore,
 } from "@/store/appStore";
 import { useEffectsStore } from "@/store/effectsStore";
+import { useExtrasStore } from "@/store/extrasStore";
 import { useMessageStore } from "@/store/messageStore";
 import { canShuffleAndRepeat, type CompanionTrack, usePlayerStore } from "@/store/playerStore";
 import { useAskedWindow, useWindowStore } from "@/store/windowStore";
@@ -150,11 +154,16 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
   const canShuffle = usePlayerStore(canShuffleAndRepeat);
   const [queueOpen, setQueueOpen] = useState(false);
   const [sleepOpen, setSleepOpen] = useState(false);
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [practiceOpen, setPracticeOpen] = useState(false);
+  const [focusOpen, setFocusOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const loopOn = useExtrasStore((s) => s.loopB !== null && s.loopTrackId === track?.id);
+  const focusing = useExtrasStore((s) => s.pomodoroRunning);
   const [notesOpen, setNotesOpen] = useState(false);
   const moment = useSaveMoment();
   const [ratingOpen, setRatingOpen] = useState(false);
   const canRate = usePlayingRating() !== null && canPlayLocal();
+  const rates = useRatings().size > 0;
   const sleep = useSleepLabel();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
@@ -194,6 +203,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
   };
 
   const isOpen = locked || open;
+  const hush = usePartyStore((s) => s.hush);
   const reducedMotion = useReducedMotion();
   const [mounted, setMounted] = useState(isOpen);
   const audioDetails = useAudioDetails(isOpen);
@@ -247,7 +257,8 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
       queue: () => setQueueOpen(true),
       effects: openEffects,
       sleep: () => setSleepOpen(true),
-      timers: () => setToolsOpen(true),
+      practice: () => setPracticeOpen(true),
+      focus: () => setFocusOpen(true),
       notes: () => setNotesOpen(true),
       lyrics: onEditLyrics,
       card: () => setCardOpen(true),
@@ -257,7 +268,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
   );
 
   const controls = useIdleControls(
-    isOpen && !phoneLandscape && autoHide && isPlaying && !androidNeedsPermission && !settingsOpen && !effectsOpen && !queueOpen && !sleepOpen && !toolsOpen && !notesOpen && !ratingOpen && !moment.dialog && !cardOpen && !detailsOpen && !creditsOpen && !editingLyrics
+    isOpen && !phoneLandscape && autoHide && isPlaying && !androidNeedsPermission && !settingsOpen && !effectsOpen && !queueOpen && !sleepOpen && !practiceOpen && !focusOpen && !moreOpen && !notesOpen && !ratingOpen && !moment.dialog && !cardOpen && !detailsOpen && !creditsOpen && !editingLyrics
   );
 
   if (!mounted) return null;
@@ -348,54 +359,55 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
     </div>
   );
 
-  // In a browser, timers, notes and moments would only live in that page, and song details need the computer's files
-  const toolList: PlayerTool[] = locked ? [] : [
-    { label: sleep?.full ?? "Sleep timer", icon: Moon, text: sleep?.short, on: sleep ? true : undefined, run: () => setSleepOpen(true), main: true },
-    ...(canWake() ? [{ label: "Alarm", icon: AlarmClock, run: () => useWindowStore.getState().ask("alarm") }] : []),
-    { label: localActive ? "Practice and focus timer" : "Loop and focus timer", icon: Timer, run: () => setToolsOpen(true) },
-  ];
   const toggleLyrics = () => {
     setLyricsOpen(!lyricsOpen);
     // In a low window they're below the card, so go there once they've opened
     if (!lyricsOpen) window.setTimeout(() => lyricsRef.current?.scrollIntoView({ block: "nearest", behavior: reducedMotion ? "auto" : "smooth" }), 320);
   };
+  // Everything has a name in "More". Beside it are only the lyrics, and what's on now, so it can be seen and turned off.
+  const toolList: PlayerTool[] = [];
   // Stage has its own beside the volume
-  if (widgetLayout === "split-karaoke") toolList.unshift({ label: lyricsOpen ? "Hide lyrics" : "Show lyrics", icon: Mic2, on: lyricsOpen, run: toggleLyrics, main: true });
-  if (track) {
-    if (!locked) toolList.push({ label: "Notes and bookmarks", icon: StickyNote, run: () => setNotesOpen(true) });
-    if (!locked && moment.save) toolList.push({ label: "Save this moment", icon: Flag, run: moment.save });
-    toolList.push({ label: "Change lyrics", icon: PencilLine, run: onEditLyrics });
-    if (hasCredits) toolList.push({ label: "View credits", icon: ScrollText, run: () => setCreditsOpen(true) });
-    if (!locked && nerdStats) toolList.push({ label: "Song details", icon: Info, run: () => setDetailsOpen(true) });
-    toolList.push(
-      { label: "Share a lyric card", icon: Share2, run: () => setCardOpen(true) },
-      { label: "Find this song on Spotify", icon: ExternalLink, run: () => openExternalUrl(track.spotifySearchUrl) }
-    );
-  }
-  // What a phone has no room for at the top
-  const sheetTools = toolList.filter((tool) => !tool.main);
-  if (canRate) sheetTools.unshift({ label: "Rate this song", icon: Star, run: () => setRatingOpen(true) });
+  if (widgetLayout === "split-karaoke") toolList.push({ label: lyricsOpen ? "Hide lyrics" : "Show lyrics", icon: Mic2, on: lyricsOpen, run: toggleLyrics, group: "Sing and play along", main: true });
   if (effectsWork) {
-    sheetTools.unshift(
-      { label: "Effects", icon: Disc3, on: effectsOn, run: openEffects },
-      { label: "Karaoke: quieter vocals", icon: MicOff, on: karaokeOn, run: karaokeOn ? stopKaraoke : startKaraoke }
-    );
+    toolList.push({ label: karaokeOn ? "Stop karaoke" : "Karaoke: quieter vocals, large lyrics", icon: MicOff, on: karaokeOn, run: karaokeOn ? stopKaraoke : startKaraoke, group: "Sing and play along", main: karaokeOn });
+    // Bigger windows have it at the top
+    if (small) toolList.push({ label: "Effects, speed and pitch", icon: Disc3, on: effectsOn, run: openEffects, group: "Sing and play along" });
   }
-  if (fullscreen.supported) {
-    sheetTools.push({ label: isFull ? "Leave full screen" : "Full screen", icon: isFull ? Minimize : Maximize, run: () => void setFull(!isFull) });
+  // In a browser, timers, notes and moments would only live in that page, and song details need the computer's files
+  if (!locked && track) {
+    toolList.push({ label: practiceName(localActive), icon: localActive ? GraduationCap : Repeat, text: loopOn ? "A–B" : undefined, on: loopOn, run: () => setPracticeOpen(true), group: "Sing and play along", main: loopOn });
+  }
+  if (track) {
+    // Whoever rates songs has the stars beside the heart, where there's room
+    if (canRate && (small || !rates)) toolList.push({ label: "Rate this song", icon: Star, run: () => setRatingOpen(true), group: "This song" });
+    if (!locked) toolList.push({ label: "Notes and bookmarks", icon: StickyNote, run: () => setNotesOpen(true), group: "This song" });
+    if (!locked && moment.save) toolList.push({ label: "Save this moment", icon: Flag, run: moment.save, group: "This song" });
+    toolList.push({ label: "Change lyrics", icon: PencilLine, run: onEditLyrics, group: "This song" });
+    toolList.push({ label: "Share a lyric card", icon: Share2, run: () => setCardOpen(true), group: "This song" });
+    if (hasCredits) toolList.push({ label: "View credits", icon: ScrollText, run: () => setCreditsOpen(true), group: "This song" });
+    if (!locked && nerdStats) toolList.push({ label: "Song details", icon: Info, run: () => setDetailsOpen(true), group: "This song" });
+    toolList.push({ label: "Find this song on Spotify", icon: ExternalLink, run: () => openExternalUrl(track.spotifySearchUrl), group: "This song" });
+  }
+  if (!locked) {
+    toolList.push({ label: sleep?.full ?? "Sleep timer", icon: Moon, text: sleep?.short, on: sleep ? true : undefined, run: () => setSleepOpen(true), group: "Player", main: Boolean(sleep) });
+    if (canWake()) toolList.push({ label: "Alarm", icon: AlarmClock, run: () => useWindowStore.getState().ask("alarm"), group: "Player" });
+    toolList.push({ label: "Focus timer", icon: Timer, on: focusing, run: () => setFocusOpen(true), group: "Player" });
+  }
+  if (small && fullscreen.supported) {
+    toolList.push({ label: isFull ? "Leave full screen" : "Full screen", icon: isFull ? Minimize : Maximize, run: () => void setFull(!isFull), group: "Player" });
   }
 
   const tools = (
     <>
       {canPlayLocal() && <FavoriteButton />}
       {canPlayLocal() && !small && <RatingButton />}
-      {(small ? toolList.filter((tool) => tool.main) : toolList).map((tool) => (
+      {toolList.filter((tool) => tool.main).map((tool) => (
         <Button key={tool.icon.displayName} title={tool.label} variant="ghost" size="icon-sm" className={cn(tool.on && "text-primary", tool.text && "w-auto gap-1 px-2 text-xs font-semibold tabular-nums")} onClick={tool.run}>
           <tool.icon className="h-4 w-4" />
           {tool.text}
         </Button>
       ))}
-      {small && <ToolSheet tools={sheetTools} />}
+      {toolList.some((tool) => !tool.main) && <ToolSheet tools={toolList.filter((tool) => !tool.main)} sheet={small} open={moreOpen} onOpenChange={setMoreOpen} />}
     </>
   );
 
@@ -598,7 +610,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
       data-controls={controls}
       className="ambient-shell fixed inset-0 z-50 flex flex-col overflow-hidden bg-background pt-[var(--safe-top)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] text-foreground"
     >
-      <AmbientBackdrop coverUrl={shown?.coverUrl} isPlaying={isPlaying} />
+      <AmbientBackdrop coverUrl={shown?.coverUrl} isPlaying={isPlaying && !hush} />
 
       <div
         data-tauri-drag-region
@@ -660,18 +672,16 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
               </Button>
             )}
             {effectsWork && !small && (
-              <>
-                <EffectsButton
-                  open={effectsOpen}
-                  className="h-7 w-7 rounded-full"
-                  onClick={() => {
-                    updatePanelTop();
-                    setSettingsOpen(false);
-                    setEffectsOpen((v) => !v);
-                  }}
-                />
-                <KaraokeButton className="h-7 w-7 rounded-full" />
-              </>
+              <EffectsButton
+                named
+                open={effectsOpen}
+                className="h-7 rounded-full px-2.5 text-xs"
+                onClick={() => {
+                  updatePanelTop();
+                  setSettingsOpen(false);
+                  setEffectsOpen((v) => !v);
+                }}
+              />
             )}
             <Button
               variant={settingsOpen ? "secondary" : "ghost"}
@@ -976,7 +986,8 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
       )}
 
       <SleepTimerDialog open={sleepOpen} onOpenChange={setSleepOpen} />
-      <PlaybackToolsDialog open={toolsOpen} onOpenChange={setToolsOpen} />
+      <PracticeDialog open={practiceOpen} onOpenChange={setPracticeOpen} />
+      <FocusTimerDialog open={focusOpen} onOpenChange={setFocusOpen} />
       {moment.dialog}
       <RatingDialog open={ratingOpen} onClose={() => setRatingOpen(false)} />
       <TrackNotesDialog track={track} open={notesOpen} onOpenChange={setNotesOpen} />

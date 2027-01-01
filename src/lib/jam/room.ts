@@ -5,6 +5,7 @@ import {
   DEFAULT_SETTINGS,
   type HasSong,
   JAM_VERSION,
+  type JamAux,
   type JamEntry,
   type JamPlaying,
   type JamSettings,
@@ -57,6 +58,27 @@ export interface SavedRoom {
   emptySince: number | null;
   /** Tokens of people who were in the Jam and weren't removed. Jams that began before this existed don't have it. */
   known?: string[];
+  /** Only while the aux is passed around. */
+  aux?: SavedAux | null;
+}
+
+interface SavedAux {
+  /** For the song that plays. */
+  given: { member: number; stars: number }[];
+  /** `sum` is of each song's average, so a song that many scored doesn't count more. */
+  board: { id: number; name: string; songs: number; sum: number }[];
+  last: JamAux["last"];
+}
+
+/** One digit after the point is enough. */
+const round = (stars: number) => Math.round(stars * 10) / 10;
+
+function showAux({ given, board, last }: SavedAux): JamAux {
+  return {
+    scored: given.map((g) => g.member),
+    board: board.map(({ id, name, songs, sum }) => ({ id, name, songs, stars: round(sum / songs) })).sort((a, b) => b.stars - a.stars || b.songs - a.songs),
+    last,
+  };
 }
 
 export type Out =
@@ -129,7 +151,9 @@ export class JamRoom {
       now,
       votes,
       votesNeeded: votesNeeded(this.here().length),
-      settings,
+      // A Jam may have begun before the newest settings existed
+      settings: { ...DEFAULT_SETTINGS, ...settings },
+      aux: this.s.aux ? showAux(this.s.aux) : null,
     };
   }
 
@@ -151,7 +175,7 @@ export class JamRoom {
     member.goneAt = null;
     s.emptySince = null;
     s.host ??= member.id;
-    this.touch("members", "host", "votesNeeded", ...(s.settings.turns ? ["queue" as const] : []));
+    this.touch("members", "host", "votesNeeded", ...(this.inTurn() ? ["queue" as const] : []));
     const { id, token } = member;
     // Only for them. The others get an update.
     this.out.push({ to: id, message: { type: "welcome", code: s.code, you: id, token, time: now, state: this.state() } });
@@ -187,6 +211,12 @@ export class JamRoom {
         return void this.out.push({ message: { type: "reaction", by: id, reaction: message.reaction } });
       case "add": {
         if (s.settings.hostAdds && !isHost) return refuse("not-allowed");
+        const pick = s.settings.aux ? s.queue.findIndex((song) => song.by === id) : -1;
+        if (pick >= 0) {
+          // One song each, so this is a change of mind
+          s.queue = s.queue.map((song, i) => (i === pick ? { ...message.song, id: s.nextId++, by: id, byName: member.name } : song));
+          return this.touch("queue");
+        }
         if (s.queue.length >= MAX_QUEUE) return refuse("queue-full");
         if (s.queue.filter((song) => song.by === id).length >= MAX_QUEUE_EACH) return refuse("too-many-songs");
         s.queue.push({ ...message.song, id: s.nextId++, by: id, byName: member.name });
@@ -203,7 +233,7 @@ export class JamRoom {
       }
       case "move": {
         // Whose turn it is decides the order then
-        if (!isHost || s.settings.turns) return refuse("not-allowed");
+        if (!isHost || this.inTurn()) return refuse("not-allowed");
         const song = s.queue.find((q) => q.id === message.id);
         if (!song) return;
         const rest = s.queue.filter((q) => q !== song);
@@ -239,12 +269,23 @@ export class JamRoom {
         if (s.now?.song.id !== message.id || member.has === message.has) return;
         member.has = message.has;
         return this.touch("members");
+      case "score": {
+        // A score for the last song can come late, and nobody scores their own
+        if (!s.aux || s.now?.song.id !== message.id || s.now.song.by === id) return;
+        s.aux.given = [...s.aux.given.filter((g) => g.member !== id), { member: id, stars: message.stars }];
+        return this.touch("aux");
+      }
       case "settings": {
         if (!isHost) return refuse("not-allowed");
         s.settings = { ...s.settings, ...message.change };
         // With only the host's songs, there are no turns to take
-        if (message.change.turns) s.settings.hostAdds = false;
-        else if (message.change.hostAdds) s.settings.turns = false;
+        if (message.change.aux) Object.assign(s.settings, { hostAdds: false, turns: false });
+        else if (message.change.turns) Object.assign(s.settings, { hostAdds: false, aux: false });
+        else if (message.change.hostAdds) Object.assign(s.settings, { turns: false, aux: false });
+        if (Boolean(s.aux) !== Boolean(s.settings.aux)) {
+          s.aux = s.settings.aux ? { given: [], board: [], last: null } : null;
+          this.touch("aux");
+        }
         return this.touch("settings", "queue");
       }
       case "host":
@@ -298,9 +339,13 @@ export class JamRoom {
     return this.s.members.filter((m) => m.goneAt === null);
   }
 
+  private inTurn() {
+    return this.s.settings.turns || Boolean(this.s.settings.aux);
+  }
+
   private upcoming(): JamEntry[] {
-    const { queue, members, settings, now, lastBy } = this.s;
-    return settings.turns ? takeTurns(queue, members.map((m) => m.id), now?.song.by ?? lastBy) : queue;
+    const { queue, members, now, lastBy } = this.s;
+    return this.inTurn() ? takeTurns(queue, members.map((m) => m.id), now?.song.by ?? lastBy) : queue;
   }
 
   private touch(...parts: (keyof JamState)[]) {
@@ -326,6 +371,7 @@ export class JamRoom {
   private next(now: number, positionMs = 0) {
     const [song] = this.upcoming();
     if (song) return this.start(song, now, positionMs);
+    this.countScores();
     this.s.lastBy = this.s.now?.song.by ?? this.s.lastBy;
     this.s.now = null;
     this.newSong();
@@ -333,6 +379,7 @@ export class JamRoom {
 
   private start(song: JamEntry, now: number, positionMs: number) {
     const { s } = this;
+    this.countScores();
     s.queue = s.queue.filter((q) => q !== song);
     // Someone who starts a Jam with the song they're playing shouldn't hear a gap
     s.now = { song, playing: true, positionMs, at: positionMs > 0 ? now : now + GAP_MS };
@@ -344,6 +391,21 @@ export class JamRoom {
     this.s.votes = [];
     for (const m of this.s.members) m.has = "looking";
     this.touch("now", "queue", "votes", "members");
+  }
+
+  /** The song is over, so everyone hears what it got. */
+  private countScores() {
+    const { aux, now } = this.s;
+    if (!aux || !now) return;
+    const { by, byName, title } = now.song;
+    if (aux.given.length > 0) {
+      const stars = aux.given.reduce((sum, g) => sum + g.stars, 0) / aux.given.length;
+      const before = aux.board.find((b) => b.id === by) ?? { id: by, name: byName, songs: 0, sum: 0 };
+      aux.board = [...aux.board.filter((b) => b.id !== by), { ...before, songs: before.songs + 1, sum: before.sum + stars }];
+      aux.last = { title, byName, stars: round(stars) };
+    } else aux.last = null;
+    aux.given = [];
+    this.touch("aux");
   }
 
   private countVotes(now: number) {

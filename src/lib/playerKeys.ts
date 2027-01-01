@@ -4,7 +4,7 @@ export const PLAYER_KEYS = [
   { id: "back", key: "ArrowLeft", label: "←", name: "Back 5 seconds", web: true },
   { id: "forward", key: "ArrowRight", label: "→", name: "Forward 5 seconds", web: true },
   { id: "mute", key: "m", label: "M", name: "Mute or unmute", web: true },
-  { id: "lyrics", key: "l", label: "L", name: "Open or close the lyrics", web: false },
+  { id: "lyrics", key: "l", label: "L", name: "Open or close Karaoke, with the lyrics", web: false },
   { id: "ambient", key: "f", label: "F", name: "Open or close the Ambient player", web: false },
   { id: "search", key: "k", mod: "main", label: "K", name: "Search songs, pages and settings", web: false },
   { id: "pageBack", key: "ArrowLeft", mod: "alt", label: "←", name: "Go back a page", web: false },
@@ -37,7 +37,7 @@ export const WIDGET_KEYS = [
   { id: "quieter", key: "ArrowDown", label: "↓", name: "Volume down" },
 ] as const;
 
-/** The player keys that work here. The web player has no lyrics page and is always in the Ambient player. */
+/** The player keys that work here. The web player has no Karaoke page and is always in the Ambient player. */
 export const playerKeys = (webPlayer: boolean) => PLAYER_KEYS.filter((k) => k.web || !webPlayer);
 
 const sameKey = (key: string, pressed: string) => key === (pressed.length === 1 ? pressed.toLowerCase() : pressed);

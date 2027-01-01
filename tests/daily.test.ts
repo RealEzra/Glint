@@ -1,0 +1,76 @@
+import { describe, expect, test } from "bun:test";
+import { bestPart, unplayedAlbums } from "../src/lib/foryou/crates";
+import { addTry, currentStreak, DAILY_STEPS, type DailyRecord, dailyText, isDone, NO_RECORD, pickDaily, readDaily, startDaily } from "../src/lib/foryou/daily";
+import type { LocalTrack } from "../src/lib/local/types";
+
+const track = (n: number, more: Partial<LocalTrack> = {}): LocalTrack => ({ path: `/${n}.mp3`, title: `Song ${n}`, artist: `Artist ${n}`, album: `Album ${n}`, durationMs: 200_000, ...more });
+const songs = Array.from({ length: 60 }, (_, i) => track(i));
+const solve = (record: DailyRecord, day: number) => addTry(startDaily(record, day, track(day)), { kind: "right" });
+
+describe("the song of the day", () => {
+  test("is the same all day, in any order, and another one tomorrow", () => {
+    const first = pickDaily(songs, () => 0, 20_000, [])!;
+    expect(pickDaily([...songs].reverse(), () => 0, 20_000, [])).toBe(first);
+    const week = new Set(Array.from({ length: 7 }, (_, i) => pickDaily(songs, () => 0, 20_000 + i, [])!.path));
+    expect(week.size).toBeGreaterThan(4);
+  });
+
+  test("is one that's known, and not one from lately", () => {
+    const plays = (t: LocalTrack) => (Number(t.title.slice(5)) < 25 ? 5 : 0);
+    for (let day = 1; day < 40; day++) expect(plays(pickDaily(songs, plays, day, [])!)).toBe(5);
+    const first = pickDaily(songs, () => 0, 9, [])!;
+    const record = startDaily(NO_RECORD, 9, first);
+    expect(pickDaily(songs, () => 0, 9, record.past)).not.toBe(first);
+    expect(pickDaily([], () => 0, 9, [])).toBeNull();
+  });
+
+  test("streaks grow day by day, and end with a miss or a day without it", () => {
+    let record = solve(solve(solve(NO_RECORD, 10), 11), 12);
+    expect(record).toMatchObject({ streak: 3, best: 3 });
+    expect([currentStreak(record, 12), currentStreak(record, 13), currentStreak(record, 14)]).toEqual([3, 3, 0]);
+    expect(solve(record, 14).streak).toBe(1);
+    record = startDaily(record, 13, track(1));
+    for (const _ of DAILY_STEPS) record = addTry(record, { kind: "skip" });
+    expect(record).toMatchObject({ streak: 0, best: 3 });
+    // Nothing counts after the end
+    expect(addTry(record, { kind: "right" })).toBe(record);
+  });
+
+  test("the result tells how it went, but not which song it was", () => {
+    let record = startDaily(NO_RECORD, 20_000, track(7));
+    record = addTry(addTry(addTry(record, { kind: "skip" }), { kind: "wrong", label: "Song 3" }), { kind: "right" });
+    expect(isDone(record.today!)).toBe(true);
+    const text = dailyText(record.today!, 4);
+    expect(text).toContain("⬛🟥🟩⬜⬜⬜");
+    expect(text).toContain("after 4 seconds");
+    expect(text).toContain("4 days in a row");
+    expect(text).not.toContain("Song");
+  });
+
+  test("damaged data starts over", () => {
+    expect(readDaily("x")).toEqual(NO_RECORD);
+    expect(readDaily({ today: { day: 5, path: "/a", tries: [{ kind: "wrong", label: "B" }, null, { kind: "no" }] }, streak: -3, past: [1, "a"] }))
+      .toEqual({ today: { day: 5, path: "/a", tries: [{ kind: "wrong", label: "B" }] }, streak: 0, best: 0, wonDay: 0, past: ["a"] });
+  });
+});
+
+describe("the crate", () => {
+  const album = (name: string, size: number) => Array.from({ length: size }, (_, i) => track(i, { path: `/${name}/${i}.mp3`, album: name, artist: name, albumArtist: name, trackNumber: size - i }));
+
+  test("has whole albums that nobody played", () => {
+    const library = [...album("Played", 5), ...album("Single", 2), ...album("New", 4), ...album("Other", 3)];
+    const found = unplayedAlbums(library, (t) => (t.path === "/Played/3.mp3" ? 1 : 0), 5);
+    expect(found.map((a) => a.title).sort()).toEqual(["New", "Other"]);
+    const fresh = found.find((a) => a.title === "New")!;
+    expect(fresh.tracks.map((t) => t.trackNumber)).toEqual([1, 2, 3, 4]);
+    expect(unplayedAlbums([...library].reverse(), (t) => (t.path === "/Played/3.mp3" ? 1 : 0), 5).map((a) => a.key)).toEqual(found.map((a) => a.key));
+  });
+
+  test("finds the liveliest part, but not the last one", () => {
+    const bars = Array.from({ length: 100 }, (_, i) => (i >= 60 && i < 75 ? 0.9 : i > 92 ? 1 : 0.3));
+    const at = bestPart(bars, 200_000);
+    expect(at).toBeGreaterThanOrEqual(0.59);
+    expect(at).toBeLessThan(0.7);
+    expect(bestPart(null, 200_000)).toBe(0.35);
+  });
+});

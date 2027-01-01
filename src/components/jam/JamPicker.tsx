@@ -41,10 +41,11 @@ function PlayingNow() {
   );
 }
 
-/** Stays open, because people often add a few songs in a row. */
+/** Stays open, because people often add a few songs in a row. With the aux, everyone picks only one. */
 export function JamPicker({ onClose }: { onClose: () => void }) {
   const tracks = useLibraryStore((s) => s.tracks);
   const add = useJamStore((s) => s.add);
+  const aux = useJamStore((s) => s.aux !== null);
   const [typed, setTyped] = useState("");
   const query = useDeferredValue(typed);
   const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
@@ -58,13 +59,14 @@ export function JamPicker({ onClose }: { onClose: () => void }) {
   );
   const addOne = (track: LocalTrack) => {
     add([track]);
+    if (aux) return onClose();
     setAdded((before) => new Set(before).add(track.path));
   };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="flex max-h-[min(40rem,calc(100dvh-2rem))] flex-col overflow-hidden">
         <DialogHeader>
-          <DialogTitle>Add songs to the Jam</DialogTitle>
+          <DialogTitle>{aux ? "Pick your song" : "Add songs to the Jam"}</DialogTitle>
           <DialogDescription>Friends hear a song when they have a copy of it too.</DialogDescription>
         </DialogHeader>
         <PlayingNow />

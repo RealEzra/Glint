@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlarmClock,
   ExternalLink,
+  GraduationCap,
   Info,
   ListMusic,
   Maximize2,
@@ -32,7 +33,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { EffectsButton, EffectsSign } from "@/components/effects/EffectsButton";
 import { EffectsPanel } from "@/components/effects/EffectsPanel";
 import { useSaveMoment } from "@/components/foryou/useSaveMoment";
-import { PlaybackToolsDialog } from "@/components/player/PlaybackToolsDialog";
+import { FocusTimerDialog } from "@/components/player/FocusTimerDialog";
+import { PracticeDialog } from "@/components/player/PracticeDialog";
 import { SleepTimerDialog } from "@/components/player/SleepTimerDialog";
 import { BarSeekLine } from "@/components/player/BarSeekLine";
 import { SeekBar } from "@/components/player/SeekBar";
@@ -52,7 +54,7 @@ import { TrackNotesDialog } from "@/components/shared/TrackNotesDialog";
 import { useMusicPulse } from "@/hooks/useMusicPulse";
 import { useSleepLabel } from "@/hooks/useSleepLabel";
 import { getCompactCoverShapeClass } from "@/lib/coverShape";
-import { useEffectsWork } from "@/lib/effects/available";
+import { practiceName, useEffectsWork } from "@/lib/effects/available";
 import { canPlayLocal, hasDesktopPages, isAndroidRuntime, openExternalUrl } from "@/lib/runtime";
 import { cn, formatDuration, formatLength } from "@/lib/utils";
 import { canWake } from "@/store/alarmStore";
@@ -126,7 +128,8 @@ export function PlayerBar() {
   const coverShape = useAppStore((s) => s.coverShape);
 
   const [sleepOpen, setSleepOpen] = useState(false);
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [practiceOpen, setPracticeOpen] = useState(false);
+  const [focusOpen, setFocusOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const moment = useSaveMoment();
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -159,7 +162,8 @@ export function PlayerBar() {
       queue: () => showPanel("queue"),
       effects: () => showPanel("effects"),
       sleep: () => setSleepOpen(true),
-      timers: () => setToolsOpen(true),
+      practice: () => setPracticeOpen(true),
+      focus: () => setFocusOpen(true),
       notes: () => setNotesOpen(true),
       lyrics: () => setLyricsOpen(true),
       card: () => setCardOpen(true),
@@ -372,7 +376,7 @@ export function PlayerBar() {
                   <TooltipTrigger asChild>
                     <button
                       type="button"
-                      onClick={() => setToolsOpen(true)}
+                      onClick={() => setPracticeOpen(true)}
                       className="hidden h-6 shrink-0 items-center rounded-full border border-primary/30 bg-primary/10 px-2 text-[11px] font-semibold tabular-nums text-primary transition-colors hover:bg-primary/20 cursor-pointer lg:inline-flex"
                     >
                       {speedLabel}
@@ -406,7 +410,7 @@ export function PlayerBar() {
                   <TooltipTrigger asChild>
                     <button
                       type="button"
-                      onClick={() => setToolsOpen(true)}
+                      onClick={() => setPracticeOpen(true)}
                       className="hidden h-6 shrink-0 items-center rounded-full border border-primary/30 bg-primary/10 px-2 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/20 cursor-pointer lg:inline-flex"
                     >
                       A–B
@@ -438,7 +442,7 @@ export function PlayerBar() {
                   <TooltipTrigger asChild>
                     <button
                       type="button"
-                      onClick={() => setToolsOpen(true)}
+                      onClick={() => setFocusOpen(true)}
                       className="hidden h-6 shrink-0 items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 text-[11px] font-semibold tabular-nums text-primary transition-colors hover:bg-primary/20 cursor-pointer lg:inline-flex"
                     >
                       <Timer className="h-3 w-3" />
@@ -456,7 +460,7 @@ export function PlayerBar() {
           {canPlayLocal() && <RatingButton />}
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button aria-label="Lyrics"
+              <Button aria-label="Karaoke"
                 aria-pressed={route.type === "lyrics"}
                 variant="ghost"
                 size="icon-sm"
@@ -466,7 +470,7 @@ export function PlayerBar() {
                 <Mic2 className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Lyrics</TooltipContent>
+            <TooltipContent>Karaoke and lyrics</TooltipContent>
           </Tooltip>
 
           {canReorder && (
@@ -527,9 +531,10 @@ export function PlayerBar() {
               )}
               <DropdownMenuItem onSelect={() => (afterMenu.current = () => setSleepOpen(true))} className={cn(sleep && "text-primary")}><Moon /> Sleep timer</DropdownMenuItem>
               {canWake() && <DropdownMenuItem onSelect={() => (afterMenu.current = () => useWindowStore.getState().ask("alarm"))}><AlarmClock /> Alarm</DropdownMenuItem>}
-              <DropdownMenuItem onSelect={() => (afterMenu.current = () => setToolsOpen(true))} className={cn((toolOn || playbackSpeed !== 1) && "text-primary")}>
-                <Timer /> {localActive ? "Practice and focus timer" : "Loop and focus timer"}
+              <DropdownMenuItem onSelect={() => (afterMenu.current = () => setPracticeOpen(true))} className={cn((loopOn || playbackSpeed !== 1) && "text-primary")}>
+                {localActive ? <GraduationCap /> : <Repeat />} {practiceName(localActive)}
               </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => (afterMenu.current = () => setFocusOpen(true))} className={cn(pomodoroRunning && "text-primary")}><Timer /> Focus timer</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => (afterMenu.current = () => setThemeOpen(true))}><Palette /> Theme and layout</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -560,7 +565,8 @@ export function PlayerBar() {
       {effectsWork && <EffectsPanel open={effectsOpen} onClose={() => setEffectsOpen(false)} />}
       <PlayerThemePanel open={themeOpen} onClose={() => setThemeOpen(false)} />
       <SleepTimerDialog open={sleepOpen} onOpenChange={setSleepOpen} />
-      <PlaybackToolsDialog open={toolsOpen} onOpenChange={setToolsOpen} />
+      <PracticeDialog open={practiceOpen} onOpenChange={setPracticeOpen} />
+      <FocusTimerDialog open={focusOpen} onOpenChange={setFocusOpen} />
       {moment.dialog}
       <TrackNotesDialog track={track} open={notesOpen} onOpenChange={setNotesOpen} />
       <EditLyricsDialog open={lyricsOpen} onOpenChange={setLyricsOpen} />

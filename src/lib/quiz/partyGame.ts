@@ -10,6 +10,7 @@ import { useExtrasStore } from "@/store/extrasStore";
 import { useLibraryStore } from "@/store/libraryStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { useServerStore } from "@/store/serverStore";
+import { useSongLyricsStore } from "@/store/songLyricsStore";
 
 export type QuizAnswer = QuizView | { on: false };
 
@@ -34,7 +35,7 @@ const tools: PartyTools = {
     const counts = countPlays(useExtrasStore.getState().listeningHistory, new TrackFinder(tracks, useServerStore.getState().server?.key ?? null));
     const plays = (t: LocalTrack) => counts.get(t.path)?.plays ?? 0;
     const asked = party;
-    const sources = { tracks, plays, songLyrics: {}, seenLyrics: new Map(), playing: usePlayerStore.getState().track };
+    const sources = { tracks, plays, songLyrics: useSongLyricsStore.getState().songs, seenLyrics: new Map(), playing: usePlayerStore.getState().track };
     return prepareRounds(game, sources, Math.random, () => {}, () => party !== asked);
   },
   hear: (round) => {

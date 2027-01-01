@@ -1,9 +1,9 @@
 import { type ReactNode, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
-  AlarmClock, BarChart3, Copy, Disc3, FolderPlus, Heart, Home, Images, Keyboard, Library, ListEnd, ListMusic, ListPlus, ListStart, type LucideIcon, Maximize2, Mic2, Moon, Pause,
-  PencilLine, PictureInPicture2, Play, ScrollText, Search, Server, Settings, Share2, Shuffle, SkipBack, SkipForward, StickyNote, Sun, Timer, Tv, Volume2, VolumeX, Wand2, SlidersVertical, Sparkles, Users, Cat, PartyPopper, PawPrint, Rabbit,
+  AlarmClock, BarChart3, Copy, Disc3, FolderPlus, GraduationCap, Heart, Home, Images, Keyboard, Library, ListEnd, ListMusic, ListPlus, ListStart, type LucideIcon, Maximize2, Mic2, Moon, Pause,
+  PencilLine, PictureInPicture2, Play, Repeat, ScrollText, Search, Server, Settings, Share2, Shuffle, SkipBack, SkipForward, StickyNote, Sun, Timer, Tv, Volume2, VolumeX, Wand2, SlidersVertical, Sparkles, Users, Cat, PartyPopper, PawPrint, Rabbit,
 } from "lucide-react";
-import { effectsWork } from "@/lib/effects/available";
+import { effectsWork, practiceName } from "@/lib/effects/available";
 import { usePartyStore } from "@/lib/party/partyStore";
 import { PET_CHOICES, petsCalled } from "@/lib/party/surprises";
 import { toggleParty } from "@/lib/party/toggleParty";
@@ -17,6 +17,9 @@ import { useOwnSound } from "@/hooks/useOwnSound";
 import { useEffectsWork } from "@/lib/effects/available";
 import { albumKey, byAlbumOrder, normalizeText } from "@/lib/local/libraryIndex";
 import type { LocalTrack } from "@/lib/local/types";
+import { playFrom } from "@/lib/local/playFrom";
+import { findWords } from "@/lib/lyrics/findWords";
+import { allWords, loadWords, readLibraryWords, useWordStore } from "@/lib/lyrics/wordStore";
 import { canPlayLocal, isAndroidRuntime, isMac, isMainWindow } from "@/lib/runtime";
 import { revealSoon } from "@/lib/revealSetting";
 import { buildSearchIndex, type FoundGroup, matchRank, searchLibrary, searchNamed, type SearchIndex } from "@/lib/search";
@@ -34,7 +37,7 @@ import { useSearchStore } from "@/store/searchStore";
 import { useServerStore } from "@/store/serverStore";
 import { type AskedWindow, useWindowStore } from "@/store/windowStore";
 
-const MOST = { songs: 6, groups: 4, playlists: 3, commands: 4, looks: 3, settings: 5, recent: 5 };
+const MOST = { songs: 6, words: 5, groups: 4, playlists: 3, commands: 4, looks: 3, settings: 5, recent: 5 };
 
 interface Item {
   id: string;
@@ -98,6 +101,15 @@ function playSong(track: LocalTrack, tracks: LocalTrack[]) {
   void usePlayerStore.getState().playLocalTracks(album, { startIndex: Math.max(0, album.indexOf(track)) });
 }
 
+/** The same, from the line that was found. */
+function playLine(track: LocalTrack, tracks: LocalTrack[], timeMs: number | null) {
+  if (timeMs === null) return playSong(track, tracks);
+  const key = albumKey(track);
+  const album = key ? tracks.filter((t) => !t.missing && albumKey(t) === key).sort(byAlbumOrder) : [track];
+  const list = album.includes(track) ? album : [track];
+  void playFrom(list, list.indexOf(track), Math.max(0, timeMs - 400));
+}
+
 async function queueSong(track: LocalTrack, where: "next" | "end") {
   // With nothing in the queue the song just starts
   if (!(await usePlayerStore.getState().queueLocalTracks([track], where))) return;
@@ -127,16 +139,16 @@ function useCommands(onShowShortcuts: () => void): { pages: Item[]; actions: Ite
     const when = (ok: boolean, item: Item) => (ok ? [item] : []);
     const pages: Item[] = [
       { id: "home", name: "Home", art: icon(Home), run: () => go({ type: "home" }), moves: true },
-      { id: "lyrics", name: "Lyrics", words: "words karaoke", art: icon(Mic2), run: () => go({ type: "lyrics" }), moves: true },
+      { id: "lyrics", name: "Karaoke", words: "lyrics words sing text type along typing game", art: icon(Mic2), run: () => go({ type: "lyrics" }), moves: true },
       ...when(canPlayLocal(), { id: "library", name: "Library", words: "songs albums artists music", art: icon(Library), run: () => goLibrary(), moves: true }),
       ...when(canPlayLocal() && Boolean(server), {
         id: "server", name: server ?? "", detail: "Your music server", words: "library music server songs albums", art: icon(Server),
         run: () => goLibrary({ kind: "server", page: { kind: "albums" } }), moves: true,
       }),
-      ...when(canPlayLocal(), { id: "foryou", name: "For you", words: "smart dj moments memories recap quiz guess mix", art: icon(Sparkles), run: () => go({ type: "foryou" }), moves: true }),
+      ...when(canPlayLocal(), { id: "foryou", name: "For you", words: "smart dj moments video memories recap quiz guess mix mixtapes cassette tape crate digging albums music map stars song of the day evenings replay", art: icon(Sparkles), run: () => go({ type: "foryou" }), moves: true }),
       { id: "studio", name: "Studio", words: "meters vu compressor spectrum oscilloscope equalizer rack tape", art: icon(SlidersVertical), run: () => go({ type: "studio" }), moves: true },
       ...(effectsWork() ? [{ id: "decks", name: "Two decks", words: "dj mix turntable crossfader records beatmatch", art: icon(Disc3), run: () => go({ type: "decks" }), moves: true }] : []),
-      { id: "jam", name: "Jam", words: "listen together friends party discord share", art: icon(Users), run: () => go({ type: "jam" }), moves: true },
+      { id: "jam", name: "Jam", words: "listen together friends party discord share pass the aux score", art: icon(Users), run: () => go({ type: "jam" }), moves: true },
       { id: "stats", name: "Stats", words: "statistics history listening year", art: icon(BarChart3), run: () => go({ type: "stats" }), moves: true },
       { id: "settings", name: "Settings", words: "options preferences", art: icon(Settings), run: () => go({ type: "settings" }), moves: true },
       ...when(!android, { id: "obs", name: "Stream overlay", words: "obs twitch", art: icon(Tv), run: () => go({ type: "obs" }), moves: true }),
@@ -155,10 +167,11 @@ function useCommands(onShowShortcuts: () => void): { pages: Item[]; actions: Ite
         },
       },
       ...when(!android || ownSong, { id: "queue", name: "Up next", words: "queue coming songs order", art: icon(ListMusic), run: () => open("queue"), moves: true }),
-      ...when(hasEffects, { id: "effects", name: "Effects", words: "sound nightcore slowed reverb echo filter tape stop dj", art: icon(Disc3), run: () => open("effects"), moves: true }),
+      ...when(hasEffects, { id: "effects", name: "Effects", words: "sound nightcore slowed reverb echo filter tape stop dj speed pitch quieter vocals", art: icon(Disc3), run: () => open("effects"), moves: true }),
       { id: "sleep", name: "Sleep timer", words: "stop pause after minutes night bed turn off", art: icon(Moon), run: () => open("sleep"), moves: true },
       ...when(canWake(), { id: "alarm", name: "Alarm", words: "wake up morning clock ring snooze sunrise", art: icon(AlarmClock), run: () => open("alarm"), moves: true }),
-      { id: "timers", name: ownSong ? "Practice and focus timer" : "Loop and focus timer", words: "practice loop repeat part learn slower pomodoro study", art: icon(Timer), run: () => open("timers"), moves: true },
+      { id: "practice", name: practiceName(ownSong), words: ownSong ? "loop repeat part learn slower faster speed pitch key half step" : "practice loop learn verse", art: icon(ownSong ? GraduationCap : Repeat), run: () => open("practice"), moves: true },
+      { id: "focus", name: "Focus timer", words: "pomodoro study work break concentrate", art: icon(Timer), run: () => open("focus"), moves: true },
       ...when(hasTrack, { id: "notes", name: "Notes and bookmarks", words: "write remember note bookmark", art: icon(StickyNote), run: () => open("notes"), moves: true }),
       ...when(hasTrack, { id: "edit-lyrics", name: "Change lyrics", words: "wrong lyrics fix edit other version timing", art: icon(PencilLine), run: () => open("lyrics"), moves: true }),
       ...when(hasTrack, { id: "card", name: "Share a lyric card", words: "lyrics picture image quote post", art: icon(Share2), run: () => open("card"), moves: true }),
@@ -213,6 +226,12 @@ function useFind(onShowShortcuts: () => void): (typed: string) => Group[] {
   const { pages, actions } = useCommands(onShowShortcuts);
   const recent = useRecent();
 
+  // Lyrics are only read once someone searches. Songs that are found meanwhile show up by themselves.
+  const wordsVersion = useWordStore((s) => s.version);
+  useEffect(() => {
+    if (canPlayLocal()) void loadWords().then(() => readLibraryWords(useLibraryStore.getState().tracks));
+  }, []);
+
   const playsOwnSongs = useOwnSound();
   const foundParty = useAppStore((s) => s.partyFound);
   return useMemo(() => {
@@ -261,10 +280,16 @@ function useFind(onShowShortcuts: () => void): (typed: string) => Group[] {
         return [{ name: "Played lately", items: recent }, { name: "Suggestions", items: suggested }].filter((g) => g.items.length > 0);
       }
       const found = searchLibrary(indexOf(library), typed, MOST);
+      const sung = library.length === 0 ? [] : findWords(allWords(), typed, MOST.words * 3).flatMap(({ song, line, timeMs }): Item[] => {
+        const track = finder.findSong(song.title, song.artist, song.durationMs);
+        if (!track || track.missing || found.songs.includes(track)) return [];
+        return [{ id: `words-${track.path}`, name: track.title, detail: `“${line}” · ${track.artist}`, art: cover(track), run: () => playLine(track, tracks, timeMs), queue: (where) => void queueSong(track, where) }];
+      }).slice(0, MOST.words);
       const groups: Group[] = [
         { name: "Songs", items: found.songs.map((t) => ({ id: `song-${t.path}`, name: t.title, detail: [t.artist, t.album].filter(Boolean).join(" · "), art: cover(t), run: () => playSong(t, tracks), queue: t.missing ? undefined : (where) => void queueSong(t, where) })) },
         { name: "Albums", items: found.albums.map((a) => group(a, "album")) },
         { name: "Artists", items: found.artists.map((a) => group(a, "artist")) },
+        { name: "In the lyrics", items: sung },
         { name: "Playlists", items: searchNamed(lists, typed, MOST.playlists) },
         { name: "Pages", items: searchNamed(pages, typed, MOST.commands) },
         { name: "Actions", items: [...secretActions(query), ...searchNamed(actions, typed, MOST.commands)] },
@@ -275,7 +300,7 @@ function useFind(onShowShortcuts: () => void): (typed: string) => Group[] {
       const rank = (g: Group) => matchRank(normalizeText(g.items[0].name), query);
       return groups.filter((g) => g.items.length > 0).sort((a, b) => rank(a) - rank(b));
     };
-  }, [tracks, playlists, favorites, savedLooks, finder, pages, actions, recent, playsOwnSongs, foundParty]);
+  }, [tracks, playlists, favorites, savedLooks, finder, pages, actions, recent, playsOwnSongs, foundParty, wordsVersion]);
 }
 
 const QUEUE_BUTTONS = [
@@ -338,7 +363,7 @@ function SearchBox({ onRun, onShowShortcuts }: { onRun: (item: Item) => void; on
           autoComplete="off"
           spellCheck={false}
           enterKeyHint="go"
-          placeholder={canPlayLocal() ? "Search songs, pages and settings" : "Search pages and settings"}
+          placeholder={canPlayLocal() ? "Search songs, lyrics, pages and settings" : "Search pages and settings"}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);

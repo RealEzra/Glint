@@ -546,6 +546,17 @@
   height: 34%;
 }
 
+.tv-quiz-lines {
+  flex-direction: column;
+  gap: 0.7em;
+  padding: 1.2em;
+  font-size: calc(var(--tv) * 2);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+
 .tv-quiz-seconds {
   flex: none;
   min-width: 1.3em;

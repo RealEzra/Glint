@@ -30,6 +30,7 @@ interface QueueWindow {
   upcoming: QueueEntry[];
   history: QueueEntry[];
   unheard?: number;
+  recent?: QueueEntry[];
   canUndo?: boolean;
 }
 
@@ -88,12 +89,13 @@ export class AndroidPlayer implements LocalPlayerApi {
 
   state(): LocalPlayerState {
     const { isPlaying, positionMs, durationMs, volumePercent, speed, shuffle, repeat } = this.playback;
-    const { current, upcoming, history, unheard = 0, canUndo } = this.queue;
+    const { current, upcoming, history, unheard = 0, recent, canUndo } = this.queue;
     return {
       current: current?.track ?? null,
       upcoming: upcoming.map((e) => e.track),
       history: history.map((e) => e.track),
       unheard,
+      recent: (recent ?? history.slice(unheard).reverse()).map((e) => e.track),
       isPlaying,
       positionMs,
       durationMs: durationMs || current?.track.durationMs || 0,

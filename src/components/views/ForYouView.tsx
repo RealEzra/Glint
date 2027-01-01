@@ -1,14 +1,20 @@
 import { FolderPlus, History, Loader2, Sparkles } from "lucide-react";
+import { CratesCard } from "@/components/foryou/Crates";
+import { DailySong } from "@/components/foryou/DailySong";
+import { Evenings } from "@/components/foryou/Evenings";
 import { Memories } from "@/components/foryou/Memories";
 import { Moments } from "@/components/foryou/Moments";
+import { MusicMapCard } from "@/components/foryou/MusicMap";
 import { QuizCard } from "@/components/foryou/QuizCard";
 import { WeekRecapCard } from "@/components/foryou/Recap";
 import { SmartDj } from "@/components/foryou/SmartDj";
 import { tintStyle } from "@/components/foryou/tint";
+import { Mixtapes } from "@/components/tape/Mixtapes";
 import { useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
 import { useLibraryStore } from "@/store/libraryStore";
 import { useMomentsStore } from "@/store/momentsStore";
+import { useTapeStore } from "@/store/tapeStore";
 
 /** What this page can do, for someone who has no songs in Glint yet. */
 function NoSongs() {
@@ -34,6 +40,7 @@ export function ForYouView() {
   const tracks = useLibraryStore((s) => s.tracks);
   const hasHistory = useExtrasStore((s) => s.listeningHistory.length > 0);
   const hasMoments = useMomentsStore((s) => s.moments.length > 0);
+  const hasTapes = useTapeStore((s) => s.tapes.length > 0);
   const hasSongs = tracks.length > 0;
 
   return (
@@ -46,7 +53,7 @@ export function ForYouView() {
         {hasSongs ? <SmartDj tracks={tracks} /> : <NoSongs />}
         <WeekRecapCard />
       </div>
-      {hasHistory ? <Memories /> : (
+      {hasHistory ? <><Memories /><Evenings /></> : (
         <div className="fy-empty">
           <History aria-hidden className="h-7 w-7 shrink-0 text-primary" />
           <div className="min-w-0">
@@ -56,6 +63,14 @@ export function ForYouView() {
         </div>
       )}
       {(hasSongs || hasMoments) && <Moments />}
+      {hasSongs && (
+        <section aria-labelledby="fy-explore" className="space-y-3">
+          <h2 id="fy-explore" className="px-1 text-lg font-semibold tracking-tight">Explore your library</h2>
+          <div className="grid gap-3 sm:grid-cols-2"><MusicMapCard /><CratesCard tracks={tracks} /></div>
+        </section>
+      )}
+      {(hasSongs || hasTapes) && <Mixtapes />}
+      {hasSongs && <DailySong tracks={tracks} />}
       {hasSongs && <QuizCard tracks={tracks} />}
     </div>
   );

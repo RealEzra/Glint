@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { RotateCcw, SlidersVertical, X } from "lucide-react";
+import { Mic2, RotateCcw, SlidersVertical, X } from "lucide-react";
 import { EffectsPad } from "@/components/effects/EffectsPad";
 import { FilterKnob } from "@/components/effects/FilterKnob";
 import { HoldButtons } from "@/components/effects/HoldButtons";
 import { MidiOptions } from "@/components/effects/MidiOptions";
+import { Pitch, Speed } from "@/components/effects/Practice";
+import { QuieterVocals } from "@/components/effects/Vocals";
 import { WalkButton, WalkHeader, WalkMap } from "@/components/effects/WalkMap";
 import { PlayerPanel } from "@/components/player/PlayerPanel";
-import { InPanel, Segmented, SliderRow, SwitchRow } from "@/components/settings/controls";
+import { InPanel, Segmented, SliderRow } from "@/components/settings/controls";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { filterText } from "@/lib/effects/controls";
-import { startKaraoke, stopKaraoke } from "@/lib/effects/karaoke";
 import { hasMidi } from "@/lib/effects/midiController";
-import { MIN_KARAOKE, useEffectPrefs } from "@/lib/effects/prefs";
+import { useEffectPrefs } from "@/lib/effects/prefs";
 import { anyEffect, type Effects, MOODS, NO_EFFECTS } from "@/lib/local/effects";
 import { useAppStore } from "@/store/appStore";
 import { useEffectsStore } from "@/store/effectsStore";
@@ -52,8 +53,8 @@ export function EffectsPanel({ open, onClose, placement }: EffectsPanelProps) {
             <WalkButton onClick={() => setWalking(true)} />
             <Moods />
             <Amounts />
+            <Karaoke onClose={onClose} />
             <AlsoOn />
-            <Karaoke />
             {hasMidi() && <MidiOptions visible={open} />}
           </div>
           <Footer onClose={onClose} />
@@ -65,10 +66,15 @@ export function EffectsPanel({ open, onClose, placement }: EffectsPanelProps) {
 
 function Header({ onClose }: { onClose: () => void }) {
   const on = useEffectsStore((s) => anyEffect(s.effects) || s.effects.resonance !== NO_EFFECTS.resonance);
+  const speed = useAppStore((s) => s.playbackSpeed);
+  const reset = () => {
+    useEffectsStore.getState().reset();
+    useAppStore.getState().setPlaybackSpeed(1);
+  };
   return (
     <div className="flex shrink-0 items-center gap-1 py-2.5 pl-5 pr-3">
       <h2 className="mr-auto text-base font-semibold leading-tight">Effects</h2>
-      <Button variant="ghost" size="sm" disabled={!on} onClick={() => useEffectsStore.getState().reset()}><RotateCcw /> Reset all</Button>
+      <Button variant="ghost" size="sm" disabled={!on && speed === 1} onClick={reset}><RotateCcw /> Reset all</Button>
       <Button aria-label="Close effects" variant="ghost" size="icon-sm" className="rounded-full" onClick={onClose}><X /></Button>
     </div>
   );
@@ -152,14 +158,13 @@ function Amounts() {
 
 /** Effects with controls somewhere else, so it's clear why the button says something is on. */
 function AlsoOn() {
-  const { pitch, compressor } = useEffectsStore((s) => s.effects);
+  const compressor = useEffectsStore((s) => s.effects.compressor);
   const { setEffects } = useEffectsStore.getState();
-  if (!pitch && !compressor.on) return null;
+  if (!compressor.on) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
       Also on:
-      {pitch !== 0 && <OffChip label={`Pitch ${pitch > 0 ? "+" : "−"}${Math.abs(pitch)}`} onClick={() => setEffects({ pitch: 0 })} />}
-      {compressor.on && <OffChip label="Compressor" onClick={() => setEffects({ compressor: { ...compressor, on: false } })} />}
+      <OffChip label="Compressor" onClick={() => setEffects({ compressor: { ...compressor, on: false } })} />
     </div>
   );
 }
@@ -168,22 +173,23 @@ function OffChip({ label, onClick }: { label: string; onClick: () => void }) {
   return <button type="button" className="fx-chip fx-chip-small" title={`Turn off ${label}`} aria-label={`Turn off ${label}`} onClick={onClick}>{label}<X aria-hidden /></button>;
 }
 
-function Karaoke() {
-  const amount = useEffectsStore((s) => s.effects.lessVocals);
-  const set = useEffectPrefs((s) => s.set);
-  const change = (karaoke: number) => {
-    set({ karaoke });
-    useEffectsStore.getState().setEffects({ lessVocals: karaoke });
+/** What people change to sing along, together. The Karaoke page has the same beside the lyrics. */
+function Karaoke({ onClose }: { onClose: () => void }) {
+  const openPage = () => {
+    onClose();
+    const { navigate, setAmbientOpen } = useAppStore.getState();
+    setAmbientOpen(false);
+    navigate({ type: "lyrics" });
   };
   return (
-    <section aria-label="Karaoke" className="space-y-2.5">
-      <SwitchRow
-        label="Karaoke: quieter vocals"
-        desc="Turns down what's in the middle and shows large lyrics. Works best with studio recordings where the singer is in the middle. Some voices only get a little quieter, and drums can too."
-        checked={amount > 0}
-        onChange={(on) => (on ? startKaraoke() : stopKaraoke())}
-      />
-      {amount > 0 && <SliderRow label="How much" value={amount} shown={`${Math.round(amount * 100)}%`} min={MIN_KARAOKE} max={1} step={0.05} onChange={change} />}
+    <section aria-labelledby="fx-karaoke-title" className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h3 id="fx-karaoke-title" className="fx-heading">Karaoke, speed and pitch</h3>
+        <Button variant="ghost" size="sm" onClick={openPage}><Mic2 /> Open Karaoke</Button>
+      </div>
+      <QuieterVocals />
+      <Speed />
+      <Pitch />
     </section>
   );
 }
@@ -198,7 +204,7 @@ function Footer({ onClose }: { onClose: () => void }) {
   };
   return (
     <div className="shrink-0 border-t border-border/60 p-2">
-      <Button variant="ghost" size="sm" className="w-full" onClick={openEqualizer}><SlidersVertical /> Equalizer, speed and crossfade{equalizerOn && <span className="text-primary">Equalizer on</span>}</Button>
+      <Button variant="ghost" size="sm" className="w-full" onClick={openEqualizer}><SlidersVertical /> Equalizer and crossfade{equalizerOn && <span className="text-primary">Equalizer on</span>}</Button>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect } from "react";
 import { Minus, Plus, RotateCcw } from "lucide-react";
+import { QuieterVocals } from "@/components/effects/Vocals";
 import { SliderRow, SwitchRow } from "@/components/settings/controls";
 import { Button } from "@/components/ui/button";
 import { useLyricLoop } from "@/hooks/useLyricLoop";
@@ -26,7 +27,7 @@ function useLoop() {
 }
 
 /** Repeats part of the song. Works with every player. */
-export function LoopEditor() {
+function LoopEditor() {
   const track = usePlayerStore((s) => s.track);
   const progressMs = usePlayerStore((s) => s.progressMs);
   const { loopA, loopB } = useLoop();
@@ -117,20 +118,34 @@ function LoopPoint({ name, does, at, disabled, least = 0, most, onSet, onMove }:
   );
 }
 
-/** Speed and pitch for songs that Glint plays itself, under the loop. */
-export function PracticeSound() {
-  const speed = useAppStore((s) => s.playbackSpeed);
-  const setSpeed = useAppStore((s) => s.setPlaybackSpeed);
+/** Everything for learning or singing a song, wherever it's shown. Players other than Glint only get the loop. */
+export function PracticeTools() {
+  const localActive = usePlayerStore((s) => s.localActive);
   const works = useEffectsWork();
   return (
-    <div className="space-y-4 border-t pt-4">
-      <WithReset name="speed" off={speed === 1} onReset={() => setSpeed(1)}>
-        <SliderRow label="Speed" value={speed} shown={`${speed}×`} min={MIN_SPEED} max={MAX_SPEED} step={0.05} onChange={(v) => setSpeed(Math.round(v * 100) / 100)} />
-      </WithReset>
-      {works && <Pitch />}
-      {works && <Climb />}
-      {works && <MoodNote />}
+    <div className="space-y-4">
+      {works && <div className="border-b pb-4"><QuieterVocals /></div>}
+      <LoopEditor />
+      {localActive && (
+        <div className="space-y-4 border-t pt-4">
+          <Speed />
+          {works && <Pitch />}
+          {works && <Climb />}
+          {works && <MoodNote />}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** How fast Glint plays its own songs. */
+export function Speed() {
+  const speed = useAppStore((s) => s.playbackSpeed);
+  const setSpeed = useAppStore((s) => s.setPlaybackSpeed);
+  return (
+    <WithReset name="speed" off={speed === 1} onReset={() => setSpeed(1)}>
+      <SliderRow label="Speed" value={speed} shown={`${speed}×`} min={MIN_SPEED} max={MAX_SPEED} step={0.05} onChange={(v) => setSpeed(Math.round(v * 100) / 100)} />
+    </WithReset>
   );
 }
 
@@ -149,7 +164,8 @@ function pitchText(pitch: number): string {
   return `${steps} half ${steps === 1 ? "step" : "steps"} ${pitch > 0 ? "higher" : "lower"}`;
 }
 
-function Pitch() {
+/** Higher or lower without changing the speed, so a song fits someone's voice. */
+export function Pitch() {
   const pitch = useEffectsStore((s) => s.effects.pitch);
   const setPitch = (next: number) => useEffectsStore.getState().setEffects({ pitch: next });
   return (

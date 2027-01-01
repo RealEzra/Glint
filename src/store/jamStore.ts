@@ -68,7 +68,7 @@ export interface ShownReaction {
   reaction: Reaction;
 }
 
-const EMPTY: JamState = { members: [], host: null, queue: [], now: null, votes: [], votesNeeded: 1, settings: DEFAULT_SETTINGS };
+const EMPTY: JamState = { members: [], host: null, queue: [], now: null, votes: [], votesNeeded: 1, settings: DEFAULT_SETTINGS, aux: null };
 const NOT_FOLLOWING: FollowState = { songId: null, has: "looking", source: null, following: "jam" };
 
 export type JamPhase = "off" | "joining" | "on" | "reconnecting";
@@ -132,6 +132,8 @@ function write(storage: "localStorage" | "sessionStorage", key: string, value: s
 
 export const isJamOn = (s: Pick<JamStore, "phase">) => s.phase === "on" || s.phase === "reconnecting";
 export const isHost = (s: Pick<JamStore, "you" | "host">) => s.you !== null && s.you === s.host;
+/** Each person's songs play in turn, so nobody can move them. */
+export const inTurn = (s: Pick<JamStore, "settings">) => s.settings.turns || Boolean(s.settings.aux);
 /** Whether this person may pause, skip and seek for everyone. */
 export const hasControls = (s: Pick<JamStore, "you" | "host" | "settings">) => isHost(s) || s.settings.everyoneControls;
 export const canAdd = (s: Pick<JamStore, "you" | "host" | "settings">) => isHost(s) || !s.settings.hostAdds;
@@ -498,11 +500,12 @@ export const useJamStore = create<JamStore>((set, get) => {
     add: (tracks) => {
       if (!canAdd(get())) return say("Only the host adds songs to this Jam.");
       // The server says nothing about songs that it doesn't take
-      const songs = tracks.map(toShared).filter(readSong).slice(0, MAX_ADD);
+      const songs = tracks.map(toShared).filter(readSong).slice(0, get().settings.aux ? 1 : MAX_ADD);
       if (songs.length === 0) {
         return say(tracks.some((t) => t.durationMs > 0) ? "Songs in a Jam can be from 5 seconds to 6 hours long." : "This song has no length, so it can't be shared.");
       }
       if (!songs.every((song) => send({ type: "add", song, positionMs: 0 }))) return;
+      if (get().settings.aux) return say(`“${songs[0].title}” is your song for the aux`);
       const what = songs.length === 1 ? `“${songs[0].title}”` : `${songs.length} songs`;
       say(tracks.length > songs.length ? `Added the first ${what} to the Jam` : `Added ${what} to the Jam`);
     },

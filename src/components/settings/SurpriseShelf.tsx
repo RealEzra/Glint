@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ShelfPicture } from "@/components/party/ShelfPicture";
 import { usePartyStore } from "@/lib/party/partyStore";
-import { shelfOf, type Surprise } from "@/lib/party/shelf";
+import { canFind, isShelfFull, shelfOf, type Surprise } from "@/lib/party/shelf";
 import { isAndroidRuntime } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
 
@@ -18,8 +18,7 @@ export function SurpriseShelf() {
 /** The surprises this person has met, and a hint for each of the others. It isn't there before the first one. */
 export function Shelf({ found, onCall }: { found: readonly Surprise[]; onCall: (pet: "luna" | "bunnies") => void }) {
   const [said, setSaid] = useState("");
-  // The equalizer in the Studio isn't on phones
-  const shelf = shelfOf(found).filter(({ item, isFound }) => isFound || item.id !== "smile" || !isAndroidRuntime());
+  const shelf = shelfOf(found).filter(({ item, isFound }) => isFound || canFind(item.id, isAndroidRuntime()));
   if (shelf.length === 0) return null;
 
   return (
@@ -50,6 +49,9 @@ export function Shelf({ found, onCall }: { found: readonly Surprise[]; onCall: (
           return <li key={id}><button type="button" onClick={call}>{words}</button></li>;
         })}
       </ul>
+      {isShelfFull(found, isAndroidRuntime()) && (
+        <p className="mt-4 text-sm text-primary">That's all of them. Luna, Quinn and Chunky wear their party hats from now on.</p>
+      )}
       <p role="status" className="sr-only">{said}</p>
     </div>
   );

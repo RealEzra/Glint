@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
-import { Flag, Pencil, Play, Plus, Square, Trash2 } from "lucide-react";
+import { Clapperboard, Flag, Pencil, Play, Plus, Square, Trash2 } from "lucide-react";
 import { MomentDialog } from "@/components/foryou/MomentDialog";
+import { canFilm, MomentsVideo } from "@/components/foryou/MomentsVideo";
 import { useTint, useTrackCover } from "@/components/foryou/tint";
 import { LocalCover } from "@/components/library/LocalCover";
 import { useTrackFinder } from "@/components/library/useLibrary";
+import { useVideoConfig } from "@/components/shared/LyricVideo";
 import { Button } from "@/components/ui/button";
 import type { Moment } from "@/lib/foryou/moments";
 import { count } from "@/lib/history/yearReview";
@@ -78,10 +80,13 @@ export function Moments() {
   const index = useReelStore((s) => s.index);
   const play = useReelStore((s) => s.play);
   const [open, setOpen] = useState<{ track: LocalTrack; moment?: Moment; positionMs?: number } | null>(null);
+  const [filming, setFilming] = useState(false);
   const [showAll, setShowAll] = useState(false);
 
   const songs = useMemo(() => finder.resolve(moments).map(({ track }, i) => ({ moment: moments[i], track })), [finder, moments]);
   const playable = songs.flatMap(({ moment, track }) => (track && !track.missing ? [{ moment, track }] : []));
+  const filmable = playable.filter(canFilm);
+  const videoConfig = useVideoConfig(filmable.length > 0);
   const shown = showAll ? songs : songs.slice(0, FIRST_SHOWN);
   const saveNow = current && (
     <Button variant="outline" size="sm" className="rounded-full" onClick={() => setOpen({ track: current, positionMs: usePlayerStore.getState().progressMs })}>
@@ -95,6 +100,11 @@ export function Moments() {
         <h2 id="fy-moments" className="text-lg font-semibold tracking-tight">Moments</h2>
         <div className="flex flex-wrap gap-2">
           {moments.length > 0 && saveNow}
+          {filmable.length > 0 && videoConfig && (
+            <Button variant="outline" size="sm" className="rounded-full" onClick={() => setFilming(true)}>
+              <Clapperboard /> Make a video
+            </Button>
+          )}
           {playable.length > 1 && (
             <Button size="sm" className="rounded-full" onClick={() => void play(playable)}>
               <Play className="fill-current" /> Play all
@@ -124,6 +134,7 @@ export function Moments() {
           {shown.length < songs.length && <Button variant="ghost" size="sm" className="w-full" onClick={() => setShowAll(true)}>Show all {count(songs.length, "moment")}</Button>}
         </>
       )}
+      {filming && videoConfig && <MomentsVideo songs={filmable} config={videoConfig} onClose={() => setFilming(false)} />}
       {open && <MomentDialog {...open} onClose={() => setOpen(null)} />}
     </section>
   );

@@ -8,7 +8,8 @@ import { canReadSongFiles, readSongLyrics } from "@/lib/local/songFile";
 import { pickLyrics, readLocalLyrics } from "@/lib/lyrics/localLyrics";
 import { fetchLyrics } from "@/lib/lyrics/lrclib";
 import { findSong, readChosen, shiftLyrics } from "@/lib/lyrics/songLyrics";
-import { isDemoMode, isMainWindow } from "@/lib/runtime";
+import { rememberWords } from "@/lib/lyrics/wordStore";
+import { isAndroidRuntime, isDemoMode, isMainWindow } from "@/lib/runtime";
 import { readSongNames } from "@/lib/songName";
 import { type CompanionTrack, usePlayerStore } from "@/store/playerStore";
 import { useSongLyricsStore } from "@/store/songLyricsStore";
@@ -100,6 +101,13 @@ export function useLyrics(track: Track, enabled = true, ask = true) {
     () => shiftLyrics(chosen ? readChosen(chosen) : pickLyrics(localData, onlineData), offsetMs),
     [chosen, localData, onlineData, offsetMs]
   );
+  const isHidden = chosen ? chosen.source === "none" : Boolean(computer?.hidden);
+  // Search finds songs by these words later
+  const keeps = enabled && (isMainWindow() || isAndroidRuntime() || isDemoMode());
+  useEffect(() => {
+    if (keeps && track?.title && (data || isHidden)) rememberWords(track, isHidden ? null : data);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keeps, track?.id, data, isHidden]);
   return {
     data,
     // Untimed lyrics from the file can show while LRCLIB is asked for timed ones
@@ -108,7 +116,7 @@ export function useLyrics(track: Track, enabled = true, ask = true) {
     isError: !data && needsOnline && online.isError,
     retry: () => void online.refetch(),
     /** The person chose to show none. */
-    isHidden: chosen ? chosen.source === "none" : Boolean(computer?.hidden),
+    isHidden,
   };
 }
 

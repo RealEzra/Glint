@@ -21,7 +21,7 @@ import { TransitionRun } from "@/lib/local/transitionRun";
 import { crossfadeSeconds, type PlayedStyle, TRANSITION_EVENT, type TransitionDetail, type TransitionStyle } from "@/lib/local/transitions";
 import { QueueSaver, type SavedQueue } from "@/lib/local/savedQueue";
 import { isServerPath } from "@/lib/server/serverSong";
-import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
+import { type LocalPlayerApi, type LocalPlayerState, type LocalTrack, type PlayOptions, RECENT_SHOWN } from "@/lib/local/types";
 
 interface LocalPlayerCallbacks {
   onChange: (state: LocalPlayerState) => void;
@@ -175,6 +175,7 @@ export class LocalPlayer implements LocalPlayerApi {
       upcoming,
       history,
       unheard,
+      recent: this.queue.recent(RECENT_SHOWN),
       shuffle,
       repeat,
       canUndo,

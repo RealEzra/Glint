@@ -16,7 +16,7 @@ interface Page {
 
 const TABS: Page[] = [
   { label: "Home", icon: Home, to: { type: "home" } },
-  { label: "Lyrics", icon: Mic2, to: { type: "lyrics" } },
+  { label: "Karaoke", icon: Mic2, to: { type: "lyrics" } },
 ];
 const LIBRARY_TABS: Page[] = [
   { label: "Library", icon: Library, to: { type: "library" } },

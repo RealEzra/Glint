@@ -7,7 +7,7 @@ import { useKeepAwake } from "@/hooks/useKeepAwake";
 import { followQuiz, LETTERS, ranking, useQuizStore, useSecondsLeft } from "@/lib/companion/quiz";
 import { keep } from "@/lib/keep";
 import { playerColor } from "@/lib/quiz/colors";
-import { NAME_LENGTH, type QuizView } from "@/lib/quiz/party";
+import { NAME_LENGTH, PARTY_QUESTIONS, type QuizView } from "@/lib/quiz/party";
 import { isTauriRuntime } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 
@@ -76,7 +76,7 @@ function Answers({ view }: { view: QuizView }) {
         <span className="font-semibold tabular-nums">{me?.score ?? 0} points</span>
       </div>
       <p role="status" className="min-h-14 text-center text-lg font-bold">
-        {!over ? (chosen === null ? (view.game === "cover" ? "Which album is on the TV?" : "Which song is this?") : "Waiting for the others…") : right ? `Right! +${me?.gained ?? 0}` : chosen === null ? "Too late this time" : "Not this time"}
+        {!over ? (chosen === null ? (view.game === "cover" ? "Which album is on the TV?" : PARTY_QUESTIONS[view.game]) : "Waiting for the others…") : right ? `Right! +${me?.gained ?? 0}` : chosen === null ? "Too late this time" : "Not this time"}
         {!over && <span aria-hidden className="block text-sm font-normal text-muted-foreground tabular-nums">{seconds} s</span>}
       </p>
       <ol className="space-y-2.5">
@@ -102,7 +102,7 @@ function Answers({ view }: { view: QuizView }) {
                 <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-current/15 font-bold"><span>{isRight ? <Check className="h-5 w-5" /> : over && chosen === i ? <X className="h-5 w-5" /> : LETTERS[i]}</span></span>
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 text-base font-semibold wrap-anywhere">{choice.label}</span>
-                  <span className="block truncate text-sm opacity-80">{choice.detail}</span>
+                  {choice.detail && <span className="block truncate text-sm opacity-80">{choice.detail}</span>}
                 </span>
               </button>
             </li>

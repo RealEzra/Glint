@@ -17,10 +17,25 @@ export const SHELF = [
   { id: "milestone", name: "A round number", met: "Thanks for listening here", hint: "Just keep listening." },
   { id: "smile", name: "A happy equalizer", met: "Bass and treble up, the middle down", hint: "The equalizer in the Studio can be cheered up." },
   { id: "side-b", name: "Side B", met: "Says what's up next", hint: "The tape in the Studio has a back." },
+  { id: "hidden", name: "A hidden track", met: "A few minutes after the last song", hint: "Old CDs sometimes went on after the last song. Leave the Ambient player open." },
+  { id: "silence", name: "4′33″", met: "Everything holds still for it", hint: "John Cage wrote a piece in which nobody plays." },
+  { id: "rider", name: "Luna takes a ride", met: "On the Vinyl Card, when she's here", hint: "Someone with four paws likes the Vinyl Card layout." },
+  { id: "rainbow", name: "A rainbow", met: "When the rain is over", hint: "What comes after a song about rain?" },
+  { id: "halloween", name: "Lights out", met: "On the evening of October 31", hint: "The Ambient player, on the spookiest evening of the year." },
+  { id: "birthday", name: "A candle", met: "Each year on the day you began", hint: "Glint remembers the day of your first song." },
+  { id: "speed", name: "Wrong speed", met: "Push the label of a record", hint: "Records come in 33 and 45. Try the middle of one." },
+  { id: "morning", name: "Sunrise", met: "For nights without sleep", hint: "Keep listening from before midnight until it gets light." },
   { id: "party", name: "Party mode", met: "Has its own switch above", hint: "What's a night of dancing called? Tell search." },
 ] as const satisfies readonly { id: string; name: string; met: string; hint: string }[];
 
 export type Surprise = (typeof SHELF)[number]["id"];
+
+/** The equalizer in the Studio and the effects on records aren't on phones. */
+const NOT_ON_PHONES: readonly Surprise[] = ["smile", "speed"];
+export const canFind = (id: Surprise, onPhone: boolean) => !onPhone || !NOT_ON_PHONES.includes(id);
+
+/** Whether someone met every surprise there is on this device. */
+export const isShelfFull = (found: readonly Surprise[], onPhone: boolean) => SHELF.every((s) => found.includes(s.id) || !canFind(s.id, onPhone));
 
 const isSurprise = (id: unknown): id is Surprise => SHELF.some((s) => s.id === id);
 

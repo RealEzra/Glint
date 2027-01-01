@@ -307,3 +307,62 @@ test("only so many who came and went are remembered", () => {
   for (let i = 0; i < 200; i++) say(join(`P${i}`), { type: "leave" });
   expect(JSON.stringify(room.save()).length).toBeLessThan(5000);
 });
+
+test("pass the aux: one song each, in turn", () => {
+  const { ids: [a, b], say, add, titles, state } = open("A", "B");
+  add(a, "a1");
+  add(a, "a2");
+  say(a, { type: "settings", change: { turns: true } });
+  say(a, { type: "settings", change: { aux: true } });
+  expect(state().settings).toMatchObject({ aux: true, turns: false });
+  expect(state().aux).toEqual({ scored: [], board: [], last: null });
+  add(b, "b1");
+  expect(titles()).toEqual(["b1", "a2"]);
+  // Another one is a change of mind
+  add(b, "b2");
+  expect(titles()).toEqual(["b2", "a2"]);
+  say(a, { type: "settings", change: { hostAdds: true } });
+  expect(state()).toMatchObject({ aux: null, settings: { aux: false } });
+});
+
+test("the others score a song, and hear the result when it's over", () => {
+  const { ids: [a, b, c], say, add, state } = open("A", "B", "C");
+  say(a, { type: "settings", change: { aux: true } });
+  add(a, "a1");
+  add(b, "b1");
+  const first = state().now!.song.id;
+  say(b, { type: "score", id: first, stars: 2 });
+  say(b, { type: "score", id: first, stars: 4 });
+  say(c, { type: "score", id: first, stars: 5 });
+  say(a, { type: "score", id: first, stars: 5 });
+  // Who scored is known, but not what they gave
+  expect(state().aux).toEqual({ scored: [b, c], board: [], last: null });
+  say(a, { type: "skip" });
+  expect(state().aux).toEqual({ scored: [], board: [{ id: a, name: "A", songs: 1, stars: 4.5 }], last: { title: "a1", byName: "A", stars: 4.5 } });
+  // Too late
+  say(c, { type: "score", id: first, stars: 1 });
+  expect(state().aux?.scored).toEqual([]);
+  say(c, { type: "score", id: state().now!.song.id, stars: 5 });
+  // Also when nothing comes after it
+  say(a, { type: "skip" });
+  expect(state().now).toBeNull();
+  expect(state().aux?.board.map((p) => [p.name, p.stars])).toEqual([["B", 5], ["A", 4.5]]);
+});
+
+test("only 1 to 5 whole stars count", () => {
+  const read = (stars: unknown) => readClientMessage(JSON.stringify({ type: "score", id: 1, stars }));
+  expect(read(3)).toEqual({ type: "score", id: 1, stars: 3 });
+  for (const wrong of [0, 6, 2.5, "3", null]) expect(read(wrong)).toBeNull();
+});
+
+test("a Jam that was saved before there was an aux goes on, and can still pass it", () => {
+  const { room, ids: [a], add, state } = open("A");
+  add(a, "a1");
+  const saved = JSON.parse(JSON.stringify(room.save()));
+  delete saved.settings.aux;
+  const woken = JamRoom.restore(saved);
+  expect(woken.state()).toMatchObject({ aux: null, settings: { aux: false } });
+  woken.handle(a, { type: "settings", change: { aux: true } }, T);
+  expect(woken.state().aux).not.toBeNull();
+  expect(state().members).toHaveLength(1);
+});

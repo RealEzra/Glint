@@ -27,7 +27,7 @@ function load(): Saved {
   }
   const best: Saved["best"] = {};
   const games = (saved.best ?? {}) as Record<string, Partial<QuizBest> | null>;
-  for (const mode of ["sound", "lyrics", "cover"] as const) {
+  for (const mode of ["sound", "lyrics", "cover", "finish", "first", "plays"] as const) {
     const game = games[mode];
     const numbers = [game?.points, game?.right, game?.rounds];
     if (numbers.every((n) => typeof n === "number" && Number.isFinite(n))) best[mode] = game as QuizBest;

@@ -1,10 +1,13 @@
 import { type MutableRefObject, useEffect, useRef, useState } from "react";
-import { AudioLines, Check, Disc3, Loader2, Play, SkipForward, X } from "lucide-react";
+import { AudioLines, BarChart3, CalendarDays, Check, Disc3, type LucideIcon, Loader2, MessageSquareQuote, Play, SkipForward, X } from "lucide-react";
 import { tintStyle } from "@/components/foryou/tint";
 import { QrCode } from "@/components/shared/QrCode";
 import { followQuiz, LETTERS, ranking, useQuizCover, useQuizStore, useSecondsLeft } from "@/lib/companion/quiz";
 import { playerColor } from "@/lib/quiz/colors";
-import { MOST_PLAYERS, PARTY_GAMES, QUESTION_MS, type QuizPlayerView, type QuizView } from "@/lib/quiz/party";
+import { MOST_PLAYERS, PARTY_GAMES, PARTY_QUESTIONS, type PartyGame, QUESTION_MS, type QuizPlayerView, type QuizView } from "@/lib/quiz/party";
+
+const ICONS: Record<PartyGame, LucideIcon> = { cover: Disc3, sound: AudioLines, finish: MessageSquareQuote, first: CalendarDays, plays: BarChart3 };
+const TINTS = { cover: "teal", sound: "orange", finish: "rose", first: "blue", plays: "violet" } as const;
 
 /** How much of the picture's size it's blurred by. It gets clearer in steps, which slow devices can keep up with. */
 const BLUR = [0.14, 0.11, 0.085, 0.065, 0.048, 0.034, 0.022, 0.013];
@@ -20,14 +23,16 @@ const blurAt = (secondsLeft: number) => {
 function Picture({ view, seconds }: { view: QuizView; seconds: number }) {
   const cover = useQuizCover(view);
   const over = view.phase === "answer";
+  const Icon = over ? Disc3 : ICONS[view.game];
+  if (view.lines.length > 0 && !over) {
+    return <div className="tv-quiz-picture tv-quiz-lines">{view.lines.map((line, i) => <p key={i}>{line}</p>)}</div>;
+  }
   return (
     <div className="tv-quiz-picture">
       {cover ? (
         <img src={cover} alt="" style={over ? undefined : { filter: `blur(calc(var(--size) * ${blurAt(seconds)}))`, transform: "scale(1.25)" }} />
-      ) : view.game === "sound" && !over ? (
-        <AudioLines aria-hidden />
       ) : (
-        <Disc3 aria-hidden />
+        <Icon aria-hidden />
       )}
     </div>
   );
@@ -67,9 +72,10 @@ function Lobby({ view, phones }: { view: QuizView; phones?: string }) {
         </div>
       </div>
       <div data-tv-row role="group" aria-label="Game">
-        {PARTY_GAMES.map(({ id, label }) => (
-          <button key={id} type="button" aria-pressed={view.game === id} onClick={() => void act({ type: "open", game: id })}>{id === "cover" ? <Disc3 /> : <AudioLines />} {label}</button>
-        ))}
+        {PARTY_GAMES.map(({ id, label }) => {
+          const Icon = ICONS[id];
+          return <button key={id} type="button" aria-pressed={view.game === id} onClick={() => void act({ type: "open", game: id })}><Icon /> {label}</button>;
+        })}
       </div>
       <div data-tv-row>
         <button type="button" data-main aria-disabled={!ready} onClick={() => ready && !busy && void act({ type: "start" })}><Play /> Start</button>
@@ -88,7 +94,7 @@ function Question({ view }: { view: QuizView }) {
         <Picture view={view} seconds={seconds} />
         <div className="flex min-w-0 flex-1 flex-col gap-[1em]">
           <div className="flex items-baseline justify-between gap-[1em]">
-            <h2 className="tv-quiz-title">{view.game === "cover" ? "Which album is this?" : "Which song is this?"}</h2>
+            <h2 className="tv-quiz-title">{PARTY_QUESTIONS[view.game]}</h2>
             <span className="tv-quiz-seconds" aria-hidden>{over ? "" : seconds}</span>
           </div>
           <div aria-hidden className="tv-track"><div style={{ transform: `scaleX(${over ? 0 : (seconds * 1000) / QUESTION_MS})` }} /></div>
@@ -133,7 +139,7 @@ function End({ view, onDone }: { view: QuizView; onDone: () => void }) {
       </div>
       <div data-tv-row>
         <button type="button" data-main onClick={() => void act({ type: "start" })}><Play /> Play again</button>
-        <button type="button" onClick={() => void act({ type: "open", game: view.game === "cover" ? "sound" : "cover" })}>{view.game === "cover" ? <AudioLines /> : <Disc3 />} {PARTY_GAMES.find((g) => g.id !== view.game)!.label}</button>
+        <button type="button" onClick={() => void act({ type: "open", game: view.game })}><Disc3 /> Another game</button>
         <button type="button" onClick={onDone}><X /> Done</button>
       </div>
     </>
@@ -191,7 +197,7 @@ export function TvQuiz({ phones, mayLeave, onDone }: { phones?: string; mayLeave
   }, [phase, round, players]);
 
   return (
-    <div ref={root} role="dialog" aria-label="Guess the song" className="tv-quiz" style={tintStyle(null, view?.game === "sound" ? "orange" : "teal")} onClick={(e) => e.stopPropagation()}>
+    <div ref={root} role="dialog" aria-label="Guess the song" className="tv-quiz" style={tintStyle(null, view ? TINTS[view.game] : "teal")} onClick={(e) => e.stopPropagation()}>
       {!view || phase === "loading" ? (
         <div className="tv-quiz-main flex-col justify-center gap-[1em]" role="status">
           {error && !view ? <p className="tv-quiz-text">{error}</p> : <><Loader2 className="h-[3em] w-[3em] animate-spin" /><p className="tv-quiz-text">{view ? "Picking songs…" : "Getting ready…"}</p></>}

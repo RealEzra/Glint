@@ -60,6 +60,7 @@ class SavedQueue(dir: File) {
       .put("songs", JSONArray(queue.songs.map(track)))
       .put("history", JSONArray(queue.history))
       .put("unheard", queue.unheard)
+      .put("passed", JSONArray(queue.passed))
       .put("current", queue.current)
       .put("upcoming", JSONArray(queue.upcoming))
       .put("shuffle", queue.shuffle)
@@ -72,7 +73,8 @@ class SavedQueue(dir: File) {
         .filter { it in songs.indices }
       val current = json.getInt("current")
       if (current !in songs.indices) null
-      else LocalQueue.Snapshot(songs, places("history"), current, places("upcoming"), json.optBoolean("shuffle"), json.optString("repeat", "off"), json.optInt("unheard"))
+      else LocalQueue.Snapshot(songs, places("history"), current, places("upcoming"), json.optBoolean("shuffle"), json.optString("repeat", "off"), json.optInt("unheard"),
+        json.optJSONArray("passed")?.let { list -> List(list.length()) { list.optInt(it, -1) } }.orEmpty())
     } catch (_: Exception) {
       null
     }

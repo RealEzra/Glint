@@ -57,7 +57,7 @@ export function NowPlayingSection({ className }: { className: string }) {
             <Button variant="ghost" size="icon" title="Next" className="rounded-full" onClick={nextTrack}><SkipForward /></Button>
           </div>
           <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
-            <Button variant="secondary" size="sm" className="rounded-full" onClick={() => navigate({ type: "lyrics" })}><Mic2 /> Lyrics</Button>
+            <Button variant="secondary" size="sm" className="rounded-full" onClick={() => navigate({ type: "lyrics" })}><Mic2 /> Karaoke</Button>
             <Button variant="secondary" size="sm" className="rounded-full" onClick={() => setAmbientOpen(true)}><Maximize2 /> Ambient player</Button>
           </div>
         </div>

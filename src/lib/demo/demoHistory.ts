@@ -8,6 +8,8 @@ const DAYS = 120;
 /** This many days ago, the evening was streamed. */
 const STREAM_DAY = 2;
 const STREAM_SONGS = 12;
+/** Albums that nobody played yet, for the crate to dig through. */
+const UNPLAYED = ["Paper Lanterns", "Pelagic", "Corner Store Soul"];
 
 const at = (now: number, daysAgo: number, hour: number, minute = 0) => new Date(now - daysAgo * DAY_MS).setHours(hour, minute, 0, 0);
 
@@ -15,7 +17,7 @@ const at = (now: number, daysAgo: number, hour: number, minute = 0) => new Date(
 export function buildDemoHistory(now = Date.now()): ListeningRecord[] {
   let seed = 20260;
   const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const songs = DEMO_LIBRARY.map((song) => ({ song, cover: demoCover(song), id: DEMO_TRACKS.find((t) => t.title === song.title)?.id ?? song.path }));
+  const songs = DEMO_LIBRARY.filter((song) => !UNPLAYED.includes(song.album)).map((song) => ({ song, cover: demoCover(song), id: DEMO_TRACKS.find((t) => t.title === song.title)?.id ?? song.path }));
   // Each song comes up more often the earlier it is in this order
   const order = songs.map((s) => ({ s, rank: random() })).sort((a, b) => a.rank - b.rank).map(({ s }) => s);
   const plays: ListeningRecord[] = [];
@@ -39,6 +41,8 @@ export function buildDemoHistory(now = Date.now()): ListeningRecord[] {
     if (day > 0 && random() < 0.1) continue;
     for (const hour of [8, 13, 20]) if (random() < 0.62) listen(at(now, day, hour, Math.floor(random() * 50)), 2 + Math.floor(random() * 5));
   }
+  // A long evening from before all that, to play again
+  listen(at(now, DAYS + 9, 19, 40), 16);
   return plays.sort((a, b) => b.playedAt - a.playedAt);
 }
 

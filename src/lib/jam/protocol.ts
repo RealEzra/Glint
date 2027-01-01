@@ -63,9 +63,32 @@ export interface JamSettings {
   everyoneControls: boolean;
   /** Each person's next song plays in turn. */
   turns: boolean;
+  /** Pass the aux: everyone picks one song at a time, in turn, and the others score it. Jam servers from before 2027 don't send it. */
+  aux: boolean;
 }
 
-export const DEFAULT_SETTINGS: JamSettings = { locked: false, hostAdds: false, everyoneControls: false, turns: false };
+export const DEFAULT_SETTINGS: JamSettings = { locked: false, hostAdds: false, everyoneControls: false, turns: false, aux: false };
+
+export const MOST_STARS = 5;
+
+/** What the others thought of someone's songs. */
+export interface JamScore {
+  /** The member, and the name for when that person is gone. */
+  id: number;
+  name: string;
+  /** How many of their songs got a score. */
+  songs: number;
+  /** The average of those songs, from 1 to 5. */
+  stars: number;
+}
+
+export interface JamAux {
+  /** Who scored the song that plays. What they gave stays secret until it's over. */
+  scored: number[];
+  /** The best first. */
+  board: JamScore[];
+  last: { title: string; byName: string; stars: number } | null;
+}
 
 /** Everything that everyone in a Jam sees. */
 export interface JamState {
@@ -78,6 +101,8 @@ export interface JamState {
   votes: number[];
   votesNeeded: number;
   settings: JamSettings;
+  /** Null unless the aux is passed around. */
+  aux: JamAux | null;
 }
 
 export type ClientMessage =
@@ -94,6 +119,7 @@ export type ClientMessage =
   | { type: "vote"; on: boolean }
   | { type: "has"; id: number; has: HasSong }
   | { type: "react"; reaction: Reaction }
+  | { type: "score"; id: number; stars: number }
   | { type: "settings"; change: Partial<JamSettings> }
   | { type: "host"; member: number }
   | { type: "kick"; member: number }
@@ -253,6 +279,8 @@ export function readClientMessage(data: unknown): ClientMessage | null {
       const reaction = REACTIONS.find((r) => r === from.reaction);
       return reaction ? { type, reaction } : null;
     }
+    case "score":
+      return isWhole(id) && isWhole(from.stars) && from.stars >= 1 && from.stars <= MOST_STARS ? { type, id, stars: from.stars } : null;
     case "settings": {
       const change = readSettings(from.change);
       return change && { type, change };

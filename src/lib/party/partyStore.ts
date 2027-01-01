@@ -27,6 +27,9 @@ interface PartyStore {
   /** A quiet line about the song that plays. */
   note: { song: string; text: string } | null;
   setNote: (note: { song: string; text: string } | null) => void;
+  /** A piece of silence plays, and everything holds still. */
+  hush: boolean;
+  setHush: (hush: boolean) => void;
   /** The highest number of plays that was celebrated or passed. */
   reached: number;
   setReached: (reached: number) => void;
@@ -85,6 +88,8 @@ export const usePartyStore = create<PartyStore>((set, get) => ({
   setAward: (award) => set({ award }),
   note: null,
   setNote: (note) => set({ note }),
+  hush: false,
+  setHush: (hush) => set({ hush }),
   reached: savedReached(),
   setReached: (reached) => {
     set({ reached });

@@ -13,6 +13,8 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
   /** How many songs at the start of the history came before the one that was picked. Previous goes back to them, but nobody heard them. */
   var unheard = 0
     private set
+  /** Places in the history of songs that a jump passed over. Previous goes back to them too, but nobody heard them. */
+  private var passed = mutableSetOf<Int>()
   var shuffle = false
     private set
   /** "off", "context" or "track". */
@@ -31,7 +33,9 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
     val shuffle: Boolean,
     val repeat: String,
     /** How many songs at the start of the history nobody heard. */
-    val unheard: Int = 0
+    val unheard: Int = 0,
+    /** Places in the history of songs that a jump passed over. */
+    val passed: List<Int> = emptyList()
   )
 
   /** Songs taken out of or moved within `upcoming`, with enough to put them back. */
@@ -53,6 +57,7 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
   private class LastQueue<T>(
     val history: MutableList<T>,
     val unheard: Int,
+    val passed: MutableSet<Int>,
     val current: T,
     val upcoming: MutableList<T>,
     val shuffle: Boolean,
@@ -82,6 +87,7 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
     all = tracks.toMutableList()
     history = mutableListOf()
     unheard = 0
+    passed = mutableSetOf()
     if (startIndex in tracks.indices) {
       val before = tracks.subList(0, startIndex)
       val after = tracks.subList(startIndex + 1, tracks.size)
@@ -105,7 +111,7 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
     val playing = current
     val kept = edits.toMutableList()
     if (playing != null && (upcoming.isNotEmpty() || (repeat == "context" && all.size > 1))) {
-      kept.add(Edit(emptyList(), false, null, 0, all, LastQueue(history, unheard, playing, upcoming, this.shuffle, place, identitySet(tracks))))
+      kept.add(Edit(emptyList(), false, null, 0, all, LastQueue(history, unheard, passed, playing, upcoming, this.shuffle, place, identitySet(tracks))))
       if (kept.count { it.last != null } > LAST_QUEUES) kept.subList(0, kept.indexOfFirst { it.last != null } + 1).clear()
     } else {
       // Nothing gets lost now, so the queue before this one is still the one to go back to
@@ -162,6 +168,7 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
       all = (edit.all + added).toMutableList()
       history = last.history
       unheard = last.unheard
+      passed = last.passed
       current = last.current
       upcoming = (last.upcoming + added).toMutableList()
       shuffle = last.shuffle
@@ -188,10 +195,20 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
     all.forEachIndexed { i, track -> position[track] = i }
     val songs = all.toMutableList()
     // Songs that were taken out can still be in the history. Only the rest is worth keeping.
-    val above = history.take(unheard).mapNotNull { position[it] }
-    val played = above + history.drop(unheard).takeLast(HISTORY_KEPT).mapNotNull { position[it] }
+    val firstKept = (history.size - HISTORY_KEPT).coerceAtLeast(unheard)
+    val kept = mutableListOf<Int>()
+    val skipped = mutableListOf<Int>()
+    var above = 0
+    history.forEachIndexed { i, track ->
+      val place = position[track]
+      if (place != null && (i < unheard || i >= firstKept)) {
+        if (i < unheard) above++
+        if (i in passed) skipped.add(kept.size)
+        kept.add(place)
+      }
+    }
     fun at(track: T) = position.getOrPut(track) { songs.add(track); songs.size - 1 }
-    return Snapshot(songs, played, at(playing), upcoming.map(::at), shuffle, repeat, above.size)
+    return Snapshot(songs, kept, at(playing), upcoming.map(::at), shuffle, repeat, above, skipped)
   }
 
   fun restore(saved: Snapshot<T>): T? {
@@ -200,6 +217,7 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
     repeat = saved.repeat
     history = saved.history.map { saved.songs[it] }.toMutableList()
     unheard = saved.unheard.coerceIn(0, history.size)
+    passed = saved.passed.toMutableSet()
     upcoming = saved.upcoming.map { saved.songs[it] }.toMutableList()
     return current
   }
@@ -229,6 +247,7 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
     nextLap = null
     current?.let { upcoming.add(0, it) }
     current = history.removeAt(history.size - 1)
+    passed.remove(history.size)
     unheard = unheard.coerceAtMost(history.size)
     return current
   }
@@ -238,11 +257,18 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
     if (index !in upcoming.indices) return null
     nextLap = null
     current?.let { history.add(it) }
-    history.addAll(upcoming.subList(0, index))
+    for (track in upcoming.subList(0, index)) {
+      passed.add(history.size)
+      history.add(track)
+    }
     current = upcoming[index]
     upcoming = upcoming.subList(index + 1, upcoming.size).toMutableList()
     return current
   }
+
+  /** The last songs that were really played, newest first. */
+  fun recent(most: Int): List<T> =
+    (history.size - 1 downTo unheard).asSequence().filter { it !in passed }.take(most).map { history[it] }.toList()
 
   fun removeAt(index: Int) {
     if (index !in upcoming.indices) return
@@ -290,6 +316,7 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
       val loaded = identitySet(all)
       val above = history.take(unheard).filter { it in loaded }
       history = history.drop(unheard).toMutableList()
+      passed = passed.map { it - unheard }.toMutableSet()
       unheard = 0
       upcoming = arrange(above + upcoming)
     } else if (all.isNotEmpty()) {

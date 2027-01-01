@@ -1,0 +1,197 @@
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Pause, RotateCcw, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useLyrics } from "@/hooks/useLyrics";
+import { useRomanized } from "@/hooks/useRomanized";
+import { count } from "@/lib/history/yearReview";
+import { keep } from "@/lib/keep";
+import { wordsKey } from "@/lib/lyrics/findWords";
+import { lyricsPosition } from "@/lib/lyrics/tapTiming";
+import { accuracy, charsBehind, keepBest, mayType, NEW_GAME, passTime, readBests, type TypeBests, typedPart, type TypeGame, typeLines, typeText } from "@/lib/lyrics/typeAlong";
+import { useAppStore } from "@/store/appStore";
+import { usePlayerStore } from "@/store/playerStore";
+
+type Track = ReturnType<typeof usePlayerStore.getState>["track"];
+
+const LOOK_MS = 100;
+const BESTS_KEY = "glint_typing_v1";
+
+function loadBests(): TypeBests {
+  try {
+    return readBests(JSON.parse(localStorage.getItem(BESTS_KEY) ?? "{}"));
+  } catch {
+    return {};
+  }
+}
+
+/** Whether there are lines to type for this song, and the song that's typed now. */
+export function useTypeAlong() {
+  const track = usePlayerStore((s) => s.track);
+  const { data } = useLyrics(track, Boolean(track));
+  const [song, setSong] = useState<Track | null>(null);
+  return { can: Boolean(data?.syncedLines.length), song, start: () => setSong(track), stop: () => setSong(null) };
+}
+
+const verdict = (part: number) =>
+  part === 100 ? "Every single letter!" : part >= 85 ? "The singer could barely keep up with you." : part >= 60 ? "You know this one well." : part >= 30 ? "Your fingers are warm now." : "That was a fast one. Slow the song down and try again.";
+
+/** Type each line while it's sung. The result stays when the next song begins. */
+export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; onEnd: () => void }) {
+  const here = usePlayerStore((s) => s.track?.id === track.id);
+  const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const offsetMs = useAppStore((s) => s.lyricsOffsetMs);
+  const { data } = useLyrics(track);
+  // In Latin letters when that's how they're shown
+  const { lyrics } = useRomanized(data);
+  const { durationMs } = track;
+  const lines = useMemo(() => typeLines(lyrics?.syncedLines ?? [], durationMs), [lyrics, durationMs]);
+
+  const [game, setGame] = useState<TypeGame>(NEW_GAME);
+  const [ahead, setAhead] = useState(false);
+  const [best, setBest] = useState<{ part: number; isNew: boolean } | null>(null);
+  const latest = useRef(game);
+  /** What sings along: how much of the line's time is over. Set directly, ten times a second. */
+  const bar = useRef<HTMLSpanElement | null>(null);
+  const input = useRef<HTMLInputElement | null>(null);
+  const offset = useRef(offsetMs);
+  offset.current = offsetMs;
+  const over = lines.length > 0 && game.line >= lines.length;
+
+  const change = useCallback((next: TypeGame) => {
+    if (next === latest.current) return;
+    latest.current = next;
+    setGame(next);
+  }, []);
+  const position = () => lyricsPosition(usePlayerStore.getState(), offset.current, Date.now());
+
+  const begin = useCallback(() => {
+    const player = usePlayerStore.getState();
+    change(NEW_GAME);
+    setBest(null);
+    void player.seek(0);
+    if (!player.isPlaying) void player.togglePlay();
+    input.current?.focus();
+  }, [change]);
+  // From the start, and again when the lines turn into Latin letters
+  useEffect(begin, [begin, lines]);
+
+  useEffect(() => {
+    if (!here && !over) onEnd();
+  }, [here, over, onEnd]);
+
+  useEffect(() => {
+    if (over) return;
+    // The player needs a moment to go back to the start, and lines would pass until then
+    let begun = false;
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      if (usePlayerStore.getState().track?.id !== track.id) return;
+      const at = position();
+      if (!begun && at > 3000 && Date.now() - startedAt < 3000) return;
+      begun = true;
+      const next = passTime(lines, latest.current, at);
+      change(next);
+      const line = lines[next.line];
+      setAhead(!mayType(lines, next, at));
+      const from = lines[next.line - 1]?.timeMs ?? 0;
+      if (bar.current && line) bar.current.style.transform = `scaleX(${Math.max(0, Math.min(1, (at - from) / (line.untilMs - from)))})`;
+    }, LOOK_MS);
+    return () => window.clearInterval(timer);
+  }, [lines, over, change, track.id]);
+
+  useEffect(() => {
+    if (!over) return;
+    const part = typedPart(lines, latest.current);
+    const bests = loadBests();
+    const song = wordsKey(track);
+    setBest({ part: Math.max(bests[song] ?? 0, part), isNew: part > (bests[song] ?? 0) });
+    keep(BESTS_KEY, JSON.stringify(keepBest(bests, song, part)));
+    // Only when the game ends
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [over]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("[role=dialog][data-state=open]")) return;
+      e.preventDefault();
+      onEnd();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onEnd]);
+
+  const read = (field: HTMLInputElement) => {
+    const typed = field.value;
+    field.value = "";
+    if (typed) change(typeText(lines, latest.current, typed, position()));
+  };
+  const onInput = (e: FormEvent<HTMLInputElement>) => {
+    // Japanese and many phone keyboards put a word together first
+    if (!(e.nativeEvent as InputEvent).isComposing) read(e.currentTarget);
+  };
+
+  const line = lines[game.line];
+  const behind = line ? charsBehind(line, game.at) : 0;
+  const part = typedPart(lines, game);
+
+  return (
+    <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+      <div className="type-along relative mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col justify-center overflow-hidden px-5 sm:px-10">
+        {over ? (
+          <div role="status" className="type-result">
+            <p className="text-6xl font-bold tabular-nums tracking-tight sm:text-7xl">{part}%</p>
+            <p className="mt-2 text-xl font-semibold">{verdict(part)}</p>
+            {!here && <p className="mt-1 text-sm text-foreground/80">“{track.title}” by {track.artist}</p>}
+            <p className="mt-1 text-sm text-foreground/80">
+              {count(game.done, "whole line")} of {lines.length}, {game.bestStreak} in a row. {accuracy(game)}% of your keys were right.
+            </p>
+            {best && <p className="mt-1 text-sm text-foreground/80">{best.isNew ? "That's your best for this song." : `Your best for this song is ${best.part}%.`}</p>}
+          </div>
+        ) : line && (
+          <>
+            <p className="type-line" data-ahead={ahead || undefined} key={game.line}>
+              <span className="type-behind">{line.chars.slice(0, behind).join("")}</span>
+              <span className="type-due" key={game.wrong} data-wrong={game.wrong > 0 || undefined}>{line.chars[behind]}</span>
+              <span>{line.chars.slice(behind + 1).join("")}</span>
+            </p>
+            <span aria-hidden className="type-time"><span ref={bar} /></span>
+            <p aria-hidden className="type-next">{lines[game.line + 1]?.chars.join("") ?? ""}</p>
+            {/* Over the lines, so a click or tap anywhere brings the keyboard back */}
+            <input
+              ref={input}
+              autoFocus
+              type="text"
+              aria-label={`Type: ${line.chars.join("")}`}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              className="absolute inset-0 h-full w-full cursor-text text-base opacity-0"
+              onInput={onInput}
+              onCompositionEnd={(e) => read(e.currentTarget)}
+              onKeyDown={(e) => e.key !== "Escape" && !e.ctrlKey && !e.metaKey && e.stopPropagation()}
+            />
+          </>
+        )}
+      </div>
+
+      <section aria-label="Typing game" className="play-tray mx-auto mb-4 w-[calc(100%-2.5rem)] max-w-[59rem]">
+        <div className="flex min-h-9 flex-wrap items-center gap-x-5 gap-y-2 px-1 text-sm">
+          {over ? null : isPlaying ? (
+            <>
+              <p className="tabular-nums"><b>{part}%</b> typed</p>
+              <p className="tabular-nums"><b>{game.streak}</b> in a row</p>
+              <p className="min-w-0 flex-1 text-foreground/75">{ahead ? "You're ahead. Wait for the singer." : game.hits === 0 ? "Type the line. Space skips a word." : ""}</p>
+            </>
+          ) : (
+            <p className="flex items-center gap-2"><Pause className="h-4 w-4" /> Paused. The song has to play for this.</p>
+          )}
+          <div className="ml-auto flex gap-1.5">
+            {here && <Button size="sm" variant={over ? "default" : "ghost"} className="rounded-full" onClick={begin}><RotateCcw /> {over ? "Play again" : "Start over"}</Button>}
+            <Button size="sm" variant="ghost" className="rounded-full" onClick={onEnd}><X /> Done</Button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

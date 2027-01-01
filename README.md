@@ -18,16 +18,16 @@ Glint is a media player for your own music and everything else you listen to. Pl
 ## Features
 
 - **Ambient player:** 10 design themes, 6 layouts, and colors that shift smoothly with the album art. The **Stage** layout fills the window with the cover and large lyrics, and the cover moves with the beat. Covers can spin as vinyl, with a tonearm you drag to scrub.
-- **Synced lyrics:** animated karaoke lyrics from [LRCLIB](https://lrclib.net), with timing adjustment for tracks that are slightly off. Your own `.lrc` files work too, and you can swap, edit, or retime the lyrics of any song. Repeat a verse or a few lines to learn them, or turn them into a lyric card or a short video.
+- **Karaoke and synced lyrics:** animated lyrics from [LRCLIB](https://lrclib.net), with timing adjustment for tracks that are slightly off. Your own `.lrc` files work too, and you can swap, edit, or retime the lyrics of any song. Sing along with quieter vocals in your own key, practice a verse, play a typing game, or turn lines into a lyric card or a short video.
 - **Music library:** browse, search, and play your own music on desktop and Android, with favorites, star ratings, playlists, smart playlists that fill themselves, a queue, shuffle, and repeat. Plays MP3, M4A, FLAC, OGG, Opus, and WAV files.
 - **A seek bar that knows the song:** it shows your bookmarks, favorite moments, and the part you repeat, and the lyrics at the place you point at once you've opened them.
 - **Mini widget:** a see-through player that floats over your other windows, as a thin bar, a card, or a large view with lyrics. It snaps to screen edges, and mouse clicks can pass through it.
 - **Visualizers:** 9 built-in effects driven by your system audio and its beat, plus a studio for building your own from 13 kinds of layers, each with its own colors, movement, and reactions to the music. Share them as files.
-- **Glint Jam:** listen to the same song as your friends at the same time, with a shared queue, votes to skip, and reactions.
+- **Glint Jam:** listen to the same song as your friends at the same time, with a shared queue, votes to skip, and reactions. Pass the aux, and score each other's songs.
 - **Party Jukebox:** show a code on your TV, and guests who scan it can add songs from your library, but do nothing else.
 - **Effects (desktop only):** a filter, echo, reverb, moods such as slowed + reverb and nightcore, quieter vocals for karaoke, and a practice mode, for songs that Glint plays itself.
 - **Studio:** VU meters, loudness, a spectrum, an oscilloscope, a tape deck, and other tools you can arrange.
-- **For you:** mixes that flow from song to song, memories, a weekly recap, your favorite moments of songs, and a quiz about your own music.
+- **For you:** mixes that flow from song to song, memories, a weekly recap, your favorite moments of songs (also as a video), mixtapes with two sides, a map of your music, albums you never played, a song of the day, and quizzes about your own music.
 - **Listening stats:** play counts, trends, top tracks, and top artists, all stored on your device. Turn any year into cards you can save or share as pictures. You can add your Spotify streaming history, and leave out apps that shouldn't count.
 - **Credits:** who wrote, played and produced a song, from your music files. If you allow it, credits can also come from [credits.fm](https://credits.fm). Turn that on in **Settings > General**.
 - **Stats for nerds:** audio quality, BPM, and key from your music files, and a frame rate counter for the visualizers. If you allow it, BPM and key can also come from [ReccoBeats](https://reccobeats.com). Without a BPM from either, Glint estimates one from the sound while visualizers listen to it. Turn it on in **Settings > General**.
@@ -142,13 +142,15 @@ Under **How songs blend**, choose what happens during the fade, such as a filter
 
 ### Effects, karaoke, and practice (desktop)
 
-While Glint plays your own music, open **Effects** in the player. Hold the keys `1` to `5` for quick effects. Effects are off again the next time you open Glint. Karaoke makes whatever is in the middle of the recording quieter, which is usually the voice, so how well it works depends on the song.
+While Glint plays your own music, open **Effects** in the player. Hold the keys `1` to `6` for quick effects. Effects are off again the next time you open Glint. Karaoke makes whatever is in the middle of the recording quieter, which is usually the voice, so how well it works depends on the song.
 
 ### Jam
 
 Open **Jam**, start one, and send your friends the link or the code. Everyone needs Glint. Glint never sends the music itself: each person plays the song from their own library, their music server, or Spotify (with [Soloist](#spotify-soloist)), and Glint shows who doesn't have it.
 
-The names you choose, the songs in the Jam, votes, and reactions go through Glint's server on Cloudflare. They're deleted when the Jam ends, which is 10 minutes after everyone has left or after 24 hours. Anyone with the link can join, up to 16 people, until the host locks the Jam. People who were in it before can still come back, unless the host removed them.
+With **Pass the aux**, everyone picks one song at a time, in turn, and the others score it. The host turns it on.
+
+The names you choose, the songs in the Jam, votes, scores, and reactions go through Glint's server on Cloudflare. They're deleted when the Jam ends, which is 10 minutes after everyone has left or after 24 hours. Anyone with the link can join, up to 16 people, until the host locks the Jam. People who were in it before can still come back, unless the host removed them.
 
 When it's over, choose **Keep the songs** to save the ones you have as a playlist.
 
@@ -172,7 +174,7 @@ The phone web player and Car Thing show the same lyrics while the desktop app is
 
 Glint can spell out lyrics in other scripts so you can sing along. In **Settings > Lyrics**, choose whether they appear below the lyrics or instead of them. Japanese uses Hepburn, Korean uses Revised Romanization, and Chinese uses pinyin with tone marks. Cyrillic and Greek work too.
 
-For Japanese, you can also turn on **Furigana**, small kana above the kanji on the Lyrics page.
+For Japanese, you can also turn on **Furigana**, small kana above the kanji on the Karaoke page.
 
 This happens on your device, without an online service. It can get words wrong, mostly Japanese names and kanji that a song reads in its own way. Cantonese songs get Mandarin pinyin, since both are written with the same characters.
 

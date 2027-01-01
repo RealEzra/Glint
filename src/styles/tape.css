@@ -1,0 +1,103 @@
+/* Mixtapes: a cassette with a label, and the prompt to turn it over. */
+
+.tape {
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 1.58;
+  overflow: hidden;
+  border-radius: 5%/8%;
+  background: linear-gradient(rgb(255 255 255 / 0.14), transparent 30%), #26262c;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16), 0 0.5rem 1.2rem rgb(0 0 0 / 0.3);
+  color: #1d1d22;
+}
+
+.tape-label {
+  position: absolute;
+  inset: 7% 6% 27%;
+  display: flex;
+  align-items: flex-start;
+  gap: 4cqw;
+  padding: 3.5cqw 5cqw;
+  border-radius: 3cqw;
+  background:
+    linear-gradient(transparent 62%, var(--tape) 62%),
+    repeating-linear-gradient(transparent 0 7.4cqw, rgb(40 60 120 / 0.16) 7.4cqw 7.8cqw),
+    #f6f0e2;
+}
+.tape-label b {
+  font-size: 9cqw;
+  line-height: 1;
+}
+.tape-label span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font: 700 8.4cqw/1.1 "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", cursive;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tape-label i {
+  font-size: 5.5cqw;
+  font-style: normal;
+  font-weight: 700;
+  opacity: 0.6;
+}
+
+.tape-window {
+  position: absolute;
+  top: 36%;
+  left: 22%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 56%;
+  height: 27%;
+  padding: 0 5cqw;
+  border-radius: 99px;
+  background: #17171b;
+}
+.tape-hub {
+  width: 12cqw;
+  height: 12cqw;
+  border: 2.2cqw dashed #ece6d6;
+  border-radius: 50%;
+}
+
+.tape-foot {
+  position: absolute;
+  right: 20%;
+  bottom: 0;
+  left: 20%;
+  height: 19%;
+  background: #1a1a1f;
+  clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%);
+}
+
+.tape[data-turning] {
+  animation: tape-turn 650ms ease-in-out both;
+}
+@keyframes tape-turn {
+  to {
+    transform: perspective(40rem) rotateY(180deg);
+  }
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .tape[data-turning] {
+  animation: none;
+}
+
+.tape-turn {
+  position: fixed;
+  right: calc(1rem + var(--safe-right, 0px));
+  bottom: max(8.5rem + var(--safe-bottom, 0px), 1rem);
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 0.35);
+}

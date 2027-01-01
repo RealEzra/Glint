@@ -113,8 +113,12 @@ export const petComesBy = (roll: number) => roll < PET_CHANCE;
 /** "dreaming" is purring without waking up. */
 export type PetMood = "sitting" | "purring" | "napping" | "dreaming" | "waking" | "leaving";
 
-/** What a pet does next, and after how long. While the music is paused it sleeps, and stays until it goes on. */
-export function petNext(mood: PetMood, playing: boolean): { mood: PetMood | "gone"; afterMs: number } | null {
+/**
+ * What a pet does next, and after how long. While the music is paused it sleeps, and stays until it goes on. While
+ * someone focuses it naps beside them, and wakes up for the break.
+ */
+export function petNext(mood: PetMood, playing: boolean, focusing = false): { mood: PetMood | "gone"; afterMs: number } | null {
+  if (focusing) playing = false;
   switch (mood) {
     case "sitting":
       // Not in the short silence between two songs
@@ -264,7 +268,7 @@ export class ComboWatch {
 
 /* ---- Milestones ---- */
 
-export const MILESTONES = [100, 1000, 5000, 10_000];
+export const MILESTONES = [100, 1000, 5000, 10_000, 25_000, 50_000, 100_000];
 
 const highestMark = (plays: number) => MILESTONES.filter((mark) => mark <= plays).pop() ?? 0;
 

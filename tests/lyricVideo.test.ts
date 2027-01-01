@@ -76,3 +76,27 @@ test("pictures that are sent in another order are still shown in the right one",
   const shown = [0, 1, 2, 3].map((i) => (i * 512 + found.ctts.inside.getUint32(12 + i * 8) - wait) / 512);
   expect(shown).toEqual([0, 2, 1, 3]);
 });
+
+test("sound has a track of its own, and takes turns with the pictures each second", () => {
+  const samples = Array.from({ length: 60 }, (_, i) => sample(i, 1, i === 0));
+  const sound = { rate: 48_000, channels: 2, bitrate: 192_000, description: new Uint8Array([0x11, 0x90]), samples: Array.from({ length: 94 }, () => new Uint8Array(5).fill(200)) };
+  const file = writeMp4({ ...track, samples, sound });
+  const { moov, mdat } = boxes(file);
+  const traks: number[] = [];
+  const view = new DataView(file.buffer);
+  for (let at = moov.at; at < moov.at + moov.size; at += view.getUint32(at)) if (String.fromCharCode(...file.subarray(at + 4, at + 8)) === "trak") traks.push(at);
+  expect(traks).toHaveLength(2);
+  const heard = boxes(file, traks[1], traks[1] + view.getUint32(traks[1]));
+  const seen = boxes(file, traks[0], traks[0] + view.getUint32(traks[0]));
+  // 30 pictures of 4 bytes, then the first second of sound
+  expect([seen.stco.inside.getUint32(4), seen.stco.inside.getUint32(8)]).toEqual([2, mdat.at]);
+  expect(heard.stco.inside.getUint32(8)).toBe(mdat.at + 120);
+  expect(file[heard.stco.inside.getUint32(8)]).toBe(200);
+  expect(file[seen.stco.inside.getUint32(12)]).toBe(1);
+  expect(heard.mdhd.inside.getUint32(16) / heard.mdhd.inside.getUint32(12)).toBeCloseTo(2, 1);
+  expect(heard.stsz.inside.getUint32(8)).toBe(94);
+  // Every sample is in a chunk
+  const perChunk = [heard.stsc.inside.getUint32(12), heard.stsc.inside.getUint32(4) > 1 ? heard.stsc.inside.getUint32(24) : heard.stsc.inside.getUint32(12)];
+  expect(perChunk[0] + perChunk[1]).toBe(94);
+  expect(mdat.size).toBe(60 * 4 + 94 * 5);
+});

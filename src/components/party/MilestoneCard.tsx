@@ -16,7 +16,7 @@ interface Milestone {
   song: ListeningRecord;
 }
 
-/** Celebrates the 100th, 1,000th, 5,000th and 10,000th play, once each. `quiet` lets them pass without a card. */
+/** Celebrates the 100th play, the 1,000th and so on, once each. `quiet` lets them pass without a card. */
 export function MilestoneCard({ quiet }: { quiet: boolean }) {
   const [shown, setShown] = useState<Milestone | null>(null);
   const quietNow = useRef(quiet);

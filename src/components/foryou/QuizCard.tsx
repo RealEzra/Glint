@@ -1,17 +1,20 @@
 import { useState } from "react";
-import { Disc3, type LucideIcon, Mic2, Play, Trophy, Volume2 } from "lucide-react";
+import { BarChart3, CalendarDays, Disc3, type LucideIcon, MessageSquareQuote, Mic2, Play, Trophy, Volume2 } from "lucide-react";
 import { QuizDialog } from "@/components/foryou/QuizDialog";
-import { tintStyle } from "@/components/foryou/tint";
+import { type TintName, tintStyle } from "@/components/foryou/tint";
 import { MIN_SONGS, type QuizMode } from "@/lib/foryou/quiz";
 import type { LocalTrack } from "@/lib/local/types";
 import { isDemoMode, isMainWindow } from "@/lib/runtime";
 import { useForYouStore } from "@/store/forYouStore";
 import { usePlayerStore } from "@/store/playerStore";
 
-const GAMES: { mode: QuizMode; title: string; desc: string; icon: LucideIcon; tint: "orange" | "violet" | "teal" }[] = [
+const GAMES: { mode: QuizMode; title: string; desc: string; icon: LucideIcon; tint: TintName }[] = [
   { mode: "sound", title: "From the sound", desc: "One second is all you get", icon: Volume2, tint: "orange" },
   { mode: "lyrics", title: "From the lyrics", desc: "Which song has these words?", icon: Mic2, tint: "violet" },
   { mode: "cover", title: "From the cover", desc: "Which album is this blur?", icon: Disc3, tint: "teal" },
+  { mode: "finish", title: "Finish the lyric", desc: "What's the next line?", icon: MessageSquareQuote, tint: "rose" },
+  { mode: "first", title: "Which came first?", desc: "Four songs, one is the oldest", icon: CalendarDays, tint: "blue" },
+  { mode: "plays", title: "Which did you play more?", desc: "How well do you know yourself?", icon: BarChart3, tint: "violet" },
 ];
 
 /** Guess the song, with songs from the library. */
@@ -57,7 +60,7 @@ export function QuizCard({ tracks }: { tracks: LocalTrack[] }) {
           <p className="text-sm text-muted-foreground">This game plays with your own songs. Add at least {MIN_SONGS} to your library to try it.</p>
         </div>
       ) : (
-        <ul className={games.length === 3 ? "grid gap-3 sm:grid-cols-3" : "grid gap-3 sm:grid-cols-2"}>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {games.map(({ mode: id, title, desc, icon: Icon, tint }) => (
             <li key={id} className="min-w-0">
               <button type="button" onClick={() => start(id)} className="fy-card fy-game-card" style={tintStyle(null, tint)}>

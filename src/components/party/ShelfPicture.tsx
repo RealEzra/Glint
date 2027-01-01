@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { BunniesSitting } from "@/components/party/Bunnies";
 import { Ball } from "@/components/party/DiscoBall";
-import { LunaSitting } from "@/components/party/Luna";
+import { LunaSitting, LunaSleeping } from "@/components/party/Luna";
 import { METALS } from "@/components/shared/VinylRecord";
 import { usePartyStore } from "@/lib/party/partyStore";
 import type { Surprise } from "@/lib/party/shelf";
@@ -167,6 +167,95 @@ function MetalRecord() {
   );
 }
 
+function MusicBox() {
+  return (
+    <Scene>
+      <circle cx="48" cy="37" r="21" fill="none" stroke="#c9cee8" strokeOpacity="0.5" strokeWidth="1" />
+      <circle cx="48" cy="37" r="5" fill="none" stroke="#c9cee8" strokeOpacity="0.5" strokeWidth="1" />
+      {/* One more track after the last one */}
+      <path d="M48 16A21 21 0 1 1 27.5 32" fill="none" stroke="#8c97d8" strokeWidth="4" />
+      <path d="M33 22.5A21 21 0 0 1 38.5 18.3" fill="none" stroke="#ffd98a" strokeWidth="4" />
+    </Scene>
+  );
+}
+
+function Silence() {
+  return (
+    <Scene>
+      <g stroke="#3a342b" strokeWidth="0.8" strokeOpacity="0.55">{[24, 30, 36, 42, 48].map((y) => <path key={y} d={`M14 ${y}H82`} />)}</g>
+      <rect x="40" y="30" width="16" height="5" fill="#2b2620" />
+      <text x="48" y="63" textAnchor="middle" fontSize="7" fontStyle="italic" fill="#3a342b">tacet</text>
+    </Scene>
+  );
+}
+
+function Rider() {
+  return (
+    <>
+      <Scene>
+        <circle cx="48" cy="58" r="38" fill="#0c0c0f" />
+        {[34, 30, 26, 22].map((r) => <circle key={r} cx="48" cy="58" r={r} fill="none" stroke="#fff" strokeOpacity="0.13" strokeWidth="0.7" />)}
+        <circle cx="48" cy="58" r="15" fill="#d07a4a" />
+        <circle cx="48" cy="58" r="1.5" fill="#0c0c0f" />
+      </Scene>
+      <LunaSleeping />
+    </>
+  );
+}
+
+function RainbowOver() {
+  return (
+    <Scene>
+      <g fill="none" strokeWidth="3.2" strokeOpacity="0.8">
+        {["#e85a5a", "#f29a4a", "#f2dc62", "#5cc08c", "#5a86e0", "#9460cf"].map((color, i) => <circle key={color} cx="48" cy="70" r={44 - i * 3.2} stroke={color} />)}
+      </g>
+      <g fill="#fff" opacity="0.92"><circle cx="12" cy="62" r="8" /><circle cx="21" cy="65" r="7" /><circle cx="78" cy="65" r="7" /><circle cx="87" cy="61" r="9" /></g>
+    </Scene>
+  );
+}
+
+function EyesInTheDark() {
+  return (
+    <Scene>
+      {[34, 62].map((x) => <g key={x}><ellipse cx={x} cy="36" rx="8" ry="6.5" fill="#cfc63a" /><ellipse cx={x + 1.5} cy="36" rx="2.3" ry="5.2" fill="#0b0808" /></g>)}
+    </Scene>
+  );
+}
+
+function BirthdayCandle() {
+  return (
+    <Scene>
+      <circle cx="48" cy="25" r="17" fill="#ffb454" opacity="0.18" />
+      <path d="M48 12c4.5 6 6 9 6 12a6 6 0 0 1-12 0c0-3 1.5-6 6-12Z" fill="#ffa63d" />
+      <path d="M48 20c2 3 3 4.5 3 6a3 3 0 0 1-6 0c0-1.5 1-3 3-6Z" fill="#fff1c4" />
+      <rect x="43.5" y="34" width="9" height="40" rx="1.8" fill="#f4ead8" />
+      <path d="M43.5 42l9-4v5l-9 4zM43.5 54l9-4v5l-9 4zM43.5 66l9-4v5l-9 4z" fill="#d0655a" />
+    </Scene>
+  );
+}
+
+function FortyFive() {
+  return (
+    <Scene>
+      <circle cx="48" cy="36" r="29" fill="#0c0c0f" />
+      {[26, 23, 20].map((r) => <circle key={r} cx="48" cy="36" r={r} fill="none" stroke="#fff" strokeOpacity="0.14" strokeWidth="0.7" />)}
+      <circle cx="48" cy="36" r="16" fill="#f0c463" />
+      <circle cx="48" cy="36" r="5" fill="#2b1420" />
+      <text x="48" y="28.5" textAnchor="middle" fontSize="7" fontWeight="800" fill="#2b1420">45</text>
+    </Scene>
+  );
+}
+
+function Morning() {
+  return (
+    <Scene>
+      <circle cx="48" cy="54" r="24" fill="#ffe9b8" opacity="0.3" />
+      <circle cx="48" cy="54" r="14" fill="#fff0cb" />
+      <path d="M0 56q20-7 42-1t54-3v20H0z" fill="#3a3157" />
+    </Scene>
+  );
+}
+
 const PICTURES: Record<Surprise, () => ReactNode> = {
   luna: LunaSitting,
   bunnies: BunniesSitting,
@@ -182,6 +271,14 @@ const PICTURES: Record<Surprise, () => ReactNode> = {
   milestone: Milestone,
   smile: Smile,
   "side-b": SideB,
+  hidden: MusicBox,
+  silence: Silence,
+  rider: Rider,
+  rainbow: RainbowOver,
+  halloween: EyesInTheDark,
+  birthday: BirthdayCandle,
+  speed: FortyFive,
+  morning: Morning,
   party: () => null,
 };
 

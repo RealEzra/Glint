@@ -25,6 +25,14 @@ describe("the queue from last time", () => {
   });
 });
 
+test("songs that were passed over stay so when others are gone", () => {
+  const jumped = { songs: ["a", "b", "c", "d"].map(song), history: [0, 1, 2], unheard: 0, passed: [1, 2], current: 3, upcoming: [], shuffle: false, repeat: "off" as const };
+  expect(readSnapshot(jumped)).toEqual(jumped);
+  expect(readSnapshot({ ...jumped, history: [9, 0, 1, 2], passed: [2, 3, "x"] })?.passed).toEqual([1, 2]);
+  expect(readSnapshot({ ...jumped, passed: "broken" })?.passed).toBeUndefined();
+  expect(updateSnapshot(jumped, (t) => (t.title === "b" ? null : t))).toMatchObject({ history: [0, 1], passed: [1] });
+});
+
 test("the saved queue keeps the tempo and key, so songs still blend on the beat", () => {
   const song = { path: "a", title: "A", artist: "B", album: "C", durationMs: 1, bpm: 128, key: "Am", genre: "Pop", addedAt: 5 };
   expect(JSON.parse(JSON.stringify(slim(song)))).toEqual({ path: "a", title: "A", artist: "B", album: "C", durationMs: 1, bpm: 128, key: "Am" });

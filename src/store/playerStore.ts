@@ -632,7 +632,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     setChanged({
       track: sameTrack ? prev.track : next,
       queue: keepList(prev.queue, upcoming.map((t) => localToCompanion(t))),
-      previousTracks: keepList(prev.previousTracks, s.history.slice(s.unheard).slice(-6).reverse().map((t) => localToCompanion(t))),
+      previousTracks: keepList(prev.previousTracks, s.recent.map((t) => localToCompanion(t))),
       isPlaying: s.isPlaying,
       shuffle: s.shuffle,
       repeat: s.repeat,

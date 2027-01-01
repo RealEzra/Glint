@@ -31,7 +31,7 @@ export function Sidebar() {
 
   const navItems = [
     { label: "Home", icon: Home, active: route.type === "home", onClick: () => navigate({ type: "home" }) },
-    { label: "Lyrics", icon: Mic2, active: route.type === "lyrics", onClick: () => navigate({ type: "lyrics" }) },
+    { label: "Karaoke", icon: Mic2, active: route.type === "lyrics", onClick: () => navigate({ type: "lyrics" }) },
     ...(canPlayLocal()
       ? [{ label: "Library", icon: Library, active: route.type === "library", onClick: () => navigate({ type: "library" }) }]
       : []),

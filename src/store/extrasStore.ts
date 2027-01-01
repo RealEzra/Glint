@@ -69,6 +69,12 @@ const STORAGE_KEY_PINNED = "glint_pinned_collections_v1";
 const STORAGE_KEY_IGNORED = "glint_ignored_apps_v1";
 /** Plays that were removed while they still ran, which would be saved again. */
 const removed = new Set<number>();
+/** Told when the stats are cleared, so a song that's playing starts counting from zero. */
+const clearListeners = new Set<() => void>();
+export function onStatsCleared(listener: () => void): () => void {
+  clearListeners.add(listener);
+  return () => void clearListeners.delete(listener);
+}
 
 function loadNotes(): Record<string, TrackNoteEntry> {
   try {
@@ -326,6 +332,11 @@ export const useExtrasStore = create<ExtrasStore>((set, get) => ({
     };
   },
   clearStats: async () => {
+    // The one that runs would be saved again, with the time from before
+    const { listeningHistory: plays } = get();
+    const running = plays[plays.length - 1];
+    if (running) removed.add(running.playedAt);
+    for (const listener of clearListeners) listener();
     set({ listeningHistory: [], leftOutPlays: [] });
     if (isDemoMode()) return;
     try {

@@ -1,5 +1,6 @@
 import { getDemoLibraryLyrics } from "@/lib/demo/demoLibrary";
-import { type Answer, canAsk, makeChoices, pickCandidates, pickLines, type QuizMode, ROUNDS } from "@/lib/foryou/quiz";
+import { type Answer, answerFor, canAsk, fillWrong, makeChoices, pickCandidates, pickFinish, pickGroup, pickLines, type QuizMode, ROUNDS } from "@/lib/foryou/quiz";
+import { shuffled } from "@/lib/foryou/random";
 import { loadLocalCover } from "@/lib/local/covers";
 import { normalizeText } from "@/lib/local/libraryIndex";
 import { canReadSongFiles, readSongLyrics } from "@/lib/local/songFile";
@@ -12,13 +13,18 @@ import { isDemoMode } from "@/lib/runtime";
 export interface QuizRound {
   track: LocalTrack;
   choices: Answer[];
-  /** For "lyrics": four lines, shown one after another. */
+  /** The key of the right choice, for games where that isn't simply the song. */
+  right?: string;
+  /** For "lyrics": four lines, shown one after another. For "finish": the lines before the one that's asked for. */
   lines?: string[];
   /** For "cover". */
   cover?: string;
   /** For "sound": how far into the song the snippet begins, from 0 to 1. */
   at?: number;
 }
+
+/** What would be right. */
+export const rightAnswer = (round: QuizRound, mode: QuizMode): Answer => round.choices.find((c) => c.key === round.right) ?? answerFor(round.track, mode);
 
 export interface QuizSources {
   tracks: LocalTrack[];
@@ -63,13 +69,30 @@ export async function prepareRounds(
   // Not the very start, which is often quiet or gives the song away
   if (mode === "sound") return usable(candidates.slice(0, ROUNDS * 2).map((t) => round(t, { at: 0.2 + random() * 0.35 })));
 
-  if (mode === "lyrics") {
+  if (mode === "first" || mode === "plays") {
+    const known = candidates.filter((t) => (mode === "plays" ? plays(t) > 0 : (t.year ?? 0) > 0));
+    const groups: QuizRound[] = [];
+    const used = new Set<string>();
+    while (groups.length < ROUNDS) {
+      // Songs come back only when there aren't enough for ten rounds
+      const group = pickGroup(mode, known, plays, used, random) ?? pickGroup(mode, known, plays, new Set(groups.map((g) => g.track.path)), random);
+      if (!group) break;
+      for (const { track } of group.choices) used.add(track.path);
+      groups.push({ ...group, right: answerFor(group.track, mode).key });
+    }
+    return groups;
+  }
+
+  const needsWords = mode === "lyrics" || mode === "finish";
+  if (needsWords) {
     // Ones that surely have lyrics don't need their file read
     const sure = (t: LocalTrack) => Boolean(findSong(sources.songLyrics, t)?.lyrics) || sources.seenLyrics.has(lyricsKey(t.title, t.artist));
     candidates = [...candidates.filter(sure), ...candidates.filter((t) => !sure(t))];
   }
 
   const rounds: QuizRound[] = [];
+  /** For "finish": other lines of each round's song. */
+  const wrongLines: string[][] = [];
   /** Words or pictures that were asked about already. */
   const asked = new Set<string>();
   const until = Date.now() + MAX_WAIT_MS;
@@ -77,8 +100,17 @@ export async function prepareRounds(
   const work = async () => {
     while (rounds.length < ROUNDS && next < Math.min(candidates.length, MAX_READ) && Date.now() < until && !cancelled()) {
       const track = candidates[next++];
-      const clue = await (mode === "lyrics" ? lyricsOf(track, sources) : loadLocalCover(track)).catch(() => null);
+      const clue = await (needsWords ? lyricsOf(track, sources) : loadLocalCover(track)).catch(() => null);
       if (!clue || asked.has(clue) || rounds.length >= ROUNDS || cancelled()) continue;
+      if (mode === "finish") {
+        const found = pickFinish(clue, random);
+        if (!found) continue;
+        asked.add(clue);
+        rounds.push({ track, choices: [], right: found.next, lines: found.lines });
+        wrongLines.push(found.wrong);
+        onFound(rounds.length);
+        continue;
+      }
       const lines = mode === "lyrics" ? pickLines(clue, track.title, random) : undefined;
       if (lines === null) continue;
       asked.add(clue);
@@ -87,5 +119,12 @@ export async function prepareRounds(
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, work));
+  if (mode === "finish") {
+    return rounds.map((r, i) => {
+      const others = rounds.flatMap((o) => (o === r ? [] : [o.right!, ...o.lines!]));
+      const lines = [r.right!, ...fillWrong(r.right!, wrongLines[i], others, random)];
+      return { ...r, choices: shuffled(lines, random).map((line): Answer => ({ key: line, label: line, detail: "", track: r.track })) };
+    }).filter((r) => r.choices.length > 2);
+  }
   return usable(rounds);
 }

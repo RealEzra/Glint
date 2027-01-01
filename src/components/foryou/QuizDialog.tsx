@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, Flame, Keyboard, Loader2, Play, Plus, Trophy, Volume2, X } from "lucide-react";
+import { ArrowRight, BarChart3, CalendarDays, Check, Flame, Keyboard, Loader2, Play, Plus, Trophy, Volume2, X } from "lucide-react";
 import { SuggestBox } from "@/components/foryou/SuggestBox";
 import { useTint } from "@/components/foryou/tint";
 import { LocalCover } from "@/components/library/LocalCover";
 import { useTrackFinder } from "@/components/library/useLibrary";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { type Answer, allAnswers, answerFor, HINTS, MIN_ROUNDS, pointsFor, type QuizMode, ROUNDS, sameAnswer, SNIPPETS, suggest, verdict } from "@/lib/foryou/quiz";
-import { lyricsKey, prepareRounds, type QuizRound } from "@/lib/foryou/quizRounds";
+import { type Answer, allAnswers, hasHints, HINTS, MIN_ROUNDS, pointsFor, type QuizMode, ROUNDS, sameAnswer, SNIPPETS, suggest, verdict } from "@/lib/foryou/quiz";
+import { lyricsKey, prepareRounds, type QuizRound, rightAnswer } from "@/lib/foryou/quizRounds";
 import { SnippetPlayer, type SnippetState } from "@/lib/foryou/snippetPlayer";
 import { countPlays } from "@/lib/local/smartPlaylists";
 import type { LocalTrack } from "@/lib/local/types";
@@ -24,6 +24,15 @@ interface Played {
   right: boolean;
   points: number;
 }
+
+/** What the answer is called once it's known. */
+function describe(round: QuizRound, mode: QuizMode): { label: string; detail: string } {
+  const { label, detail, fact } = rightAnswer(round, mode);
+  if (mode === "finish") return { label: `“${label}”`, detail: `${round.track.title} · ${round.track.artist}` };
+  return { label, detail: [detail, fact].filter(Boolean).join(" · ") };
+}
+
+const QUESTIONS = { first: "Which of these came out first?", plays: "Which of these did you play the most?" };
 
 /** The part of the game that's asked about: a button to hear, words, or a blurred picture. */
 function Clue({ mode, round, hints, over, snippet, onListen }: {
@@ -46,6 +55,23 @@ function Clue({ mode, round, hints, over, snippet, onListen }: {
       </div>
     );
   }
+  if (mode === "first" || mode === "plays") {
+    const Icon = mode === "first" ? CalendarDays : BarChart3;
+    return (
+      <div className="flex flex-col items-center gap-5 text-center">
+        <Icon aria-hidden className="h-16 w-16 opacity-90" strokeWidth={1.5} />
+        <p className="text-balance text-2xl font-bold leading-snug sm:text-3xl">{QUESTIONS[mode]}</p>
+      </div>
+    );
+  }
+  if (mode === "finish") {
+    return (
+      <div className="w-full max-w-lg space-y-2 text-center text-lg font-semibold leading-snug sm:text-xl">
+        {round.lines!.map((line, i) => <p key={i} className="fy-line">{line}</p>)}
+        <p className="pt-1 text-sm font-medium opacity-85">{over ? "And then…" : "What comes next?"}</p>
+      </div>
+    );
+  }
   if (mode === "lyrics") {
     return (
       <ol aria-label="Lyrics" aria-live="polite" className="w-full max-w-lg space-y-2 text-center text-lg font-semibold leading-snug sm:text-xl">
@@ -64,7 +90,7 @@ function Clue({ mode, round, hints, over, snippet, onListen }: {
   );
 }
 
-const HINT_NAMES: Record<QuizMode, string> = { sound: "Hear more", lyrics: "Another line", cover: "Less blur" };
+const HINT_NAMES: Partial<Record<QuizMode, string>> = { sound: "Hear more", lyrics: "Another line", cover: "Less blur" };
 
 /** One question. Mounted anew for each round. */
 function Round({ mode, round, streak, typing, answers, snippet, listen, last, onAnswer, onNext }: {
@@ -75,7 +101,8 @@ function Round({ mode, round, streak, typing, answers, snippet, listen, last, on
   const [hints, setHints] = useState(0);
   const [result, setResult] = useState<{ picked: string | null; points: number } | null>(null);
   const [missed, setMissed] = useState<string | null>(null);
-  const answer = answerFor(round.track, mode);
+  const answer = rightAnswer(round, mode);
+  const told = describe(round, mode);
   const box = useRef<HTMLDivElement>(null);
   const over = result !== null;
   const right = result?.picked === answer.key;
@@ -133,14 +160,14 @@ function Round({ mode, round, streak, typing, answers, snippet, listen, last, on
               {right ? <Check aria-hidden className="h-4 w-4" /> : <X aria-hidden className="h-4 w-4" />}
               {right ? `Right! ${result.points} points` : result.picked ? "Not this time. It was" : "It was"}
             </p>
-            <p className="truncate font-bold">{answer.label}</p>
-            <p className="truncate text-sm opacity-85">{answer.detail}</p>
+            <p className="truncate font-bold">{told.label}</p>
+            <p className="truncate text-sm opacity-85">{told.detail}</p>
           </div>
           <button type="button" data-next className="fy-button" onClick={onNext}>{last ? "See result" : "Next"} <ArrowRight /></button>
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-center gap-2">
-          {hints < HINTS - 1 && <button type="button" className="fy-button-soft" onClick={more}><Plus /> {HINT_NAMES[mode]}</button>}
+          {hasHints(mode) && hints < HINTS - 1 && <button type="button" className="fy-button-soft" onClick={more}><Plus /> {HINT_NAMES[mode]}</button>}
           <button type="button" className="fy-button-soft" onClick={() => finish(null)}>I don't know</button>
         </div>
       )}
@@ -172,8 +199,8 @@ function Round({ mode, round, streak, typing, answers, snippet, listen, last, on
               >
                 <span aria-hidden className="fy-answer-key">{over && choice.key === answer.key ? <Check /> : over && choice.key === result.picked ? <X /> : i + 1}</span>
                 <span className="min-w-0 text-left">
-                  <span className="block truncate text-sm font-semibold">{choice.label}</span>
-                  <span className="block truncate text-xs opacity-80">{choice.detail}</span>
+                  <span className={mode === "finish" ? "line-clamp-2 text-sm font-semibold" : "block truncate text-sm font-semibold"}>{choice.label}</span>
+                  {mode !== "finish" && <span className="block truncate text-xs opacity-80">{over && choice.fact ? `${choice.fact} · ${choice.detail}` : choice.detail}</span>}
                 </span>
               </button>
             </li>
@@ -203,9 +230,9 @@ function Result({ mode, played, onAgain, onClose }: { mode: QuizMode; played: Pl
       </div>
       <ul className="grid gap-1 sm:grid-cols-2">
         {played.map(({ round, right: ok, points: got }) => {
-          const { label, detail } = answerFor(round.track, mode);
+          const { label, detail } = describe(round, mode);
           return (
-            <li key={round.track.path} className="flex min-w-0 items-center gap-2.5 rounded-xl bg-white/10 p-2">
+            <li key={`${round.track.path} ${label}`} className="flex min-w-0 items-center gap-2.5 rounded-xl bg-white/10 p-2">
               <LocalCover track={round.track} className="h-10 w-10 rounded-lg" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{label}</p>
@@ -226,6 +253,19 @@ function Result({ mode, played, onAgain, onClose }: { mode: QuizMode; played: Pl
   );
 }
 
+const NO_WORDS = {
+  title: "Not enough songs with lyrics",
+  text: "Glint uses lyrics in your music files, in .lrc files, and ones you've looked at lately. Open the lyrics of a few more songs, then try again.",
+};
+const TOO_FEW: Record<QuizMode, { title: string; text: string }> = {
+  lyrics: NO_WORDS,
+  finish: NO_WORDS,
+  cover: { title: "Not enough albums with covers", text: "This game needs a few different albums with cover art." },
+  sound: { title: "Not enough songs to play", text: "Glint couldn't open enough songs. Check that your music folder or server can be reached." },
+  first: { title: "Not enough songs with a year", text: "This game needs songs by different artists whose files say when they came out." },
+  plays: { title: "Not enough plays yet", text: "Listen for a while longer. This game needs songs that you've played often, and some that you haven't." },
+};
+
 /** A whole game. Mount it only while it's open, and anew for each game. */
 function Game({ mode, tracks, onAgain, onClose }: { mode: QuizMode; tracks: LocalTrack[]; onAgain: () => void; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -243,7 +283,7 @@ function Game({ mode, tracks, onAgain, onClose }: { mode: QuizMode; tracks: Loca
   useEffect(() => {
     let gone = false;
     const seenLyrics = new Map<string, LyricsResult>();
-    if (mode === "lyrics") {
+    if (mode === "lyrics" || mode === "finish") {
       for (const [key, data] of start.queryClient.getQueriesData<LyricsResult | null>({ queryKey: ["lyrics"] })) {
         if (data) seenLyrics.set(lyricsKey(String(key[2] ?? ""), String(key[3] ?? "")), data);
       }
@@ -307,19 +347,15 @@ function Game({ mode, tracks, onAgain, onClose }: { mode: QuizMode; tracks: Loca
     return (
       <div role="status" className="flex flex-1 flex-col items-center justify-center gap-3 py-24">
         <Loader2 className="h-8 w-8 animate-spin" />
-        <p className="text-sm">{mode === "lyrics" ? `Looking for songs with lyrics${found > 0 ? `: ${found} so far` : ""}` : "Picking songs"}</p>
+        <p className="text-sm">{mode === "lyrics" || mode === "finish" ? `Looking for songs with lyrics${found > 0 ? `: ${found} so far` : ""}` : "Picking songs"}</p>
       </div>
     );
   }
   if (total < MIN_ROUNDS && played.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 py-16 text-center">
-        <p className="text-lg font-bold">{mode === "lyrics" ? "Not enough songs with lyrics" : mode === "cover" ? "Not enough albums with covers" : "Not enough songs to play"}</p>
-        <p className="max-w-sm text-sm opacity-90">
-          {mode === "lyrics"
-            ? "Glint uses lyrics in your music files, in .lrc files, and ones you've looked at lately. Open the lyrics of a few more songs, then try again."
-            : mode === "cover" ? "This game needs a few different albums with cover art." : "Glint couldn't open enough songs. Check that your music folder or server can be reached."}
-        </p>
+        <p className="text-lg font-bold">{TOO_FEW[mode].title}</p>
+        <p className="max-w-sm text-sm opacity-90">{TOO_FEW[mode].text}</p>
         <button type="button" className="fy-button" onClick={onClose}>OK</button>
       </div>
     );
@@ -336,12 +372,12 @@ function Game({ mode, tracks, onAgain, onClose }: { mode: QuizMode; tracks: Loca
         </div>
         <span className="font-semibold tabular-nums">{points.toLocaleString()} points</span>
         {streak > 1 && <span className="flex items-center gap-1 font-semibold"><Flame aria-hidden className="h-4 w-4" /> {streak} in a row</span>}
-        <button type="button" aria-pressed={typing} disabled={over} onClick={() => setTyping(!typing)} title="Typing the name counts double" className="fy-chip ml-auto">
+        {hasHints(mode) && <button type="button" aria-pressed={typing} disabled={over} onClick={() => setTyping(!typing)} title="Typing the name counts double" className="fy-chip ml-auto">
           <Keyboard /> <span>Type it<span className="max-sm:sr-only"> for double points</span></span>
-        </button>
+        </button>}
       </div>
       <Round
-        key={round.track.path}
+        key={`${index} ${round.track.path}`}
         mode={mode}
         round={round}
         streak={streak}
@@ -360,8 +396,8 @@ function Game({ mode, tracks, onAgain, onClose }: { mode: QuizMode; tracks: Loca
   );
 }
 
-const TITLES: Record<QuizMode, string> = { sound: "Guess the song", lyrics: "Guess from the lyrics", cover: "Guess the album" };
-const SPARE_TINT = { sound: "orange", lyrics: "violet", cover: "teal" } as const;
+const TITLES: Record<QuizMode, string> = { sound: "Guess the song", lyrics: "Guess from the lyrics", cover: "Guess the album", finish: "Finish the lyric", first: "Which came first?", plays: "Which did you play more?" };
+const SPARE_TINT = { sound: "orange", lyrics: "violet", cover: "teal", finish: "rose", first: "blue", plays: "violet" } as const;
 
 export function QuizDialog({ mode, tracks, onClose }: { mode: QuizMode; tracks: LocalTrack[]; onClose: () => void }) {
   const [game, setGame] = useState(0);

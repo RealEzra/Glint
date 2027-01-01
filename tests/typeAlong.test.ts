@@ -1,0 +1,73 @@
+import { describe, expect, test } from "bun:test";
+import { accuracy, charsBehind, keepBest, mayType, NEW_GAME, passTime, readBests, typedPart, typeLines, typeText } from "@/lib/lyrics/typeAlong";
+
+const lines = typeLines([
+  { timeMs: 1000, text: "Don’t stop, café!" },
+  { timeMs: 5000, text: "♪" },
+  { timeMs: 6000, text: "Turn the dial up" },
+  { timeMs: 9000, text: "Breathe" },
+], 15_000);
+
+describe("typing along", () => {
+  test("only what's sung has to be typed, without case, accents and punctuation", () => {
+    expect(lines.map((l) => l.letters.map((x) => x.key).join(""))).toEqual(["dontstopcafe", "turnthedialup", "breathe"]);
+    expect(lines[0].letters.map((l) => l.word).join("")).toBe("000011112222");
+    expect(typeText(lines, NEW_GAME, "Don't STOP cafe", 1000)).toMatchObject({ line: 1, at: 0, done: 1, streak: 1, wrong: 0, hits: 12 });
+    expect(typeText(lines, NEW_GAME, "dontstopcafé", 1000).line).toBe(1);
+  });
+
+  test("a wrong letter counts as one and doesn't move on", () => {
+    const game = typeText(lines, NEW_GAME, "dxon", 1000);
+    expect(game).toMatchObject({ at: 3, hits: 3, wrong: 1 });
+    expect(accuracy(game)).toBe(75);
+  });
+
+  test("a space gives up on a word, and the line isn't whole then", () => {
+    const skipped = typeText(lines, NEW_GAME, "do ", 1000);
+    expect(skipped).toMatchObject({ at: 4, skipped: true });
+    expect(typeText(lines, skipped, " stop cafe", 1000)).toMatchObject({ line: 1, done: 0, streak: 0 });
+  });
+
+  test("nobody gets more than one line ahead", () => {
+    const first = typeText(lines, NEW_GAME, "dont stop cafe", 0);
+    expect(mayType(lines, first, 999)).toBe(false);
+    expect(typeText(lines, first, "turn", 999)).toBe(first);
+    expect(typeText(lines, first, "turn", 1000).at).toBe(4);
+  });
+
+  test("lines pass with the song, and the last one before the next song", () => {
+    expect(passTime(lines, NEW_GAME, lines[0].untilMs - 1)).toBe(NEW_GAME);
+    expect(passTime(lines, { ...NEW_GAME, streak: 3 }, lines[0].untilMs)).toMatchObject({ line: 1, streak: 0 });
+    expect(lines[0].untilMs).toBe(7500);
+    expect(passTime(lines, NEW_GAME, 14_300).line).toBe(3);
+    expect(typeText(lines, { ...NEW_GAME, line: 3 }, "more", 14_400).wrong).toBe(0);
+  });
+
+  test("only the whole song is 100", () => {
+    let game = typeText(lines, NEW_GAME, "dont stop cafe", 9000);
+    expect(typedPart(lines, game)).toBe(37);
+    game = typeText(lines, game, "turn the dial up breathe", 9000);
+    expect(game).toMatchObject({ line: 3, bestStreak: 3 });
+    expect(typedPart(lines, game)).toBe(100);
+  });
+
+  test("what needn't be typed goes with the letter before it", () => {
+    expect(charsBehind(lines[0], 0)).toBe(0);
+    expect(charsBehind(lines[0], 3)).toBe(4);
+    expect(charsBehind(lines[0], 12)).toBe(17);
+  });
+
+  test("other languages can be typed too", () => {
+    const [line] = typeLines([{ timeMs: 0, text: "夜の海" }], 9000);
+    expect(typeText([line], NEW_GAME, "夜の海", 0).done).toBe(1);
+  });
+
+  test("the best result stays, and broken ones are left out", () => {
+    expect(readBests({ a: 50, b: "x", c: 101 })).toEqual({ a: 50 });
+    expect(readBests(null)).toEqual({});
+    expect(keepBest({ a: 50, b: 20 }, "a", 40)).toEqual({ a: 50, b: 20 });
+    expect(Object.keys(keepBest({ a: 50, b: 20 }, "a", 60))).toEqual(["b", "a"]);
+    const many = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`s${i}`, 1]));
+    expect(Object.keys(keepBest(many, "new", 5))).toHaveLength(300);
+  });
+});

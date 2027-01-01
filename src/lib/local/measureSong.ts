@@ -45,7 +45,8 @@ function listenThrough(sound: AudioBuffer): Promise<Measured> {
   });
 }
 
-async function readFile(track: LocalTrack): Promise<ArrayBuffer> {
+/** The whole file of a song that `canMeasure` says can be read. */
+export async function readSongFile(track: LocalTrack): Promise<ArrayBuffer> {
   if (isDemoMode()) {
     const url = await demoSongUrl(track);
     return fetch(url).then((res) => res.arrayBuffer()).finally(() => URL.revokeObjectURL(url));
@@ -64,7 +65,7 @@ export function measureSong(track: LocalTrack): Promise<boolean> {
   const mine = last.then(async () => {
     let file: ArrayBuffer;
     try {
-      file = await readFile(track);
+      file = await readSongFile(track);
     } catch (err) {
       // Its drive may only be away right now, so it's tried again another time
       console.warn("Reading a song to measure it failed:", err);

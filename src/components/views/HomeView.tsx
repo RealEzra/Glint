@@ -54,6 +54,8 @@ function RecentRow({ item, plays, run }: { item: ListeningRecord; plays: boolean
         <span className="block truncate text-sm font-medium">{item.name}</span>
         <span className="block truncate text-xs text-muted-foreground">{item.artist}</span>
       </span>
+      {/* On the cover it only shows with a mouse, and where this leads shouldn't be a surprise */}
+      {!plays && <ExternalLink aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
       <span className="text-xs tabular-nums text-muted-foreground">{formatDuration(item.durationMs)}</span>
     </button>
   );
@@ -93,6 +95,8 @@ export function HomeView() {
   const [pinInput, setPinInput] = useState("");
   const [pinning, setPinning] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
+  // Many people never pin anything, so it's only a small button until then
+  const [pinsOpen, setPinsOpen] = useState(false);
 
   const handlePinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -221,7 +225,9 @@ export function HomeView() {
         </section>
 
         {/* Pinned Spotify links */}
-        <section className={cn("rounded-3xl p-4 sm:p-5 space-y-4", panel)}>
+        {pinnedCollections.length === 0 && !pinsOpen ? (
+          <Button variant="ghost" size="sm" className="rounded-full text-muted-foreground" onClick={() => setPinsOpen(true)}><Pin /> Pin something from Spotify</Button>
+        ) : <section className={cn("rounded-3xl p-4 sm:p-5 space-y-4", panel)}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-2 text-base font-bold tracking-tight">
@@ -238,6 +244,7 @@ export function HomeView() {
               <Input
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
+                autoFocus={pinsOpen}
                 aria-label="Spotify link"
                 placeholder="Playlist, album or song link"
                 className="h-8 text-xs flex-1"
@@ -329,9 +336,9 @@ export function HomeView() {
               ))}
             </div>
           )}
-        </section>
+        </section>}
 
-        {/* These have no place in the sidebar, unlike Lyrics, Stats and Ambient */}
+        {/* These have no place in the sidebar, unlike Karaoke, Stats and Ambient */}
         {!isAndroid && (
           <section aria-label="Other screens" className="space-y-3">
             <h2 className="px-1 text-lg font-semibold tracking-tight">Show it on other screens</h2>

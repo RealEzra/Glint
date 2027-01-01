@@ -44,6 +44,8 @@ export class Ring {
   private heard = false;
   /** How it was before, to put it back. Null while the volume isn't the alarm's. */
   private before: { volume: number; repeat: LocalRepeat } | null = null;
+  /** It's as loud as someone wants it, so it doesn't rise. Until the next snooze. */
+  private ownVolume = false;
 
   constructor(host: AlarmHost) {
     this.host = host;
@@ -63,6 +65,7 @@ export class Ring {
     this.rise(now, riseMs);
     if (goesOn) {
       this.heard = true;
+      this.ownVolume = true;
       return;
     }
     const { state } = this;
@@ -79,6 +82,7 @@ export class Ring {
   private rise(now: number, riseMs: number) {
     this.riseMs = riseMs;
     this.heard = false;
+    this.ownVolume = false;
     this.go({ kind: "ringing", since: now });
     if (this.alarm?.lights) this.host.lights(riseMs);
     this.host.show();
@@ -104,10 +108,13 @@ export class Ring {
     if (passed > GIVE_UP_MS) return this.end(true);
     const level = riseLevel(passed, this.riseMs);
     if (!this.heard && passed > SILENT_MS) host.chime((level * alarm.volume) / 100);
-    if (!this.before) return;
     // Someone turned it up or down, so from now on it's as loud as they want it
-    if (host.volume() !== alarm.volume) this.before = null;
-    host.setLevel(this.before ? level : 1);
+    if (this.before && host.volume() !== alarm.volume) {
+      this.before = null;
+      this.ownVolume = true;
+    }
+    // After a snooze it gets louder in any case, up to the volume that's set
+    host.setLevel(this.ownVolume ? 1 : level);
   }
 
   snooze(now: number) {

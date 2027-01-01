@@ -66,6 +66,14 @@ export class PlayMeter {
     if (due || !state.isPlaying) this.flush();
   }
 
+  /** Forgets what was heard until now. A song that goes on is a new play from here. */
+  restart() {
+    this.play = null;
+    this.savedMs = 0;
+    // So the next look sees the song as one that just began
+    if (this.last) this.last = { ...this.last, isPlaying: false };
+  }
+
   /** Saves the running play if it counts and has grown since the last save. */
   flush() {
     if (!this.play || this.play.listenedMs < COUNTS_AFTER_MS || this.play.listenedMs === this.savedMs) return;

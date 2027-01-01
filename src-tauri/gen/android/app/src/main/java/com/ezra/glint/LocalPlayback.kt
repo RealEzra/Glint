@@ -434,6 +434,7 @@ class LocalPlayback(
       .put("upcoming", JSONArray(queue.upcoming.take(UPCOMING_SHOWN).map(::json)))
       .put("history", JSONArray(queue.history.takeLast(HISTORY_SHOWN).map(::json)))
       .put("unheard", (queue.unheard - (queue.history.size - HISTORY_SHOWN).coerceAtLeast(0)).coerceAtLeast(0))
+      .put("recent", JSONArray(queue.recent(HISTORY_SHOWN).map(::json)))
       .put("canUndo", queue.canUndo)
       .toString()
     publish()

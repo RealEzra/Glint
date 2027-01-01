@@ -17,6 +17,9 @@ const MAX_NAME_CHARS: usize = 40;
 pub enum Game {
     Cover,
     Sound,
+    Finish,
+    First,
+    Plays,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -99,6 +102,9 @@ mod tests {
         assert_eq!(read(json!({})).unwrap(), QuizRequest::default());
         for action in [
             json!({ "type": "open", "game": "cover" }),
+            json!({ "type": "open", "game": "finish" }),
+            json!({ "type": "open", "game": "first" }),
+            json!({ "type": "open", "game": "plays" }),
             json!({ "type": "join", "name": "Zoë" }),
             json!({ "type": "answer", "round": 3, "choice": 0 }),
             json!({ "type": "start" }),

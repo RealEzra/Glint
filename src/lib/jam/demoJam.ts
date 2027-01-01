@@ -24,6 +24,8 @@ export class DemoJam {
   private readonly relay = new JamRelay(JamRoom.create(this.code, Date.now()), () => this.peers);
   private readonly timers = new Set<number>();
   private playing: number | null = null;
+  private readonly scored: number[] = [];
+  private aux = false;
 
   constructor(private readonly songs: readonly LocalTrack[]) {
     this.timers.add(window.setInterval(() => this.relay.wake(Date.now()), 500));
@@ -71,10 +73,22 @@ export class DemoJam {
       const has = place === 2 && id % 3 === 0 ? "no" : "yes";
       this.later(500 + place * 400, () => this.say(friend, { type: "has", id, has }));
     }
+    const { id: song, by } = now?.song ?? {};
+    if (song !== undefined && by !== friend.info.member && song !== this.scored[place]) {
+      this.scored[place] = song;
+      // The room leaves it aside while the aux isn't passed around
+      this.later(6000 + Math.random() * 9000, () => this.say(friend, { type: "score", id: song, stars: pick([3, 4, 4, 5]) }));
+    }
+    if (message.state.settings?.aux) this.aux = true;
+    if (message.state.settings?.aux === false) this.aux = false;
+    // Everyone has a song ready for their turn
+    if (this.aux && queue && !queue.some((q) => q.by === friend.info.member)) {
+      this.later(1500 + place * 1300, () => this.say(friend, { type: "add", song: this.anySong(), positionMs: 0 }));
+    }
     if (votes?.length === 1 && votes[0] !== friend.info.member && place < 2) {
       this.later(1200 + place * 900, () => this.say(friend, { type: "vote", on: true }));
     }
-    if (queue && queue.length === 0 && place === 0) this.later(2500, () => this.say(friend, { type: "add", song: this.anySong(), positionMs: 0 }));
+    if (queue && queue.length === 0 && place === 0 && !this.aux) this.later(2500, () => this.say(friend, { type: "add", song: this.anySong(), positionMs: 0 }));
   }
 
   private anySong(): JamSong {

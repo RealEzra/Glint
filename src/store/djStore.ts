@@ -63,7 +63,7 @@ let prepared: { all: LocalTrack[]; favorites: TrackRef[]; history: ListeningReco
  * Everything the planner knows about the library. Takes breaks, so a huge one doesn't freeze the page.
  * Hidden copies are only there to start from, such as one in a playlist.
  */
-async function prepareSongs(): Promise<{ songs: DjSong[]; hidden: DjSong[] }> {
+export async function prepareSongs(): Promise<{ songs: DjSong[]; hidden: DjSong[] }> {
   const library = useLibraryStore.getState();
   const { favorites } = library;
   const all = everyTrack(library);
