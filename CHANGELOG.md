@@ -2,7 +2,9 @@
 
 What's new in each version of Glint. The app shows this file too, so write it for the people who use Glint.
 
-## Unreleased
+## 0.8.0 - 2026-12-31
+
+**On Android, uninstall the old Glint before you install this one.** This is needed once, because Glint now has a permanent key, and later updates install as usual. Uninstalling deletes Glint's data on the phone, so save a backup first in **Settings > Backup and storage**.
 
 ### New
 - **Build-up and drop:** hold **Build-up** in **Effects**, or the 6 key, and the music gets thinner and faster the longer you hold. Let go and it all comes back on the beat. For music that Glint plays itself, on desktop.

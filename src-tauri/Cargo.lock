@@ -1328,7 +1328,7 @@ dependencies = [
 
 [[package]]
 name = "glint"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "base64 0.22.1",
  "jni 0.21.1",
