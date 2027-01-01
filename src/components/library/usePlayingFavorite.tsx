@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { useFavorites } from "@/components/library/useLibrary";
+import { everyTrack } from "@/lib/local/hiddenCopies";
 import { isMiniWindow } from "@/lib/runtime";
 import { isOnServer } from "@/lib/server/serverSong";
 import { useLibraryStore } from "@/store/libraryStore";
@@ -17,7 +18,7 @@ export interface PlayingFavorite {
 export function usePlayingFavorite(): PlayingFavorite | null {
   const path = usePlayerStore((s) => (s.localActive ? s.track?.queueUid : undefined));
   const server = useServerStore((s) => s.server?.key);
-  const tracks = useLibraryStore((s) => s.tracks);
+  const tracks = useLibraryStore(everyTrack);
   const toggleFavorite = useLibraryStore((s) => s.toggleFavorite);
   const favorites = useFavorites();
   const track = useMemo(() => {

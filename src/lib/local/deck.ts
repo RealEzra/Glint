@@ -1,5 +1,7 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { demoSongUrl } from "@/lib/demo/demoSound";
+import { measuredGain } from "@/lib/local/measured";
+import { playThrough } from "@/lib/local/outlets";
 import type { ReplayGain } from "@/lib/local/replayGain";
 import type { LocalTrack } from "@/lib/local/types";
 import { isDemoMode } from "@/lib/runtime";
@@ -64,6 +66,7 @@ export class Deck {
   constructor(events: DeckEvents) {
     this.events = events;
     this.audio.preload = "auto";
+    playThrough(this.audio);
     for (const event of ["play", "pause", "timeupdate", "seeked", "durationchange"]) {
       this.audio.addEventListener(event, () => this.opened && events.onChange(this));
     }
@@ -116,7 +119,7 @@ export class Deck {
         // The load error reports it
       }
       if (turn !== this.turn) return;
-      this.gain = gain;
+      this.gain = gain?.song != null || gain?.album != null ? gain : measuredGain(track);
     }
     if (!this.readsWhole) this.start(this.url);
     else if (!(await this.openWhole(this.stoppedAt))) await this.tryMp3();

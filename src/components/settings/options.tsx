@@ -14,7 +14,7 @@ import { useWidgetStatus } from "@/hooks/useWidgetStatus";
 import { setListening, useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import { SHAPE_LABELS } from "@/lib/coverShape";
 import { MINI_LAYOUTS, MINI_OPACITY_OPTIONS, type MiniLayout, type MiniOpacity } from "@/lib/miniWidget";
-import { isAndroidRuntime, isTauriRuntime } from "@/lib/runtime";
+import { hasDesktopPages, isAndroidRuntime, isDemoMode, isTauriRuntime } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import type { BuiltInEffect } from "@/lib/visualizer/engine";
 import { fromBuiltIn, newId } from "@/lib/visualizer/templates";
@@ -61,6 +61,8 @@ export function LayoutOptions() {
   const setLayout = useAppStore((s) => s.setWidgetLayout);
   const autoHide = useAppStore((s) => s.ambientAutoHide);
   const setAutoHide = useAppStore((s) => s.setAmbientAutoHide);
+  const seekShape = useAppStore((s) => s.seekShape);
+  const setSeekShape = useAppStore((s) => s.setSeekShape);
   return (
     <>
       <SettingRow stacked id="setting-ambient-layout" label="Ambient layout" desc={!inPanel && "How the full-screen player is arranged. Other screens keep their own layout."}>
@@ -75,6 +77,15 @@ export function LayoutOptions() {
         checked={autoHide}
         onChange={setAutoHide}
       />
+      {(hasDesktopPages() || isDemoMode()) && (
+        <SwitchRow
+          id="setting-seek-shape"
+          label="Show the song's shape"
+          desc="Draws the loud and quiet parts on the seek bar, for songs from your library."
+          checked={seekShape}
+          onChange={setSeekShape}
+        />
+      )}
     </>
   );
 }
@@ -277,6 +288,8 @@ export function LyricsOptions() {
   const setInterludes = useAppStore((s) => s.setShowKaraokeInterludes);
   const romanized = useAppStore((s) => s.romanizedLyrics);
   const setRomanized = useAppStore((s) => s.setRomanizedLyrics);
+  const furigana = useAppStore((s) => s.furigana);
+  const setFurigana = useAppStore((s) => s.setFurigana);
 
   // Stage and Split Karaoke have room for all the lyrics, and every other layout has the single line.
   // Inside the player only the options for the current layout make a difference.
@@ -302,6 +315,15 @@ export function LyricsOptions() {
           onChange={setRomanized}
         />
       </SettingRow>
+      {!inPanel && (
+        <SwitchRow
+          id="setting-furigana"
+          label="Furigana"
+          desc="Small kana above the kanji in Japanese lyrics, on the Lyrics page. It works offline. Names are often read wrong."
+          checked={furigana}
+          onChange={setFurigana}
+        />
+      )}
       {showPanelOptions && (
         <SettingRow id="setting-lyrics-size" label="Lyrics size" desc={inPanel ? undefined : "On the Lyrics page and in lyrics panels."}>
           <Segmented<LyricsSize> label="Lyrics size" options={[{ id: "sm", label: "Small" }, { id: "md", label: "Medium" }, { id: "lg", label: "Large" }]} value={size} onChange={setSize} />

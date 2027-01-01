@@ -1,4 +1,6 @@
 import { Disc3, Heart, ListEnd, ListPlus, ListStart, MoreHorizontal, Plus, Sparkles, Users } from "lucide-react";
+import { RatingSubmenu } from "@/components/library/Rating";
+import { useRatings } from "@/components/library/useRatings";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -43,6 +45,8 @@ export function SongMenu({ tracks, label, onNewPlaylist, favorite, children, cla
   const playlists = allPlaylists.filter((p) => !p.rules);
   const addToPlaylist = useLibraryStore((s) => s.addToPlaylist);
   const toggleFavorite = useLibraryStore((s) => s.toggleFavorite);
+  const rate = useLibraryStore((s) => s.rate);
+  const ratings = useRatings();
   const queueLocalTracks = usePlayerStore((s) => s.queueLocalTracks);
   const navigate = useAppStore((s) => s.navigate);
 
@@ -110,6 +114,7 @@ export function SongMenu({ tracks, label, onNewPlaylist, favorite, children, cla
             {favorite.on ? "Remove from favorites" : "Add to favorites"}
           </DropdownMenuItem>
         )}
+        {single && <RatingSubmenu stars={ratings.get(single.path)?.stars ?? 0} onRate={(stars) => rate(single, stars, ratings.get(single.path))} />}
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>
             <ListPlus /> Add to playlist

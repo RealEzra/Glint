@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { createWheelSkip } from "@/lib/wheelSkip";
 import { CompanionLibraryButton } from "@/components/deskthing/CompanionLibrary";
+import { HostRemoteButton } from "@/components/deskthing/HostRemote";
+import { PhoneQuizButton } from "@/components/deskthing/PhoneQuiz";
 import { remote } from "@/lib/companion/client";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -236,6 +238,8 @@ export function DeskThingPlayer({ className, forcePortrait = false, surface = "d
         </Button>
       )}
       <CompanionLibraryButton onEnqueue={handleEnqueue} />
+      <HostRemoteButton />
+      <PhoneQuizButton />
     </div>
   );
 

@@ -1,4 +1,5 @@
 import { normalizeText } from "@/lib/local/libraryIndex";
+import type { Rating } from "@/lib/local/ratings";
 import type { SmartRules } from "@/lib/local/smartPlaylists";
 import type { LocalTrack } from "@/lib/local/types";
 import { isOnServer, isServerPath } from "@/lib/server/serverSong";
@@ -18,6 +19,10 @@ export interface Playlist {
 export interface PlaylistFile {
   favorites: TrackRef[];
   playlists: Playlist[];
+  /** Missing in files from before 0.8. */
+  ratings?: Rating[];
+  /** Copies of songs that the library leaves out. Missing in files from before 0.8. */
+  hidden?: TrackRef[];
 }
 
 export interface ResolvedRef {

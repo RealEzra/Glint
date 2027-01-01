@@ -707,8 +707,6 @@ pub struct TrackDetails {
     year: Option<u32>,
     label: Option<String>,
     isrc: Option<String>,
-    /// The recording's ID on MusicBrainz, which Picard writes.
-    music_brainz_id: Option<String>,
     copyright: Option<String>,
     encoder: Option<String>,
     replay_gain: Option<String>,
@@ -844,7 +842,6 @@ pub(crate) fn describe(tagged: &TaggedFile, size: u64) -> TrackDetails {
         details.year = tag.year().filter(|y| *y > 0);
         details.label = text(ItemKey::Label).or_else(|| text(ItemKey::Publisher));
         details.isrc = text(ItemKey::Isrc);
-        details.music_brainz_id = all(&ItemKey::MusicBrainzRecordingId).into_iter().next();
         details.copyright = text(ItemKey::CopyrightMessage);
         details.encoder = text(ItemKey::EncoderSoftware);
         details.replay_gain = replay_gain(tagged.tags()).song.map(|db| format!("{db:+.2} dB"));
@@ -966,7 +963,7 @@ pub(crate) mod tests {
     fn reads_everyone_picard_lists() {
         use lofty::TextEncoding;
         use lofty::config::WriteOptions;
-        use lofty::id3::v2::{FrameId, KeyValueFrame, UniqueFileIdentifierFrame};
+        use lofty::id3::v2::{FrameId, KeyValueFrame};
         use lofty::tag::TagExt;
         let dir = temp("people");
         let path = dir.join("song.wav");
@@ -974,8 +971,6 @@ pub(crate) mod tests {
         let mut song = Tag::new(TagType::Id3v2);
         song.insert_text(ItemKey::Composer, "Ada".into());
         let mut tag = Id3v2Tag::from(song);
-        let id = b"833f00e1-781f-4edd-90e4-e52712618862".to_vec();
-        tag.insert(Frame::UniqueFileIdentifier(UniqueFileIdentifierFrame::new("http://musicbrainz.org".into(), id)));
         let mut list = |id: &'static str, people: &[(&str, &str)]| {
             let people = people.iter().map(|(job, name)| (job.to_string(), name.to_string())).collect();
             tag.insert(Frame::KeyValue(KeyValueFrame::new(FrameId::Valid(id.into()), TextEncoding::UTF8, people)));
@@ -988,7 +983,6 @@ pub(crate) mod tests {
 
         let shown: Vec<String> = details.credits.iter().map(|c| format!("{}: {}", c.role, c.names.join(", "))).collect();
         assert_eq!(shown, ["Composer: Ada", "Producer: Bo, Cy", "Mix engineer: Ed", "Mastering engineer: Di", "Guitar: Flo, Gus", "Lead vocals: Ada"]);
-        assert_eq!(details.music_brainz_id.as_deref(), Some("833f00e1-781f-4edd-90e4-e52712618862"));
     }
 
     #[test]

@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useMet } from "@/components/party/Met";
 import { CrossfadeCover } from "@/components/shared/CrossfadeCover";
+import type { Award } from "@/lib/party/surprises";
 import { DEGREES_PER_SECOND, scratchedTo, turned } from "@/lib/local/scratch";
 import { TRANSITION_EVENT, type TransitionDetail } from "@/lib/local/transitions";
 import { useReducedMotion } from "@/lib/motion";
@@ -15,6 +17,13 @@ const PIVOT_Y_NORM = 0.14;
 const REST_ANGLE = 0;
 const MIN_PLAY_ANGLE = 14.5;
 const MAX_PLAY_ANGLE = 30.5;
+
+/** As far in as the needle gets, right at the label. */
+const RUN_OUT_ANGLE = 31.3;
+/** A few turns, then the arm goes home. */
+const RUN_OUT_MS = 5400;
+/** A song that stopped this soon after its last seconds came to its end. */
+const JUST_ENDED_MS = 3000;
 
 // Minimal decorative tonearm angles (pivot at (192, 20) in 0..200 disc space)
 const MINI_REST_ANGLE = -8;
@@ -37,6 +46,65 @@ function stoppingSpeed({ style, startsAt }: TransitionDetail, ms: number): { tar
   if (style === "tape") return { target: 0, tau: startsAt / 3000 };
   const slips = ms > startsAt * 0.3 && ms < startsAt * 0.65;
   return { target: slips ? BACKSPIN_VELOCITY : 0, tau: 0.07 };
+}
+
+/** Light and dark all around, like metal that catches the light from two sides. */
+export const METALS: Record<Award["metal"], string> = {
+  gold: "conic-gradient(from 20deg, #7d5a1c, #d8b45f 9%, #f3dd9a 13%, #b58a35 21%, #8a6521 30%, #c9a24b 41%, #7d5a1c 50%, #d8b45f 59%, #f3dd9a 63%, #b58a35 71%, #8a6521 80%, #c9a24b 91%, #7d5a1c)",
+  platinum: "conic-gradient(from 20deg, #6c7179, #c3c8cf 9%, #f1f3f6 13%, #a0a5ad 21%, #777c85 30%, #b9bec6 41%, #6c7179 50%, #c3c8cf 59%, #f1f3f6 63%, #a0a5ad 71%, #777c85 80%, #b9bec6 91%, #6c7179)",
+};
+
+/** Says how often the song was played, in tiny letters around the label. A record that's all cover gets a rim for it. */
+function Engraving({ award: { metal, plays }, onRim }: { award: Award; onRim: boolean }) {
+  useMet("award");
+  const id = useId().replace(/:/g, "");
+  const radius = onRim ? 93.4 : 60.7;
+  const words = `${metal === "gold" ? "Gold" : "Platinum"} · ${plays.toLocaleString()} plays`.toUpperCase();
+  return (
+    <>
+      {onRim && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-full"
+          style={{ background: METALS[metal], maskImage: "radial-gradient(circle closest-side, transparent 90.6%, #000 91.2%)", WebkitMaskImage: "radial-gradient(circle closest-side, transparent 90.6%, #000 91.2%)" }}
+        />
+      )}
+      <svg aria-hidden viewBox="0 0 200 200" className="pointer-events-none absolute inset-0 h-full w-full">
+        {/* Without grooves, so the letters can be read */}
+        {!onRim && <circle cx={100} cy={100} r={61.8} fill="none" strokeWidth={5.6} stroke={metal === "gold" ? "#d3ae5a" : "#c6cad1"} />}
+        <path id={id} fill="none" d={`M100 ${100 + radius}A${radius} ${radius} 0 1 1 100.01 ${100 + radius}`} />
+        <text fill="rgb(20 14 4 / 0.78)" fontSize={onRim ? 4.4 : 3.3} fontWeight={650} letterSpacing={0.7} textAnchor="middle">
+          <textPath href={`#${id}`} startOffset="25%">{words}</textPath>
+          <textPath href={`#${id}`} startOffset="75%">{words}</textPath>
+        </text>
+      </svg>
+    </>
+  );
+}
+
+/** Whether the last song just ended, and the needle still rides the last groove. */
+function useRunOut(isPlaying: boolean, ratio: number, on: boolean): boolean {
+  const [running, setRunning] = useState(false);
+  const nearEndAt = useRef(-Infinity);
+  const last = useRef(ratio);
+  last.current = ratio;
+  useEffect(() => {
+    if (isPlaying && ratio > 0.98) nearEndAt.current = performance.now();
+  }, [isPlaying, ratio]);
+  useEffect(() => {
+    if (isPlaying || !on) return;
+    // Pausing leaves the needle where it is, and only the end is at the end or back at the start
+    const ended = performance.now() - nearEndAt.current < JUST_ENDED_MS && (last.current > 0.997 || last.current < 0.01);
+    nearEndAt.current = -Infinity;
+    if (!ended) return;
+    setRunning(true);
+    const timer = window.setTimeout(() => setRunning(false), RUN_OUT_MS);
+    return () => {
+      window.clearTimeout(timer);
+      setRunning(false);
+    };
+  }, [isPlaying, on]);
+  return running;
 }
 
 interface VinylRecordProps {
@@ -64,6 +132,10 @@ interface VinylRecordProps {
   flight?: "bar" | "ambient";
   /** Lies on the disc and turns with it. */
   onDisc?: ReactNode;
+  /** A record of gold or platinum, for songs that were played so often. */
+  award?: Award | null;
+  /** After the last song, the needle rides the last groove for a moment. */
+  runsOut?: boolean;
 }
 
 export function VinylRecord({
@@ -80,6 +152,8 @@ export function VinylRecord({
   compact = false,
   flight,
   onDisc,
+  award,
+  runsOut = false,
 }: VinylRecordProps) {
   const uid = useId().replace(/:/g, "");
   const reducedMotion = useReducedMotion();
@@ -105,7 +179,10 @@ export function VinylRecord({
   const canScratch = scrubEnabled && durationMs > 0;
 
   const playAngle = MIN_PLAY_ANGLE + clampedProgress * (MAX_PLAY_ANGLE - MIN_PLAY_ANGLE);
-  const armAngle = isDragging ? dragAngle : isPlaying ? playAngle : REST_ANGLE;
+  const runningOut = useRunOut(isPlaying, progressRatio, runsOut && showNeedle && !reducedMotion);
+  useMet("groove", runningOut);
+  const turns = isPlaying || runningOut;
+  const armAngle = isDragging ? dragAngle : isPlaying ? playAngle : runningOut ? RUN_OUT_ANGLE : REST_ANGLE;
   const miniArmAngle = isPlaying
     ? MINI_MIN_PLAY_ANGLE + clampedProgress * (MINI_MAX_PLAY_ANGLE - MINI_MIN_PLAY_ANGLE)
     : MINI_REST_ANGLE;
@@ -116,8 +193,8 @@ export function VinylRecord({
   const scrubAngleRef = useRef(0);
   const rafRef = useRef(0);
   const lastFrameRef = useRef(0);
-  const physicsStateRef = useRef({ isPlaying, isDragging, reducedMotion, held, stopping, onScratch });
-  physicsStateRef.current = { isPlaying, isDragging, reducedMotion, held, stopping, onScratch };
+  const physicsStateRef = useRef({ isPlaying: turns, isDragging, reducedMotion, held, stopping, onScratch });
+  physicsStateRef.current = { isPlaying: turns, isDragging, reducedMotion, held, stopping, onScratch };
 
   // A tape or record stops between two songs, so this one does too
   useEffect(() => {
@@ -157,7 +234,7 @@ export function VinylRecord({
       return;
     }
 
-    const shouldTick = held || stopping || (isPlaying && !isDragging) || Math.abs(velocityRef.current) > MIN_VELOCITY;
+    const shouldTick = held || stopping || (turns && !isDragging) || Math.abs(velocityRef.current) > MIN_VELOCITY;
     if (!shouldTick || rafRef.current) return;
 
     lastFrameRef.current = performance.now();
@@ -211,7 +288,7 @@ export function VinylRecord({
     };
 
     rafRef.current = window.requestAnimationFrame(tick);
-  }, [isPlaying, isDragging, reducedMotion, held, stopping]);
+  }, [turns, isDragging, reducedMotion, held, stopping]);
 
   useEffect(() => {
     return () => {
@@ -369,8 +446,9 @@ export function VinylRecord({
                   aria-hidden
                   className="absolute inset-0 rounded-full"
                   style={{
-                    background:
-                      "radial-gradient(circle at center, #18181c 0%, #0d0d10 56%, #141418 76%, #09090c 100%)",
+                    background: award
+                      ? METALS[award.metal]
+                      : "radial-gradient(circle at center, #18181c 0%, #0d0d10 56%, #141418 76%, #09090c 100%)",
                   }}
                 />
                 {/* Concentric vinyl grooves */}
@@ -421,6 +499,8 @@ export function VinylRecord({
                 />
               </>
             )}
+
+            {award && !compact && <Engraving award={award} onRim={!showNeedle} />}
 
             {onDisc}
 

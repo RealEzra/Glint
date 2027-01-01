@@ -1,5 +1,6 @@
 //! Lights that follow the music. Off until someone turns it on. The page sends the album colors, the sound comes
 //! straight from the audio thread, and `engine` does the rest, so it also works while the window is hidden.
+mod bow;
 mod bulbs;
 mod dirigera;
 mod engine;
@@ -402,6 +403,19 @@ impl Lights {
         })
     }
 
+    /// Turns all lights on or off, or only says whether they are. Nothing while there are none.
+    pub fn switch(&self, on: Option<bool>) -> Result<Option<bool>, String> {
+        let Settings { enabled, devices, .. } = self.lock().settings.clone();
+        if devices.is_empty() {
+            return Ok(None);
+        }
+        let wanted = on.unwrap_or(enabled);
+        if wanted != enabled {
+            self.change(|settings| settings.enabled = wanted)?;
+        }
+        Ok(Some(wanted))
+    }
+
     /// Returns the lights to normal before Glint closes.
     fn quit(&self) {
         let (done, wait) = channel();
@@ -488,6 +502,18 @@ pub fn set_lights_song(state: State<'_, SharedLights>, colors: Option<[String; 3
         Some([a?, b?, c?])
     });
     let _ = state.engine.send(Msg::Song { colors, playing, gentle: reduced_motion });
+}
+
+/// Lets the lights get brighter for so long, for the alarm. Null puts them back to normal.
+#[tauri::command]
+pub fn set_lights_rise(state: State<'_, SharedLights>, ms: Option<u64>) {
+    let _ = state.engine.send(Msg::Rise(ms.map(std::time::Duration::from_millis)));
+}
+
+/// Lets gold pass once along the lights, for a milestone. False ends it early, at the next song.
+#[tauri::command]
+pub fn set_lights_bow(state: State<'_, SharedLights>, on: bool) {
+    let _ = state.engine.send(Msg::Bow(on));
 }
 
 fn from_hex(hex: &str) -> Option<Rgb> {

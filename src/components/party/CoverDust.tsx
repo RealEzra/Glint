@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { useMet } from "@/components/party/Met";
 import { usePartyStore } from "@/lib/party/partyStore";
-import { DustCloth, gathersDust } from "@/lib/party/surprises";
+import { rowNote, songNote } from "@/lib/party/songNote";
+import { awardFor, DustCloth, gathersDust } from "@/lib/party/surprises";
+import { isAndroidRuntime, isDemoMode, isMainWindow } from "@/lib/runtime";
 import { useExtrasStore } from "@/store/extrasStore";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -11,17 +14,37 @@ const WIPE = 0.17;
 const STAYS_S = 21;
 const BLOW_MS = 2400;
 
+/** Notes tell what someone listened to, so they stay in Glint's own window. */
+const tellsNotes = () => isMainWindow() || isAndroidRuntime() || isDemoMode();
+
 /** Looks up each song once when it starts. A moment later its new play is in the history too. */
-export function DustWatch() {
+export function SongWatch() {
   const song = usePlayerStore((s) => s.track?.id);
   const loaded = useExtrasStore((s) => s.historyLoaded);
-  const setDusty = usePartyStore((s) => s.setDusty);
+  const plays = useExtrasStore((s) => s.listeningHistory.length);
+  const { setDusty, setAward, setNote } = usePartyStore.getState();
   useEffect(() => {
     const { track } = usePlayerStore.getState();
-    setDusty(track && gathersDust(useExtrasStore.getState().listeningHistory, track, Date.now()) ? track.id : null);
-  }, [song, loaded, setDusty]);
+    const history = useExtrasStore.getState().listeningHistory;
+    setDusty(track && gathersDust(history, track, Date.now()) ? track.id : null);
+    const award = track && awardFor(history, track);
+    setAward(award && { ...award, song: track.id });
+    const note = track && tellsNotes() ? songNote(history, track, new Date()) : null;
+    setNote(note ? { song: track!.id, text: note } : null);
+  }, [song, loaded, setDusty, setAward, setNote]);
+  useEffect(() => {
+    const { track } = usePlayerStore.getState();
+    // One line for each song is enough
+    if (!track || !tellsNotes() || usePartyStore.getState().note) return;
+    const text = rowNote(useExtrasStore.getState().listeningHistory, track);
+    if (text) setNote({ song: track.id, text });
+  }, [plays, setNote]);
   // Turning the surprises off cleans everything
-  useEffect(() => () => setDusty(null), [setDusty]);
+  useEffect(() => () => {
+    setDusty(null);
+    setAward(null);
+    setNote(null);
+  }, [setDusty, setAward, setNote]);
   return null;
 }
 
@@ -33,6 +56,7 @@ export function CoverDust() {
 }
 
 function Dust() {
+  useMet("dust");
   const ref = useRef<HTMLCanvasElement | null>(null);
   const cleanDust = usePartyStore((s) => s.cleanDust);
   const isPlaying = usePlayerStore((s) => s.isPlaying);

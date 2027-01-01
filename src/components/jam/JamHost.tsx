@@ -6,6 +6,7 @@ import { useCopyLink } from "@/components/jam/useCopyLink";
 import { Button } from "@/components/ui/button";
 import { showCode } from "@/lib/jam/protocol";
 import { useAppStore } from "@/store/appStore";
+import { notePlayedSongs } from "@/store/jamPlayedStore";
 import { isJamOn, useJamStore } from "@/store/jamStore";
 
 /** A small bar above the player on every page but the Jam's own, which has all of this. */
@@ -48,6 +49,7 @@ export function JamHost() {
   const on = useJamStore(isJamOn);
   const surprises = useAppStore((s) => s.surprises);
   const onItsPage = useAppStore((s) => s.route.type === "jam");
+  useEffect(notePlayedSongs, []);
   useEffect(() => useJamStore.getState().resume(), []);
   if (!on) return null;
   return (

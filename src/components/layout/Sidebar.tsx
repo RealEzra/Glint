@@ -38,7 +38,7 @@ export function Sidebar() {
     ...(canPlayLocal()
       ? [{ label: "For you", icon: Sparkles, active: route.type === "foryou", onClick: () => navigate({ type: "foryou" }) }]
       : []),
-    { label: "Studio", icon: SlidersVertical, active: route.type === "studio", onClick: () => navigate({ type: "studio" }) },
+    { label: "Studio", icon: SlidersVertical, active: route.type === "studio" || route.type === "decks", onClick: () => navigate({ type: "studio" }) },
     { label: "Jam", icon: Users, active: route.type === "jam", onClick: () => navigate({ type: "jam" }) },
     { label: "Stats", icon: BarChart3, active: route.type === "stats", onClick: () => navigate({ type: "stats" }) },
     {

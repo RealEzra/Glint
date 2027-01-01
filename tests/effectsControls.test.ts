@@ -42,7 +42,8 @@ test("number keys hold effects, wherever a keyboard has its numbers", () => {
   expect(key("Numpad3", "3")).toBe("echo-out");
   expect(key("Numpad3", "PageDown")).toBeNull();
   expect(key("Digit1", "!", true)).toBeNull();
-  expect(key("Digit6", "6")).toBeNull();
+  expect(key("Digit6", "6")).toBe("build-up");
+  expect(key("Digit7", "7")).toBeNull();
   expect(key("KeyA", "a")).toBeNull();
 });
 

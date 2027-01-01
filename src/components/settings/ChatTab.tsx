@@ -1,5 +1,6 @@
 import { DemoNote } from "@/components/demo/DemoNote";
 import { ChatCommands } from "@/components/obs/ChatCommands";
+import { SongFiles } from "@/components/obs/SongFiles";
 import { SongRequests } from "@/components/obs/SongRequests";
 import { StreamSongs } from "@/components/obs/StreamSongs";
 import { ServerStatusRow, useServerInfo } from "@/components/settings/PairedDevices";
@@ -28,6 +29,7 @@ export function ChatTab() {
       <ChatCommands serverPort={serverPort} />
       <SongRequests overlayUrl={`http://127.0.0.1:${serverPort}/obs?${lookLink(undefined, "requests")}`} />
       <StreamSongs />
+      <SongFiles />
       <ResetButton name="Song request" reset={resetRules} />
     </>
   );

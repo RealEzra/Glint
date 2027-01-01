@@ -31,6 +31,29 @@
   background: var(--foreground);
 }
 
+/* The drawing of the song takes the place of the line, whatever that looks like in each style */
+.seek-shape {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  width: 100%;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.seek-shape path {
+  fill: none;
+  stroke: color-mix(in oklch, var(--foreground) 30%, transparent);
+  stroke-width: 0.6;
+}
+.seek-shape path[data-played] {
+  stroke: var(--primary);
+  clip-path: inset(0 calc(100% - var(--played)) 0 0);
+  clip-path: inset(0 calc(100% - var(--played)) 0 0) view-box;
+}
+:root .glint-bar-seek[data-shaped] [data-slot="slider-track"] {
+  opacity: 0;
+}
+
 /* The lines of the lyrics that repeat, and the one chosen first */
 .lyric-line:is([data-repeats], [data-picked])::before {
   content: "";

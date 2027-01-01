@@ -159,3 +159,13 @@ test("volumes wait for the beat before they move", () => {
     for (let ms = 0; ms <= plan.ms; ms += 37) expect(volume.where(10 + ms / 1000)).toBeCloseTo(valueAt(moves.volume!, ms), 6);
   }
 });
+
+test("a song that turns a little faster comes closer to the beat with every beat", () => {
+  const current: Grid = { bpm: 124, beatAt: 0, rate: 1 };
+  const next: Grid = { bpm: 118, beatAt: 0, rate: (124 / 118) * 1.025 };
+  // Starts 0.1 s late, and makes up 2.5% of the time that passes
+  const late = (seconds: number) => beatsLate(current, seconds, next, (seconds - 0.1) * next.rate);
+  expect(late(0)).toBeCloseTo(0.1, 2);
+  expect(late(2)).toBeCloseTo(0.05, 2);
+  expect(late(4.1)).toBeCloseTo(0, 2);
+});

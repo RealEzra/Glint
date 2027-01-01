@@ -1,22 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Search } from "lucide-react";
+import { Check, Download, Loader2, Search, Share2 } from "lucide-react";
 import { Segmented, SettingRow } from "@/components/settings/controls";
 import { SongTiming } from "@/components/settings/LyricsTiming";
+import { ShareLyricsDialog } from "@/components/shared/ShareLyricsDialog";
 import { TapTiming } from "@/components/shared/TapTiming";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useLyrics } from "@/hooks/useLyrics";
+import { agreedTiming } from "@/lib/lyrics/agreedTiming";
 import { lyricsSourceName, readLocalLyrics } from "@/lib/lyrics/localLyrics";
-import { type LyricLine, type LyricsVersion, searchLyrics } from "@/lib/lyrics/lrclib";
+import { type LyricLine, type LyricsResult, type LyricsVersion, searchLyrics } from "@/lib/lyrics/lrclib";
+import { lyricsFile } from "@/lib/lyrics/lyricsFile";
+import { canShare } from "@/lib/lyrics/shareLyrics";
 import { type ChosenLyrics, findSong, rankVersions, searchWords, toLrc } from "@/lib/lyrics/songLyrics";
 import { linesToTap, type TapTimes } from "@/lib/lyrics/tapTiming";
+import { hasDesktopPages, isMainWindow } from "@/lib/runtime";
+import { saveFile } from "@/lib/saveFile";
 import { cn, formatDuration } from "@/lib/utils";
 import { type CompanionTrack, usePlayerStore } from "@/store/playerStore";
 import { useMessageStore } from "@/store/messageStore";
 import { useSongLyricsStore } from "@/store/songLyricsStore";
+
+/** What was shared since Glint started, so nobody shares the same twice. */
+const shared = new Set<string>();
 
 /** Finds other lyrics for the playing song, or takes the person's own. */
 export function EditLyricsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -82,6 +91,18 @@ function Editor({ playing, onUnsaved, onClose }: { playing: CompanionTrack; onUn
     }
   };
 
+  const [sharing, setSharing] = useState(false);
+  const [path] = useState(() => (isMainWindow() && usePlayerStore.getState().localActive ? song.queueUid : undefined));
+  const save = async (lyrics: LyricsResult) => {
+    try {
+      const { name, text } = lyricsFile({ ...song, path }, lyrics);
+      if (await saveFile(name, text)) useMessageStore.getState().show("Saved the lyrics as a file");
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   return (
     <DialogContent
       className="flex max-h-[85vh] max-w-xl flex-col overflow-y-auto"
@@ -116,7 +137,23 @@ function Editor({ playing, onUnsaved, onClose }: { playing: CompanionTrack; onUn
       <div className="flex flex-wrap gap-2 border-t border-border/60 pt-3">
         {chosen && <Button variant="ghost" size="sm" onClick={() => use(null)}>Go back to automatic</Button>}
         {chosen?.source !== "none" && <Button variant="ghost" size="sm" onClick={() => use({ source: "none" })}>Hide lyrics for this song</Button>}
+        {current && !current.instrumental && <Button variant="ghost" size="sm" onClick={() => void save(current)}><Download /> Save as a file</Button>}
+        {/* LRCLIB doesn't take them from a web page */}
+        {hasDesktopPages() && canShare(current) && (
+          <Button variant="ghost" size="sm" disabled={shared.has(start)} onClick={() => setSharing(true)}><Share2 /> {shared.has(start) ? "Shared" : "Share with everyone"}</Button>
+        )}
       </div>
+      {sharing && canShare(current) && (
+        <ShareLyricsDialog
+          song={song}
+          lyrics={current}
+          onShared={() => {
+            shared.add(start);
+            useMessageStore.getState().show(`Shared the lyrics for “${song.title}”. Thank you!`);
+          }}
+          onClose={() => setSharing(false)}
+        />
+      )}
     </DialogContent>
   );
 }
@@ -132,7 +169,10 @@ function FindOthers({ song, usedId, onUse }: { song: CompanionTrack; usedId: num
     staleTime: 5 * 60_000,
     retry: 1,
   });
-  const versions = rankVersions(search.data ?? [], song.durationMs);
+  const { versions, agreed } = useMemo(() => {
+    const versions = rankVersions(search.data ?? [], song.durationMs);
+    return { versions, agreed: agreedTiming(versions, song.durationMs, usedId) };
+  }, [search.data, song.durationMs, usedId]);
 
   return (
     <>
@@ -156,7 +196,7 @@ function FindOthers({ song, usedId, onUse }: { song: CompanionTrack; usedId: num
           <p className="text-sm text-muted-foreground">Nothing found. Try a shorter title, or paste the lyrics yourself.</p>
         ) : (
           <ul className="space-y-2">
-            {versions.map((v) => <Version key={v.id} version={v} songMs={song.durationMs} used={v.id === usedId} onUse={() => onUse(v)} />)}
+            {versions.map((v) => <Version key={v.id} version={v} songMs={song.durationMs} used={v.id === usedId} agreed={agreed?.id === v.id} othersLaterMs={agreed?.laterMs.get(v.id)} onUse={() => onUse(v)} />)}
           </ul>
         )}
       </div>
@@ -164,7 +204,17 @@ function FindOthers({ song, usedId, onUse }: { song: CompanionTrack; usedId: num
   );
 }
 
-function Version({ version: v, songMs, used, onUse }: { version: LyricsVersion; songMs: number; used: boolean; onUse: () => void }) {
+interface VersionProps {
+  version: LyricsVersion;
+  songMs: number;
+  used: boolean;
+  /** Most other uploads have the same timing. */
+  agreed: boolean;
+  othersLaterMs?: number;
+  onUse: () => void;
+}
+
+function Version({ version: v, songMs, used, agreed, othersLaterMs, onUse }: VersionProps) {
   const differs = songMs > 0 && v.durationMs > 0 && Math.abs(v.durationMs - songMs) > 3000;
   const first = v.instrumental ? "Instrumental" : v.firstLines;
   return (
@@ -178,6 +228,8 @@ function Version({ version: v, songMs, used, onUse }: { version: LyricsVersion; 
           {v.durationMs > 0 && <span className={cn(differs && "text-amber-500")}>{formatDuration(v.durationMs)}{differs && `, your song is ${formatDuration(songMs)}`}</span>}
           {v.album && ` · ${v.album}`}
         </p>
+        {agreed && <p className="flex items-center gap-1 text-xs text-primary"><Check aria-hidden className="h-3.5 w-3.5 shrink-0" /> Most uploads agree on this timing</p>}
+        {used && othersLaterMs !== undefined && <p className="text-xs text-muted-foreground">Most uploads are {(Math.abs(othersLaterMs) / 1000).toFixed(1)} s {othersLaterMs > 0 ? "later" : "earlier"}</p>}
       </div>
       <Button variant={used ? "ghost" : "outline"} size="sm" className={cn("shrink-0", used && "cursor-default opacity-50")} aria-disabled={used} onClick={used ? undefined : onUse}>{used ? "In use" : "Use"}</Button>
     </li>

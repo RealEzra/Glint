@@ -1,21 +1,15 @@
 import { useEffect } from "react";
 import { getCachedBpm } from "@/lib/credits/bpmCache";
+import { playingApp } from "@/lib/history/countedApps";
 import { PlayMeter } from "@/lib/history/playMeter";
 import type { ListeningRecord } from "@/lib/history/types";
+import { everyTrack } from "@/lib/local/hiddenCopies";
 import type { LocalTrack } from "@/lib/local/types";
-import { useExtrasStore } from "@/store/extrasStore";
+import { appCounts, useExtrasStore } from "@/store/extrasStore";
 import { useLibraryStore } from "@/store/libraryStore";
 import { type CompanionTrack, usePlayerStore } from "@/store/playerStore";
 import { reportServerPlay } from "@/store/serverStore";
 import { scrobbleNowPlaying, scrobblePlay, startScrobbling } from "@/store/scrobbleStore";
-
-const IGNORED_SOURCES = new Set(["Waiting for media...", "Listening for OS Media...", "Browser Preview"]);
-
-function cleanSource(label: string | undefined): string | undefined {
-  const trimmed = label?.trim();
-  if (!trimmed || IGNORED_SOURCES.has(trimmed)) return undefined;
-  return trimmed;
-}
 
 function extractFormat(path: string | undefined): string | undefined {
   if (!path) return undefined;
@@ -32,7 +26,7 @@ function extractFormat(path: string | undefined): string | undefined {
 }
 
 function findLocalTrack(song: CompanionTrack): LocalTrack | undefined {
-  const tracks = useLibraryStore.getState().tracks;
+  const tracks = everyTrack(useLibraryStore.getState());
   if (tracks.length === 0) return undefined;
   if (song.queueUid) {
     const byPath = tracks.find((t) => t.path === song.queueUid);
@@ -98,6 +92,7 @@ export function useListeningLog() {
       const entry = songs.find((s) => s.song.id === trackId);
       if (!entry) return;
       const { song, source } = entry;
+      if (!appCounts(source)) return;
       const album = song.album?.trim() || undefined;
       const meta = lookupTrackMeta(song);
       const record: ListeningRecord = {
@@ -119,7 +114,7 @@ export function useListeningLog() {
 
     const look = () => {
       const { track, isPlaying, progressMs, sourceLabel } = usePlayerStore.getState();
-      const source = cleanSource(sourceLabel);
+      const source = playingApp(sourceLabel);
       // Keep this song and the one before it
       if (track && (track !== songs[0]?.song || source !== songs[0]?.source)) {
         songs = [{ song: track, source }, ...songs.filter((s) => s.song.id !== track.id)].slice(0, 2);
@@ -128,7 +123,7 @@ export function useListeningLog() {
         { trackId: track?.id ?? null, isPlaying: Boolean(track) && isPlaying, positionMs: progressMs, durationMs: track?.durationMs ?? 0 },
         Date.now()
       );
-      scrobbleNowPlaying(track, isPlaying);
+      scrobbleNowPlaying(track, isPlaying && appCounts(source));
     };
     look();
     const stop = usePlayerStore.subscribe(look);

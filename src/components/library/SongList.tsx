@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, CircleCheck, Heart, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, CircleCheck, Heart, Star, Trash2 } from "lucide-react";
 import { LocalCover } from "@/components/library/LocalCover";
 import { SelectionBar } from "@/components/library/SelectionBar";
 import { SongMenu } from "@/components/library/SongMenu";
 import { useFavorites } from "@/components/library/useLibrary";
+import { useRatings } from "@/components/library/useRatings";
 import { useSongSelection } from "@/components/library/useSongSelection";
 import { VirtualRows } from "@/components/library/VirtualRows";
 import { DragHandle } from "@/components/shared/DragHandle";
@@ -11,6 +12,7 @@ import { EqualizerBars } from "@/components/shared/EqualizerBars";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useDragReorder } from "@/hooks/useDragReorder";
+import { starsText } from "@/lib/local/ratings";
 import type { LocalTrack } from "@/lib/local/types";
 import { isServerPath } from "@/lib/server/serverSong";
 import { cn, formatDuration } from "@/lib/utils";
@@ -41,6 +43,7 @@ interface SongListProps {
 
 export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onRemove, onMove, jumpRef }: SongListProps) {
   const favorites = useFavorites();
+  const ratings = useRatings();
   const toggleFavorite = useLibraryStore((s) => s.toggleFavorite);
   const playLocalTracks = usePlayerStore((s) => s.playLocalTracks);
   const playingPath = usePlayerStore((s) => (s.localActive ? s.track?.queueUid : undefined));
@@ -107,6 +110,7 @@ export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onR
     const unavailable = lost || track.missing;
     const current = playingPath === track.path;
     const saved = favorites.get(track.path);
+    const stars = ratings.get(track.path)?.stars;
     const playing = current && <EqualizerBars playing={isPlaying} bars={3} className="h-3" />;
 
     return (
@@ -125,7 +129,7 @@ export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onR
           data-song
           disabled={unavailable && !selecting}
           {...selection.rowProps(index, () => playFrom(index))}
-          aria-label={`${selecting ? "Select" : "Play"} ${track.title} by ${track.artist}`}
+          aria-label={`${selecting ? "Select" : "Play"} ${track.title} by ${track.artist}${stars ? `, ${starsText(stars)}` : ""}`}
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left disabled:cursor-default disabled:opacity-45"
         >
           {selecting && (
@@ -154,6 +158,11 @@ export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onR
           </span>
           {!numbered && (
             <span className="hidden min-w-0 flex-[0.7] truncate text-xs text-muted-foreground md:block">{track.album}</span>
+          )}
+          {ratings.size > 0 && (
+            <span title={stars ? starsText(stars) : undefined} className={cn("shrink-0 items-center justify-end gap-0.5 text-xs tabular-nums text-muted-foreground sm:flex sm:w-6", stars ? "flex" : "hidden")}>
+              {stars ? <>{stars}<Star className="h-3 w-3 fill-current" /></> : null}
+            </span>
           )}
           <span className="w-11 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
             {track.durationMs > 0 && formatDuration(track.durationMs)}

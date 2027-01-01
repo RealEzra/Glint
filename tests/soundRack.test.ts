@@ -182,3 +182,26 @@ test("karaoke turns the middle down as much as asked, and all the way", () => {
   // A deeper shelf is wider, so it starts higher
   expect(shelf(1).frequency).toBeGreaterThan(shelf(0.5).frequency);
 });
+
+test("walking around takes the song's place, and gives it back", () => {
+  const { rack } = makeRack();
+  const before = count("ConvolverNode");
+  const { past, sound } = (rack as unknown as { walk: { past: FakeNode; sound: unknown } }).walk;
+  expect(sound).toBeNull();
+  const last = (param: FakeParam) => param.events[param.events.length - 1].value;
+  const walk = { x: 80, y: 50, speakerX: 23, speakerY: 7 };
+  rack.setEffects({ ...NO_EFFECTS, walk });
+  expect(count("ConvolverNode")).toBe(before + 2);
+  expect(last(past.gain)).toBe(0);
+  const { out, filters } = (rack as unknown as { walk: { sound: { out: FakeNode; filters: FakeNode[] } } }).walk.sound;
+  expect(last(out.gain)).toBe(1);
+  expect(last(filters[0].frequency)).toBeLessThan(421);
+  rack.setEffects({ ...NO_EFFECTS, walk: { ...walk, x: 23, y: 8 } });
+  expect(count("ConvolverNode")).toBe(before + 2);
+  expect(last(filters[1].frequency)).toBe(20_000);
+  rack.setEffects(NO_EFFECTS);
+  expect(last(past.gain)).toBe(1);
+  expect(last(out.gain)).toBe(0);
+  // Otherwise it would hold up the tests until the hall is quiet
+  clearTimeout((rack as unknown as { walk: { sound: { restTimer: Timer } } }).walk.sound.restTimer);
+});

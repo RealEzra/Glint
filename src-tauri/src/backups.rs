@@ -26,7 +26,7 @@ pub struct Part {
     next: Option<u64>,
 }
 
-fn dir(app: &AppHandle) -> Result<PathBuf, String> {
+pub fn dir(app: &AppHandle) -> Result<PathBuf, String> {
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     // Android sends everything else in there to the person's Google account
     let data = if cfg!(target_os = "android") { data.join("no_backup") } else { data };
@@ -51,6 +51,12 @@ fn list(dir: &Path) -> std::io::Result<Vec<Saved>> {
     }
     saved.sort_by_key(|s| std::cmp::Reverse(s.created_at));
     Ok(saved)
+}
+
+/// When the newest one was made, and where it is.
+#[cfg(desktop)]
+pub fn newest(dir: &Path) -> std::io::Result<Option<(u64, PathBuf)>> {
+    Ok(list(dir)?.first().map(|saved| (saved.created_at, dir.join(&saved.name))))
 }
 
 fn unfinished(dir: &Path) -> PathBuf {

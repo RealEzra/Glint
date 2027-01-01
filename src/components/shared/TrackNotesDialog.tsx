@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bookmark, Play, Plus, Star, StickyNote, Trash2 } from "lucide-react";
+import { Bookmark, Flag, Play, Plus, StickyNote, Trash2 } from "lucide-react";
 import { MomentForm } from "@/components/foryou/MomentDialog";
 import { useTrackFinder } from "@/components/library/useLibrary";
 import { Button } from "@/components/ui/button";
@@ -145,7 +145,7 @@ function TrackNotes({ track, isPlaying, onClose }: { track: CompanionTrack; isPl
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-xs text-muted-foreground">Love this part? Keep it and play it again from the For you page.</p>
                   <Button variant="outline" size="sm" className="shrink-0" onClick={() => setMomentAt(progressMs)}>
-                    <Star /> Save this moment
+                    <Flag /> Save this moment
                   </Button>
                 </div>
               ) : (

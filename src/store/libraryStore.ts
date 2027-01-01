@@ -5,7 +5,10 @@ import { mergePlaylists } from "@/lib/backup/backup";
 import { DEMO_LIBRARY, DEMO_PLAYLISTS } from "@/lib/demo/demoLibrary";
 import { keep } from "@/lib/keep";
 import { readAndroidLibrary } from "@/lib/local/androidLibrary";
-import { addRefs, moveItem, restoreRefs, type Playlist, type PlaylistFile, type TrackRef } from "@/lib/local/playlists";
+import { everyTrack, mergeHidden, splitHidden, type SplitLibrary } from "@/lib/local/hiddenCopies";
+import { loadMeasured, withMeasured } from "@/lib/local/measured";
+import { addRefs, moveItem, restoreRefs, toRef, type Playlist, type PlaylistFile, type TrackRef } from "@/lib/local/playlists";
+import { type Rating, rateSong, readRatings } from "@/lib/local/ratings";
 import { readRules, type SmartRules } from "@/lib/local/smartPlaylists";
 import type { LocalTrack } from "@/lib/local/types";
 import { getAndroidBridge, isAndroidRuntime, isDemoMode } from "@/lib/runtime";
@@ -20,7 +23,10 @@ interface LibraryData {
 /** Takes an edit back. Null when nothing was removed. */
 export type Undo = (() => void) | null;
 
-interface LibraryStore extends LibraryData, PlaylistFile {
+interface LibraryStore extends LibraryData, SplitLibrary, PlaylistFile {
+  ratings: Rating[];
+  /** Copies of songs that the library leaves out, also ones whose file isn't in it right now. */
+  hidden: TrackRef[];
   status: LibraryStatus;
   /** Files read so far, while scanning. */
   progress: { done: number; total: number } | null;
@@ -37,6 +43,11 @@ interface LibraryStore extends LibraryData, PlaylistFile {
   clearError: () => void;
 
   toggleFavorite: (track: LocalTrack, saved?: TrackRef) => Undo;
+  /** Gives a song 1 to 5 stars, or none with 0. */
+  rate: (track: LocalTrack, stars: number, saved?: Rating) => void;
+  /** Takes copies out of the library. Their files, and everything that was saved about them, stay. */
+  hideCopies: (tracks: LocalTrack[]) => void;
+  showCopies: (paths: string[]) => void;
   /** Returns the new ID, or an empty one when it couldn't be made. */
   createPlaylist: (name: string, tracks?: LocalTrack[], rules?: SmartRules) => string;
   renamePlaylist: (id: string, name: string) => void;
@@ -73,7 +84,8 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
           const read = readRules(rules);
           return read ? { ...p, rules: read } : p;
         });
-        set({ favorites: saved.favorites, playlists });
+        const hidden = saved.hidden ?? [];
+        set((s) => ({ favorites: saved.favorites, playlists, ratings: readRatings(saved.ratings ?? []), hidden, ...splitHidden(everyTrack(s), hidden) }));
         playlistsLoaded = true;
       })
       .finally(() => (loading = null));
@@ -81,14 +93,14 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
   };
 
   const savePlaylists = () => {
-    const { favorites, playlists } = get();
-    const saved = saving.then(() => invoke<void>("save_playlists", { data: { favorites, playlists } }));
+    const { favorites, playlists, ratings, hidden } = get();
+    const saved = saving.then(() => invoke<void>("save_playlists", { data: { favorites, playlists, ratings, hidden } }));
     saving = saved.catch(fail);
     return saved;
   };
 
   /** Applies an edit and saves it. Refuses while the saved file couldn't be read, so it isn't overwritten, and then returns false. */
-  const edit = (change: (s: PlaylistFile) => Partial<PlaylistFile>) => {
+  const edit = (change: (s: LibraryStore) => Partial<PlaylistFile & SplitLibrary>) => {
     if (!playlistsLoaded) {
       set({ error: "Your playlists couldn't be loaded, so changes can't be saved. Restart Glint and try again." });
       return false;
@@ -115,6 +127,10 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
     return () => void editTracks(id, (refs) => restoreRefs(refs, before, indexes));
   };
 
+  const measured = (data: LibraryData) => ({ ...data, ...splitHidden(withMeasured(data.tracks), get().hidden) });
+
+  const setHidden = (hidden: TrackRef[]) => void edit((s) => ({ hidden, ...splitHidden(everyTrack(s), hidden) }));
+
   /** Runs a desktop command that scans and returns the updated library. */
   const scan = async (command: string, args: Record<string, unknown> = {}) => {
     set({ status: "scanning", progress: null, error: null });
@@ -122,7 +138,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
       set({ progress: { done, total } })
     );
     try {
-      set(await invoke<LibraryData>(command, args));
+      set(measured(await invoke<LibraryData>(command, args)));
     } catch (err) {
       fail(err);
     }
@@ -136,12 +152,13 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
     // Read first, so music added in the meantime counts as new the next time
     const version = getAndroidBridge()?.getMusicVersion?.() ?? "";
     if (getAndroidBridge()?.getMusicPermissionState?.() !== "granted") {
-      set({ status: "needs-permission", tracks: [] });
+      set({ status: "needs-permission", tracks: [], hiddenTracks: [] });
       return;
     }
     set({ status: get().tracks.length > 0 ? "scanning" : "loading", error: null });
     try {
-      set({ tracks: await readAndroidLibrary(get().includeShort) });
+      const all = await readAndroidLibrary(get().includeShort);
+      set((s) => splitHidden(all, s.hidden));
       androidVersion = version;
     } catch (err) {
       fail(err);
@@ -155,8 +172,11 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
   return {
     folders: [],
     tracks: [],
+    hiddenTracks: [],
     favorites: [],
     playlists: [],
+    ratings: [],
+    hidden: [],
     status: "idle",
     progress: null,
     error: null,
@@ -184,7 +204,11 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
       } else {
         set({ status: "loading" });
         try {
-          set(await invoke<LibraryData>("library_load"));
+          await loadMeasured();
+          const library = await invoke<LibraryData>("library_load");
+          // Or hidden copies would show up for a moment
+          await playlists;
+          set(measured(library));
           set({ status: "ready" });
           if (get().folders.length > 0) await scan("library_rescan");
         } catch (err) {
@@ -227,9 +251,15 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
       const path = saved?.path ?? track.path;
       const at = get().favorites.flatMap((r, i) => (r.path === path ? [i] : []));
       if (at.length > 0) return removeTracks(null, at);
-      editTracks(null, (refs) => addRefs(refs, [track], get().tracks));
+      editTracks(null, (refs) => addRefs(refs, [track], everyTrack(get())));
       return null;
     },
+
+    rate: (track, stars, saved) => void edit((s) => ({ ratings: rateSong(s.ratings ?? [], toRef(track), stars, saved) })),
+
+    hideCopies: (tracks) => setHidden(mergeHidden(get().hidden, tracks.map(toRef))),
+
+    showCopies: (paths) => setHidden(get().hidden.filter((r) => !paths.includes(r.path))),
 
     createPlaylist: (name, tracks = [], rules) => {
       const playlist: Playlist = {
@@ -262,7 +292,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
 
     addToPlaylist: (id, tracks) => {
       const before = tracksOf(id).length;
-      return editTracks(id, (refs) => addRefs(refs, tracks, get().tracks)) ? tracksOf(id).length - before : null;
+      return editTracks(id, (refs) => addRefs(refs, tracks, everyTrack(get()))) ? tracksOf(id).length - before : null;
     },
 
     removeFromPlaylist: removeTracks,
@@ -271,13 +301,16 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
 
     readPlaylists: async () => {
       await loadPlaylists();
-      const { favorites, playlists } = get();
-      return { favorites, playlists };
+      const { favorites, playlists, ratings, hidden } = get();
+      return { favorites, playlists, ratings, hidden };
     },
 
     addPlaylists: async (saved) => {
       await loadPlaylists();
-      set(mergePlaylists(get(), saved));
+      set((s) => {
+        const merged = mergePlaylists(s, saved);
+        return { ...merged, ...splitHidden(everyTrack(s), merged.hidden ?? []) };
+      });
       if (!isDemoMode()) await savePlaylists();
     },
   };

@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getAndroidBridge, isMainWindow } from "@/lib/runtime";
 
-/** The app and the Android bridge only take text, so pictures go there as base64. */
+/** The app and the Android bridge only take text, so pictures and videos go there as base64. */
 function toBase64(image: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -12,25 +12,29 @@ function toBase64(image: Blob): Promise<string> {
 }
 
 /** Not every browser can share, and some share only text. */
-export function canShareImages(): boolean {
+export function canShareFile(name: string, type: string): boolean {
   try {
-    return navigator.canShare?.({ files: [new File([], "card.png", { type: "image/png" })] }) ?? false;
+    return navigator.canShare?.({ files: [new File([], name, { type })] }) ?? false;
   } catch {
     return false;
   }
 }
 
-/** Opens the system's share window with a PNG picture. */
-export async function shareImage(name: string, image: Blob): Promise<void> {
+export const canShareImages = () => canShareFile("card.png", "image/png");
+
+/** Opens the system's share window with a PNG picture or an MP4 video. */
+export async function shareFile(name: string, file: Blob): Promise<void> {
   try {
-    await navigator.share({ files: [new File([image], name, { type: "image/png" })] });
+    await navigator.share({ files: [new File([file], name, { type: file.type })] });
   } catch (err) {
     // Closing the share window isn't a problem
     if ((err as Error).name !== "AbortError") throw err;
   }
 }
 
-/** Asks where to save a text file or a PNG picture. False when the person closed that window. */
+export const shareImage = shareFile;
+
+/** Asks where to save a text file, a PNG picture or an MP4 video. False when the person closed that window. */
 export async function saveFile(name: string, data: string | Blob): Promise<boolean> {
   const bridge = getAndroidBridge();
   const contents = typeof data === "string" || !(bridge || isMainWindow()) ? data : await toBase64(data);

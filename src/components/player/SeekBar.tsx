@@ -1,8 +1,9 @@
-import { memo, type PointerEvent, useCallback, useMemo, useRef, useState } from "react";
+import { type CSSProperties, memo, type PointerEvent, useCallback, useMemo, useRef, useState } from "react";
 import { useTrackFinder } from "@/components/library/useLibrary";
 import { Slider } from "@/components/ui/slider";
 import { useLyrics } from "@/hooks/useLyrics";
 import { useSongLoop } from "@/hooks/useSongLoop";
+import { useSongShape } from "@/hooks/useSongShape";
 import { buildTimeline, itemAt } from "@/lib/lyrics/timeline";
 import { labelAt, markNear, type SeekMark, seekMarks } from "@/lib/player/seekMarks";
 import { cn, formatDuration } from "@/lib/utils";
@@ -47,6 +48,23 @@ const Marks = memo(function Marks({ marks, durationMs }: { marks: SeekMark[]; du
   );
 });
 
+const SHAPE_HEIGHT = 20;
+
+/** How loud each part of the song is, like a drawing of it. What was played already is in color. */
+const Shape = memo(function Shape({ bars }: { bars: number[] }) {
+  // Quiet parts would hardly show otherwise
+  const path = bars.map((bar, i) => {
+    const half = Math.max(1, (Math.sqrt(bar) * SHAPE_HEIGHT) / 2);
+    return `M${i + 0.5} ${SHAPE_HEIGHT / 2 - half}v${half * 2}`;
+  }).join("");
+  return (
+    <svg aria-hidden viewBox={`0 0 ${bars.length} ${SHAPE_HEIGHT}`} preserveAspectRatio="none" className="seek-shape" style={{ height: SHAPE_HEIGHT }}>
+      <path d={path} />
+      <path d={path} data-played />
+    </svg>
+  );
+});
+
 /** The time at a place on the seek bar, with what's sung there. */
 export function SeekPreview({ ms, durationMs, label, className }: { ms: number; durationMs: number; label?: string | null; className?: string }) {
   const track = usePlayerStore((s) => s.track);
@@ -75,6 +93,7 @@ export function SeekBar() {
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const { seek, setProgressPreview } = usePlayerStore.getState();
   const marks = useSeekMarks();
+  const shape = useSongShape();
   const box = useRef<HTMLDivElement>(null);
   /** Where someone points, from 0 to 1. */
   const [pointsAt, setPointsAt] = useState<number | null>(null);
@@ -91,6 +110,8 @@ export function SeekBar() {
   return (
     <div
       ref={box}
+      data-shaped={shape ? "" : undefined}
+      style={shape ? ({ "--played": `${durationMs ? Math.min(100, (progressMs / durationMs) * 100) : 0}%` } as CSSProperties) : undefined}
       className="glint-bar-seek relative min-w-0 flex-1"
       onPointerDownCapture={(e) => {
         press.current = { x: e.clientX, touch: e.pointerType === "touch" };
@@ -112,6 +133,7 @@ export function SeekBar() {
       onPointerLeave={leave}
     >
       {pointsAt !== null && durationMs > 0 && <SeekPreview ms={ms} durationMs={durationMs} label={labelAt(marks, ms, near(false))} />}
+      {shape && <Shape bars={shape} />}
       <Marks marks={marks} durationMs={durationMs} />
       <Slider
         aria-label="Seek"

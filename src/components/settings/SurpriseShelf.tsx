@@ -1,0 +1,56 @@
+import { useState } from "react";
+import { ShelfPicture } from "@/components/party/ShelfPicture";
+import { usePartyStore } from "@/lib/party/partyStore";
+import { shelfOf, type Surprise } from "@/lib/party/shelf";
+import { isAndroidRuntime } from "@/lib/runtime";
+import { useAppStore } from "@/store/appStore";
+
+const isPet = (id: Surprise) => id === "luna" || id === "bunnies";
+
+export function SurpriseShelf() {
+  const seen = usePartyStore((s) => s.found);
+  const callPets = usePartyStore((s) => s.callPets);
+  // Its own switch knows this one already
+  const partyFound = useAppStore((s) => s.partyFound);
+  return <Shelf found={partyFound ? [...seen, "party"] : seen} onCall={callPets} />;
+}
+
+/** The surprises this person has met, and a hint for each of the others. It isn't there before the first one. */
+export function Shelf({ found, onCall }: { found: readonly Surprise[]; onCall: (pet: "luna" | "bunnies") => void }) {
+  const [said, setSaid] = useState("");
+  // The equalizer in the Studio isn't on phones
+  const shelf = shelfOf(found).filter(({ item, isFound }) => isFound || item.id !== "smile" || !isAndroidRuntime());
+  if (shelf.length === 0) return null;
+
+  return (
+    <div>
+      <p id="surprise-shelf" className="text-sm font-medium">What you found</p>
+      <ul aria-labelledby="surprise-shelf" className="surprise-shelf">
+        {shelf.map(({ item: { id, name, met, hint }, isFound }) => {
+          if (!isFound) {
+            return (
+              <li key={id}>
+                <ShelfPicture of={null} />
+                <span className="text-xs text-muted-foreground"><span className="sr-only">Not found yet. </span>{hint}</span>
+              </li>
+            );
+          }
+          const words = (
+            <>
+              <ShelfPicture of={id} />
+              <span className="text-sm font-medium leading-snug">{name}</span>
+              <span className={isPet(id) ? "text-xs text-primary" : "text-xs text-muted-foreground"}>{met}</span>
+            </>
+          );
+          if (id !== "luna" && id !== "bunnies") return <li key={id}>{words}</li>;
+          const call = () => {
+            onCall(id);
+            setSaid(id === "luna" ? "Luna sits on the player bar." : "Quinn and Chunky sit on the player bar.");
+          };
+          return <li key={id}><button type="button" onClick={call}>{words}</button></li>;
+        })}
+      </ul>
+      <p role="status" className="sr-only">{said}</p>
+    </div>
+  );
+}

@@ -15,6 +15,8 @@ const SWEEP = 270;
 
 interface KnobProps {
   label: string;
+  /** Read out in place of the label, when several knobs share one. */
+  name?: string;
   value: number;
   shown: string;
   min: number;
@@ -27,7 +29,7 @@ interface KnobProps {
   onChange: (value: number) => void;
 }
 
-export function Knob({ label, value, shown, min, max, step, usual, multiply, onChange }: KnobProps) {
+export function Knob({ label, name = label, value, shown, min, max, step, usual, multiply, onChange }: KnobProps) {
   const drag = useRef<{ y: number; x: number; part: number } | null>(null);
   const toPart = (v: number) => (multiply ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min));
   const change = (part: number) => {
@@ -44,7 +46,7 @@ export function Knob({ label, value, shown, min, max, step, usual, multiply, onC
       <div
         role="slider"
         tabIndex={0}
-        aria-label={label}
+        aria-label={name}
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={value}

@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Download, Share2 } from "lucide-react";
+import { Segmented } from "@/components/settings/controls";
+import { LyricVideo, useVideoConfig } from "@/components/shared/LyricVideo";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useLyrics } from "@/hooks/useLyrics";
-import { cardFileName, fitCardText } from "@/lib/lyrics/lyricCard";
+import { cardFileName, fitText } from "@/lib/lyrics/lyricCard";
+import { buildTimeline } from "@/lib/lyrics/timeline";
 import { canShareImages, saveFile, shareImage } from "@/lib/saveFile";
 import { cn } from "@/lib/utils";
 import { useMessageStore } from "@/store/messageStore";
@@ -17,11 +20,11 @@ interface LyricCardDialogProps {
 
 type CardTheme = "glass" | "midnight" | "sunset" | "emerald";
 
-const CARD_THEMES: { id: CardTheme; label: string; bg: [string, string] }[] = [
-  { id: "glass", label: "Deep Indigo", bg: ["#1e1b4b", "#09090b"] },
-  { id: "emerald", label: "Emerald", bg: ["#064e3b", "#09090b"] },
-  { id: "sunset", label: "Sunset", bg: ["#881337", "#1e1b4b"] },
-  { id: "midnight", label: "Minimal", bg: ["#18181b", "#09090b"] },
+const CARD_THEMES: { id: CardTheme; label: string; bg: [string, string]; glow: string }[] = [
+  { id: "glass", label: "Deep Indigo", bg: ["#1e1b4b", "#09090b"], glow: "#6366f1" },
+  { id: "emerald", label: "Emerald", bg: ["#064e3b", "#09090b"], glow: "#10b981" },
+  { id: "sunset", label: "Sunset", bg: ["#881337", "#1e1b4b"], glow: "#fb7185" },
+  { id: "midnight", label: "Minimal", bg: ["#18181b", "#09090b"], glow: "#71717a" },
 ];
 
 export function LyricCardDialog({ open, onOpenChange }: LyricCardDialogProps) {
@@ -32,6 +35,8 @@ export function LyricCardDialog({ open, onOpenChange }: LyricCardDialogProps) {
   const [cardTheme, setCardTheme] = useState<CardTheme>("glass");
   const [exporting, setExporting] = useState(false);
   const [canShare] = useState(canShareImages);
+  const [kind, setKind] = useState<"card" | "video">("card");
+  const videoConfig = useVideoConfig(open);
 
   useEffect(() => {
     setSelectedIndices([]);
@@ -45,6 +50,10 @@ export function LyricCardDialog({ open, onOpenChange }: LyricCardDialogProps) {
           .split(/\r?\n/)
           .map((t) => t.trim())
           .filter((t) => t && t !== "♪");
+
+  // A video needs to know when the lines are sung
+  const timed = buildTimeline(lyrics?.syncedLines ?? [], track?.durationMs ?? 0).filter((i) => i.kind === "lyric");
+  const canFilm = videoConfig !== null && timed.length === lines.length;
 
   const toggleIndex = (idx: number) => {
     setSelectedIndices((prev) => {
@@ -107,7 +116,7 @@ export function LyricCardDialog({ open, onOpenChange }: LyricCardDialogProps) {
 
     ctx.fillStyle = "#ffffff";
     const font = (size: number) => `700 ${size}px system-ui, sans-serif`;
-    const { size, rows } = fitCardText(chosenLines, (text, px) => {
+    const { size, rows } = fitText(chosenLines, (text, px) => {
       ctx.font = font(px);
       return ctx.measureText(text).width;
     });
@@ -154,6 +163,21 @@ export function LyricCardDialog({ open, onOpenChange }: LyricCardDialogProps) {
     }, "Couldn’t copy image — try Download PNG instead.");
   };
 
+  const colors = (
+    <div className="flex items-center gap-1.5">
+      {CARD_THEMES.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          onClick={() => setCardTheme(t.id)}
+          className={cn("h-6 w-6 rounded-full border-2 cursor-pointer", cardTheme === t.id ? "border-primary scale-110" : "border-transparent")}
+          style={{ background: `linear-gradient(135deg, ${t.bg[0]}, ${t.bg[1]})` }}
+          title={t.label}
+        />
+      ))}
+    </div>
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
@@ -162,7 +186,7 @@ export function LyricCardDialog({ open, onOpenChange }: LyricCardDialogProps) {
             <Share2 className="h-4 w-4 text-primary" />
             Share a lyric card
           </DialogTitle>
-          <DialogDescription>Select 1–4 lines to export a frosted-glass PNG card.</DialogDescription>
+          <DialogDescription>{canFilm && kind === "video" ? "Select 1–4 lines for a video of 10 to 15 seconds, without sound." : "Select 1–4 lines to export a frosted-glass PNG card."}</DialogDescription>
         </DialogHeader>
 
         {!track || lines.length === 0 ? (
@@ -172,6 +196,7 @@ export function LyricCardDialog({ open, onOpenChange }: LyricCardDialogProps) {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
+              {canFilm && <Segmented label="What to make" options={[{ id: "card", label: "Picture" }, { id: "video", label: "Video" }]} value={kind} onChange={setKind} />}
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Pick 1–4 Lines ({selectedIndices.length}/4)
               </p>
@@ -198,7 +223,7 @@ export function LyricCardDialog({ open, onOpenChange }: LyricCardDialogProps) {
               </ScrollArea>
             </div>
 
-            <div className="flex flex-col justify-between gap-3">
+            {canFilm && kind === "video" ? <LyricVideo config={videoConfig} items={selectedIndices.map((i) => timed[i])} song={track} look={themeDef}>{colors}</LyricVideo> : <div className="flex flex-col justify-between gap-3">
               <div
                 className="flex flex-1 flex-col justify-between rounded-2xl border border-white/15 p-5 text-white shadow-xl"
                 style={{ background: `linear-gradient(135deg, ${themeDef.bg[0]}, ${themeDef.bg[1]})` }}
@@ -223,18 +248,7 @@ export function LyricCardDialog({ open, onOpenChange }: LyricCardDialogProps) {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  {CARD_THEMES.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setCardTheme(t.id)}
-                      className={cn("h-6 w-6 rounded-full border-2 cursor-pointer", cardTheme === t.id ? "border-primary scale-110" : "border-transparent")}
-                      style={{ background: `linear-gradient(135deg, ${t.bg[0]}, ${t.bg[1]})` }}
-                      title={t.label}
-                    />
-                  ))}
-                </div>
+                {colors}
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Button size="sm" variant="secondary" disabled={chosenLines.length === 0 || exporting} onClick={handleCopyImage}>
                     <Copy className="h-3.5 w-3.5" />
@@ -252,7 +266,7 @@ export function LyricCardDialog({ open, onOpenChange }: LyricCardDialogProps) {
                   </Button>
                 </div>
               </div>
-            </div>
+            </div>}
           </div>
         )}
       </DialogContent>

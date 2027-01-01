@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { useRatings } from "@/components/library/useRatings";
 import { useSmartSongs } from "@/components/library/useSmartSongs";
 import { SettingRow, SwitchRow } from "@/components/settings/controls";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { getCachedBpm } from "@/lib/credits/bpmCache";
-import { ADDED, LIMITS, ORDERS, PLAYED, PRESETS, type SmartRules, suggestName } from "@/lib/local/smartPlaylists";
+import { ADDED, LIMITS, ORDERS, PLAYED, PRESETS, RATED, type SmartRules, suggestName } from "@/lib/local/smartPlaylists";
 
 interface SmartPlaylistDialogProps {
   /** The playlist to change. Left out for a new one. */
@@ -25,6 +26,7 @@ function hasAdvancedFilters(rules: SmartRules): boolean {
     rules.minSeconds ||
     rules.maxSeconds ||
     rules.minPlays ||
+    rules.minStars ||
     rules.excludeArtist?.trim() ||
     rules.excludeGenre?.trim()
   );
@@ -35,6 +37,7 @@ function countAdvancedFilters(rules: SmartRules): number {
     Boolean(rules.bpmFrom || rules.bpmTo),
     Boolean(rules.minSeconds || rules.maxSeconds),
     Boolean(rules.minPlays),
+    Boolean(rules.minStars),
     Boolean(rules.excludeArtist?.trim()),
     Boolean(rules.excludeGenre?.trim()),
   ].filter(Boolean).length;
@@ -58,6 +61,7 @@ export function SmartPlaylistDialog({ initial, onSubmit, onClose }: SmartPlaylis
   const [showMore, setShowMore] = useState(() => (initial ? hasAdvancedFilters(initial.rules) : false));
   const name = typed ?? suggestName(rules);
   const findSongs = useSmartSongs();
+  const rates = useRatings().size > 0;
   const matched = useMemo(() => findSongs(rules), [findSongs, rules]);
   const found = matched.length;
   const preview = useMemo(() => matched.slice(0, 5), [matched]);
@@ -90,7 +94,7 @@ export function SmartPlaylistDialog({ initial, onSubmit, onClose }: SmartPlaylis
             <div className="-mx-1 min-h-0 space-y-4 overflow-y-auto overflow-x-hidden px-1 py-0.5">
               {!initial && (
                 <div role="group" aria-label="Start with" className="flex flex-wrap gap-1.5">
-                  {PRESETS.map((p) => (
+                  {PRESETS.filter((p) => rates || p.rules.order !== "stars").map((p) => (
                     <Button
                       key={p.name}
                       type="button"
@@ -171,6 +175,7 @@ export function SmartPlaylistDialog({ initial, onSubmit, onClose }: SmartPlaylis
                     <SettingRow label="Minimum plays">
                       <NumberInput label="Minimum plays" maxLength={5} value={rules.minPlays ?? 0} onChange={(v) => change({ minPlays: optionalNum(v) })} />
                     </SettingRow>
+                    <Picker label="Rating" options={RATED} value={rules.minStars ?? 0} onChange={(v) => change({ minStars: optionalNum(v) })} />
                     <SettingRow label="Exclude artist">
                       <Input
                         value={rules.excludeArtist ?? ""}
@@ -216,7 +221,7 @@ export function SmartPlaylistDialog({ initial, onSubmit, onClose }: SmartPlaylis
                         <div className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
                           {bpm ? (
                             <span className="rounded bg-background/80 px-1.5 py-0.5 text-[10px] font-medium text-foreground/80">
-                              {bpm} BPM
+                              {Math.round(bpm)} BPM
                             </span>
                           ) : null}
                           {track.durationMs > 0 && <span>{formatDuration(track.durationMs)}</span>}

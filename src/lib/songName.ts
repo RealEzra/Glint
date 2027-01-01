@@ -9,7 +9,7 @@ export interface NamedSong {
 
 const EXTRA = "remaster(ed)?|radio edit|(single|album|original|explicit) version|mono|stereo|bonus track";
 
-/** Players add things to titles that MusicBrainz keeps elsewhere, such as "- Remastered 2011" and "(feat. Someone)". */
+/** Players add things to titles that other places leave out, such as "- Remastered 2011" and "(feat. Someone)". */
 export function plainTitle(title: string): string {
   const plain = title
     .replace(/\s*[([](feat|ft|featuring|with)\b\.?[^)\]]*[)\]]/gi, "")

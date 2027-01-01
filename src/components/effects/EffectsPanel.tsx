@@ -1,9 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RotateCcw, SlidersVertical, X } from "lucide-react";
 import { EffectsPad } from "@/components/effects/EffectsPad";
 import { FilterKnob } from "@/components/effects/FilterKnob";
 import { HoldButtons } from "@/components/effects/HoldButtons";
 import { MidiOptions } from "@/components/effects/MidiOptions";
+import { WalkButton, WalkHeader, WalkMap } from "@/components/effects/WalkMap";
 import { PlayerPanel } from "@/components/player/PlayerPanel";
 import { InPanel, Segmented, SliderRow, SwitchRow } from "@/components/settings/controls";
 import { Button } from "@/components/ui/button";
@@ -31,10 +32,13 @@ export function EffectsPanel({ open, onClose, placement }: EffectsPanelProps) {
   });
   useEffect(() => () => close.current(), []);
 
+  const [walking, setWalking] = useState(false);
+
   return (
     <PlayerPanel label="Effects" open={open} onClose={onClose} placement={placement}>
       <InPanel.Provider value={true}>
-        <div className="fx">
+        {walking && <div className="fx"><WalkHeader onBack={() => setWalking(false)} onClose={onClose} /><WalkMap /></div>}
+        <div className="fx" hidden={walking}>
           <Header onClose={onClose} />
           <div className="fx-body">
             <div className="fx-deck">
@@ -42,9 +46,10 @@ export function EffectsPanel({ open, onClose, placement }: EffectsPanelProps) {
               <Pad />
             </div>
             <section aria-labelledby="fx-hold-title">
-              <h3 id="fx-hold-title" className="fx-heading">Hold <span>or keep 1 to 5 pressed</span></h3>
+              <h3 id="fx-hold-title" className="fx-heading">Hold <span>or keep 1 to 6 pressed</span></h3>
               <HoldButtons />
             </section>
+            <WalkButton onClick={() => setWalking(true)} />
             <Moods />
             <Amounts />
             <AlsoOn />

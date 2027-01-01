@@ -69,17 +69,24 @@ function thumbnail(src: string): Promise<string | null> {
   });
 }
 
-async function put(plays: ListeningRecord[]): Promise<void> {
+/** Writing years of plays at once would hold up the app. */
+const AT_ONCE = 2000;
+
+async function put(plays: ListeningRecord[], progress?: (saved: number) => void): Promise<void> {
   const covers = new Map<string, string>();
   for (const { trackId, albumArt } of plays) {
     if (!albumArt || covers.has(trackId)) continue;
     const small = await thumbnail(albumArt);
     if (small) covers.set(trackId, small);
   }
-  const tx = (await openDb()).transaction([PLAYS, COVERS], "readwrite");
-  for (const play of plays) tx.objectStore(PLAYS).put(withoutCover(play));
-  for (const [id, cover] of covers) tx.objectStore(COVERS).put(cover, id);
-  await finished(tx);
+  const db = await openDb();
+  for (let i = 0; i === 0 || i < plays.length; i += AT_ONCE) {
+    const tx = db.transaction([PLAYS, COVERS], "readwrite");
+    for (const play of plays.slice(i, i + AT_ONCE)) tx.objectStore(PLAYS).put(withoutCover(play));
+    if (i === 0) for (const [id, cover] of covers) tx.objectStore(COVERS).put(cover, id);
+    await finished(tx);
+    progress?.(Math.min(plays.length, i + AT_ONCE));
+  }
 }
 
 /** Moves plays out of localStorage. They're only removed there once they're safely stored. */
@@ -132,6 +139,25 @@ export async function addPlays(plays: ListeningRecord[]): Promise<ListeningRecor
   const known = new Set((await loadHistory()).map((p) => p.playedAt));
   await put(plays.filter((p) => !known.has(p.playedAt)));
   return loadHistory();
+}
+
+/** Adds many new plays and tells how many are saved. When they don't all fit, none stay. */
+export async function saveImport(plays: ListeningRecord[], progress: (saved: number) => void): Promise<void> {
+  try {
+    await put(plays, progress);
+  } catch (e) {
+    await deletePlays(plays.map((p) => p.playedAt)).catch(() => {});
+    throw e;
+  }
+}
+
+export async function deletePlays(playedAt: number[]): Promise<void> {
+  const db = await openDb();
+  for (let i = 0; i < playedAt.length; i += AT_ONCE) {
+    const tx = db.transaction(PLAYS, "readwrite");
+    for (const key of playedAt.slice(i, i + AT_ONCE)) tx.objectStore(PLAYS).delete(key);
+    await finished(tx);
+  }
 }
 
 export async function clearHistory(): Promise<void> {

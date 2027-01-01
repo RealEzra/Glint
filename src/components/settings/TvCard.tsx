@@ -104,7 +104,7 @@ export function TvCard({ base, pairing }: { base: string | null; pairing: Pairin
               <ol className="list-decimal space-y-1.5 pl-5 text-sm">
                 <li>Open the web browser on that device.</li>
                 <li>Scan this code, or type the address. On most TVs, <code className="text-xs">{base}</code> is enough.</li>
-                <li>Press OK on the remote, or tap the screen, for controls and layouts.</li>
+                <li>Press OK on the remote, or tap the screen, for controls, layouts and Guess the song, a game for everyone with a phone.</li>
               </ol>
               <AddressRow label="the TV address" url={address} canOpen />
               <PairingCode info={pairing} />

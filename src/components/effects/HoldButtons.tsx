@@ -1,10 +1,11 @@
 import { type KeyboardEvent, useEffect, useRef } from "react";
-import { DoorClosed, Repeat2, type LucideIcon, TrendingDown, Undo2, Waves } from "lucide-react";
+import { ChevronsUp, DoorClosed, Repeat2, type LucideIcon, TrendingDown, Undo2, Waves } from "lucide-react";
+import { useBuildPhase } from "@/hooks/useBuildPhase";
 import { HOLD_EFFECTS, type HoldEffect } from "@/lib/local/effects";
 import { useEffectsStore } from "@/store/effectsStore";
 
 const ICONS: Record<HoldEffect, LucideIcon> = {
-  underwater: Waves, "next-room": DoorClosed, "echo-out": Undo2, stutter: Repeat2, "tape-stop": TrendingDown,
+  underwater: Waves, "next-room": DoorClosed, "echo-out": Undo2, stutter: Repeat2, "tape-stop": TrendingDown, "build-up": ChevronsUp,
 };
 
 export function HoldButtons() {
@@ -63,10 +64,17 @@ function HoldButton({ id, label, number }: { id: HoldEffect; label: string; numb
       onBlur={letGo}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {id === "build-up" && <BuildFill />}
       <span aria-hidden className="fx-light" />
       <Icon aria-hidden />
       <span className="fx-hold-name">{label}</span>
       <kbd aria-hidden>{number}</kbd>
     </button>
   );
+}
+
+/** Fills the button while the tension rises, and lights up for the drop. */
+function BuildFill() {
+  const ref = useBuildPhase<HTMLSpanElement>();
+  return <span ref={ref} aria-hidden className="fx-build" />;
 }

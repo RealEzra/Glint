@@ -1,89 +1,38 @@
-import { invoke } from "@tauri-apps/api/core";
 import { useQuery } from "@tanstack/react-query";
-import { request } from "@/lib/android/request";
 import { getCachedBpm, setCachedBpm } from "@/lib/credits/bpmCache";
-import { findBpm } from "@/lib/credits/getSongBpm";
-import { type Answer, type CreditedSong, findCredits, politely } from "@/lib/credits/musicbrainz";
-import { getAndroidBridge, isMainWindow } from "@/lib/runtime";
+import { type CreditedSong, creditsFm, findCredits } from "@/lib/credits/creditsFm";
+import { findBpm, type FoundBpm, reccoBeats } from "@/lib/credits/reccoBeats";
+import { isAndroidRuntime, isMainWindow } from "@/lib/runtime";
 
-/** Browsers can't say which app is asking, which MusicBrainz requires, so only the apps can look things up. */
-export const canLookUpCredits = () => isMainWindow() || Boolean(getAndroidBridge()?.requestMusicBrainz);
-
-const ask = politely((path) => {
-  const bridge = getAndroidBridge();
-  if (!bridge?.requestMusicBrainz) return invoke<Answer>("ask_musicbrainz", { path });
-  return request<Answer>(
-    "glint-musicbrainz",
-    (id) => bridge.requestMusicBrainz!(id, path),
-    ({ status, body }) => {
-      if (!status) throw new Error("No connection.");
-      return { status, body };
-    }
-  );
-});
+/** Only in the apps, where someone can turn it on in the settings. */
+export const canLookUpCredits = () => isMainWindow() || isAndroidRuntime();
 
 export function useOnlineCredits(song: CreditedSong) {
   return useQuery({
     queryKey: ["credits", song],
     // Closing Credits or going to the next song stops what isn't needed anymore
-    queryFn: ({ signal }) => findCredits(song, (path) => ask(path, signal)),
+    queryFn: ({ signal }) => findCredits(song, creditsFm(signal)),
     staleTime: Infinity,
     gcTime: Infinity,
-    // Already tried again while MusicBrainz was busy
+    // Already tried again while it was busy
     retry: false,
   });
 }
 
-export function useOnlineBpm({ title, artist, album }: CreditedSong) {
-  const cached = getCachedBpm(title, artist);
-  const cachedResult =
-    cached && cached.url && (cached.bpm || cached.key)
-      ? {
-          title,
-          artist,
-          album,
-          bpm: cached.bpm ?? null,
-          key: cached.key ?? null,
-          url: cached.url,
-        }
-      : undefined;
-
+export function useOnlineBpm(song: CreditedSong) {
+  const { title, artist, album, isrc } = song;
+  const saved = (): FoundBpm | undefined => {
+    const hit = getCachedBpm(title, artist);
+    return hit?.bpm && hit.key ? { bpm: hit.bpm, key: hit.key } : undefined;
+  };
   return useQuery({
-    queryKey: ["bpm", title, artist, album],
-    queryFn: async () => {
-      const hit = getCachedBpm(title, artist);
-      if (hit && hit.url && (hit.bpm || hit.key)) {
-        return {
-          title,
-          artist,
-          album,
-          bpm: hit.bpm ?? null,
-          key: hit.key ?? null,
-          url: hit.url,
-        };
-      }
-      try {
-        const result = await findBpm({ title, artist, album });
-        if (result && (result.bpm || result.key)) {
-          setCachedBpm(title, artist, { bpm: result.bpm, key: result.key, url: result.url });
-        }
-        return result;
-      } catch (err) {
-        if (hit && (hit.bpm || hit.key)) {
-          return {
-            title,
-            artist,
-            album,
-            bpm: hit.bpm ?? null,
-            key: hit.key ?? null,
-            url: hit.url ?? "https://getsongbpm.com/",
-          };
-        }
-        throw err;
-      }
+    queryKey: ["bpm", title, artist, album, isrc],
+    queryFn: async ({ signal }) => {
+      const found = await findBpm(song, creditsFm(signal), reccoBeats(signal));
+      if (found) setCachedBpm(title, artist, found);
+      return found;
     },
-    initialData: cachedResult,
-    initialDataUpdatedAt: cached?.updatedAt,
+    initialData: saved,
     staleTime: Infinity,
     gcTime: Infinity,
     retry: false,

@@ -88,21 +88,23 @@ fn write(path: &Path, bytes: &[u8], private: bool) -> Result<(), String> {
     save().map_err(|e| format!("Couldn't save {}: {e}", path.display()))
 }
 
-/// Text is saved as it is. Pictures arrive as base64, and must really be PNG files.
+/// Text is saved as it is. Pictures and videos arrive as base64, and must really be PNG and MP4 files.
 #[cfg(any(desktop, test))]
 fn file_bytes(extension: &str, contents: String) -> Result<Vec<u8>, String> {
     use base64::{engine::general_purpose::STANDARD, Engine};
-    if extension != "png" {
-        return Ok(contents.into_bytes());
-    }
+    let fits: fn(&[u8]) -> bool = match extension {
+        "png" => |bytes| bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+        "mp4" => |bytes| bytes.get(4..8) == Some(b"ftyp"),
+        _ => return Ok(contents.into_bytes()),
+    };
     STANDARD
         .decode(contents)
         .ok()
-        .filter(|bytes| bytes.starts_with(b"\x89PNG\r\n\x1a\n"))
-        .ok_or_else(|| "The picture is damaged.".into())
+        .filter(|bytes| fits(bytes))
+        .ok_or_else(|| format!("The {} is damaged.", if extension == "png" { "picture" } else { "video" }))
 }
 
-/// Asks where to save a backup, playlist, picture or list of songs. Returns false when the person closed the window.
+/// Asks where to save a backup, playlist, picture, video, lyrics or list of songs. Returns false when the person closed the window.
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn save_file(
@@ -115,7 +117,9 @@ pub async fn save_file(
         Some("json") => ("Glint backup", "json"),
         Some("m3u8") => ("Playlist", "m3u8"),
         Some("png") => ("PNG image", "png"),
+        Some("mp4") => ("Video", "mp4"),
         Some("txt") => ("Text file", "txt"),
+        Some("lrc") => ("Lyrics", "lrc"),
         Some("csv") => ("Spreadsheet (CSV)", "csv"),
         _ => return Err("Glint can't save that kind of file.".into()),
     };
@@ -170,5 +174,7 @@ mod tests {
         assert_eq!(file_bytes("png", "iVBORw0KGgoA/w==".into()).unwrap(), png);
         assert!(file_bytes("png", "not base64!".into()).is_err());
         assert!(file_bytes("png", "aGVsbG8=".into()).is_err());
+        assert_eq!(file_bytes("mp4", "AAAAGGZ0eXA=".into()).unwrap(), b"\0\0\0\x18ftyp");
+        assert!(file_bytes("mp4", "iVBORw0KGgoA/w==".into()).is_err());
     }
 }

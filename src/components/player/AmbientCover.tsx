@@ -1,7 +1,9 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { CoverDust } from "@/components/party/CoverDust";
+import { CoverSnow } from "@/components/party/CoverSnow";
 import { CrossfadeCover } from "@/components/shared/CrossfadeCover";
 import { VinylRecord } from "@/components/shared/VinylRecord";
+import { usePartyStore } from "@/lib/party/partyStore";
 import { useMusicPulse } from "@/hooks/useMusicPulse";
 import { getCoverShapeClass } from "@/lib/coverShape";
 import { scratch } from "@/lib/local/scratch";
@@ -63,6 +65,7 @@ export function AmbientCover({
         ) : (
           <CoverTilt
             className={size}
+            around={(shape === "rounded" || shape === "square") && <CoverSnow shrunk={Boolean(shrinks && !isPlaying)} />}
             innerClassName={cn(
               "bg-muted ring-1 ring-border/70 transition-[border-radius,scale,box-shadow,filter] duration-300 ease-out",
               shape === "rounded" && roundedClassName ? roundedClassName : getCoverShapeClass(shape, isPlaying),
@@ -102,6 +105,9 @@ function PlayingRecord({ coverUrl, isPlaying, turntable, compact, size }: { cove
   const durationMs = usePlayerStore((s) => s.track?.durationMs ?? 0);
   const progressRatio = usePlayerStore((s) => (durationMs > 0 ? Math.min(1, Math.max(0, s.progressMs / durationMs)) : 0));
   const { seek, setProgressPreview } = usePlayerStore.getState();
+  const award = usePartyStore((s) => s.award);
+  const song = usePlayerStore((s) => s.track?.id);
+  const runsOut = useAppStore((s) => s.surprises);
   const canSeek = turntable && durationMs > 0;
   const heldSong = useRef<string | undefined>(undefined);
   const songId = () => usePlayerStore.getState().track?.id;
@@ -134,6 +140,8 @@ function PlayingRecord({ coverUrl, isPlaying, turntable, compact, size }: { cove
       }
       flight="ambient"
       onDisc={<CoverDust />}
+      award={award?.song === song ? award : null}
+      runsOut={runsOut}
       className={cn("flex", turntable && "pr-4")}
       discClassName={size}
     />
@@ -143,7 +151,15 @@ function PlayingRecord({ coverUrl, isPlaying, turntable, compact, size }: { cove
 const isCoarsePointer = () => window.matchMedia("(pointer: coarse)").matches;
 
 /** Leans towards the mouse and catches some light, without rendering. */
-function CoverTilt({ className, innerClassName, children }: { className?: string; innerClassName?: string; children: ReactNode }) {
+interface CoverTiltProps {
+  className?: string;
+  innerClassName?: string;
+  /** Tilts with the cover, but isn't cut off at its edges. */
+  around?: ReactNode;
+  children: ReactNode;
+}
+
+function CoverTilt({ className, innerClassName, around, children }: CoverTiltProps) {
   const disabled = useReducedMotion();
   const tiltRef = useRef<HTMLDivElement | null>(null);
   const sheenRef = useRef<HTMLDivElement | null>(null);
@@ -186,6 +202,7 @@ function CoverTilt({ className, innerClassName, children }: { className?: string
           {children}
           <div ref={sheenRef} aria-hidden className="pointer-events-none absolute inset-0 z-20 opacity-0 transition-opacity duration-300" />
         </div>
+        {around}
       </div>
     </div>
   );

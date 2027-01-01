@@ -1,5 +1,6 @@
 import { type PointerEvent, useRef } from "react";
 import { ChevronDown } from "lucide-react";
+import { useMet } from "@/components/party/Met";
 import { sliderSteps } from "@/components/studio/Knob";
 import { Screen } from "@/components/studio/Screen";
 import { useSoundControls } from "@/components/studio/useSoundControls";
@@ -133,6 +134,7 @@ function EqualizerCurve() {
   const on = useAppStore((s) => s.equalizerOn);
   const gains = useAppStore((s) => s.equalizerGains);
   const smiles = useAppStore((s) => s.surprises && s.equalizerOn && isSmile(s.equalizerGains));
+  useMet("smile", smiles);
   const box = useRef<HTMLDivElement>(null);
   const top = (db: number) => 50 - (db / PLOT_DB) * 50;
   const line = CURVE.map((part, i) => `${i ? "L" : "M"}${(part * 100).toFixed(2)} ${top(equalizerDb(gains, partToHertz(part))).toFixed(2)}`).join("");

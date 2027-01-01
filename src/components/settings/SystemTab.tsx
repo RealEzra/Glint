@@ -61,7 +61,7 @@ function CreditsCard() {
       <SwitchRow
         id="setting-online-credits"
         label="Look up credits online"
-        desc="Works for songs from any app. Opening Credits in the player sends the title, artist, album, length and the song's ID codes to MusicBrainz. Without this, Credits shows what the music file says."
+        desc="Works for songs from any app. Opening Credits in the player sends the title, the artist and the song's code to credits.fm. Without this, Credits shows what the music file says."
         checked={on}
         onChange={setOn}
       />
@@ -88,7 +88,7 @@ function NerdCard() {
       {on && canLookUpCredits() && (
         <SwitchRow
           label="Look up BPM and key online"
-          desc="Works for songs from any app. Opening Song details sends the title and artist to GetSongBPM through Glint's website."
+          desc="Works for songs from any app. Opening Song details sends the title and artist to credits.fm to find the song's code, and the code to ReccoBeats."
           checked={bpm}
           onChange={setBpm}
         />

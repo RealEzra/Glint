@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Mic2 } from "lucide-react";
+import { SongNote } from "@/components/party/SongNote";
 import { AmbientCover } from "@/components/player/AmbientCover";
 import { SeekRow } from "@/components/player/SeekRow";
 import { FadeSwap } from "@/components/shared/FadeSwap";
@@ -80,6 +81,7 @@ export function StageLayout({ track, shape, queueOpen, queuePanel, tools, transp
             <FadeSwap id={track?.id ?? ""} className="stage-title">
               <h2 className="truncate" title={track?.title}>{track?.title ?? "Waiting for music..."}</h2>
               <p className="truncate">{track?.artist ?? "Play any song to begin"}</p>
+              <SongNote song={track?.id} />
             </FadeSwap>
           </div>
           <div className="stage-lyrics">

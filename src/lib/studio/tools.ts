@@ -1,3 +1,6 @@
+import { PAD_BEATS, type PadBeats } from "@/lib/local/padBoard";
+import { type Voice, VOICES } from "@/lib/studio/instrument";
+
 /** The tools in the Studio and the order they stand in. */
 export interface StudioTool {
   id: ToolId;
@@ -12,13 +15,15 @@ export interface StudioTool {
   width: number;
 }
 
-export type ToolId = "vu" | "loudness" | "spectrum" | "compressor" | "tape" | "scope" | "stereo" | "tempo" | "spectrogram";
+export type ToolId = "vu" | "loudness" | "spectrum" | "compressor" | "remix" | "keys" | "tape" | "scope" | "stereo" | "tempo" | "spectrogram";
 
 export const TOOLS: readonly StudioTool[] = [
   { id: "vu", name: "VU meters", desc: "Two needles that swing with the music", needs: "samples", width: 460 },
   { id: "loudness", name: "Loudness", desc: "Measured the way streaming services do", needs: "samples", width: 420 },
   { id: "spectrum", name: "Spectrum", desc: "How loud the lows and highs are", width: 760 },
   { id: "compressor", name: "Compressor", desc: "Evens out loud and quiet parts", needs: "local", width: 640 },
+  { id: "remix", name: "Remix", desc: "Play pieces of the song yourself", needs: "local", width: 420 },
+  { id: "keys", name: "Keys", desc: "Play along on a piano and drums", needs: "local", width: 560 },
   { id: "tape", name: "Tape deck", desc: "A cassette that winds as the song plays", width: 400 },
   { id: "stereo", name: "Stereo", desc: "How wide the sound is", needs: "samples", width: 260 },
   { id: "tempo", name: "Tempo", desc: "A metronome that follows the song or your taps", width: 260 },
@@ -44,9 +49,25 @@ export interface StudioSettings {
   scopeView: ScopeView;
   /** The needles are lit by warm tubes. Someone found out how. */
   tubes: boolean;
+  /** How many beats of the song one pad holds. */
+  padBeats: PadBeats;
+  padsRepeat: boolean;
+  padsBackwards: boolean;
+  padsOnBeat: boolean;
+  keysVoice: Voice;
+  /** The octave of the first key. 4 has the C in the middle. */
+  keysOctave: (typeof OCTAVES)[number];
+  /** From 0 to 1. */
+  keysLevel: number;
+  /** Keys that don't fit the song play the nearest one that does. */
+  keysFit: boolean;
+  /** Drums go on until they're pressed again. */
+  drumsStay: boolean;
 }
 
-export const DEFAULT_STUDIO: StudioSettings = { rack: DEFAULT_RACK, tapeLook: "deck", vuReference: -10, sweepMs: 25, scopeView: "wave", tubes: false };
+export const OCTAVES = [2, 3, 4, 5, 6] as const;
+
+export const DEFAULT_STUDIO: StudioSettings = { rack: DEFAULT_RACK, tapeLook: "deck", vuReference: -10, sweepMs: 25, scopeView: "wave", tubes: false, padBeats: 1, padsRepeat: false, padsBackwards: false, padsOnBeat: true, keysVoice: "piano", keysOctave: 4, keysLevel: 0.7, keysFit: false, drumsStay: false };
 
 const oneOf = <T,>(options: readonly T[], saved: unknown, usual: T): T => (options.includes(saved as T) ? (saved as T) : usual);
 
@@ -65,6 +86,15 @@ export function readStudio(saved: string | null): StudioSettings {
     sweepMs: oneOf(SWEEPS_MS, raw.sweepMs, DEFAULT_STUDIO.sweepMs),
     scopeView: oneOf(["wave", "xy"], raw.scopeView, DEFAULT_STUDIO.scopeView),
     tubes: raw.tubes === true,
+    padBeats: oneOf(PAD_BEATS, raw.padBeats, DEFAULT_STUDIO.padBeats),
+    padsRepeat: raw.padsRepeat === true,
+    padsBackwards: raw.padsBackwards === true,
+    padsOnBeat: raw.padsOnBeat !== false,
+    keysVoice: oneOf(VOICES.map((v) => v.id), raw.keysVoice, DEFAULT_STUDIO.keysVoice),
+    keysOctave: oneOf(OCTAVES, raw.keysOctave, DEFAULT_STUDIO.keysOctave),
+    keysLevel: typeof raw.keysLevel === "number" && raw.keysLevel >= 0 && raw.keysLevel <= 1 ? raw.keysLevel : DEFAULT_STUDIO.keysLevel,
+    keysFit: raw.keysFit === true,
+    drumsStay: raw.drumsStay === true,
   };
 }
 

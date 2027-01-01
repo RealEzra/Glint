@@ -1,15 +1,19 @@
 import { create } from "zustand";
-import { type Look, lookPrefs, MAX_LOOKS, prefsBefore } from "@/lib/looks";
+import { type Look, lookPrefs, MAX_LOOKS, prefsBefore, type SavedLook } from "@/lib/looks";
+import { applyScene } from "@/lib/applyScene";
 import { type AppPrefs, useAppStore } from "@/store/appStore";
 import { useMessageStore } from "@/store/messageStore";
 
+/** Saved looks can come with lights and sound. Shared ones never do. */
+type ShownLook = Look & Pick<SavedLook, "scene">;
+
 interface LookStore {
   /** The look that's shown but not used yet. `isNew` ones are saved when they're used. */
-  trying: { look: Look; isNew: boolean } | null;
-  /** Shows a look in the Ambient player without saving anything. */
-  tryLook: (look: Look, isNew?: boolean) => void;
+  trying: { look: ShownLook; isNew: boolean } | null;
+  /** Shows a look in the Ambient player without saving anything. Lights and sound wait until it's used. */
+  tryLook: (look: ShownLook, isNew?: boolean) => void;
   /** Uses the look, with a way to undo it. */
-  use: (look: Look, isNew?: boolean) => void;
+  use: (look: ShownLook, isNew?: boolean) => void;
   keep: () => void;
   goBack: () => void;
 }
@@ -47,10 +51,20 @@ export const useLookStore = create<LookStore>((set, get) => {
       const saved = isNew && !full ? { looks: [...app().looks, { ...look, id: newId() }] } : {};
       app().applyPrefs({ ...lookPrefs(look, app(), newId()), ...saved });
       finish();
-      useMessageStore.getState().show(
-        `Now using “${look.name}”.${full ? ` It isn't in your saved looks, since you have ${MAX_LOOKS} already.` : ""}`,
-        { undo: () => app().applyPrefs(was) }
-      );
+      const { show } = useMessageStore.getState();
+      const isFull = full ? ` It isn't in your saved looks, since you have ${MAX_LOOKS} already.` : "";
+      if (!look.scene) {
+        show(`Now using “${look.name}”.${isFull}`, { undo: () => app().applyPrefs(was) });
+        return;
+      }
+      void applyScene(look.scene).then(({ changed, problem, undo }) => {
+        const back = () => {
+          app().applyPrefs(was);
+          undo();
+        };
+        const and = problem ? `, but your lights didn't change. ${problem}` : `${changed && `, with its ${changed}`}.`;
+        show(`Now using “${look.name}”${and}${isFull}`, { undo: back });
+      });
     },
     keep: () => {
       const { trying } = get();

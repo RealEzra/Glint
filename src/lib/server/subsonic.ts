@@ -33,7 +33,6 @@ export interface Child {
   channelCount?: number;
   bpm?: number;
   isrc?: string[];
-  musicBrainzId?: string;
   /** From OpenSubsonic servers. `subRole` is the instrument of a performer. */
   contributors?: { role?: string; subRole?: string; artist?: { name?: string } }[];
   isDir?: boolean;
@@ -217,7 +216,6 @@ export function toDetails(song: Child): TrackDetails {
     year: number(song.year) ?? null,
     label: null,
     isrc: listOf(song.isrc)[0] ?? null,
-    musicBrainzId: song.musicBrainzId || null,
     copyright: null,
     encoder: null,
     replayGain: gain?.song != null ? `${gain.song} dB` : null,

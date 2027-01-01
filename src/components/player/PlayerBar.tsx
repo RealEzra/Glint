@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  AlarmClock,
   ExternalLink,
   Info,
   ListMusic,
@@ -15,7 +16,7 @@ import {
   SkipBack,
   ScrollText,
   SkipForward,
-  PencilLine, Star, StickyNote,
+  Flag, PencilLine, StickyNote,
   Timer,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ import { SeekBar } from "@/components/player/SeekBar";
 import { useSongPages } from "@/components/player/useSongPages";
 import { VolumeControl } from "@/components/player/VolumeControl";
 import { FavoriteButton } from "@/components/library/FavoriteButton";
+import { PlayingRatingSubmenu, RatingButton } from "@/components/library/Rating";
 import { PlayPauseButton } from "@/components/player/PlayPauseButton";
 import { PlayerThemePanel } from "@/components/player/PlayerThemePanel";
 import { UpNextPanel } from "@/components/player/UpNextPanel";
@@ -53,10 +55,11 @@ import { getCompactCoverShapeClass } from "@/lib/coverShape";
 import { useEffectsWork } from "@/lib/effects/available";
 import { canPlayLocal, hasDesktopPages, isAndroidRuntime, openExternalUrl } from "@/lib/runtime";
 import { cn, formatDuration, formatLength } from "@/lib/utils";
+import { canWake } from "@/store/alarmStore";
 import { type LibraryPage, useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
 import { canShuffleAndRepeat, usePlayerStore } from "@/store/playerStore";
-import { useAskedWindow } from "@/store/windowStore";
+import { useAskedWindow, useWindowStore } from "@/store/windowStore";
 
 const TIME_LEFT_KEY = "glint_time_left_v1";
 
@@ -450,6 +453,7 @@ export function PlayerBar() {
             </div>
           )}
           {canPlayLocal() && <FavoriteButton />}
+          {canPlayLocal() && <RatingButton />}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button aria-label="Lyrics"
@@ -511,7 +515,8 @@ export function PlayerBar() {
                 <>
                   <DropdownMenuLabel>{track.title}</DropdownMenuLabel>
                   <DropdownMenuItem onSelect={() => (afterMenu.current = () => setNotesOpen(true))}><StickyNote /> Notes and bookmarks</DropdownMenuItem>
-                  {moment.save && <DropdownMenuItem onSelect={() => (afterMenu.current = moment.save)}><Star /> Save this moment</DropdownMenuItem>}
+                  {canPlayLocal() && <PlayingRatingSubmenu />}
+                  {moment.save && <DropdownMenuItem onSelect={() => (afterMenu.current = moment.save)}><Flag /> Save this moment</DropdownMenuItem>}
                   <DropdownMenuItem onSelect={() => (afterMenu.current = () => setLyricsOpen(true))}><PencilLine /> Change lyrics</DropdownMenuItem>
                   {hasCredits && <DropdownMenuItem onSelect={() => (afterMenu.current = () => setCreditsOpen(true))}><ScrollText /> View credits</DropdownMenuItem>}
                   {nerdStats && <DropdownMenuItem onSelect={() => (afterMenu.current = () => setDetailsOpen(true))}><Info /> Song details</DropdownMenuItem>}
@@ -521,6 +526,7 @@ export function PlayerBar() {
                 </>
               )}
               <DropdownMenuItem onSelect={() => (afterMenu.current = () => setSleepOpen(true))} className={cn(sleep && "text-primary")}><Moon /> Sleep timer</DropdownMenuItem>
+              {canWake() && <DropdownMenuItem onSelect={() => (afterMenu.current = () => useWindowStore.getState().ask("alarm"))}><AlarmClock /> Alarm</DropdownMenuItem>}
               <DropdownMenuItem onSelect={() => (afterMenu.current = () => setToolsOpen(true))} className={cn((toolOn || playbackSpeed !== 1) && "text-primary")}>
                 <Timer /> {localActive ? "Practice and focus timer" : "Loop and focus timer"}
               </DropdownMenuItem>

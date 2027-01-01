@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { ExternalLink, Loader2, RotateCw } from "lucide-react";
+import { Loader2, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { canLookUpCredits, useOnlineCredits } from "@/hooks/useOnlineCredits";
 import { useSongFile, useSongPath } from "@/hooks/useSongFile";
-import type { CreditedSong } from "@/lib/credits/musicbrainz";
-import { openExternalUrl } from "@/lib/runtime";
+import type { CreditedSong } from "@/lib/credits/creditsFm";
+import { type CreditGroup, fillGroups, groupFileCredits } from "@/lib/credits/people";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -26,17 +26,16 @@ export function SongCreditsDialog({ open, onOpenChange }: { open: boolean; onOpe
 
 function SongCredits() {
   const track = usePlayerStore((s) => s.track);
-  const localActive = usePlayerStore((s) => s.localActive);
   const { path, file } = useSongFile();
   const isOn = useAppStore((s) => s.onlineCredits);
   // "Just this song" ends with the song
   const [allowed, setAllowed] = useState<string | null>(null);
   if (!track) return null;
 
-  const song: CreditedSong = { title: track.title, artist: track.artist, album: track.album, durationMs: track.durationMs, isrc: file.data?.isrc ?? null, musicBrainzId: file.data?.musicBrainzId ?? null, fromFile: localActive };
-  const credits = file.data?.credits ?? [];
-  const release = [file.data?.label, file.data?.copyright].filter(Boolean);
+  const song: CreditedSong = { title: track.title, artist: track.artist, album: track.album, isrc: file.data?.isrc ?? null };
+  const own = groupFileCredits(file.data?.credits ?? []);
   const canAsk = canLookUpCredits();
+  const looksUp = canAsk && (isOn || allowed === track.id);
   return (
     <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto">
       <DialogHeader>
@@ -44,12 +43,12 @@ function SongCredits() {
         <DialogDescription className="truncate">{track.title} · {track.artist}</DialogDescription>
       </DialogHeader>
       {file.isLoading && <Looking />}
-      {credits.length > 0 && <People title={canAsk ? "From the music file" : undefined} credits={credits} />}
-      {file.isError && <p role="alert" className="text-sm text-destructive">Glint couldn't read this file's credits.</p>}
-      {path && !canAsk && file.data && credits.length === 0 && <p className="text-sm text-muted-foreground">This file has no credits.</p>}
-      {/* The file may know the song's exact codes, so it's read first */}
-      {canAsk && !file.isLoading && (isOn || allowed === track.id ? <OnlineCredits song={song} /> : <AskFirst onOnce={() => setAllowed(track.id)} />)}
-      {release.length > 0 && <p className="select-text break-words text-xs text-muted-foreground">{release.join(" · ")}</p>}
+      {file.isError && !looksUp && <p role="alert" className="text-sm text-destructive">Glint couldn't read this file's credits.</p>}
+      {path && !canAsk && file.data && own.length === 0 && <p className="text-sm text-muted-foreground">This file has no credits.</p>}
+      {/* The file may know the song's exact code, so it's read first */}
+      {!file.isLoading && looksUp && <OnlineCredits song={song} own={own} />}
+      {!file.isLoading && !looksUp && <People groups={own} source={own.length > 0 && "your music file"} />}
+      {canAsk && !file.isLoading && !looksUp && <AskFirst onOnce={() => setAllowed(track.id)} />}
     </DialogContent>
   );
 }
@@ -61,7 +60,7 @@ function AskFirst({ onOnce }: { onOnce: () => void }) {
     <section className="space-y-3 rounded-xl border border-border/60 bg-muted/40 p-4">
       <div className="space-y-1">
         <h3 className="text-sm font-semibold">Look up credits online?</h3>
-        <p className="text-sm text-muted-foreground">Sends the title, artist, album, length and the song's ID codes to MusicBrainz each time you open Credits. You can turn it off in Settings &gt; General.</p>
+        <p className="text-sm text-muted-foreground">See who sings, plays, writes and produces. Glint sends the title, the artist and the song's code to credits.fm when you open Credits. You can turn it off in Settings &gt; General.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={() => turnOn(true)}>Turn on</Button>
@@ -71,24 +70,22 @@ function AskFirst({ onOnce }: { onOnce: () => void }) {
   );
 }
 
-function OnlineCredits({ song }: { song: CreditedSong }) {
+function OnlineCredits({ song, own }: { song: CreditedSong; own: CreditGroup[] }) {
   const online = useOnlineCredits(song);
   if (online.isFetching) return <Looking />;
-  if (online.isError) {
-    return (
-      <div className="flex items-center justify-between gap-4">
-        <p role="alert" className="text-sm text-muted-foreground">{online.error instanceof Error ? online.error.message : String(online.error)}</p>
-        <Button variant="outline" size="sm" className="shrink-0" onClick={() => void online.refetch()}><RotateCw /> Try again</Button>
-      </div>
-    );
-  }
-  const found = online.data;
-  if (!found) return <p className="text-sm text-muted-foreground">MusicBrainz has no sure match for this song.</p>;
+  const found = online.data?.groups ?? [];
+  const source = [found.length > 0 && "credits.fm", own.length > 0 && fillGroups(found, own).some((g) => own.includes(g)) && "your music file"].filter(Boolean).join(" and ");
   return (
-    <div className="space-y-3">
-      {found.credits.length > 0 ? <People title="From MusicBrainz" credits={found.credits} /> : <p className="text-sm text-muted-foreground">Nobody has added credits for this song to MusicBrainz yet.</p>}
-      <Button variant="outline" size="sm" onClick={() => void openExternalUrl(found.url)}><ExternalLink /> Open in MusicBrainz</Button>
-    </div>
+    <>
+      <People groups={fillGroups(found, own)} source={source} />
+      {online.isError && (
+        <div className="flex items-center justify-between gap-4">
+          <p role="alert" className="text-sm text-muted-foreground">{online.error instanceof Error ? online.error.message : String(online.error)}</p>
+          <Button variant="outline" size="sm" className="shrink-0" onClick={() => void online.refetch()}><RotateCw /> Try again</Button>
+        </div>
+      )}
+      {!online.isError && !source && <p className="text-sm text-muted-foreground">No credits found for this song.</p>}
+    </>
   );
 }
 
@@ -96,18 +93,23 @@ const Looking = () => (
   <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Looking for credits...</p>
 );
 
-function People({ title, credits }: { title?: string; credits: { role: string; names: string[] }[] }) {
+function People({ groups, source }: { groups: CreditGroup[]; source: string | false }) {
   return (
-    <section className="space-y-3">
-      {title && <h3 className="text-sm font-semibold">{title}</h3>}
-      <dl className="space-y-2.5">
-        {credits.map(({ role, names }) => (
-          <div key={role}>
-            <dt className="text-xs text-muted-foreground">{role}</dt>
-            <dd className="select-text break-words text-sm">{names.join(", ")}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <>
+      {groups.map(({ title, people }) => (
+        <section key={title} className="space-y-2">
+          <h3 className="text-sm font-semibold">{title}</h3>
+          <ul className="space-y-2">
+            {people.map(({ name, roles }) => (
+              <li key={name} className="select-text break-words">
+                <p className="text-sm">{name}</p>
+                {roles.length > 0 && <p className="text-xs text-muted-foreground">{roles.join(", ")}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {source && <p className="text-xs text-muted-foreground">From {source}</p>}
+    </>
   );
 }

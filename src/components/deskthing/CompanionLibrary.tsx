@@ -28,7 +28,7 @@ const SEARCH_WAIT_MS = 300;
 export const isWebPlayer = () => !isTauriRuntime();
 
 /** The device drawn around the player in the web demo, which this has to stay inside. */
-const demoScreen = () => (isDemoMode() ? document.querySelector("[data-demo-screen]") : null);
+export const demoScreen = () => (isDemoMode() ? document.querySelector("[data-demo-screen]") : null);
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

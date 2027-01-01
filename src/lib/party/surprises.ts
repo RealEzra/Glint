@@ -3,13 +3,33 @@ import { compact, mainArtist } from "@/lib/songName";
 
 /** When the small surprises happen. The time and the dice are passed in, so all of this can be tested. */
 
-export type Weather = "snow" | "sparkle" | null;
+export type Weather = "snow" | "rain" | "sparkle" | null;
 
-/** What drifts over the Ambient player: snow in December and with songs about snow, and sparkles on New Year's Day. */
+/** What drifts over the Ambient player: snow in December and with songs about snow, rain with songs about rain, and sparkles on New Year's Day. */
 export function weatherFor(date: Date, title: string | undefined): Weather {
   if (title && /\b(snow(ing|fall|flakes?|man|men|y|ed|s|storms?|blind|birds?|drops?|bound)?|blizzards?|white christmas|winter wonderland)\b/i.test(title)) return "snow";
+  if (title && /\b(rain(s|y|ing|ed|falls?|drops?|storms?|coats?)?|thunderstorms?|umbrellas?|downpour|drizzle)\b/i.test(title)) return "rain";
   if (date.getMonth() === 0 && date.getDate() === 1) return "sparkle";
   return date.getMonth() === 11 ? "snow" : null;
+}
+
+/* ---- New Year ---- */
+
+const COUNT_FROM = 10;
+const YEAR_STAYS_MS = 11_000;
+const HOUR_MS = 60 * 60_000;
+
+/**
+ * The last ten seconds of the year, then the new year for a moment. `lookAgainMs` is when this changes, but never more
+ * than an hour, because the computer may sleep or its clock may be set.
+ */
+export function newYearNow(now: Date): { show: number | null; isYear: boolean; lookAgainMs: number } {
+  const year = now.getFullYear();
+  const since = now.getTime() - new Date(year, 0, 1).getTime();
+  if (since < YEAR_STAYS_MS) return { show: year, isYear: true, lookAgainMs: YEAR_STAYS_MS - since };
+  const left = new Date(year + 1, 0, 1).getTime() - now.getTime();
+  if (left > COUNT_FROM * 1000) return { show: null, isYear: false, lookAgainMs: Math.min(left - COUNT_FROM * 1000, HOUR_MS) };
+  return { show: Math.ceil(left / 1000), isYear: false, lookAgainMs: left % 1000 || 1000 };
 }
 
 /* ---- Disco ball ---- */
@@ -49,18 +69,52 @@ export function watchForDisco(
   return { watch: next, lower };
 }
 
-/* ---- Cat ---- */
+/* ---- Pets ---- */
 
-const CAT_CHANCE = 1 / 300;
+/** The bunnies are always together, so they count as one. */
+export type Pet = "luna" | "bunnies";
+/** The order they sit in. */
+export const PETS: readonly Pet[] = ["luna", "bunnies"];
+
+export const PET_CHOICES = [
+  { id: "luna", name: "Luna", pets: ["luna"] },
+  { id: "bunnies", name: "Quinn and Chunky", pets: ["bunnies"] },
+  { id: "everyone", name: "Everyone", pets: PETS },
+] as const satisfies readonly { id: string; name: string; pets: readonly Pet[] }[];
+export type PetChoice = (typeof PET_CHOICES)[number]["id"];
+
+const PET_WORDS = new Map<string, PetChoice | "any">([
+  ["cat", "luna"], ["luna", "luna"], ["quinn", "bunnies"], ["chunky", "bunnies"], ["bunny", "bunnies"], ["bunnies", "bunnies"], ["pet", "any"],
+]);
+
+/** Who a secret word calls. */
+export const petsCalled = (word: string) => PET_WORDS.get(word) ?? null;
+
+export const petsOf = (choice: PetChoice): readonly Pet[] => PET_CHOICES.find((c) => c.id === choice)!.pets;
+
+/** Who sits there now, or null when that's nobody. */
+export const choiceOf = (here: readonly Pet[]): PetChoice | null =>
+  PET_CHOICES.find((c) => c.pets.length === here.length && c.pets.every((pet) => here.includes(pet)))?.id ?? null;
+
+/** Someone by chance, but not who's there already. */
+export function anyPets(here: readonly Pet[], roll: number): PetChoice {
+  const others = PET_CHOICES.filter((c) => c.id !== choiceOf(here));
+  return others[Math.min(others.length - 1, Math.floor(roll * others.length))].id;
+}
+
+/** Who comes without being called. Never everyone at once. */
+export const whoComesBy = (roll: number): Pet => PETS[Math.min(PETS.length - 1, Math.floor(roll * PETS.length))];
+
+const PET_CHANCE = 1 / 300;
 
 /** Asked once for each new song. */
-export const catComesBy = (roll: number) => roll < CAT_CHANCE;
+export const petComesBy = (roll: number) => roll < PET_CHANCE;
 
 /** "dreaming" is purring without waking up. */
-export type CatMood = "sitting" | "purring" | "napping" | "dreaming" | "waking" | "leaving";
+export type PetMood = "sitting" | "purring" | "napping" | "dreaming" | "waking" | "leaving";
 
-/** What the cat does next, and after how long. While the music is paused it sleeps, and stays until it goes on. */
-export function catNext(mood: CatMood, playing: boolean): { mood: CatMood | "gone"; afterMs: number } | null {
+/** What a pet does next, and after how long. While the music is paused it sleeps, and stays until it goes on. */
+export function petNext(mood: PetMood, playing: boolean): { mood: PetMood | "gone"; afterMs: number } | null {
   switch (mood) {
     case "sitting":
       // Not in the short silence between two songs
@@ -79,7 +133,7 @@ export function catNext(mood: CatMood, playing: boolean): { mood: CatMood | "gon
 }
 
 /** Petting it twice while it sleeps sends it away, so it's never stuck in front of something. */
-export function petCat(mood: CatMood): CatMood {
+export function afterPetting(mood: PetMood): PetMood {
   if (mood === "sitting") return "purring";
   if (mood === "napping") return "dreaming";
   return mood === "dreaming" ? "leaving" : mood;
@@ -96,15 +150,25 @@ export const starFalls = (date: Date, roll: number) => date.getHours() < 5 && ro
 
 const FORGOTTEN_MS = 365 * 24 * 60 * 60_000;
 
-/** Whether a song that starts now was played before, but not for a year. Then its cover has dust on it. */
-export function gathersDust(history: readonly ListeningRecord[], song: { id: string; title: string; artist: string }, now: number): boolean {
+export interface SongName {
+  id: string;
+  title: string;
+  artist: string;
+}
+
+/** Finds the plays of a song, also from another app. */
+export function playsOf(song: SongName): (play: ListeningRecord) => boolean {
   const title = song.title.trim().toLowerCase();
   const artist = compact(mainArtist(song.artist));
+  return (play) => play.trackId === song.id || (play.name.trim().toLowerCase() === title && compact(mainArtist(play.artist)) === artist);
+}
+
+/** Whether a song that starts now was played before, but not for a year. Then its cover has dust on it. */
+export function gathersDust(history: readonly ListeningRecord[], song: SongName, now: number): boolean {
+  const isPlayOf = playsOf(song);
   // Newest first, so a song from last week is found right away
   for (let i = history.length - 1; i >= 0; i--) {
-    const play = history[i];
-    const same = play.trackId === song.id || (play.name.trim().toLowerCase() === title && compact(mainArtist(play.artist)) === artist);
-    if (same) return now - play.playedAt > FORGOTTEN_MS;
+    if (isPlayOf(history[i])) return now - history[i].playedAt > FORGOTTEN_MS;
   }
   return false;
 }
@@ -126,6 +190,22 @@ export class DustCloth {
     }
     return this.wiped.size >= DUST_CELLS * DUST_CELLS * CLEAN_ENOUGH;
   }
+}
+
+/* ---- Gold and platinum records ---- */
+
+const GOLD_PLAYS = 50;
+const PLATINUM_PLAYS = 100;
+
+export interface Award {
+  metal: "gold" | "platinum";
+  plays: number;
+}
+
+/** What the record of a song that starts now is made of, after so many plays. */
+export function awardFor(history: readonly ListeningRecord[], song: SongName): Award | null {
+  const plays = history.filter(playsOf(song)).length;
+  return plays >= GOLD_PLAYS ? { metal: plays >= PLATINUM_PLAYS ? "platinum" : "gold", plays } : null;
 }
 
 /* ---- Smiling equalizer ---- */

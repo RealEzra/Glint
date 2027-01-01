@@ -4,6 +4,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -30,6 +32,7 @@ import com.google.common.util.concurrent.ListenableFuture
 class LocalPlaybackService : MediaSessionService() {
   private var session: MediaSession? = null
   private var playback: LocalPlayback? = null
+  private var stopWatching = {}
 
   override fun onCreate() {
     super.onCreate()
@@ -73,6 +76,7 @@ class LocalPlaybackService : MediaSessionService() {
       onStop = ::stopSelf
     )
     this.playback = playback
+    stopWatching = SoundOutput.watch(this, Handler(Looper.getMainLooper()), playback::outputChanged)
     session = MediaSession.Builder(this, playback.sessionPlayer)
       .setSessionActivity(openGlint)
       .setCallback(callback)
@@ -125,6 +129,7 @@ class LocalPlaybackService : MediaSessionService() {
   }
 
   override fun onDestroy() {
+    stopWatching()
     session?.release()
     session = null
     playback?.release()

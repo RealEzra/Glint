@@ -1,6 +1,6 @@
 import type { LocalTrack } from "@/lib/local/types";
 
-export type SongSort = "title" | "artist" | "album" | "added" | "duration";
+export type SongSort = "title" | "artist" | "album" | "added" | "duration" | "rating";
 
 export type AlbumSort = "title" | "artist" | "year" | "added";
 
@@ -166,7 +166,8 @@ export function findLetters(names: string[]): Letter[] {
   return [...letters].map(([letter, index]) => ({ letter, index }));
 }
 
-export function sortSongs(tracks: LocalTrack[], sort: SongSort): LocalTrack[] {
+/** `starsOf` is only needed to sort by rating. */
+export function sortSongs(tracks: LocalTrack[], sort: SongSort, starsOf: (path: string) => number = () => 0): LocalTrack[] {
   const byTitle = (a: LocalTrack, b: LocalTrack) => compareText(a.title, b.title) || compareText(a.artist, b.artist);
   const compare: Record<SongSort, (a: LocalTrack, b: LocalTrack) => number> = {
     title: byTitle,
@@ -174,6 +175,7 @@ export function sortSongs(tracks: LocalTrack[], sort: SongSort): LocalTrack[] {
     album: (a, b) => compareText(a.album, b.album) || compareText(albumKey(a), albumKey(b)) || byAlbumOrder(a, b),
     added: (a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0) || byTitle(a, b),
     duration: (a, b) => a.durationMs - b.durationMs || byTitle(a, b),
+    rating: (a, b) => starsOf(b.path) - starsOf(a.path) || byTitle(a, b),
   };
   return [...tracks].sort(compare[sort]);
 }

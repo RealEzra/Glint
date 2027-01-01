@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { countTap, LOGO_TAPS, SECRETS, SecretKeys } from "../src/lib/party/keys";
 import { EQUALIZER_PRESETS } from "../src/lib/local/sound";
 import { cssColor, fillFor, hexColor, hueAt, paintGradient, PARTY_COLORS, TURN_MS, turnAt } from "../src/lib/party/rainbow";
-import { catComesBy, type CatMood, catNext, ComboWatch, type DiscoWatch, DustCloth, gathersDust, isSmile, NO_DISCO, passMilestone, petCat, readReached, starFalls, watchForDisco, weatherFor } from "../src/lib/party/surprises";
+import { afterPetting, anyPets, awardFor, choiceOf, ComboWatch, type DiscoWatch, DustCloth, gathersDust, isSmile, newYearNow, NO_DISCO, passMilestone, petComesBy, type PetMood, petNext, petsCalled, petsOf, readReached, starFalls, watchForDisco, weatherFor, whoComesBy } from "../src/lib/party/surprises";
 import { contrastRatio, hexLuminance } from "../src/lib/theme/contrast";
 
 const apart = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
@@ -68,6 +68,8 @@ test("secret words work, typed at once", () => {
   expect(type(["ArrowUp", ...SECRETS.konami])).toBe("konami");
   expect(type([..."xxPaRtY"])).toBe("party");
   expect(type([..."ccat"])).toBe("cat");
+  expect(type([..."Luna"])).toBe("luna");
+  for (const word of ["quinn", "chunky", "bunny", "bunnies", "pet"] as const) expect(type([...word])).toBe(word);
   expect(type([..."parts"])).toBeNull();
   expect(type([..."cat"], 2500)).toBeNull();
   // A finished word doesn't count again
@@ -108,12 +110,32 @@ test("snow in December and with songs about it, sparkles on New Year's Day", () 
   }
 });
 
-test("a shooting star only falls late at night, and the cat rarely comes", () => {
+test("it rains with songs about rain, also in December, and not for words that only look like it", () => {
+  const december = new Date(2026, 11, 5);
+  for (const title of ["Purple Rain", "Rainy Days and Mondays", "Singin' in the Rain", "Raindrops Keep Fallin' on My Head", "Umbrella (feat. JAY-Z)", "Thunderstorm", "It's Raining Men"]) {
+    expect(weatherFor(december, title)).toBe("rain");
+  }
+  for (const title of ["Rainbow", "Train in Vain", "Ukraine", "Brain Damage", "Restraint", "Rainer"]) expect(weatherFor(new Date(2026, 5, 3), title)).toBeNull();
+  expect(weatherFor(december, "Snow and Rain")).toBe("snow");
+});
+
+test("a song played fifty times gets a gold record, and platinum after a hundred", () => {
+  const song = { id: "a", title: "My Song", artist: "Someone" };
+  const play = { trackId: "a", name: "My Song", artist: "Someone", durationMs: 1, playedAt: 1 };
+  const times = (n: number) => Array.from({ length: n }, () => play);
+  expect(awardFor(times(49), song)).toBeNull();
+  expect(awardFor([...times(49), { ...play, trackId: "spotify:x", name: "my song " }], song)).toEqual({ metal: "gold", plays: 50 });
+  expect(awardFor(times(99), song)?.metal).toBe("gold");
+  expect(awardFor(times(100), song)).toEqual({ metal: "platinum", plays: 100 });
+  expect(awardFor([...times(49), { ...play, trackId: "b", name: "Other" }], song)).toBeNull();
+});
+
+test("a shooting star only falls late at night, and a pet rarely comes", () => {
   expect(starFalls(new Date(2026, 5, 3, 2), 0)).toBe(true);
   expect(starFalls(new Date(2026, 5, 3, 14), 0)).toBe(false);
   expect(starFalls(new Date(2026, 5, 3, 2), 0.5)).toBe(false);
-  expect(catComesBy(0.001)).toBe(true);
-  expect(catComesBy(0.01)).toBe(false);
+  expect(petComesBy(0.001)).toBe(true);
+  expect(petComesBy(0.01)).toBe(false);
 });
 
 /** Looks every two seconds, and counts how often the disco ball came down. */
@@ -203,10 +225,10 @@ test("wiping most of a cover cleans it, also a round one", () => {
   expect(Array.from({ length: 500 }, () => cloth.wipe(0.5, 0.5, 0.085)).some(Boolean)).toBe(false);
 });
 
-test("the cat naps while the music is paused, and leaves only after it woke up", () => {
-  const live = (mood: CatMood, playing: boolean, forMs: number) => {
+test("a pet naps while the music is paused, and leaves only after it woke up", () => {
+  const live = (mood: PetMood, playing: boolean, forMs: number) => {
     for (let left = forMs; ; ) {
-      const next = catNext(mood, playing);
+      const next = petNext(mood, playing);
       if (!next || next.afterMs > left) return mood;
       if (next.mood === "gone") return next.mood;
       left -= next.afterMs;
@@ -220,10 +242,28 @@ test("the cat naps while the music is paused, and leaves only after it woke up",
   expect(live("napping", true, 1000)).toBe("waking");
   expect(live("napping", true, 60_000)).toBe("sitting");
   // Petted in its sleep it purrs and sleeps on, petted again it goes
-  expect(petCat("napping")).toBe("dreaming");
+  expect(afterPetting("napping")).toBe("dreaming");
   expect(live("dreaming", false, 864e5)).toBe("napping");
-  expect(live(petCat("dreaming"), false, 1000)).toBe("gone");
-  expect(live(petCat("sitting"), true, 5000)).toBe("gone");
+  expect(live(afterPetting("dreaming"), false, 1000)).toBe("gone");
+  expect(live(afterPetting("sitting"), true, 5000)).toBe("gone");
+});
+
+test("a name calls its pet, and the bunnies always come together", () => {
+  expect(["cat", "luna"].map(petsCalled)).toEqual(["luna", "luna"]);
+  expect(["quinn", "chunky", "bunny", "bunnies"].map(petsCalled)).toEqual(["bunnies", "bunnies", "bunnies", "bunnies"]);
+  expect(petsCalled("pet")).toBe("any");
+  expect(["party", "konami", "constructor", ""].map(petsCalled)).toEqual([null, null, null, null]);
+  expect(petsOf("everyone")).toEqual(["luna", "bunnies"]);
+  expect([[], ["luna"], ["bunnies"], ["bunnies", "luna"]].map((here) => choiceOf(here as never))).toEqual([null, "luna", "bunnies", "everyone"]);
+});
+
+test("calling just any pet brings someone who isn't there yet", () => {
+  const rolls = [0, 0.3, 0.5, 0.7, 0.999, 1];
+  expect(new Set(rolls.map((roll) => anyPets([], roll)))).toEqual(new Set(["luna", "bunnies", "everyone"]));
+  expect(new Set(rolls.map((roll) => anyPets(["luna"], roll)))).toEqual(new Set(["bunnies", "everyone"]));
+  expect(new Set(rolls.map((roll) => anyPets(petsOf("everyone"), roll)))).toEqual(new Set(["luna", "bunnies"]));
+  // By themselves, never all at once
+  expect(new Set(rolls.map(whoComesBy))).toEqual(new Set(["luna", "bunnies"]));
 });
 
 test("people who send the same reaction together make a combo, but not too often", () => {
@@ -243,4 +283,25 @@ test("people who send the same reaction together make a combo, but not too often
   // Too far apart
   expect(watch.add(2, "🔥", 22_600)).toBeNull();
   expect(watch.add(1, "🔥", 23_000)).toMatchObject({ people: 2 });
+});
+
+test("counts down the last ten seconds of the year, and shows the new one for a moment", () => {
+  const at = (...time: [number, number, number, number, number, number, number]) => newYearNow(new Date(...time));
+  expect(at(2026, 11, 31, 23, 59, 49, 0)).toEqual({ show: null, isYear: false, lookAgainMs: 1000 });
+  expect(at(2026, 11, 31, 23, 59, 50, 0)).toEqual({ show: 10, isYear: false, lookAgainMs: 1000 });
+  expect(at(2026, 11, 31, 23, 59, 58, 300)).toEqual({ show: 2, isYear: false, lookAgainMs: 700 });
+  expect(at(2026, 11, 31, 23, 59, 59, 999)).toEqual({ show: 1, isYear: false, lookAgainMs: 1 });
+  expect(at(2027, 0, 1, 0, 0, 0, 0)).toMatchObject({ show: 2027, isYear: true });
+  expect(at(2027, 0, 1, 0, 0, 30, 0).show).toBeNull();
+  // In summer it only looks now and then
+  expect(at(2026, 5, 1, 12, 0, 0, 0)).toEqual({ show: null, isYear: false, lookAgainMs: 3_600_000 });
+
+  // Following its own timers, every number is shown once, in order
+  const seen: (number | null)[] = [];
+  for (let now = new Date(2026, 11, 31, 22, 10, 0, 123).getTime(), i = 0; i < 40 && seen[seen.length - 2] !== 2027; i++) {
+    const { show, lookAgainMs } = newYearNow(new Date(now));
+    if (show !== seen[seen.length - 1]) seen.push(show);
+    now += lookAgainMs;
+  }
+  expect(seen).toEqual([null, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 2027, null]);
 });

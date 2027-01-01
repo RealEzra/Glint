@@ -10,6 +10,16 @@ const KNOB_MS = 16;
 /** Not in the webviews of macOS and Linux. */
 export const hasMidi = () => typeof navigator !== "undefined" && "requestMIDIAccess" in navigator;
 
+/** A key on a MIDI keyboard, for whoever wants to play it. `strength` is 0 once it's let go. */
+export type MidiNote = { note: number; strength: number };
+const players = new Set<(played: MidiNote) => void>();
+
+/** Hears keys that don't control an effect. Returns a way to stop. */
+export function onMidiNote(then: (played: MidiNote) => void): () => void {
+  players.add(then);
+  return () => void players.delete(then);
+}
+
 interface MidiStore {
   status: "off" | "asking" | "on" | "refused";
   /** The controllers that are plugged in. */
@@ -62,6 +72,7 @@ export const useMidiStore = create<MidiStore>((set, get) => {
       return;
     }
     const action = midiAction(map, message);
+    if (!action && message.type === "note") players.forEach((play) => play({ note: message.number, strength: message.value / 127 }));
     if (!action || !effectsWork()) return;
     if ("knob" in action) {
       waiting[action.knob] = action.value;

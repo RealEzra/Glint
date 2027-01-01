@@ -26,18 +26,12 @@ import {
   isMainWindow,
   openExternalUrl,
 } from "@/lib/runtime";
+import { greeting } from "@/lib/greeting";
 import { cn, formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import type { ListeningRecord } from "@/lib/history/types";
 import { useExtrasStore } from "@/store/extrasStore";
 import { usePlayerStore } from "@/store/playerStore";
-
-function getGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
-}
 
 /** A song from the listening history. Shows whether pressing it plays the song or looks it up on Spotify. */
 function RecentRow({ item, plays, run }: { item: ListeningRecord; plays: boolean; run: () => void }) {
@@ -121,7 +115,7 @@ export function HomeView() {
     <div className="relative min-h-full overflow-hidden">
       <div className="relative z-10 mx-auto max-w-6xl space-y-7 p-4 sm:p-6">
         <div className="pt-1">
-          <h1 className="text-2xl sm:text-4xl font-bold tracking-tight">{getGreeting()}</h1>
+          <h1 className="text-2xl sm:text-4xl font-bold tracking-tight">{greeting(new Date())}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {track ? "Here's what's on." : "Play something, and it shows up here."}
           </p>

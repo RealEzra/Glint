@@ -41,8 +41,8 @@ export const useEffectsStore = create<EffectsStore>((set, get) => {
     toggleMood: (id) => {
       const mood = MOODS.find((m) => m.id === id);
       // These have their own switches and aren't part of any mood
-      const { compressor, lessVocals, pitch } = get().effects;
-      const kept = { ...NO_EFFECTS, compressor, lessVocals, pitch };
+      const { compressor, lessVocals, pitch, walk } = get().effects;
+      const kept = { ...NO_EFFECTS, compressor, lessVocals, pitch, walk };
       if (!mood || get().mood === id) apply(kept, null);
       else apply({ ...kept, ...mood.effects }, id);
     },

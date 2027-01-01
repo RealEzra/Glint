@@ -23,6 +23,16 @@ const TRIES_ALL: usize = 20;
 /// Saving "last used" more often isn't worth a disk write.
 const SAVE_USE_AFTER: u64 = 60 * 60 * 1000;
 
+/// What a device can do besides playing music. Off until someone turns it on for this one device.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct May {
+    /// Approve song requests, or turn them down.
+    pub requests: bool,
+    /// Turn the lights on or off.
+    pub lights: bool,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Device {
@@ -31,6 +41,9 @@ struct Device {
     token_hash: String,
     added_at: u64,
     last_used: u64,
+    /// Not in files from before there were any.
+    #[serde(default)]
+    may: May,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -90,6 +103,7 @@ pub struct DeviceInfo {
     name: String,
     added_at: u64,
     last_used: u64,
+    may: May,
 }
 
 #[derive(Serialize)]
@@ -255,6 +269,34 @@ impl Pairing {
         true
     }
 
+    /// What the device with this token may do besides playing music.
+    pub fn may(&self, token: &str) -> May {
+        let hash = hash(token);
+        self.lock().file.devices.iter().find(|d| same(&d.token_hash, &hash)).map(|d| d.may).unwrap_or_default()
+    }
+
+    /// Which device this is. Its ID stays the same for as long as it's paired.
+    pub fn device(&self, token: &str) -> Option<String> {
+        let hash = hash(token);
+        self.lock().file.devices.iter().find(|d| same(&d.token_hash, &hash)).map(|d| d.id.clone())
+    }
+
+    pub fn set_may(&self, id: &str, may: May) -> Result<(), String> {
+        let mut inner = self.lock();
+        let Some(device) = inner.file.devices.iter_mut().find(|d| d.id == id) else {
+            return Err("This device was removed.".into());
+        };
+        let before = std::mem::replace(&mut device.may, may);
+        let saved = self.save(&inner);
+        if saved.is_err() {
+            // Taking something away always counts right away
+            if let Some(device) = inner.file.devices.iter_mut().find(|d| d.id == id) {
+                device.may = May { requests: before.requests && may.requests, lights: before.lights && may.lights };
+            }
+        }
+        saved
+    }
+
     /// Lets a device in and returns the token it has to keep.
     pub fn pair(&self, request: &PairRequest, from: IpAddr, agent: &str, now: Instant) -> Result<String, Refused> {
         let mut inner = self.lock();
@@ -292,6 +334,7 @@ impl Pairing {
             token_hash: hash(&token),
             added_at,
             last_used: added_at,
+            may: May::default(),
         });
         if self.save(&inner).is_err() {
             inner.file.devices.pop();
@@ -323,7 +366,7 @@ impl Pairing {
                 .devices
                 .iter()
                 .rev()
-                .map(|d| DeviceInfo { id: d.id.clone(), name: d.name.clone(), added_at: d.added_at, last_used: d.last_used })
+                .map(|d| DeviceInfo { id: d.id.clone(), name: d.name.clone(), added_at: d.added_at, last_used: d.last_used, may: d.may })
                 .collect(),
         })
     }
@@ -362,6 +405,14 @@ pub fn remove_paired_devices(pairing: State<'_, SharedPairing>, id: Option<Strin
 #[tauri::command(async)]
 pub fn set_allow_all_devices(pairing: State<'_, SharedPairing>, allow: bool) -> Result<(), String> {
     pairing.set_allow_all(allow)
+}
+
+#[tauri::command(async)]
+pub fn set_device_permissions(window: tauri::WebviewWindow, pairing: State<'_, SharedPairing>, id: String, may: May) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Only Glint's main window can do that.".into());
+    }
+    pairing.set_may(&id, may)
 }
 
 #[cfg(test)]
@@ -429,6 +480,30 @@ pub mod tests {
         let spaced = format!("{} {}", &next[..3], &next[3..]);
         assert!(test.0.pair(&code(&spaced), ip(3), IPHONE, now).is_ok());
         assert_eq!(test.0.info(now).unwrap().devices.len(), 2);
+    }
+
+    #[test]
+    fn a_device_may_nothing_extra_until_someone_says_so() {
+        let test = TestPairing::new("may");
+        let now = Instant::now();
+        let pair = || test.0.pair(&link(&test.0.new_link(now).unwrap()), ip(2), IPHONE, now).unwrap();
+        let (first, second) = (pair(), pair());
+        assert_eq!(test.0.may(&first), May::default());
+        let id = test.0.info(now).unwrap().devices.last().unwrap().id.clone();
+        let requests = May { requests: true, lights: false };
+        test.0.set_may(&id, requests).unwrap();
+        assert_eq!([test.0.may(&first), test.0.may(&second), test.0.may("x"), test.0.may("")], [requests, May::default(), May::default(), May::default()]);
+        assert_eq!(test.reopen().may(&first), requests);
+        // Files from before this
+        let old = test.saved().replace(r#","may":{"requests":true,"lights":false}"#, "").replace(r#","may":{"requests":false,"lights":false}"#, "");
+        assert!(!old.contains("may"));
+        std::fs::write(&test.0.path, old).unwrap();
+        let reopened = test.reopen();
+        assert!(reopened.is_paired(&first) && reopened.may(&first) == May::default());
+        // Being removed takes everything
+        test.0.remove(Some(&id)).unwrap();
+        assert_eq!(test.0.may(&first), May::default());
+        assert!(test.0.set_may(&id, requests).is_err());
     }
 
     #[test]

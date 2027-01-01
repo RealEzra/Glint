@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  AlarmClock,
   Disc3,
   ExternalLink,
   Info,
@@ -25,6 +26,7 @@ import {
   SkipForward,
   SlidersHorizontal,
   Square,
+  Flag,
   Star,
   StickyNote,
   Timer,
@@ -37,6 +39,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Slider } from "@/components/ui/slider";
 import { AmbientBackdrop, preloadAlbumVisuals } from "@/components/shared/AmbientBackdrop";
+import { SongNote } from "@/components/party/SongNote";
 import { EditLyricsDialog } from "@/components/shared/EditLyricsDialog";
 import { EqualizerBars } from "@/components/shared/EqualizerBars";
 import { LyricCardDialog } from "@/components/shared/LyricCardDialog";
@@ -48,7 +51,11 @@ import { SongCreditsDialog, useHasCredits } from "@/components/shared/SongCredit
 import { TrackDetailsDialog } from "@/components/shared/TrackDetailsDialog";
 import { TrackNotesDialog } from "@/components/shared/TrackNotesDialog";
 import { FavoriteButton } from "@/components/library/FavoriteButton";
+import { RatingButton, RatingDialog } from "@/components/library/Rating";
+import { usePlayingRating } from "@/components/library/useRatings";
 import { CompanionLibraryButton } from "@/components/deskthing/CompanionLibrary";
+import { HostRemoteButton } from "@/components/deskthing/HostRemote";
+import { PhoneQuizButton } from "@/components/deskthing/PhoneQuiz";
 import { DeskThingPlayer } from "@/components/deskthing/DeskThingPlayer";
 import { EffectsButton, KaraokeButton, useAnyEffect } from "@/components/effects/EffectsButton";
 import { EffectsPanel } from "@/components/effects/EffectsPanel";
@@ -86,13 +93,14 @@ import {
   openExternalUrl,
 } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
+import { canWake } from "@/store/alarmStore";
 import {
   useAppStore,
 } from "@/store/appStore";
 import { useEffectsStore } from "@/store/effectsStore";
 import { useMessageStore } from "@/store/messageStore";
 import { canShuffleAndRepeat, type CompanionTrack, usePlayerStore } from "@/store/playerStore";
-import { useAskedWindow } from "@/store/windowStore";
+import { useAskedWindow, useWindowStore } from "@/store/windowStore";
 
 export function AmbientNowPlaying({ locked = false }: { locked?: boolean }) {
   // Kept out here, because turning the phone swaps the whole player and shouldn't lose what someone is writing
@@ -145,6 +153,8 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
   const [toolsOpen, setToolsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const moment = useSaveMoment();
+  const [ratingOpen, setRatingOpen] = useState(false);
+  const canRate = usePlayingRating() !== null && canPlayLocal();
   const sleep = useSleepLabel();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
@@ -247,7 +257,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
   );
 
   const controls = useIdleControls(
-    isOpen && !phoneLandscape && autoHide && isPlaying && !androidNeedsPermission && !settingsOpen && !effectsOpen && !queueOpen && !sleepOpen && !toolsOpen && !notesOpen && !moment.dialog && !cardOpen && !detailsOpen && !creditsOpen && !editingLyrics
+    isOpen && !phoneLandscape && autoHide && isPlaying && !androidNeedsPermission && !settingsOpen && !effectsOpen && !queueOpen && !sleepOpen && !toolsOpen && !notesOpen && !ratingOpen && !moment.dialog && !cardOpen && !detailsOpen && !creditsOpen && !editingLyrics
   );
 
   if (!mounted) return null;
@@ -341,6 +351,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
   // In a browser, timers, notes and moments would only live in that page, and song details need the computer's files
   const toolList: PlayerTool[] = locked ? [] : [
     { label: sleep?.full ?? "Sleep timer", icon: Moon, text: sleep?.short, on: sleep ? true : undefined, run: () => setSleepOpen(true), main: true },
+    ...(canWake() ? [{ label: "Alarm", icon: AlarmClock, run: () => useWindowStore.getState().ask("alarm") }] : []),
     { label: localActive ? "Practice and focus timer" : "Loop and focus timer", icon: Timer, run: () => setToolsOpen(true) },
   ];
   const toggleLyrics = () => {
@@ -352,7 +363,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
   if (widgetLayout === "split-karaoke") toolList.unshift({ label: lyricsOpen ? "Hide lyrics" : "Show lyrics", icon: Mic2, on: lyricsOpen, run: toggleLyrics, main: true });
   if (track) {
     if (!locked) toolList.push({ label: "Notes and bookmarks", icon: StickyNote, run: () => setNotesOpen(true) });
-    if (!locked && moment.save) toolList.push({ label: "Save this moment", icon: Star, run: moment.save });
+    if (!locked && moment.save) toolList.push({ label: "Save this moment", icon: Flag, run: moment.save });
     toolList.push({ label: "Change lyrics", icon: PencilLine, run: onEditLyrics });
     if (hasCredits) toolList.push({ label: "View credits", icon: ScrollText, run: () => setCreditsOpen(true) });
     if (!locked && nerdStats) toolList.push({ label: "Song details", icon: Info, run: () => setDetailsOpen(true) });
@@ -363,6 +374,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
   }
   // What a phone has no room for at the top
   const sheetTools = toolList.filter((tool) => !tool.main);
+  if (canRate) sheetTools.unshift({ label: "Rate this song", icon: Star, run: () => setRatingOpen(true) });
   if (effectsWork) {
     sheetTools.unshift(
       { label: "Effects", icon: Disc3, on: effectsOn, run: openEffects },
@@ -376,6 +388,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
   const tools = (
     <>
       {canPlayLocal() && <FavoriteButton />}
+      {canPlayLocal() && !small && <RatingButton />}
       {(small ? toolList.filter((tool) => tool.main) : toolList).map((tool) => (
         <Button key={tool.icon.displayName} title={tool.label} variant="ghost" size="icon-sm" className={cn(tool.on && "text-primary", tool.text && "w-auto gap-1 px-2 text-xs font-semibold tabular-nums")} onClick={tool.run}>
           <tool.icon className="h-4 w-4" />
@@ -625,6 +638,8 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
             className="glass-panel flex items-center gap-0.5 rounded-full p-1 opacity-85 hover:opacity-100 transition-opacity"
           >
             {locked && <CompanionLibraryButton className="h-7 w-7" />}
+            {locked && <HostRemoteButton className="h-7 w-7" />}
+            {locked && <PhoneQuizButton className="h-7 w-7" />}
             {/* The web player's own list only knows Soloist's queue */}
             {canReorder && !(locked && soloistStatus !== "connected") && (
               <Button
@@ -963,6 +978,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
       <SleepTimerDialog open={sleepOpen} onOpenChange={setSleepOpen} />
       <PlaybackToolsDialog open={toolsOpen} onOpenChange={setToolsOpen} />
       {moment.dialog}
+      <RatingDialog open={ratingOpen} onClose={() => setRatingOpen(false)} />
       <TrackNotesDialog track={track} open={notesOpen} onOpenChange={setNotesOpen} />
       <SongCreditsDialog open={creditsOpen} onOpenChange={setCreditsOpen} />
       <TrackDetailsDialog open={detailsOpen} onOpenChange={setDetailsOpen} />
@@ -987,6 +1003,7 @@ function SongText({ track, album = false, className, titleClassName, artistClass
       <h2 className={cn("truncate tracking-tight", titleClassName)}>{track?.title ?? "Waiting for music..."}</h2>
       <p className={cn("truncate text-foreground/75", artistClassName)}>{track?.artist ?? "Play any song to begin"}</p>
       {album && track?.album && <p className="truncate text-xs text-muted-foreground">{track.album}</p>}
+      <SongNote song={track?.id} />
     </FadeSwap>
   );
 }

@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { Clock } from "lucide-react";
+import { AlarmClock, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDuration } from "@/lib/utils";
+import { canWake } from "@/store/alarmStore";
 import { useExtrasStore } from "@/store/extrasStore";
+import { useWindowStore } from "@/store/windowStore";
 
 export function SleepTimerDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
@@ -14,6 +16,19 @@ export function SleepTimerDialog({ open, onOpenChange }: { open: boolean; onOpen
           <DialogDescription>Pauses the music by itself.</DialogDescription>
         </DialogHeader>
         <SleepTimer open={open} />
+        {canWake() && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+            onClick={() => {
+              onOpenChange(false);
+              useWindowStore.getState().ask("alarm");
+            }}
+          >
+            <AlarmClock /> Wake up with music
+          </Button>
+        )}
       </DialogContent>
     </Dialog>
   );

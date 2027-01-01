@@ -74,8 +74,8 @@ test("reads what servers send, also when they leave things out", () => {
   expect(toTracks([child, { id: "d", isDir: true }, { id: "v", isVideo: true }], KEY)).toHaveLength(1);
   expect([toTrack({ id: 5, bpm: 128 }, KEY).bpm, toTrack({ id: 5, bpm: 0 }, KEY).bpm]).toEqual([128, undefined]);
   const people = [{ role: "producer", artist: { name: "Bo" } }, { role: "performer", subRole: "guitar", artist: { name: "Flo" } }, { role: "composer", artist: { name: "Ada" } }, { role: "artist", artist: { name: "Artist" } }, {}];
-  expect(toDetails({ id: 5, contributors: people, musicBrainzId: "m" })).toMatchObject({
-    musicBrainzId: "m", credits: [{ role: "Composer", names: ["Ada"] }, { role: "Producer", names: ["Bo"] }, { role: "Guitar", names: ["Flo"] }],
+  expect(toDetails({ id: 5, contributors: people })).toMatchObject({
+    credits: [{ role: "Composer", names: ["Ada"] }, { role: "Producer", names: ["Bo"] }, { role: "Guitar", names: ["Flo"] }],
   });
   expect(listOf(undefined)).toEqual([]);
   expect(listOf({ id: 1 })).toEqual([{ id: 1 }]);

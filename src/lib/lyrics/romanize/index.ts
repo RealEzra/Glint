@@ -1,4 +1,5 @@
 import { romanizeCyrillic, romanizeGreek } from "@/lib/lyrics/romanize/alphabets";
+import { readKanji, type Reading } from "@/lib/lyrics/romanize/furigana";
 import { type JapaneseDictionary, readDictionary, romanizeJapanese } from "@/lib/lyrics/romanize/japanese";
 import { romanizeKorean } from "@/lib/lyrics/romanize/korean";
 
@@ -79,6 +80,21 @@ function loadJapanese() {
 async function loadChinese() {
   const { pinyin } = await import("pinyin-pro");
   return (text: string) => pinyin(text, { traditional: true });
+}
+
+export const canReadKanji = (song: string) => HAN.test(song) && KANA.test(song);
+
+/** How the kanji in a song's lines are read, for the lines that have any. */
+export async function readSongKanji(lines: string[]): Promise<Map<string, Reading[]>> {
+  const song = lines.join("\n");
+  const japanese = await loadJapanese();
+  const mixed = hanLanguage(song) !== "ja";
+  const read = new Map<string, Reading[]>();
+  for (const line of new Set(lines)) {
+    const readings = HAN.test(line) ? readKanji(japanese, line, mixed) : [];
+    if (readings.length > 0) read.set(line, readings);
+  }
+  return read;
 }
 
 /** Reads all lines of a song. The result has an entry for each line that wasn't in Latin letters. */

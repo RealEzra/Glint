@@ -1,0 +1,215 @@
+import { playThrough } from "@/lib/local/outlets";
+
+export const VOICES = [
+  { id: "piano", name: "Piano" },
+  { id: "organ", name: "Organ" },
+  { id: "synth", name: "Synth" },
+  { id: "bells", name: "Bells" },
+] as const;
+export type Voice = (typeof VOICES)[number]["id"];
+
+export const DRUMS = [
+  { id: "kick", name: "Kick", beats: 1 },
+  { id: "snare", name: "Snare", beats: 2 },
+  { id: "clap", name: "Clap", beats: 2 },
+  { id: "hat", name: "Hi-hat", beats: 0.5 },
+] as const;
+export type Drum = (typeof DRUMS)[number]["id"];
+
+/** More at once would only be mud. */
+const MOST_NOTES = 12;
+/** Silent, for controls that can't go to 0. */
+const SILENT = 0.0001;
+
+export const hertz = (note: number, cents = 0) => 440 * 2 ** ((note - 69 + cents / 100) / 12);
+
+interface Shape {
+  /** Seconds until it's loud, and until it has faded to `holds`. */
+  attack: number;
+  decay: number;
+  holds: number;
+  release: number;
+  level: number;
+}
+
+const SHAPES: Record<Voice, Shape> = {
+  piano: { attack: 0.003, decay: 2.2, holds: 0, release: 0.18, level: 0.5 },
+  organ: { attack: 0.012, decay: 0.1, holds: 0.9, release: 0.06, level: 0.24 },
+  synth: { attack: 0.012, decay: 0.4, holds: 0.6, release: 0.2, level: 0.24 },
+  bells: { attack: 0.002, decay: 3, holds: 0, release: 0.9, level: 0.32 },
+};
+
+interface Sounding {
+  note: number;
+  level: GainNode;
+  release: number;
+  sources: OscillatorNode[];
+}
+
+/**
+ * A small synthesizer and drum machine. It has its own way to the speakers, because the one for songs is made to never
+ * skip and answers too late to play on.
+ */
+export class Instrument {
+  readonly context = new AudioContext({ latencyHint: "interactive" });
+  private out: GainNode;
+  private notes: Sounding[] = [];
+  private noise: AudioBuffer;
+  private unplug: () => void;
+
+  constructor() {
+    const { context } = this;
+    this.unplug = playThrough(context);
+    this.out = new GainNode(context, { gain: 0.6 });
+    // Many notes at once don't get too loud
+    this.out.connect(new DynamicsCompressorNode(context, { threshold: -14, ratio: 6, knee: 10, attack: 0.003, release: 0.15 })).connect(context.destination);
+    this.noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
+    const samples = this.noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+  }
+
+  /** From 0 to 1. */
+  setVolume(volume: number) {
+    this.out.gain.setTargetAtTime(volume, this.context.currentTime, 0.02);
+  }
+
+  /** How long until it's heard, in seconds. */
+  get delay(): number {
+    return Math.min(0.5, this.context.outputLatency || this.context.baseLatency || 0);
+  }
+
+  wake() {
+    if (this.context.state === "suspended") void this.context.resume();
+  }
+
+  play(note: number, voice: Voice, { cents = 0, strength = 0.8 } = {}) {
+    this.wake();
+    this.stop(note);
+    while (this.notes.length >= MOST_NOTES) this.stop(this.notes[0].note);
+    const { context } = this;
+    const now = context.currentTime;
+    const { attack, decay, holds, release, level } = SHAPES[voice];
+    const loud = level * strength;
+    const gain = new GainNode(context, { gain: SILENT });
+    gain.gain.setValueAtTime(SILENT, now);
+    gain.gain.exponentialRampToValueAtTime(loud, now + attack);
+    gain.gain.setTargetAtTime(loud * holds, now + attack, decay / 3);
+    gain.connect(this.out);
+    const sources = this.makeVoice(voice, hertz(note, cents), strength, gain, now);
+    for (const source of sources) {
+      source.start(now);
+      // Nothing is left of it by then
+      if (holds === 0) source.stop(now + decay * 3);
+    }
+    const sounding = { note, level: gain, release, sources };
+    sources[0].onended = () => {
+      gain.disconnect();
+      this.notes = this.notes.filter((n) => n !== sounding);
+    };
+    this.notes.push(sounding);
+  }
+
+  private makeVoice(voice: Voice, frequency: number, strength: number, to: AudioNode, now: number): OscillatorNode[] {
+    const { context } = this;
+    const tone = (times: number, gain: number, type: OscillatorType = "sine", detune = 0) => {
+      const source = new OscillatorNode(context, { type, frequency: frequency * times, detune });
+      source.connect(new GainNode(context, { gain })).connect(to);
+      return source;
+    };
+    /** One tone that bends another one, which is how electric pianos and bells were made. */
+    const bent = (times: number, depth: number, fades: number, level: number) => {
+      const carrier = new OscillatorNode(context, { frequency });
+      const bender = new OscillatorNode(context, { frequency: frequency * times });
+      const amount = new GainNode(context, { gain: frequency * depth });
+      amount.gain.setTargetAtTime(frequency * depth * 0.06, now, fades);
+      bender.connect(amount).connect(carrier.frequency);
+      carrier.connect(new GainNode(context, { gain: level })).connect(to);
+      return [carrier, bender];
+    };
+    switch (voice) {
+      case "piano":
+        return [...bent(1, 0.7 + strength * 1.1, 0.35, 0.85), ...bent(7, 0.25 * strength, 0.05, 0.25)];
+      case "bells":
+        return [...bent(3.5, 2.4, 0.7, 0.75), tone(2, 0.18)];
+      case "organ":
+        return [tone(1, 0.6), tone(2, 0.4), tone(3, 0.22), tone(4, 0.12), tone(0.5, 0.35)];
+      case "synth": {
+        const filter = new BiquadFilterNode(context, { type: "lowpass", Q: 3, frequency: Math.min(9000, frequency * 7) });
+        filter.frequency.setTargetAtTime(Math.min(4000, frequency * 2.5), now, 0.18);
+        filter.connect(to);
+        return [-7, 7].map((detune) => {
+          const source = new OscillatorNode(context, { type: "sawtooth", frequency, detune });
+          source.connect(new GainNode(context, { gain: 0.5 })).connect(filter);
+          return source;
+        });
+      }
+    }
+  }
+
+  stop(note: number) {
+    const now = this.context.currentTime;
+    for (const sounding of this.notes.filter((n) => n.note === note)) {
+      this.notes = this.notes.filter((n) => n !== sounding);
+      const { gain } = sounding.level;
+      gain.cancelAndHoldAtTime?.(now);
+      gain.setTargetAtTime(0, now, sounding.release / 3);
+      for (const source of sounding.sources) source.stop(now + sounding.release * 2.5);
+      sounding.sources[0].onended = () => sounding.level.disconnect();
+    }
+  }
+
+  stopAll() {
+    for (const { note } of [...this.notes]) this.stop(note);
+  }
+
+  /** `wait` is in seconds. */
+  hit(drum: Drum, wait = 0, strength = 1) {
+    this.wake();
+    const { context } = this;
+    const at = context.currentTime + Math.max(0, wait);
+    const fade = (loud: number, seconds: number, start = at) => {
+      const gain = new GainNode(context, { gain: 0 });
+      gain.gain.setValueAtTime(loud * strength, start);
+      gain.gain.exponentialRampToValueAtTime(SILENT, start + seconds);
+      gain.connect(this.out);
+      return gain;
+    };
+    const hiss = (type: BiquadFilterType, frequency: number, Q: number, loud: number, seconds: number, start = at) => {
+      const source = new AudioBufferSourceNode(context, { buffer: this.noise });
+      const gain = fade(loud, seconds, start);
+      source.connect(new BiquadFilterNode(context, { type, frequency, Q })).connect(gain);
+      source.start(start, Math.random() * 0.5, seconds);
+      source.onended = () => gain.disconnect();
+    };
+    const thump = (from: number, to: number, loud: number, seconds: number) => {
+      const source = new OscillatorNode(context, { frequency: from });
+      source.frequency.setValueAtTime(from, at);
+      source.frequency.exponentialRampToValueAtTime(to, at + seconds * 0.3);
+      const gain = fade(loud, seconds);
+      source.connect(gain);
+      source.start(at);
+      source.stop(at + seconds);
+      source.onended = () => gain.disconnect();
+    };
+    switch (drum) {
+      case "kick":
+        thump(160, 46, 1.1, 0.34);
+        break;
+      case "snare":
+        thump(230, 170, 0.45, 0.13);
+        hiss("highpass", 1400, 0.7, 0.55, 0.19);
+        break;
+      case "clap":
+        for (const late of [0, 0.011, 0.023]) hiss("bandpass", 1500, 1.3, 0.75, late < 0.02 ? 0.02 : 0.17, at + late);
+        break;
+      case "hat":
+        hiss("highpass", 7500, 0.8, 0.32, 0.055);
+    }
+  }
+
+  close() {
+    this.stopAll();
+    this.unplug();
+    void this.context.close();
+  }
+}

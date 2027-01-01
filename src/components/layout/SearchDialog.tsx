@@ -1,9 +1,11 @@
 import { type ReactNode, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
-  BarChart3, Disc3, FolderPlus, Heart, Home, Images, Keyboard, Library, ListEnd, ListMusic, ListPlus, ListStart, type LucideIcon, Maximize2, Mic2, Moon, Pause,
-  PencilLine, PictureInPicture2, Play, ScrollText, Search, Server, Settings, Share2, Shuffle, SkipBack, SkipForward, StickyNote, Sun, Timer, Tv, Volume2, VolumeX, Wand2, SlidersVertical, Sparkles, Users, Cat, PartyPopper,
+  AlarmClock, BarChart3, Copy, Disc3, FolderPlus, Heart, Home, Images, Keyboard, Library, ListEnd, ListMusic, ListPlus, ListStart, type LucideIcon, Maximize2, Mic2, Moon, Pause,
+  PencilLine, PictureInPicture2, Play, ScrollText, Search, Server, Settings, Share2, Shuffle, SkipBack, SkipForward, StickyNote, Sun, Timer, Tv, Volume2, VolumeX, Wand2, SlidersVertical, Sparkles, Users, Cat, PartyPopper, PawPrint, Rabbit,
 } from "lucide-react";
+import { effectsWork } from "@/lib/effects/available";
 import { usePartyStore } from "@/lib/party/partyStore";
+import { PET_CHOICES, petsCalled } from "@/lib/party/surprises";
 import { toggleParty } from "@/lib/party/toggleParty";
 import { LocalCover } from "@/components/library/LocalCover";
 import { useTrackFinder } from "@/components/library/useLibrary";
@@ -21,6 +23,7 @@ import { buildSearchIndex, type FoundGroup, matchRank, searchLibrary, searchName
 import { searchSettings, settingsGroups } from "@/lib/settingsIndex";
 import { STARTER_LOOKS } from "@/lib/starterLooks";
 import { cn } from "@/lib/utils";
+import { canWake } from "@/store/alarmStore";
 import { type LibraryPage, type RouteView, showsDark, useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
 import { useLibraryStore } from "@/store/libraryStore";
@@ -71,7 +74,11 @@ function indexOf(tracks: LocalTrack[]): SearchIndex {
 /** Only for the exact word, so nobody sees them by accident. Phones have no keys to type them elsewhere. */
 function secretActions(word: string): Item[] {
   const { surprises, partyMode } = useAppStore.getState();
-  if (word === "cat" && surprises) return [{ id: "cat", name: "Call the cat", art: icon(Cat), run: () => usePartyStore.getState().callCat() }];
+  const pets = surprises && petsCalled(word);
+  if (pets) {
+    const name = pets === "any" ? "Call a pet" : `Call ${PET_CHOICES.find((c) => c.id === pets)!.name}`;
+    return [{ id: "pet", name, art: icon(pets === "luna" ? Cat : pets === "bunnies" ? Rabbit : PawPrint), run: () => usePartyStore.getState().callPets(pets) }];
+  }
   if (word === "party") return [{ id: "party", name: partyMode ? "End the party" : "Start the party", art: icon(PartyPopper), run: toggleParty }];
   return [];
 }
@@ -128,6 +135,7 @@ function useCommands(onShowShortcuts: () => void): { pages: Item[]; actions: Ite
       }),
       ...when(canPlayLocal(), { id: "foryou", name: "For you", words: "smart dj moments memories recap quiz guess mix", art: icon(Sparkles), run: () => go({ type: "foryou" }), moves: true }),
       { id: "studio", name: "Studio", words: "meters vu compressor spectrum oscilloscope equalizer rack tape", art: icon(SlidersVertical), run: () => go({ type: "studio" }), moves: true },
+      ...(effectsWork() ? [{ id: "decks", name: "Two decks", words: "dj mix turntable crossfader records beatmatch", art: icon(Disc3), run: () => go({ type: "decks" }), moves: true }] : []),
       { id: "jam", name: "Jam", words: "listen together friends party discord share", art: icon(Users), run: () => go({ type: "jam" }), moves: true },
       { id: "stats", name: "Stats", words: "statistics history listening year", art: icon(BarChart3), run: () => go({ type: "stats" }), moves: true },
       { id: "settings", name: "Settings", words: "options preferences", art: icon(Settings), run: () => go({ type: "settings" }), moves: true },
@@ -149,6 +157,7 @@ function useCommands(onShowShortcuts: () => void): { pages: Item[]; actions: Ite
       ...when(!android || ownSong, { id: "queue", name: "Up next", words: "queue coming songs order", art: icon(ListMusic), run: () => open("queue"), moves: true }),
       ...when(hasEffects, { id: "effects", name: "Effects", words: "sound nightcore slowed reverb echo filter tape stop dj", art: icon(Disc3), run: () => open("effects"), moves: true }),
       { id: "sleep", name: "Sleep timer", words: "stop pause after minutes night bed turn off", art: icon(Moon), run: () => open("sleep"), moves: true },
+      ...when(canWake(), { id: "alarm", name: "Alarm", words: "wake up morning clock ring snooze sunrise", art: icon(AlarmClock), run: () => open("alarm"), moves: true }),
       { id: "timers", name: ownSong ? "Practice and focus timer" : "Loop and focus timer", words: "practice loop repeat part learn slower pomodoro study", art: icon(Timer), run: () => open("timers"), moves: true },
       ...when(hasTrack, { id: "notes", name: "Notes and bookmarks", words: "write remember note bookmark", art: icon(StickyNote), run: () => open("notes"), moves: true }),
       ...when(hasTrack, { id: "edit-lyrics", name: "Change lyrics", words: "wrong lyrics fix edit other version timing", art: icon(PencilLine), run: () => open("lyrics"), moves: true }),
@@ -157,6 +166,7 @@ function useCommands(onShowShortcuts: () => void): { pages: Item[]; actions: Ite
       ...when(canPlayLocal(), { id: "playlist", name: "New playlist", words: "create make add playlist", art: icon(ListPlus), run: () => (goLibrary({ kind: "playlists" }), open("playlist")), moves: true }),
       ...when(canPlayLocal(), { id: "smart-playlist", name: "New smart playlist", words: "create make rules automatic", art: icon(Wand2), run: () => (goLibrary({ kind: "playlists" }), open("smartPlaylist")), moves: true }),
       ...when(isMainWindow(), { id: "folder", name: "Add a music folder", words: "add folder import files library", art: icon(FolderPlus), run: () => (goLibrary(), void useLibraryStore.getState().addFolders()), moves: true }),
+      ...when(isMainWindow(), { id: "duplicates", name: "Duplicate songs", words: "duplicates copies twice double same hidden hide clean up library", art: icon(Copy), run: () => goLibrary({ kind: "duplicates" }), moves: true }),
       { id: "year", name: "Year in review", words: "wrapped recap top songs this year", art: icon(Sparkles), run: () => (go({ type: "stats" }), open("year")), moves: true },
       ...when(!android, { id: "widget", name: "Open the mini widget", words: "small window floating", art: icon(PictureInPicture2), run: () => app.setMiniMode(true), moves: true }),
       ...when(hasTrack, { id: "mute", name: muted ? "Unmute" : "Mute", words: "volume sound off silent", art: icon(muted ? VolumeX : Volume2), run: () => player.toggleMute() }),

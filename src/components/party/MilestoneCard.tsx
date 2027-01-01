@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { useMet } from "@/components/party/Met";
 import { Button } from "@/components/ui/button";
 import type { ListeningRecord } from "@/lib/history/types";
+import { bowLights } from "@/lib/lights/bow";
 import { usePartyStore } from "@/lib/party/partyStore";
 import { passMilestone } from "@/lib/party/surprises";
 import { isCovered, isTyping } from "@/lib/playerKeys";
@@ -25,7 +27,9 @@ export function MilestoneCard({ quiet }: { quiet: boolean }) {
       const { reached, setReached } = usePartyStore.getState();
       const passed = passMilestone(reached, before, now.length);
       if (passed.reached !== reached) setReached(passed.reached);
-      if (passed.celebrate && !quietNow.current) setShown({ mark: passed.celebrate, song: now[now.length - 1] });
+      if (!passed.celebrate || quietNow.current) return;
+      setShown({ mark: passed.celebrate, song: now[now.length - 1] });
+      bowLights();
     };
     const { listeningHistory } = useExtrasStore.getState();
     look(listeningHistory, listeningHistory.length);
@@ -54,6 +58,7 @@ export function MilestoneCard({ quiet }: { quiet: boolean }) {
     };
   }, [shown]);
 
+  useMet("milestone", shown !== null && !quiet);
   if (!shown || quiet) return null;
   const { mark, song } = shown;
   const number = mark.toLocaleString();

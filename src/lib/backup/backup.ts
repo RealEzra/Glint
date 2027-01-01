@@ -1,8 +1,11 @@
 import { compareNumbers } from "@/lib/changelog";
 import { type ChosenLyrics, MAX_SONG_OFFSET_MS, type SongLyrics, type SongLyricsMap } from "@/lib/lyrics/songLyrics";
 import { type Moment, readMoments } from "@/lib/foryou/moments";
+import { readRemixes, type Remix } from "@/lib/studio/remix";
 import type { ListeningRecord } from "@/lib/history/types";
 import { TrackFinder, type Playlist, type PlaylistFile, type TrackRef } from "@/lib/local/playlists";
+import { mergeHidden } from "@/lib/local/hiddenCopies";
+import { mergeRatings, readRatings } from "@/lib/local/ratings";
 import { readRules } from "@/lib/local/smartPlaylists";
 import { withoutPrivate } from "@/lib/readPrefs";
 import type { PinnedCollection, TrackBookmark, TrackNoteEntry } from "@/store/extrasStore";
@@ -18,6 +21,7 @@ export interface BackupData {
   playlists: PlaylistFile;
   /** Favorite parts of songs. Backups from before 0.6 have none. */
   moments?: Moment[];
+  remixes?: Remix[];
 }
 
 export interface Backup extends BackupData {
@@ -124,6 +128,7 @@ function readSongDetails(p: Loose): Partial<ListeningRecord> {
   }
   if (isTime(p.year) && p.year >= 1900 && p.year <= 2100) details.year = Math.round(p.year);
   if (isTime(p.bpm)) details.bpm = p.bpm;
+  if (isTime(p.importId)) details.importId = p.importId;
   return details;
 }
 
@@ -143,10 +148,11 @@ function readPlays(v: unknown, covers: unknown): ListeningRecord[] {
     }));
 }
 
+const readRef = (t: Loose): TrackRef => ({ path: text(t.path), title: text(t.title), artist: text(t.artist), album: text(t.album), durationMs: whole(t.durationMs) });
 const readRefs = (v: unknown): TrackRef[] =>
   list(v)
     .filter((t) => text(t.path))
-    .map((t) => ({ path: text(t.path), title: text(t.title), artist: text(t.artist), album: text(t.album), durationMs: whole(t.durationMs) }));
+    .map(readRef);
 
 function readPlaylists(v: unknown): PlaylistFile {
   const file = isObject(v) ? v : {};
@@ -158,6 +164,8 @@ function readPlaylists(v: unknown): PlaylistFile {
         const rules = readRules(p.rules);
         return { id: text(p.id), name: text(p.name) || "Playlist", createdAt: whole(p.createdAt), tracks: readRefs(p.tracks), ...(rules && { rules }) };
       }),
+    ...(file.ratings !== undefined && { ratings: readRatings(list(file.ratings).filter((r) => text(r.path)).map((r) => ({ ...readRef(r), stars: r.stars }))) }),
+    ...(file.hidden !== undefined && { hidden: readRefs(file.hidden) }),
   };
 }
 
@@ -184,25 +192,29 @@ export function parseBackup(raw: string, appVersion: string): Backup {
     plays: readPlays(file.plays, file.covers),
     playlists: readPlaylists(file.playlists),
     ...(file.moments !== undefined && { moments: readMoments(file.moments) }),
+    ...(file.remixes !== undefined && { remixes: readRemixes(file.remixes) }),
   };
 }
 
 const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 /** What's in a backup besides settings, such as "3 playlists" and "120 plays". */
-export function backupContents({ notes, songLyrics, pinned, plays, playlists, moments = [] }: BackupData): string[] {
+export function backupContents({ notes, songLyrics, pinned, plays, playlists, moments = [], remixes = [] }: BackupData): string[] {
   const parts: [number, string][] = [
     [playlists.playlists.length, "playlist"],
     [playlists.favorites.length, "favorite"],
+    [playlists.ratings?.length ?? 0, "song with stars"],
+    [playlists.hidden?.length ?? 0, "hidden copy"],
     [Object.keys(notes).length, "song with notes or bookmarks"],
     [Object.values(songLyrics).flat().length, "song with changed lyrics"],
     [moments.length, "saved moment"],
+    [remixes.length, "remix"],
     [pinned.length, "pinned Spotify link"],
     [plays.length, "play"],
   ];
   return parts
     .filter(([n]) => n > 0)
-    .map(([n, name]) => count(n, name, name.startsWith("song ") ? name.replace("song", "songs") : undefined));
+    .map(([n, name]) => count(n, name, name.startsWith("song ") ? name.replace("song", "songs") : name.endsWith("copy") ? name.replace("copy", "copies") : undefined));
 }
 
 // Restoring adds to what's already here and never deletes, so doing it twice changes nothing more.
@@ -247,5 +259,7 @@ export function mergePlaylists(current: PlaylistFile, saved: PlaylistFile): Play
       }),
       ...saved.playlists.filter((p) => !known.has(p.id)),
     ],
+    ratings: mergeRatings(current.ratings ?? [], saved.ratings ?? []),
+    hidden: mergeHidden(current.hidden ?? [], saved.hidden ?? []),
   };
 }

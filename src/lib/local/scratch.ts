@@ -1,3 +1,5 @@
+import { playThrough } from "@/lib/local/outlets";
+
 /** Sent on the window while someone moves the record by hand. Songs that Glint plays follow it. */
 export const SCRATCH_EVENT = "glint:scratch";
 
@@ -27,6 +29,7 @@ class ScratchSound {
 
   constructor() {
     const { context } = this;
+    playThrough(context);
     const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -58,6 +61,11 @@ let sound: ScratchSound | null = null;
 /** Tells the player how fast the record moves, and makes the sound of it. `loudness` is from 0 to 1. */
 export function scratch(speed: number | null, loudness: number) {
   window.dispatchEvent(new CustomEvent<ScratchDetail>(SCRATCH_EVENT, { detail: { speed } }));
+  scratchSound(speed, loudness);
+}
+
+/** Only the sound of the needle. */
+export function scratchSound(speed: number | null, loudness: number) {
   try {
     // It can also be paused with a hand on the record
     if (speed === null || loudness <= 0) return sound?.end();

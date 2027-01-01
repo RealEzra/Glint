@@ -6,10 +6,12 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { firstSongOf, firstSongWords } from "@/lib/history/firstSong";
 import { formatHour } from "@/lib/history/types";
 import { CARD_HEIGHT, CARD_WIDTH, type Covers, drawCard, loadCovers } from "@/lib/history/yearCards";
 import { type CardId, cardsFor, describeCard, reviewYear, yearLabel, yearsPlayed } from "@/lib/history/yearReview";
 import { canShareImages, saveFile, shareImage } from "@/lib/saveFile";
+import { cn } from "@/lib/utils";
 import { useExtrasStore } from "@/store/extrasStore";
 
 const TAB_LABELS: Record<CardId, string> = { overview: "Overview", artists: "Artists", songs: "Songs", habits: "Habits" };
@@ -23,6 +25,7 @@ export function YearReviewDialog({ onClose }: { onClose: () => void }) {
   const [year, setYear] = useState(years[0] ?? new Date().getFullYear());
   const review = useMemo(() => reviewYear(history, year), [history, year]);
   const cards = cardsFor(review);
+  const first = useMemo(() => firstSongOf(history, year), [history, year]);
   const [picked, setPicked] = useState<CardId>("overview");
   const card = cards.includes(picked) ? picked : "overview";
   const [covers, setCovers] = useState(NO_COVERS);
@@ -97,10 +100,11 @@ export function YearReviewDialog({ onClose }: { onClose: () => void }) {
                   height={CARD_HEIGHT}
                   role="img"
                   aria-label={describeCard(card, review, formatHour)}
-                  className="mx-auto block max-h-[58vh] max-w-full rounded-2xl"
+                  className={cn("mx-auto block max-w-full rounded-2xl", first ? "max-h-[54vh]" : "max-h-[58vh]")}
                 />
               </TabsContent>
             </Tabs>
+            {first && <p className="line-clamp-2 text-balance text-center text-sm text-muted-foreground">{firstSongWords(year, first)}</p>}
             <div className="flex items-center gap-2">
               {years.length > 1 && (
                 <DropdownMenu>

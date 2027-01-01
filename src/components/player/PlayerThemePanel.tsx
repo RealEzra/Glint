@@ -1,20 +1,20 @@
 import { useState } from "react";
 import { Check, Plus, Settings, Wand2, X } from "lucide-react";
-import { NameDialog } from "@/components/library/NameDialog";
 import { PlayerPanel } from "@/components/player/PlayerPanel";
 import { InPanel } from "@/components/settings/controls";
 import { AccentOptions, CustomThemeOptions, LayoutOptions, LyricsOptions, ThemeOptions, VisualizerOptions } from "@/components/settings/options";
 import { LayoutPreview, ThemePreview } from "@/components/settings/previews";
+import { SaveLookDialog } from "@/components/settings/SaveLookDialog";
 import { SoundOptions } from "@/components/settings/SoundOptions";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { lookFrom, MAX_LOOKS, sameLook, type SavedLook } from "@/lib/looks";
 import { hasDesktopPages, isAndroidRuntime } from "@/lib/runtime";
+import { sceneParts } from "@/lib/scene";
 import { STARTER_LOOKS, type StarterLook } from "@/lib/starterLooks";
 import { cn } from "@/lib/utils";
 import { type SettingsTab, useAppStore } from "@/store/appStore";
 import { useLookStore } from "@/store/lookStore";
-import { useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 interface PlayerThemePanelProps {
@@ -81,12 +81,13 @@ function PanelLookRow({
         variant={inUse ? "ghost" : "outline"}
         size="sm"
         className="h-7 shrink-0 px-2 text-xs"
-        disabled={inUse}
+        // The lights and the equalizer can be different now
+        disabled={inUse && !look.scene}
         aria-label={`Apply ${look.name}`}
         onClick={onApply}
       >
         <Wand2 className="h-3 w-3" />
-        {inUse ? "Active" : "Apply"}
+        {inUse && !look.scene ? "Active" : "Apply"}
       </Button>
     </li>
   );
@@ -94,7 +95,6 @@ function PanelLookRow({
 
 function PanelLooksTab() {
   const looks = useAppStore((s) => s.looks);
-  const setLooks = useAppStore((s) => s.setLooks);
   const current = lookFrom(useAppStore(), "Now");
   const { trying, tryLook, use } = useLookStore();
   const [saving, setSaving] = useState(false);
@@ -134,7 +134,7 @@ function PanelLooksTab() {
         <section className="space-y-2">
           <h3 className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Saved looks</h3>
           <ul className="space-y-1.5">
-            {looks.map((look) => renderItem(look, look.author ? `by ${look.author}` : undefined))}
+            {looks.map((look) => renderItem(look, look.scene ? `With ${sceneParts(look.scene)}` : look.author ? `by ${look.author}` : undefined))}
           </ul>
         </section>
       )}
@@ -147,17 +147,7 @@ function PanelLooksTab() {
       </section>
 
       {saving && (
-        <NameDialog
-          title="Save current look"
-          field="Look name"
-          action="Save"
-          onSubmit={(name) => {
-            const saved = { ...lookFrom(useAppStore.getState(), name), id: `look-${Date.now()}` };
-            setLooks([...looks, saved]);
-            useMessageStore.getState().show(`Saved “${saved.name}”.`);
-          }}
-          onClose={() => setSaving(false)}
-        />
+        <SaveLookDialog title="Save current look" onClose={() => setSaving(false)} />
       )}
     </div>
   );

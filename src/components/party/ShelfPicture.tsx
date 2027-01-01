@@ -1,0 +1,193 @@
+import type { ReactNode } from "react";
+import { BunniesSitting } from "@/components/party/Bunnies";
+import { Ball } from "@/components/party/DiscoBall";
+import { LunaSitting } from "@/components/party/Luna";
+import { METALS } from "@/components/shared/VinylRecord";
+import { usePartyStore } from "@/lib/party/partyStore";
+import type { Surprise } from "@/lib/party/shelf";
+import { STAR_PATH } from "@/lib/party/star";
+
+/** Always the same places, so the pictures don't change each time Settings opens. */
+function scattered(n: number, seed: number) {
+  const next = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  return Array.from({ length: n }, () => ({ x: next(), y: next(), near: next() }));
+}
+
+const Scene = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 96 72" preserveAspectRatio="xMidYMid slice">{children}</svg>;
+const Star = ({ x, y, size, opacity }: { x: number; y: number; size: number; opacity?: number }) => (
+  <path d={STAR_PATH} opacity={opacity} transform={`translate(${x - size / 2} ${y - size / 2}) scale(${size / 24})`} />
+);
+
+function Snow() {
+  return (
+    <Scene>
+      {scattered(26, 31).map(({ x, y, near }, i) => <circle key={i} cx={x * 96} cy={y * 72} r={0.6 + near * 1.3} fill="#fff" opacity={0.35 + near * 0.5} />)}
+      <linearGradient id="shelf-sky" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#5b4a9a" /><stop offset="1" stopColor="#e08a78" /></linearGradient>
+      <rect x="28" y="24" width="40" height="40" rx="4" fill="url(#shelf-sky)" />
+      <circle cx="56" cy="38" r="4.5" fill="#ffe3b8" />
+      <path d="M28 54l11-10 9 8 8-6 12 10v4a4 4 0 0 1-4 4H32a4 4 0 0 1-4-4z" fill="#352b5c" />
+      <path d="M27.6 27.5C27 23.5 31 22.4 35 21.6c5-1.2 10-1.6 15-1 6 .3 11 .4 15 2.2 2.6 1.1 3.8 2.7 3.4 4.7-1.8 1.4-3.6-.4-6 .3-3 1.2-5-.7-8-.5-2.600.2-4 1.6-6.6 1-3-.9-5 .5-7.600.2-2.4-.3-4.2-1.5-6.6-.6-2.200.8-4.4 1-6-.4Z" fill="#fff" />
+    </Scene>
+  );
+}
+
+function Rain() {
+  return (
+    <Scene>
+      <g stroke="#cddcf5" strokeLinecap="round">
+        {scattered(34, 12).map(({ x, y, near }, i) => {
+          const long = 6 + near * 10;
+          return <path key={i} d={`M${x * 104} ${y * 80 - 6}l${-long * 0.16} ${long}`} strokeWidth={0.6 + near * 0.6} opacity={0.25 + near * 0.5} />;
+        })}
+      </g>
+    </Scene>
+  );
+}
+
+function NewYear() {
+  return (
+    <Scene>
+      <linearGradient id="shelf-gold" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#fff6df" /><stop offset="1" stopColor="#e2b464" /></linearGradient>
+      <text x="48" y="55" textAnchor="middle" fontSize="54" fontWeight="200" fill="url(#shelf-gold)">3</text>
+      <g fill="#f0d79a">
+        <Star x={19} y={21} size={9} />
+        <Star x={78} y={17} size={6} opacity={0.7} />
+        <Star x={81} y={51} size={10} />
+        <Star x={24} y={56} size={6} opacity={0.6} />
+      </g>
+    </Scene>
+  );
+}
+
+function ShootingStar() {
+  return (
+    <Scene>
+      <linearGradient id="shelf-trail" x1="0" x2="1"><stop stopColor="#fff" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+      {scattered(20, 58).map(({ x, y, near }, i) => <circle key={i} cx={x * 96} cy={y * 72} r={0.35 + near * 0.5} fill="#fff" opacity={0.3 + near * 0.4} />)}
+      <g transform="rotate(-28 34 44)">
+        <rect x="34" y="43.3" width="50" height="1.5" rx=".7" fill="url(#shelf-trail)" />
+        <circle cx="34.5" cy="44" r="1.5" fill="#fff" />
+      </g>
+    </Scene>
+  );
+}
+
+function Disco() {
+  return (
+    <>
+      <Scene>
+        <path d="M48 0v16" stroke="#fff" strokeOpacity="0.4" strokeWidth="0.8" />
+        {scattered(12, 77).map(({ x, y, near }, i) => <ellipse key={i} cx={x * 96} cy={y * 72} rx={1.6 + near * 1.6} ry={1.1 + near * 1.1} fill={`hsl(${Math.round(near * 360)} 80% 82%)`} opacity={0.4} />)}
+      </Scene>
+      <Ball still />
+    </>
+  );
+}
+
+function Dust() {
+  return (
+    <Scene>
+      <linearGradient id="shelf-cover" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#3f3a78" /><stop offset="1" stopColor="#c0586a" /></linearGradient>
+      <mask id="shelf-wiped">
+        <rect width="96" height="72" fill="#fff" />
+        <path d="M22 50C34 26 44 26 44 38S58 50 76 20" fill="none" stroke="#000" strokeWidth="15" strokeLinecap="round" />
+      </mask>
+      <rect width="96" height="72" fill="url(#shelf-cover)" />
+      <circle cx="62" cy="30" r="15" fill="#f2b482" />
+      <g mask="url(#shelf-wiped)">
+        <rect width="96" height="72" fill="#c8c0b2" opacity="0.42" />
+        {scattered(150, 7).map(({ x, y, near }, i) => <circle key={i} cx={x * 96} cy={y * 72} r={0.25 + near ** 3 * 0.7} fill="#eee7d8" opacity={0.3 + near * 0.45} />)}
+      </g>
+    </Scene>
+  );
+}
+
+function Groove() {
+  return (
+    <Scene>
+      <circle cx="42" cy="46" r="40" fill="#0c0c0f" />
+      {[37, 34.5, 32, 29.5, 27, 24.5].map((r) => <circle key={r} cx="42" cy="46" r={r} fill="none" stroke="#fff" strokeOpacity="0.11" strokeWidth="0.7" />)}
+      <circle cx="42" cy="46" r="19.5" fill="none" stroke="#fff" strokeOpacity="0.32" strokeWidth="0.6" />
+      <circle cx="42" cy="46" r="15" fill="#d07a4a" />
+      <circle cx="42" cy="46" r="1.5" fill="#0c0c0f" />
+      <path d="M86 6C84 26 74 34 59.5 38.5" fill="none" stroke="#d9dbe0" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M63.5 34.5l-6.5 2 1.3 4.3 6.5-2z" fill="#f2f3f5" />
+      <circle cx="86" cy="6" r="5" fill="#8b8e96" />
+    </Scene>
+  );
+}
+
+function QuietLine() {
+  return (
+    <Scene>
+      <rect x="22" y="22" width="52" height="7" rx="3.5" fill="#fff" opacity="0.92" />
+      <rect x="33" y="34" width="30" height="4.5" rx="2.2" fill="#fff" opacity="0.45" />
+      <text x="48" y="53" textAnchor="middle" fontSize="7" fill="#fff" opacity="0.85">A year ago today</text>
+    </Scene>
+  );
+}
+
+function Smile() {
+  return (
+    <Scene>
+      <path d="M12 36H84M12 18H84M12 54H84" stroke="#fff" strokeOpacity="0.1" strokeWidth="0.7" />
+      <path d="M12 20C24 21 30 54 48 54S72 21 84 20" fill="none" stroke="#ffb84d" strokeWidth="2.4" strokeLinecap="round" />
+      <g fill="#ffb84d"><ellipse cx="41" cy="25" rx="2.6" ry="4.6" /><ellipse cx="55" cy="25" rx="2.6" ry="4.6" /></g>
+    </Scene>
+  );
+}
+
+function SideB() {
+  return (
+    <Scene>
+      <rect x="15" y="14" width="66" height="44" rx="4" fill="#33343c" stroke="#fff" strokeOpacity="0.22" />
+      <rect x="20" y="18.5" width="56" height="27" rx="2.5" fill="#f1e9d8" />
+      <path d="M31 25h38M31 29.5h26" stroke="#8b8171" strokeWidth="1" />
+      <text x="25.5" y="29.5" textAnchor="middle" fontSize="9" fontWeight="700" fill="#c8553d">B</text>
+      <rect x="30" y="33" width="36" height="9.5" rx="4.7" fill="#1b1b20" />
+      {[37, 59].map((x) => <circle key={x} cx={x} cy="37.7" r="3" fill="none" stroke="#f1e9d8" strokeWidth="1.6" strokeDasharray="1.6 1.54" />)}
+      <path d="M31 57.5l2.5-8h29l2.5 8z" fill="#25262c" />
+    </Scene>
+  );
+}
+
+function Milestone() {
+  const reached = usePartyStore((s) => s.reached);
+  return <b>{(reached || 100).toLocaleString()}</b>;
+}
+
+function MetalRecord() {
+  return (
+    <span className="shelf-disc" style={{ background: METALS.gold }}>
+      <i />
+    </span>
+  );
+}
+
+const PICTURES: Record<Surprise, () => ReactNode> = {
+  luna: LunaSitting,
+  bunnies: BunniesSitting,
+  snow: Snow,
+  rain: Rain,
+  newyear: NewYear,
+  star: ShootingStar,
+  disco: Disco,
+  dust: Dust,
+  award: MetalRecord,
+  note: QuietLine,
+  groove: Groove,
+  milestone: Milestone,
+  smile: Smile,
+  "side-b": SideB,
+  party: () => null,
+};
+
+/** A small picture of a surprise, or a plain outline for one that wasn't found yet. */
+export function ShelfPicture({ of }: { of: Surprise | null }) {
+  if (!of) return <span aria-hidden className="shelf-picture shelf-empty"><Scene><Star x={48} y={36} size={17} /></Scene></span>;
+  const Picture = PICTURES[of];
+  return <span aria-hidden data-of={of} className="shelf-picture"><Picture /></span>;
+}

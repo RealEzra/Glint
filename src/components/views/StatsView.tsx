@@ -17,6 +17,7 @@ import {
   Grid3X3,
   Headphones,
   History,
+  ListChecks,
   ListPlus,
   Loader2,
   Music,
@@ -32,6 +33,7 @@ import {
 } from "lucide-react";
 import { tintStyle } from "@/components/foryou/tint";
 import { Segmented } from "@/components/settings/controls";
+import { PlayMenu } from "@/components/views/PlayMenu";
 import { YearReviewDialog } from "@/components/shared/YearReviewDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -61,12 +63,16 @@ import {
   textToDay,
   type TopTrackStat,
 } from "@/lib/history/statsRange";
+import { drawReceipt, type ReceiptData, receiptText } from "@/lib/history/receipt";
 import { formatHour, type ListeningRecord, playedMs } from "@/lib/history/types";
 import { CARD_HEIGHT, CARD_WIDTH, type Covers, drawRangeCard, loadCovers, type RangeCardData } from "@/lib/history/yearCards";
+import { everyTrack } from "@/lib/local/hiddenCopies";
 import { TrackFinder } from "@/lib/local/playlists";
 import type { LocalTrack } from "@/lib/local/types";
+import { revealSoon } from "@/lib/revealSetting";
 import { canPlayLocal, isAndroidRuntime } from "@/lib/runtime";
 import { canShareImages, saveFile, shareImage } from "@/lib/saveFile";
+import { historyLeftIn, useBackupFolder } from "@/lib/backup/backupFolder";
 import { startBackupsOver } from "@/lib/backup/ownBackups";
 import { useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
@@ -258,7 +264,14 @@ function DeltaBadge({ delta }: { delta?: MetricDelta | null }) {
   );
 }
 
-function RangeShareDialog({ data, onClose }: { data: RangeCardData; onClose: () => void }) {
+const SHARE_LOOKS = [
+  { id: "card", label: "Snapshot" },
+  { id: "receipt", label: "Receipt" },
+] as const;
+
+function RangeShareDialog({ data, receipt, onClose }: { data: RangeCardData; receipt: Omit<ReceiptData, "at">; onClose: () => void }) {
+  const [look, setLook] = useState<"card" | "receipt">("card");
+  const [openedAt] = useState(Date.now);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [covers, setCovers] = useState<Covers>(NO_COVERS);
   const [busy, setBusy] = useState(false);
@@ -274,8 +287,10 @@ function RangeShareDialog({ data, onClose }: { data: RangeCardData; onClose: () 
   }, [data.topSongs]);
 
   useEffect(() => {
-    if (canvas.current) drawRangeCard(canvas.current, data, covers);
-  }, [data, covers]);
+    if (!canvas.current) return;
+    if (look === "receipt") drawReceipt(canvas.current, { ...receipt, at: openedAt });
+    else drawRangeCard(canvas.current, data, covers);
+  }, [data, covers, look, receipt, openedAt]);
 
   const slug = data.rangeLabel.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "stats";
 
@@ -285,7 +300,7 @@ function RangeShareDialog({ data, onClose }: { data: RangeCardData; onClose: () 
     try {
       const image = await new Promise<Blob | null>((resolve) => canvas.current?.toBlob(resolve, "image/png"));
       if (!image) throw new Error("The picture couldn't be made.");
-      const done = await use(`glint-${slug}.png`, image);
+      const done = await use(`glint-${look === "receipt" ? "receipt-" : ""}${slug}.png`, image);
       if (done) setStatus({ text: done });
     } catch (err) {
       console.warn("Range card failed:", err);
@@ -296,13 +311,13 @@ function RangeShareDialog({ data, onClose }: { data: RangeCardData; onClose: () 
   };
 
   const save = () =>
-    withImage(async (name, image) => ((await saveFile(name, image)) ? "Card saved." : null), "The card wasn't saved. Try another folder.");
+    withImage(async (name, image) => ((await saveFile(name, image)) ? "Picture saved." : null), "The picture wasn't saved. Try another folder.");
 
   const share = () =>
     withImage(async (name, image) => {
       await shareImage(name, image);
       return null;
-    }, "Sharing didn't work. Save the card instead.");
+    }, "Sharing didn't work. Save the picture instead.");
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -311,14 +326,28 @@ function RangeShareDialog({ data, onClose }: { data: RangeCardData; onClose: () 
           <DialogTitle>Share stats: {data.rangeLabel}</DialogTitle>
           <DialogDescription>Generated locally on this device. Nothing is uploaded.</DialogDescription>
         </DialogHeader>
-        <canvas
-          ref={canvas}
-          width={CARD_WIDTH}
-          height={CARD_HEIGHT}
-          role="img"
-          aria-label={`Listening snapshot for ${data.rangeLabel}`}
-          className="mx-auto block max-h-[60vh] max-w-full rounded-2xl"
-        />
+        <div className="self-center">
+          <Segmented
+            label="Kind of picture"
+            options={SHARE_LOOKS}
+            value={look}
+            onChange={(next) => {
+              setLook(next);
+              setStatus(null);
+            }}
+          />
+        </div>
+        {/* A receipt can be long, so it scrolls instead of getting too small to read */}
+        <div className={look === "receipt" ? "max-h-[58vh] shrink-0 overflow-y-auto rounded-2xl" : "contents"} {...(look === "receipt" && { tabIndex: 0, role: "group", "aria-label": "Receipt" })}>
+          <canvas
+            ref={canvas}
+            width={CARD_WIDTH}
+            height={CARD_HEIGHT}
+            role="img"
+            aria-label={look === "receipt" ? receiptText(receipt) : `Listening snapshot for ${data.rangeLabel}`}
+            className={look === "receipt" ? "block w-full" : "mx-auto block max-h-[60vh] max-w-full rounded-2xl"}
+          />
+        </div>
         <div className="flex items-center justify-end gap-2">
           {canShare && (
             <Button variant="outline" size="sm" disabled={busy} onClick={() => void share()}>
@@ -667,6 +696,26 @@ function HistoryError() {
   );
 }
 
+/** Goes to the switches for each app. */
+function CountedAppsButton() {
+  const navigate = useAppStore((s) => s.navigate);
+  const leftOut = useExtrasStore((s) => s.leftOutPlays.length);
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="text-muted-foreground"
+      onClick={() => {
+        navigate({ type: "settings", tab: "sharing" });
+        revealSoon("setting-counted-apps", { block: "start" });
+      }}
+    >
+      <ListChecks className="h-3.5 w-3.5" />
+      Apps that count{leftOut > 0 && ` (${leftOut.toLocaleString()} ${leftOut === 1 ? "play" : "plays"} left out)`}
+    </Button>
+  );
+}
+
 export function StatsView() {
   return useExtrasStore((s) => s.listeningHistory.length > 0) ? <Stats /> : <NoPlays />;
 }
@@ -676,6 +725,7 @@ function NoPlays() {
   const navigate = useAppStore((s) => s.navigate);
   const hasSongs = useLibraryStore((s) => s.tracks.length > 0);
   const needsAccess = usePlayerStore((s) => s.androidNeedsPermission);
+  const leftOut = useExtrasStore((s) => s.leftOutPlays.length > 0);
   return (
     <div className={PAGE}>
       <Title />
@@ -699,8 +749,19 @@ function NoPlays() {
           {isAndroidRuntime() && needsAccess && (
             <button type="button" className="fy-button-soft" onClick={() => void allowOnPhone("notifications")}>Count songs from other apps</button>
           )}
+          <button
+            type="button"
+            className="fy-button-soft"
+            onClick={() => {
+              navigate({ type: "settings", tab: "sharing" });
+              revealSoon("setting-import-history");
+            }}
+          >
+            Add your Spotify history
+          </button>
         </div>
       </section>
+      {leftOut && <div className="flex justify-end"><CountedAppsButton /></div>}
     </div>
   );
 }
@@ -708,12 +769,13 @@ function NoPlays() {
 function Stats() {
   const history = useExtrasStore((s) => s.listeningHistory);
   const clearStats = useExtrasStore((s) => s.clearStats);
-  const libraryTracks = useLibraryStore((s) => s.tracks);
+  const libraryTracks = useLibraryStore(everyTrack);
   const serverKey = useServerStore((s) => s.server?.key ?? null);
   const playLocalTracks = usePlayerStore((s) => s.playLocalTracks);
   const queueLocalTracks = usePlayerStore((s) => s.queueLocalTracks);
 
   const [confirmClear, setConfirmClear] = useState(false);
+  const backupFolder = useBackupFolder((s) => s.state?.folder);
   const [reviewOpen, setReviewOpen] = useState(false);
   useAskedWindow({ year: () => setReviewOpen(true) });
   const [shareOpen, setShareOpen] = useState(false);
@@ -762,7 +824,9 @@ function Stats() {
   }, [libraryTracks]);
 
   const trackLookup = useMemo(() => {
-    return (record: ListeningRecord) => {
+    // Songs come up over and over, so each one is only looked up once
+    const known = new Map<string, { genre?: string; year?: number; bpm?: number; key?: string } | undefined>();
+    const find = (record: ListeningRecord) => {
       const fromLib = libraryTrackMeta.get(record.trackId) ?? libraryTrackMeta.get(makeTrackId(record.name, record.artist));
       const cached = getCachedBpm(record.name, record.artist);
       const genre = fromLib?.genre;
@@ -772,10 +836,14 @@ function Stats() {
       if (!genre && !year && !bpm && !key) return undefined;
       return { genre, year, bpm, key };
     };
+    return (record: ListeningRecord) => {
+      if (!known.has(record.trackId)) known.set(record.trackId, find(record));
+      return known.get(record.trackId);
+    };
   }, [libraryTrackMeta]);
 
   const stats = useMemo(
-    () => statsFor(history, range, today, { limit: 25, sortBy, recentLimit: 30, trackLookup }),
+    () => statsFor(history, range, today, { limit: 25, sortBy, recentLimit: 100, trackLookup }),
     [history, range, today, sortBy, trackLookup]
   );
   const rangeName = describeRange(range, today);
@@ -891,6 +959,18 @@ function Stats() {
       discoveryRate: stats.discoveryRate,
       topArtist: stats.topArtists[0] ?? null,
       topSongs: stats.topTracks.slice(0, 3),
+    }),
+    [rangeName, stats]
+  );
+
+  const receipt = useMemo(
+    () => ({
+      rangeLabel: rangeName,
+      songs: stats.topTracks.slice(0, 10),
+      totalMs: stats.totalMs,
+      totalPlays: stats.totalPlays,
+      uniqueSongs: stats.uniqueTracks,
+      uniqueArtists: stats.uniqueArtists,
     }),
     [rangeName, stats]
   );
@@ -1920,7 +2000,7 @@ function Stats() {
             {visibleRecent.map((item, idx) => (
               <div
                 key={`${item.trackId}-${item.playedAt}-${idx}`}
-                className="flex items-center gap-3 rounded-xl border border-border/50 bg-background/30 px-3 py-2"
+                className="flex min-w-0 items-center gap-3 rounded-xl border border-border/50 bg-background/30 px-3 py-2"
               >
                 <div className="h-9 w-9 shrink-0 overflow-hidden rounded-md bg-muted/50 flex items-center justify-center text-xs text-muted-foreground">
                   {item.albumArt ? (
@@ -1954,21 +2034,23 @@ function Stats() {
                     </span>
                   )}
                 </div>
+                <PlayMenu play={item} />
               </div>
             ))}
           </CardContent>
         </Card>
       )}
 
-      <div className="flex justify-end">
-        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setConfirmClear(true)}>
+      <div className="flex flex-wrap justify-end gap-2">
+        <CountedAppsButton />
+        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => { setConfirmClear(true); void useBackupFolder.getState().load(); }}>
           <Trash2 className="h-3.5 w-3.5" />
           Clear listening history
         </Button>
       </div>
 
       {reviewOpen && <YearReviewDialog onClose={() => setReviewOpen(false)} />}
-      {shareOpen && <RangeShareDialog data={shareData} onClose={() => setShareOpen(false)} />}
+      {shareOpen && <RangeShareDialog data={shareData} receipt={receipt} onClose={() => setShareOpen(false)} />}
       {selectedArtist && (
         <ArtistDrilldownDialog
           artistName={selectedArtist}
@@ -1982,7 +2064,7 @@ function Stats() {
       {confirmClear && (
         <ConfirmDialog
           title="Clear your listening history?"
-          description="This deletes every play, streak and chart on this device. It can't be undone."
+          description={`This deletes every play, streak and chart on this device. It can't be undone. ${historyLeftIn(backupFolder)}`}
           action="Clear history"
           permanent
           onConfirm={() => void clearStats().then(startBackupsOver).catch((e) => console.warn("Couldn't clear the listening history:", e))}

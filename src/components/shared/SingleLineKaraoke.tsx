@@ -80,7 +80,7 @@ export function SingleLineKaraoke({
         </div>
       );
     }
-    return <PulsingDots label="Instrumental" animate={isPlaying} className={className} />;
+    return <PulsingDots prints label="Instrumental" animate={isPlaying} className={className} />;
   }
 
   if (!animate) {

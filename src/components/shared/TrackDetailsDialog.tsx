@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ExternalLink, Loader2, RotateCw, ScrollText } from "lucide-react";
+import { Loader2, RotateCw, ScrollText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SongCreditsDialog, useHasCredits } from "@/components/shared/SongCreditsDialog";
 import { canLookUpCredits, useOnlineBpm } from "@/hooks/useOnlineCredits";
@@ -12,9 +12,10 @@ import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import { playedMs } from "@/lib/history/types";
 import { lyricsSourceName } from "@/lib/lyrics/localLyrics";
 import { EQUALIZER_BANDS, EQUALIZER_PRESETS } from "@/lib/local/sound";
+import { measuredOf } from "@/lib/local/measured";
 import { audioRows, type DetailRow, tagRows, toCamelot } from "@/lib/local/trackDetails";
-import type { CreditedSong } from "@/lib/credits/musicbrainz";
-import { isAndroidRuntime, openExternalUrl } from "@/lib/runtime";
+import type { CreditedSong } from "@/lib/credits/creditsFm";
+import { isAndroidRuntime } from "@/lib/runtime";
 import { formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
@@ -46,6 +47,7 @@ function Details({ onCredits }: { onCredits: () => void }) {
   const track = usePlayerStore((s) => s.track);
   const sourceLabel = usePlayerStore((s) => s.sourceLabel);
   const localActive = usePlayerStore((s) => s.localActive);
+  const localPlaying = usePlayerStore((s) => s.localPlaying);
   const { path, file } = useSongFile();
   const hasCredits = useHasCredits();
   const lyrics = useLyrics(track);
@@ -117,7 +119,13 @@ function Details({ onCredits }: { onCredits: () => void }) {
     ],
   ];
 
-  const song: CreditedSong = { title: track.title, artist: track.artist, album: track.album, durationMs: track.durationMs, isrc: file.data?.isrc ?? null, fromFile: localActive };
+  const song: CreditedSong = { title: track.title, artist: track.artist, album: track.album, isrc: file.data?.isrc ?? null };
+  const playing = localPlaying();
+  const measured = playing && measuredOf(playing);
+  const measuredRows: DetailRow[] = [
+    ...(measured?.bpm ? [["BPM", String(Math.round(measured.bpm))] as DetailRow] : []),
+    ...(measured?.lufs != null ? [["Loudness", `${measured.lufs.toFixed(1)} LUFS`] as DetailRow] : []),
+  ];
   const lyricsText = lyrics.isLoading
     ? "Looking..."
     : lyrics.isError
@@ -156,8 +164,9 @@ function Details({ onCredits }: { onCredits: () => void }) {
         </>
       )}
       {file.isError && <p role="alert" className="text-sm text-destructive">Glint couldn't read this file's details.</p>}
-      {!wantsOnline && !file.isLoading && !file.data?.bpm && <EstimatedBpmSection />}
-      {wantsOnline && !file.isLoading && !(file.data?.bpm && file.data.key) && <OnlineBpmSection song={song} estimate={!file.data?.bpm} />}
+      {measuredRows.length > 0 && <Section title="Measured by Glint" rows={measuredRows} />}
+      {!wantsOnline && !file.isLoading && !file.data?.bpm && !measured?.bpm && <EstimatedBpmSection />}
+      {wantsOnline && !file.isLoading && !(file.data?.bpm && file.data.key) && <OnlineBpmSection song={song} estimate={!file.data?.bpm && !measured?.bpm} />}
       {hasCredits && <Button variant="outline" size="sm" className="justify-self-start" onClick={onCredits}><ScrollText /> Credits</Button>}
       {!path && (
         <p className="text-xs text-muted-foreground">
@@ -182,7 +191,7 @@ function EstimatedBpmSection() {
   );
 }
 
-/** With `estimate`, songs GetSongBPM has no BPM for get an estimated one. */
+/** With `estimate`, songs without a BPM online get an estimated one. */
 function OnlineBpmSection({ song, estimate }: { song: CreditedSong; estimate: boolean }) {
   const online = useOnlineBpm(song);
   return (
@@ -194,21 +203,17 @@ function OnlineBpmSection({ song, estimate }: { song: CreditedSong; estimate: bo
 }
 
 function OnlineBpm({ online }: { online: ReturnType<typeof useOnlineBpm> }) {
-  const title = "BPM and key from GetSongBPM";
+  const title = "BPM and key from ReccoBeats";
   if (online.isFetching || online.isError) return <OnlineStatus title={title} online={online} />;
   const found = online.data;
-  if (!found) return <Section title={title} rows={[]} empty="GetSongBPM doesn't have this song." />;
+  if (!found) return <Section title={title} rows={[]} empty="ReccoBeats doesn't have this song." />;
   const camelot = toCamelot(found.key);
   const keyText = found.key && camelot ? `${found.key} (${camelot})` : found.key;
   return (
-    <div className="space-y-2">
-      <Section
-        title={title}
-        rows={[...(found.bpm ? [["BPM", String(found.bpm)] as DetailRow] : []), ...(keyText ? [["Key", keyText] as DetailRow] : [])]}
-      />
-      {/* GetSongBPM asks for this link in return for its data */}
-      <Button variant="outline" size="sm" onClick={() => void openExternalUrl(found.url)}><ExternalLink /> Open in GetSongBPM</Button>
-    </div>
+    <Section
+      title={title}
+      rows={[...(found.bpm ? [["BPM", String(found.bpm)] as DetailRow] : []), ...(keyText ? [["Key", keyText] as DetailRow] : [])]}
+    />
   );
 }
 

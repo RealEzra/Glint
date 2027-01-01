@@ -90,7 +90,7 @@ export async function hydrateQueryCache(queryClient: QueryClient): Promise<numbe
 export function isWorthKeeping([kind]: QueryKey, data: unknown): boolean {
   if (data === undefined) return false;
   // Someone may add the credits soon, so only the ones that are there are kept
-  if (kind === "credits") return Boolean((data as { credits?: unknown[] } | null)?.credits?.length);
+  if (kind === "credits") return Boolean((data as { groups?: unknown[] } | null)?.groups?.length);
   return kind === "lyrics" || kind === "translated-lyrics";
 }
 

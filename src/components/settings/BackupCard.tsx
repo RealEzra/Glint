@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Archive, Loader2, RotateCcw, Save, Upload } from "lucide-react";
 import { version as appVersion } from "../../../package.json";
+import { BackupFolderRow } from "@/components/settings/BackupFolderRow";
 import { SettingRow, SwitchRow } from "@/components/settings/controls";
 import { SettingsCard } from "@/components/settings/SettingsCard";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { type Backup, backupContents, parseBackup } from "@/lib/backup/backup";
 import { restoreBackup, saveBackup } from "@/lib/backup/backupFile";
 import { listOwnBackups, makesOwnBackups, readOwnBackup, type SavedBackup } from "@/lib/backup/ownBackups";
-import { isAndroidRuntime } from "@/lib/runtime";
+import { isAndroidRuntime, isMainWindow } from "@/lib/runtime";
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err)).replace(/\.?$/, ".");
 
@@ -46,7 +47,7 @@ export function BackupCard() {
       <SettingRow
         id="setting-backup"
         label="Save a backup"
-        desc={<span role="status">{saveStatus ?? "Puts your settings, playlists, favorites, notes, changed lyrics and listening history in one file. Music files, Soloist and ListenBrainz logins, and whether Glint uses Discord or looks up credits online aren't included."}</span>}
+        desc={<span role="status">{saveStatus ?? "Puts your settings, playlists, favorites, stars, notes, changed lyrics and listening history in one file. Music files, Soloist and ListenBrainz logins, and whether Glint uses Discord or looks up credits online aren't included."}</span>}
       >
         <Button variant="outline" size="sm" className="shrink-0" onClick={() => void save()} disabled={saving}>
           {saving ? <Loader2 className="animate-spin" /> : <Save />} Save
@@ -73,6 +74,7 @@ export function BackupCard() {
         />
       </SettingRow>
       {makesOwnBackups() && <WeeklyBackups onOpen={setOpened} />}
+      {isMainWindow() && <BackupFolderRow />}
       {opened && <RestoreDialog backup={opened} onClose={() => setOpened(null)} onDone={setRestoreStatus} />}
     </SettingsCard>
   );

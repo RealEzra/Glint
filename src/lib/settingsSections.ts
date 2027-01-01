@@ -10,11 +10,11 @@ export const SECTION_PREFS: Record<SettingsSection, (keyof AppPrefs)[]> = {
     "theme", "uiStyle", "accent", "dynamicColors", "adaptiveControls", "glassIntensity", "customTheme",
     "appBackdrop", "ambientMotion", "partyMode", "surprises", "followSystemMotion", "animationPreset", "appIcon", "appIconUseThemeColor", "appIconColor",
   ],
-  player: ["widgetLayout", "coverShape", "ambientAutoHide"],
+  player: ["widgetLayout", "coverShape", "ambientAutoHide", "seekShape"],
   sound: ["equalizerOn", "equalizerGains", "playbackSpeed", "crossfade", "transition", "evenVolume"],
   mini: ["miniLayout", "miniStyle", "miniShape", "miniOpacity", "miniOnTop", "miniLocked", "miniAtStart"],
   lyrics: [
-    "ambientLyrics", "lyricsSize", "lyricsOffsetMs", "pillSingleLyric", "animateWidgetLyrics", "showKaraokeInterludes", "romanizedLyrics", "idleIndicator",
+    "ambientLyrics", "lyricsSize", "lyricsOffsetMs", "pillSingleLyric", "animateWidgetLyrics", "showKaraokeInterludes", "romanizedLyrics", "furigana", "idleIndicator",
   ],
   visualizer: ["backgroundEffect", "visualizerOptions", "visualizerFps", "beatSync", "pulseStrength", "followMood", "eqStyle", "eqPreset", "eqBands", "eqBarCount", "eqMirrored", "eqPeakCaps"],
   system: ["androidFullscreen", "enableDevUpdates", "nerdStats", "nerdFps", "nerdCredits", "onlineCredits", "closeToTray", "shizukuDockMode", "shizukuDockDnd", "dockOnCharge", "dockLandscape", "dockBrightness"],

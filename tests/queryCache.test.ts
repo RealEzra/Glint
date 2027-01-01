@@ -21,8 +21,8 @@ test("missing lyrics are looked for again after a day, or once Glint got better 
 
 test("keeps lyrics and found credits, but nothing from music files", () => {
   expect(isWorthKeeping(["lyrics", "1"], null)).toBe(true);
-  expect(isWorthKeeping(["credits", {}], { url: "", credits: [{ role: "Producer", names: ["Ada"] }] })).toBe(true);
-  expect(isWorthKeeping(["credits", {}], { url: "", credits: [] })).toBe(false);
+  expect(isWorthKeeping(["credits", {}], { groups: [{ title: "Produced by", people: [{ name: "Ada", roles: [] }] }] })).toBe(true);
+  expect(isWorthKeeping(["credits", {}], { groups: [] })).toBe(false);
   expect(isWorthKeeping(["credits", {}], null)).toBe(false);
   expect(isWorthKeeping(["local-lyrics", "a"], { id: 1 })).toBe(false);
 });

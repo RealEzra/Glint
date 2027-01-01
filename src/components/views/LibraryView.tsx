@@ -2,21 +2,25 @@ import { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, u
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle, ChevronRight, FileUp, FolderCog, FolderPlus, Heart, ListFilter, ListMusic, Loader2, Music, Pencil, Play, Plus,
-  RefreshCw, Search, Server, Shuffle, Trash2, X,
+  RefreshCw, Search, Server, Trash2, X,
 } from "lucide-react";
 import { AlbumCard } from "@/components/library/AlbumCard";
 import { ContinueQueue } from "@/components/library/ContinueQueue";
 import { CoverPage } from "@/components/library/CoverPage";
+import { DuplicatesPage } from "@/components/library/Duplicates";
+import { FolderPage, FolderRows, FoldersPage } from "@/components/library/Folders";
 import { ImportPlaylists } from "@/components/library/ImportPlaylists";
 import { LetterMenu, ListToolbar, SortMenu } from "@/components/library/ListToolbar";
 import { LibraryTabs } from "@/components/library/LibraryTabs";
 import { LibrarySource } from "@/components/library/LibrarySource";
 import { LocalCover } from "@/components/library/LocalCover";
 import { NameDialog } from "@/components/library/NameDialog";
+import { count, HEADER_COVER, PageHeader, PlayButtons, totalTime } from "@/components/library/PageHeader";
 import { SmartPlaylistDialog } from "@/components/library/SmartPlaylistDialog";
 import { SongList, type SongEntry } from "@/components/library/SongList";
 import { SongMenu } from "@/components/library/SongMenu";
 import { useTrackFinder } from "@/components/library/useLibrary";
+import { useRatings } from "@/components/library/useRatings";
 import { useSmartSongs } from "@/components/library/useSmartSongs";
 import { VirtualRows } from "@/components/library/VirtualRows";
 import { Button } from "@/components/ui/button";
@@ -28,6 +32,7 @@ import {
   buildAlbums, buildArtists, buildGenres, byAlbumOrder, findLetters, songMatcher, sortAlbums, sortSongs, textMatches,
   type AlbumSort, type LibraryAlbum, type LibraryGroup, type SongSort,
 } from "@/lib/local/libraryIndex";
+import { buildFolders, isFilePath, type LibraryFolder } from "@/lib/local/folders";
 import { recallPage, rememberPage } from "@/hooks/usePageMemory";
 import { m3uFileName, writeM3u } from "@/lib/local/m3u";
 import type { TrackRef } from "@/lib/local/playlists";
@@ -49,6 +54,7 @@ const TABS = [
   { kind: "albums", label: "Albums" },
   { kind: "artists", label: "Artists" },
   { kind: "genres", label: "Genres" },
+  { kind: "folders", label: "Folders" },
   { kind: "playlists", label: "Playlists" },
 ] as const;
 
@@ -60,6 +66,7 @@ const SORTS: { id: SongSort; label: string }[] = [
   { id: "album", label: "Album" },
   { id: "added", label: "Recently added" },
   { id: "duration", label: "Length" },
+  { id: "rating", label: "Rating" },
 ];
 
 const ALBUM_SORTS: { id: AlbumSort; label: string }[] = [
@@ -81,14 +88,9 @@ function useSavedSort<T extends string>(key: string, options: { id: T }[]): [T, 
   ];
 }
 
-export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
-
-export function totalTime(tracks: { durationMs: number }[]): string {
-  const minutes = Math.round(tracks.reduce((sum, t) => sum + t.durationMs, 0) / 60_000);
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
-}
-
 type NewPlaylist = (tracks: LocalTrack[]) => void;
+
+const NO_TRACKS: LocalTrack[] = [];
 
 export function LibraryView({ page }: { page: LibraryPage }) {
   const navigate = useAppStore((s) => s.navigate);
@@ -115,9 +117,18 @@ export function LibraryView({ page }: { page: LibraryPage }) {
   const [smartOpen, setSmartOpen] = useState(false);
   useAskedWindow({ playlist: () => setNaming([]), smartPlaylist: () => setSmartOpen(true) });
 
-  const albums = useMemo(() => buildAlbums(tracks), [tracks]);
-  const artists = useMemo(() => buildArtists(tracks), [tracks]);
-  const genres = useMemo(() => buildGenres(tracks), [tracks]);
+  // Hiding a copy changes the library, and the page for that shows none of these
+  const listed = page.kind === "duplicates" ? NO_TRACKS : tracks;
+  const albums = useMemo(() => buildAlbums(listed), [listed]);
+  const artists = useMemo(() => buildArtists(listed), [listed]);
+  const genres = useMemo(() => buildGenres(listed), [listed]);
+
+  // Phones name their folders in their own way, and the songs of the demo aren't really on the disk
+  const hasFolders = !isAndroid && (tracks.length > 0 ? tracks.some((t) => isFilePath(t.path)) : !isDemo);
+  const needsFolders = hasFolders && (page.kind === "folders" || page.kind === "folder" || search !== "");
+  const folderTree = useMemo(() => buildFolders(needsFolders ? tracks : [], folders), [needsFolders, tracks, folders]);
+  const allFolders = useMemo(() => [...folderTree.byKey.values()], [folderTree]);
+  const tabs = hasFolders ? TABS : TABS.filter((t) => t.kind !== "folders");
 
   const pageId = JSON.stringify(page);
   const tabsId = useId();
@@ -129,7 +140,7 @@ export function LibraryView({ page }: { page: LibraryPage }) {
   const renderPage = () => {
     const tab = TABS.find((t) => t.kind === page.kind)?.kind;
     if (search && tab && (tracks.length > 0 || tab === "playlists")) {
-      return <SearchResults search={search} tab={tab} tracks={tracks} albums={albums} artists={artists} genres={genres} onNewPlaylist={newPlaylist} />;
+      return <SearchResults search={search} tab={tab} tracks={tracks} albums={albums} artists={artists} genres={genres} folders={allFolders} onNewPlaylist={newPlaylist} />;
     }
     if (page.kind === "playlists") return <PlaylistsPage onNew={() => setNaming([])} onNewSmart={() => setSmartOpen(true)} />;
     if (page.kind === "playlist") return <PlaylistPage id={page.id} onNewPlaylist={newPlaylist} />;
@@ -156,12 +167,20 @@ export function LibraryView({ page }: { page: LibraryPage }) {
     switch (page.kind) {
       case "songs":
         return <SongsPage tracks={tracks} onNewPlaylist={newPlaylist} />;
+      case "duplicates":
+        return <DuplicatesPage />;
       case "albums":
         return <AlbumsPage albums={albums} />;
       case "artists":
         return <GroupsPage groups={artists} kind="artist" />;
       case "genres":
         return <GroupsPage groups={genres} kind="genre" />;
+      case "folders":
+        return <FoldersPage top={folderTree.top} onNewPlaylist={newPlaylist} />;
+      case "folder": {
+        const folder = folderTree.byKey.get(page.key);
+        return folder ? <FolderPage folder={folder} onNewPlaylist={newPlaylist} /> : <Gone what="folder" />;
+      }
       case "album":
         return <AlbumPage album={albums.find((a) => a.key === page.key)} onNewPlaylist={newPlaylist} />;
       case "artist":
@@ -203,7 +222,7 @@ export function LibraryView({ page }: { page: LibraryPage }) {
             <LibrarySource shown="computer" />
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <LibraryTabs id={tabsId} label="Library" tabs={TABS} value={page.kind} onChange={(kind) => navigate({ type: "library", page: { kind } })} className="grid-cols-5" />
+              <LibraryTabs id={tabsId} label="Library" tabs={tabs} value={page.kind} onChange={(kind) => navigate({ type: "library", page: { kind } })} className={hasFolders ? "grid-cols-6" : "grid-cols-5"} />
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -301,29 +320,17 @@ function AndroidAccess({ onAllow }: { onAllow: () => void }) {
   );
 }
 
-/** Play and Shuffle for a whole list. */
-export function PlayButtons({ tracks }: { tracks: LocalTrack[] }) {
-  const playLocalTracks = usePlayerStore((s) => s.playLocalTracks);
-  const playable = tracks.filter((t) => !t.missing);
-  return (
-    <>
-      <Button size="sm" className="rounded-full" disabled={playable.length === 0} onClick={() => void playLocalTracks(playable, { shuffle: false })}>
-        <Play className="fill-current" /> Play
-      </Button>
-      <Button size="sm" variant="secondary" className="rounded-full" disabled={playable.length === 0} onClick={() => void playLocalTracks(playable, { shuffle: true })}>
-        <Shuffle /> Shuffle
-      </Button>
-    </>
-  );
-}
-
 const asEntries = (tracks: LocalTrack[]): SongEntry[] => tracks.map((track) => ({ track }));
 
 function SongsPage({ tracks, onNewPlaylist }: { tracks: LocalTrack[]; onNewPlaylist: NewPlaylist }) {
   const [sort, setSort] = useSavedSort("glint_library_sort", SORTS);
-  const sorted = useMemo(() => sortSongs(tracks, sort), [tracks, sort]);
+  const ratings = useRatings();
+  // Only sorting by them needs a new order when one changes
+  const stars = sort === "rating" ? ratings : null;
+  const sorted = useMemo(() => sortSongs(tracks, sort, (path) => stars?.get(path)?.stars ?? 0), [tracks, sort, stars]);
+  const sorts = ratings.size > 0 || sort === "rating" ? SORTS : SORTS.filter((s) => s.id !== "rating");
   const entries = useMemo(() => asEntries(sorted), [sorted]);
-  const letters = useMemo(() => (sort === "added" || sort === "duration" ? [] : findLetters(sorted.map((t) => t[sort]))), [sorted, sort]);
+  const letters = useMemo(() => (sort === "added" || sort === "duration" || sort === "rating" ? [] : findLetters(sorted.map((t) => t[sort]))), [sorted, sort]);
   const jump = useRef<((index: number) => void) | null>(null);
 
   return (
@@ -332,7 +339,7 @@ function SongsPage({ tracks, onNewPlaylist }: { tracks: LocalTrack[]; onNewPlayl
         <PlayButtons tracks={sorted} />
         <span className="flex-1" />
         <LetterMenu letters={letters} onJump={(index) => jump.current?.(index)} />
-        <SortMenu options={SORTS} value={sort} onChange={setSort} />
+        <SortMenu options={sorts} value={sort} onChange={setSort} />
       </ListToolbar>
       <SongList songs={entries} onNewPlaylist={onNewPlaylist} jumpRef={jump} />
     </>
@@ -377,8 +384,8 @@ function GroupsPage({ groups, kind }: { groups: LibraryGroup[]; kind: GroupKind 
 const FEW = 6;
 
 /** Everything that matches a search, with the open tab's results first. */
-function SearchResults({ search, tab, tracks, albums, artists, genres, onNewPlaylist }: {
-  search: string; tab: Tab; tracks: LocalTrack[]; albums: LibraryAlbum[]; artists: LibraryGroup[]; genres: LibraryGroup[]; onNewPlaylist: NewPlaylist;
+function SearchResults({ search, tab, tracks, albums, artists, genres, folders, onNewPlaylist }: {
+  search: string; tab: Tab; tracks: LocalTrack[]; albums: LibraryAlbum[]; artists: LibraryGroup[]; genres: LibraryGroup[]; folders: LibraryFolder[]; onNewPlaylist: NewPlaylist;
 }) {
   const navigate = useAppStore((s) => s.navigate);
   const allPlaylists = useAllPlaylists();
@@ -388,9 +395,10 @@ function SearchResults({ search, tab, tracks, albums, artists, genres, onNewPlay
       albums: albums.filter((a) => textMatches(search, a.title, a.artist)),
       artists: artists.filter((a) => textMatches(search, a.name)),
       genres: genres.filter((g) => textMatches(search, g.name)),
+      folders: folders.filter((f) => textMatches(search, f.name)),
       playlists: allPlaylists.filter((p) => textMatches(search, p.name)),
     }),
-    [search, tracks, albums, artists, genres, allPlaylists]
+    [search, tracks, albums, artists, genres, folders, allPlaylists]
   );
   const kinds = TABS.filter((t) => found[t.kind].length > 0).sort((a, b) => Number(b.kind === tab) - Number(a.kind === tab));
   if (kinds.length === 0) return <p className="py-12 text-center text-sm text-muted-foreground">Nothing matches “{search}”.</p>;
@@ -406,6 +414,8 @@ function SearchResults({ search, tab, tracks, albums, artists, genres, onNewPlay
         return <GroupList groups={found.artists.slice(0, max)} kind="artist" />;
       case "genres":
         return <GroupList groups={found.genres.slice(0, max)} kind="genre" />;
+      case "folders":
+        return <FolderRows folders={found.folders.slice(0, max)} onNewPlaylist={onNewPlaylist} showParent />;
       case "playlists":
         return <PlaylistRows playlists={found.playlists.slice(0, max)} />;
     }
@@ -530,24 +540,6 @@ function GroupList({ groups, kind, jumpRef }: { groups: LibraryGroup[]; kind: Gr
     />
   );
 }
-
-export function PageHeader({ cover, kind, title, detail, children }: {
-  cover: React.ReactNode; kind: string; title: string; detail: string; children: React.ReactNode;
-}) {
-  return (
-    <div className="library-header flex items-end gap-4 sm:gap-5">
-      {cover}
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{kind}</p>
-        <h1 className="line-clamp-2 break-words text-xl font-bold tracking-tight sm:text-3xl">{title}</h1>
-        <p className="text-xs text-muted-foreground sm:text-sm">{detail}</p>
-        <div className="flex flex-wrap items-center gap-2 pt-1">{children}</div>
-      </div>
-    </div>
-  );
-}
-
-export const HEADER_COVER = "h-28 w-28 rounded-2xl text-3xl shadow-lg sm:h-44 sm:w-44";
 
 function Gone({ what }: { what: string }) {
   const navigate = useAppStore((s) => s.navigate);
@@ -836,6 +828,7 @@ function LyricsFolderRow() {
 
 function ManageDialog({ onClose }: { onClose: () => void }) {
   const { folders, status, includeShort, addFolders, removeFolder, refresh, setIncludeShort } = useLibraryStore();
+  const hidden = useLibraryStore((s) => s.hidden.length);
   const isAndroid = isAndroidRuntime();
   const busy = status === "loading" || status === "scanning";
   const [removing, setRemoving] = useState<string | null>(null);
@@ -881,6 +874,17 @@ function ManageDialog({ onClose }: { onClose: () => void }) {
             onClose={() => setRemoving(null)}
             onConfirm={() => void removeFolder(removing)}
           />
+        )}
+        {!isAndroid && folders.length > 0 && (
+          <div className="flex items-center justify-between gap-4 text-sm">
+            <div className="min-w-0">
+              <p className="font-medium">Duplicate songs</p>
+              <p className="break-words text-xs text-muted-foreground">
+                {hidden > 0 ? `${count(hidden, "copy is", "copies are")} hidden. ` : ""}Find songs you have more than once, and hide the extra copies.
+              </p>
+            </div>
+            <Button variant="outline" size="sm" className="shrink-0" onClick={() => { onClose(); navigate({ type: "library", page: { kind: "duplicates" } }); }}>Open</Button>
+          </div>
         )}
         <LyricsFolderRow />
         {canUseServer() && (

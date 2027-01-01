@@ -1,6 +1,7 @@
 import type { ListeningRecord } from "@/lib/history/types";
 import { compareText, normalizeText } from "@/lib/local/libraryIndex";
 import type { TrackFinder } from "@/lib/local/playlists";
+import { MOST_STARS } from "@/lib/local/ratings";
 import type { LocalTrack } from "@/lib/local/types";
 
 export const PLAYED = [
@@ -25,10 +26,20 @@ export const ORDERS = [
   { id: "plays", label: "Most played" },
   { id: "lastPlayed", label: "Recently played" },
   { id: "oldest", label: "Longest since played" },
+  { id: "stars", label: "Highest rated" },
   { id: "added", label: "Recently added" },
   { id: "year", label: "Newest release" },
   { id: "title", label: "Title" },
   { id: "random", label: "Random" },
+] as const;
+
+export const RATED = [
+  { id: 0, label: "Any" },
+  { id: 5, label: "5 stars" },
+  { id: 4, label: "4 stars or more" },
+  { id: 3, label: "3 stars or more" },
+  { id: 2, label: "2 stars or more" },
+  { id: 1, label: "Any stars" },
 ] as const;
 
 export const LIMITS = [
@@ -62,6 +73,8 @@ export interface SmartRules {
   maxSeconds?: number;
   /** Optional minimum play count. 0 or undefined for any. */
   minPlays?: number;
+  /** At least this many stars. 0 or undefined for any. */
+  minStars?: number;
   /** One or more genres to exclude, separated by commas. */
   excludeGenre?: string;
   /** One or more artists to exclude, separated by commas. */
@@ -77,6 +90,7 @@ export const PRESETS: { name: string; rules: SmartRules }[] = [
   { name: "Recently added", rules: { ...NO_RULES, addedDays: 30, order: "added", limit: 0 } },
   { name: "On repeat lately", rules: { ...NO_RULES, played: "in30", order: "plays", limit: 25 } },
   { name: "Not heard in a while", rules: { ...NO_RULES, played: "not180", order: "oldest" } },
+  { name: "Top rated", rules: { ...NO_RULES, minStars: 4, order: "stars", limit: 0 } },
   { name: "Never played", rules: { ...NO_RULES, played: "never", order: "added", limit: 0 } },
 ];
 
@@ -94,7 +108,8 @@ export function suggestName(rules: SmartRules): string {
           : undefined);
   const { yearFrom, yearTo } = rules;
   const years = yearFrom && yearTo ? (yearFrom === yearTo ? `${yearFrom}` : `${yearFrom}–${yearTo}`) : yearFrom ? `since ${yearFrom}` : yearTo ? `until ${yearTo}` : "";
-  const parts = [rules.artist.trim(), rules.genre.trim(), years, rules.favorites ? "favorites" : "", which?.toLowerCase()].filter(Boolean).join(", ");
+  const stars = !rules.minStars || preset?.name === "Top rated" ? "" : (RATED.find((o) => o.id === rules.minStars)?.label.toLowerCase() ?? "");
+  const parts = [rules.artist.trim(), rules.genre.trim(), years, rules.favorites ? "favorites" : "", stars, which?.toLowerCase()].filter(Boolean).join(", ");
   const name = parts || (rules.order === "random" ? "random songs" : "all songs");
   return (name[0].toUpperCase() + name.slice(1)).slice(0, 100);
 }
@@ -126,6 +141,8 @@ export function readRules(saved: unknown): SmartRules | null {
   if (maxSeconds) rules.maxSeconds = maxSeconds;
   const minPlays = number(v.minPlays);
   if (minPlays) rules.minPlays = minPlays;
+  const minStars = Math.min(MOST_STARS, number(v.minStars));
+  if (minStars) rules.minStars = minStars;
   const excludeGenre = text(v.excludeGenre);
   if (excludeGenre) rules.excludeGenre = excludeGenre;
   const excludeArtist = text(v.excludeArtist);
@@ -189,6 +206,8 @@ export interface SmartInput {
   /** Counted from `countsSince`. */
   counts: Map<string, PlayCount>;
   isFavorite: (path: string) => boolean;
+  /** 0 without stars. */
+  starsOf?: (path: string) => number;
   now: number;
   /** Optional BPM resolver when a track doesn't carry `track.bpm` directly (e.g. from `bpmCache`). */
   bpmLookup?: (track: LocalTrack) => number | undefined;
@@ -210,7 +229,7 @@ export function hashOrder(text: string, seed: number): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-export function smartSongs(rules: SmartRules, { tracks, counts, isFavorite, now, bpmLookup, seed }: SmartInput): LocalTrack[] {
+export function smartSongs(rules: SmartRules, { tracks, counts, isFavorite, starsOf = () => 0, now, bpmLookup, seed }: SmartInput): LocalTrack[] {
   const artist = anyOf(rules.artist);
   const genre = anyOf(rules.genre);
   const excludeArtist = rules.excludeArtist ? anyOf(rules.excludeArtist) : null;
@@ -227,6 +246,8 @@ export function smartSongs(rules: SmartRules, { tracks, counts, isFavorite, now,
     if (wantsUnplayed ? last > (rules.played === "never" ? 0 : quietSince) : !last && (ranksPlays || rules.played !== "any")) return false;
     if (rules.minPlays && rules.minPlays > 0 && playCount < rules.minPlays) return false;
     if (rules.favorites && !isFavorite(t.path)) return false;
+    // The highest rated are only songs that have stars
+    if (starsOf(t.path) < (rules.minStars || (rules.order === "stars" ? 1 : 0))) return false;
     if (rules.addedDays && (t.addedAt ?? 0) * 1000 < now - rules.addedDays * DAY_MS) return false;
     if (rules.yearFrom && (t.year ?? 0) < rules.yearFrom) return false;
     if (rules.yearTo && (!t.year || t.year > rules.yearTo)) return false;
@@ -261,6 +282,7 @@ export function smartSongs(rules: SmartRules, { tracks, counts, isFavorite, now,
     plays: (a, b) => plays(b) - plays(a) || last(b) - last(a),
     lastPlayed: (a, b) => last(b) - last(a),
     oldest: (a, b) => last(a) - last(b),
+    stars: (a, b) => starsOf(b.path) - starsOf(a.path) || plays(b) - plays(a),
     added: (a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0),
     year: (a, b) => (b.year ?? 0) - (a.year ?? 0),
     title: () => 0,

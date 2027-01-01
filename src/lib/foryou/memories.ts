@@ -25,6 +25,8 @@ interface Song {
 }
 
 const DAY_MS = 86_400_000;
+/** The strongest few of each kind take turns. The rest aren't put into words, since that's slow for thousands of songs. */
+const STRONGEST = 12;
 const MAX_YEARS = 10;
 
 const monthOf = (d: Date) => d.getFullYear() * 12 + d.getMonth();
@@ -54,9 +56,8 @@ export function findMemories(history: readonly ListeningRecord[], today: number)
   for (const play of history) {
     if (!play.name || !Number.isFinite(play.playedAt)) continue;
     // The same few songs come up over and over, so their names are only cleaned up once
-    const raw = `${play.name}\n${play.artist}`;
-    let key = names.get(raw);
-    if (key === undefined) names.set(raw, (key = songKey(play)));
+    let key = names.get(play.trackId);
+    if (key === undefined) names.set(play.trackId, (key = songKey(play)));
     let entry = songs.get(key);
     if (!entry) songs.set(key, (entry = { song: play, plays: 0, first: Infinity, last: 0, night: 0, byMonth: new Map(), playedToday: false }));
     if (play.playedAt >= midnight) {
@@ -65,7 +66,9 @@ export function findMemories(history: readonly ListeningRecord[], today: number)
     }
     oldest = Math.min(oldest, play.playedAt);
     const date = new Date(play.playedAt);
-    const month = monthOf(date);
+    const year = date.getFullYear();
+    const monthInYear = date.getMonth();
+    const month = year * 12 + monthInYear;
     const hour = date.getHours();
     entry.plays++;
     entry.first = Math.min(entry.first, play.playedAt);
@@ -73,8 +76,8 @@ export function findMemories(history: readonly ListeningRecord[], today: number)
     if (hour >= 22 || hour < 5) entry.night++;
     entry.byMonth.set(month, (entry.byMonth.get(month) ?? 0) + 1);
     if (play.albumArt && !entry.song.albumArt) entry.song = play;
-    const years = thisYear - date.getFullYear();
-    if (years >= 1 && years <= MAX_YEARS && date.getMonth() === now.getMonth() && date.getDate() === now.getDate()) {
+    const years = thisYear - year;
+    if (years >= 1 && years <= MAX_YEARS && monthInYear === now.getMonth() && date.getDate() === now.getDate()) {
       const day = onThisDay.get(years) ?? new Map<string, number>();
       day.set(key, (day.get(key) ?? 0) + 1);
       onThisDay.set(years, day);
@@ -84,8 +87,8 @@ export function findMemories(history: readonly ListeningRecord[], today: number)
   const random = seeded(today);
   const found: Memory[][] = [];
   const add = (kind: MemoryKind, list: { entry: Song; title: string; text: string }[]) => {
-    // The strongest few take turns, so each day looks different
-    const kept = shuffled(list.slice(0, 12), random);
+    // Each day looks different
+    const kept = shuffled(list.slice(0, STRONGEST), random);
     found.push(kept.map(({ entry: { song }, title, text }) => ({
       kind, title, text,
       song: { trackId: song.trackId, name: song.name, artist: song.artist, albumArt: song.albumArt, durationMs: song.durationMs },
@@ -112,7 +115,7 @@ export function findMemories(history: readonly ListeningRecord[], today: number)
       else if (plays === top.plays) top.tied = true;
     }
   }
-  add("month", [...months].filter(([, m]) => !m.tied).map(([month, { entry, plays }]) => ({
+  add("month", [...months].filter(([, m]) => !m.tied).slice(0, STRONGEST).map(([month, { entry, plays }]) => ({
     entry,
     title: `Your song of ${monthText(month, thisMonth)}`,
     text: `You played it ${times(plays)} that month, more than anything else.`,
@@ -134,6 +137,7 @@ export function findMemories(history: readonly ListeningRecord[], today: number)
     // An artist from the very first days may be much older than the history
     .filter(({ plays, first }) => plays >= 10 && first.first > oldest + 14 * DAY_MS && first.first < midnight - 45 * DAY_MS)
     .sort((a, b) => b.plays - a.plays)
+    .slice(0, STRONGEST)
     .map(({ plays, first }) => ({
       entry: first,
       title: `How ${first.song.artist} began`,
@@ -143,6 +147,7 @@ export function findMemories(history: readonly ListeningRecord[], today: number)
   add("rested", all
     .filter((s) => s.plays >= 6 && s.last < midnight - 60 * DAY_MS)
     .sort((a, b) => b.plays - a.plays)
+    .slice(0, STRONGEST)
     .map((entry) => {
       const months = Math.floor((midnight - entry.last) / DAY_MS / 30.5);
       const ago = months < 12 ? `${Math.max(1, months)} month${months > 1 ? "s" : ""}` : months < 24 ? "a year" : `${Math.floor(months / 12)} years`;
@@ -154,6 +159,7 @@ export function findMemories(history: readonly ListeningRecord[], today: number)
   add("often", all
     .filter((s) => s.plays >= 10)
     .sort((a, b) => b.plays - a.plays)
+    .slice(0, STRONGEST)
     .map((entry) => ({
       entry,
       title: "Never gets old",
@@ -163,6 +169,7 @@ export function findMemories(history: readonly ListeningRecord[], today: number)
   add("night", all
     .filter((s) => s.night >= 6 && s.night / s.plays >= 0.7)
     .sort((a, b) => b.night - a.night)
+    .slice(0, STRONGEST)
     .map((entry) => ({
       entry,
       title: "A song for the night",

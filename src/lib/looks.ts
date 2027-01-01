@@ -1,4 +1,5 @@
 /** A look is how Glint appears: theme, layout, colors, lyrics style and visualizer. People share them, so everything in one is checked. */
+import { readScene, type Scene } from "@/lib/scene";
 import { needsLayerEngine } from "@/lib/visualizer/layers";
 import { readVisualizer } from "@/lib/visualizerFile";
 import type { AppPrefs, CustomVisualizerPreset } from "@/store/appStore";
@@ -31,6 +32,8 @@ export interface Look {
 
 export interface SavedLook extends Look {
   id: string;
+  /** Only on this device. Files and links are made from the parts of a `Look`, so this isn't in them. */
+  scene?: Scene;
 }
 
 type Loose = Record<string, unknown>;
@@ -243,7 +246,8 @@ export function readSavedLooks(saved: unknown): SavedLook[] {
     const id = own(v, "id");
     if (!isObject(v) || typeof id !== "string" || !id || id.length > 80 || ids.has(id)) return [];
     ids.add(id);
-    return [{ id, ...readLook(v) }];
+    const scene = readScene(own(v, "scene"));
+    return [{ id, ...readLook(v), ...(scene && { scene }) }];
   });
 }
 

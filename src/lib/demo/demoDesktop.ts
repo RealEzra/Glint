@@ -46,6 +46,7 @@ function startPreview(): () => void {
   };
 }
 
+let songFiles = { on: false, folder: "", template: "{artist} - {title}", keepLast: false };
 let tools = { on: true, skip: false, network: false, key: "demo-key" };
 
 type Args = Record<string, never>;
@@ -68,6 +69,11 @@ const COMMANDS: Record<string, (args: Args) => unknown> = {
   reset_stream_key: () => (tools = { ...tools, key: `demo-key-${Math.floor(Math.random() * 9000) + 1000}` }),
   get_lan_addresses: () => [],
   sync_stream_requests: () => null,
+  get_now_playing_files: () => songFiles,
+  set_now_playing_files: (args) => (songFiles = { ...songFiles, ...(args as object) }),
+  pick_now_playing_folder: () => ({ settings: (songFiles = { ...songFiles, on: true, folder: "C:\\Stream\\Song" }), replaces: [] }),
+  use_now_playing_folder: () => songFiles,
+  write_now_playing: () => null,
 
   // What someone types here is ignored
   get_music_server: () => DEMO_SERVER,
@@ -80,6 +86,9 @@ const COMMANDS: Record<string, (args: Args) => unknown> = {
   get_track_details: ({ path }) => demoDetails(path),
   get_problem_report: () => "Glint problem report\nWeb demo\n\nThe demo keeps no log. In the app, errors show up here.\n",
   get_local_lyrics: () => ({ file: null, tags: null }),
+  // Nothing leaves the demo
+  get_lyrics_puzzle: () => ({ status: 200, body: JSON.stringify({ prefix: "demo", target: `00000FFF${"0".repeat(56)}` }) }),
+  publish_lyrics: () => wait(500).then(() => ({ status: 201, body: "" })),
 };
 
 export async function answerDesktop<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {

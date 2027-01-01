@@ -1,10 +1,16 @@
+import { BuildUp } from "@/lib/local/buildUp";
 import { type CompressorSettings, type Effects, filterCutoffs, filterQ, type HoldEffect, NO_EFFECTS, OPEN_HIGH_PASS, OPEN_LOW_PASS, ringLevel } from "@/lib/local/effects";
+import { playThrough } from "@/lib/local/outlets";
 import { PitchShifter } from "@/lib/local/pitchShifter";
+import { hearFrom } from "@/lib/local/walk";
+import { WalkSound } from "@/lib/local/walkSound";
 import { EQUALIZER_BANDS, EQUALIZER_Q, equalizerHeadroom, FLAT } from "@/lib/local/sound";
 
 /** Long enough that moving a slider doesn't click. */
 const EASE_SECONDS = 0.02;
 const MAX_ECHO_SECONDS = 2;
+/** Short, or the first moment of a drum gets lost. */
+const PAD_EASE = 0.0015;
 /** After this many times the easing time, a control goes to its exact value. The rest of the way is less than anyone can hear. */
 const EASED = 12;
 /** A part that was just connected starts with a jump, so it's only heard after this. Sound is made some time ahead. */
@@ -23,6 +29,13 @@ interface Part {
   make?: () => void;
   /** When it was warm, on the audio context's clock. */
   warmAt?: number;
+}
+
+/** A piece of sound that plays in the songs' place. */
+export interface PlayingPad {
+  /** Now, or in `wait` seconds. */
+  stop: (wait?: number) => void;
+  onEnd: (then: () => void) => void;
 }
 
 /** The controls of one deck, for moving from one song to the next. */
@@ -48,6 +61,12 @@ export class SoundRack {
   private speakers: GainNode;
   private strips = new WeakMap<HTMLAudioElement, DeckStrip>();
   private sources = new WeakMap<HTMLAudioElement, AudioNode>();
+  private volumes = new WeakMap<HTMLAudioElement, GainNode>();
+  /** Bass and treble of a deck, once someone turned them. */
+  private tones = new WeakMap<HTMLAudioElement, { bass: BiquadFilterNode; treble: BiquadFilterNode }>();
+  /** Only the songs, so something else can play in their place. */
+  private songs: GainNode;
+  private pad: PlayingPad | null = null;
   private decksIn: GainNode;
   private echoIn: GainNode;
   private echoDelay: DelayNode;
@@ -68,17 +87,23 @@ export class SoundRack {
   private echoSend: GainNode;
   private room: GainNode;
   private compressor: { node: DynamicsCompressorNode; makeup: GainNode; dry: GainNode; wet: GainNode };
+  /** The song goes past it until someone walks around. */
+  private walk: { from: GainNode; past: GainNode; to: GainNode; sound: WalkSound | null };
   private effects = NO_EFFECTS;
   private held: HoldEffect | null = null;
+  private build: BuildUp | null = null;
   private beatSeconds = 0.5;
   private longTail = false;
 
   constructor(context = new AudioContext({ latencyHint: "playback" })) {
     this.context = context;
+    playThrough(context);
     const gain = (value = 1) => new GainNode(context, { gain: value });
 
     // Decks → equalizer
+    this.songs = gain();
     this.decksIn = gain();
+    this.songs.connect(this.decksIn);
     this.preamp = gain();
     this.bands = EQUALIZER_BANDS.map((frequency) => new BiquadFilterNode(context, { type: "peaking", frequency, Q: EQUALIZER_Q, gain: 0 }));
     let last: AudioNode = this.decksIn.connect(this.preamp);
@@ -169,10 +194,14 @@ export class SoundRack {
       make: () => panner.connect(this.reverb.wet).connect(new ConvolverNode(context, { buffer: roomSound(context) })).connect(wet),
     };
 
-    // Compressor
+    // The speaker everything comes from, somewhere on the map
     const beforeCompressor = gain();
-    this.room.connect(beforeCompressor);
-    wet.connect(beforeCompressor);
+    this.walk = { from: gain(), past: gain(), to: beforeCompressor, sound: null };
+    this.room.connect(this.walk.from);
+    wet.connect(this.walk.from);
+    this.walk.from.connect(this.walk.past).connect(beforeCompressor);
+
+    // Compressor
     this.compressor = { node: new DynamicsCompressorNode(context), makeup: gain(), dry: gain(), wet: gain(0) };
     this.output = gain();
     beforeCompressor.connect(this.compressor.dry).connect(this.output);
@@ -192,14 +221,37 @@ export class SoundRack {
     const lowPass = new BiquadFilterNode(context, { type: "lowpass", frequency: OPEN_LOW_PASS, Q: FLAT_Q });
     const highPass = new BiquadFilterNode(context, { type: "highpass", frequency: OPEN_HIGH_PASS, Q: FLAT_Q });
     const echo = new GainNode(context, { gain: 0 });
-    source.connect(volume).connect(lowPass).connect(highPass).connect(this.decksIn);
+    source.connect(volume).connect(lowPass).connect(highPass).connect(this.songs);
     highPass.connect(echo).connect(this.echoIn);
     this.sources.set(audio, source);
+    this.volumes.set(audio, volume);
     this.strips.set(audio, { volume: volume.gain, lowPass: lowPass.frequency, highPass: highPass.frequency, echo: echo.gain });
   }
 
   strip(audio: HTMLAudioElement): DeckStrip | undefined {
     return this.strips.get(audio);
+  }
+
+  /** How loud a deck is when two are mixed by hand, from 0 to 1. */
+  setLevel(audio: HTMLAudioElement, level: number) {
+    const volume = this.volumes.get(audio);
+    if (volume) this.ease(volume.gain, level, 0.012);
+  }
+
+  /** A deck's bass and treble, in decibels. */
+  setTone(audio: HTMLAudioElement, { bass, treble }: { bass: number; treble: number }) {
+    let tone = this.tones.get(audio);
+    const [source, volume] = [this.sources.get(audio), this.volumes.get(audio)];
+    if (!source || !volume || (!tone && !bass && !treble)) return;
+    if (!tone) {
+      const shelf = (type: BiquadFilterType, frequency: number) => new BiquadFilterNode(this.context, { type, frequency, gain: 0 });
+      this.tones.set(audio, (tone = { bass: shelf("lowshelf", 220), treble: shelf("highshelf", 3200) }));
+      // At 0 they let everything through as it is, so nobody hears the change
+      source.disconnect(volume);
+      source.connect(tone.bass).connect(tone.treble).connect(volume);
+    }
+    this.ease(tone.bass.gain, bass);
+    this.ease(tone.treble.gain, treble);
   }
 
   /** Puts a deck's controls back where they don't change anything. */
@@ -238,18 +290,70 @@ export class SoundRack {
     };
   }
 
+  /** Plays a piece in the songs' place, `wait` seconds from now. They go on silently and come back when it ends. */
+  playPad(piece: AudioBuffer, { volume, rate, loops, wait }: { volume: number; rate: number; loops: boolean; wait: number }): PlayingPad {
+    const { context, songs } = this;
+    const at = context.currentTime + wait;
+    const source = new AudioBufferSourceNode(context, { buffer: piece, loop: loops, playbackRate: rate });
+    const level = new GainNode(context, { gain: 0 });
+    source.connect(level).connect(this.decksIn);
+    level.gain.setValueAtTime(volume, at);
+    source.start(at);
+    const before = this.pad as (PlayingPad & { endAt: (at: number) => void }) | null;
+    before?.endAt(at);
+    songs.gain.cancelScheduledValues(context.currentTime);
+    songs.gain.setTargetAtTime(0, at, PAD_EASE);
+    const songsBack = (from: number) => {
+      songs.gain.cancelScheduledValues(context.currentTime);
+      songs.gain.setTargetAtTime(1, from, PAD_EASE);
+      songs.gain.setValueAtTime(1, from + PAD_EASE * EASED);
+    };
+    if (!loops) {
+      const end = at + piece.duration / rate;
+      songs.gain.setTargetAtTime(1, end, PAD_EASE);
+      songs.gain.setValueAtTime(1, end + PAD_EASE * EASED);
+    }
+    const endAt = (end: number) => {
+      level.gain.setTargetAtTime(0, end, PAD_EASE);
+      source.stop(end + PAD_EASE * EASED);
+    };
+    const pad = {
+      endAt,
+      stop: (wait = 0) => {
+        // It may not have started yet
+        const end = Math.max(context.currentTime + wait, at);
+        endAt(end);
+        if (this.pad === pad) songsBack(end);
+      },
+      onEnd: (then: () => void) => source.addEventListener("ended", () => {
+        level.disconnect();
+        if (this.pad === pad) this.pad = null;
+        then();
+      }),
+    };
+    this.pad = pad;
+    return pad;
+  }
+
   /** What a deck plays right now, before anything changes it. `length` is how many samples it keeps. */
-  listenTo(audio: HTMLAudioElement, length: number): { read: () => Float32Array; stop: () => void } | null {
+  listenTo(audio: HTMLAudioElement, length: number): { read: () => Float32Array; spectrum: () => Float32Array; sampleRate: number; stop: () => void } | null {
     const source = this.sources.get(audio);
     if (!source) return null;
-    const analyser = new AnalyserNode(this.context, { fftSize: length });
+    const analyser = new AnalyserNode(this.context, { fftSize: length, smoothingTimeConstant: 0 });
     const samples = new Float32Array(length);
+    const levels = new Float32Array(analyser.frequencyBinCount);
     source.connect(analyser);
     return {
       read: () => {
         analyser.getFloatTimeDomainData(samples);
         return samples;
       },
+      /** In decibels, from the lowest frequency to the highest. */
+      spectrum: () => {
+        analyser.getFloatFrequencyData(levels);
+        return levels;
+      },
+      sampleRate: this.context.sampleRate,
       stop: () => source.disconnect(analyser),
     };
   }
@@ -290,6 +394,13 @@ export class SoundRack {
     if (effect !== "echo-out" || !started) return;
     // What just played goes into the echo, then only the echo is left
     this.ease(this.echoSend.gain, 0, this.beatSeconds / 2, { from: 0.9 });
+  }
+
+  /** Starts a build-up on the song's beat. It lasts until `drop` or `cancel`. */
+  buildUp(loudness: number): BuildUp {
+    this.build ??= new BuildUp(this.context, this.decksIn, this.preamp);
+    this.build.start(this.beatSeconds, loudness);
+    return this.build;
   }
 
   resume() {
@@ -384,6 +495,10 @@ export class SoundRack {
     if (!echoOut) this.ease(this.echoSend.gain, fx.echo * 0.7);
     this.ease(this.room.gain, echoOut ? 0 : held === "next-room" ? 0.55 : 1, echoOut ? 0.06 : EASE_SECONDS);
     this.blend(this.reverb, Math.max(fx.reverb, held === "underwater" ? 0.4 : held === "next-room" ? 0.25 : 0));
+
+    const { walk } = this;
+    if (fx.walk) walk.sound ??= new WalkSound(this.context, walk.from, walk.past, walk.to, roomSound(this.context));
+    walk.sound?.set(fx.walk && hearFrom(fx.walk));
 
     this.setCompressor(fx.compressor);
   }

@@ -206,7 +206,7 @@ fn stay_on(first: Url) -> Policy {
 
 fn client(base: &Url) -> Result<Client, Problem> {
     if rustls::crypto::CryptoProvider::get_default().is_none() {
-        // The same one as the updater, see musicbrainz.rs
+        // The same one as the updater, see lights/net.rs
         #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
     }

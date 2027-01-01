@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useFavorites, useTrackFinder } from "@/components/library/useLibrary";
+import { useRatings } from "@/components/library/useRatings";
 import { getCachedBpm } from "@/lib/credits/bpmCache";
 import { countPlays, countsSince, type PlayCount, type SmartRules, smartSongs } from "@/lib/local/smartPlaylists";
 import type { LocalTrack } from "@/lib/local/types";
@@ -12,6 +13,7 @@ export function useSmartSongs(): (rules: SmartRules) => LocalTrack[] {
   const history = useExtrasStore((s) => s.listeningHistory);
   const finder = useTrackFinder();
   const favorites = useFavorites();
+  const ratings = useRatings();
   return useMemo(() => {
     const now = Date.now();
     const counts = new Map<number, Map<string, PlayCount>>();
@@ -22,10 +24,10 @@ export function useSmartSongs(): (rules: SmartRules) => LocalTrack[] {
       if (!found) {
         const since = countsSince(rules, now);
         if (!counts.has(since)) counts.set(since, countPlays(history, finder, since));
-        found = smartSongs(rules, { tracks, counts: counts.get(since)!, isFavorite: (path) => favorites.has(path), now, bpmLookup });
+        found = smartSongs(rules, { tracks, counts: counts.get(since)!, isFavorite: (path) => favorites.has(path), starsOf: (path) => ratings.get(path)?.stars ?? 0, now, bpmLookup });
         songs.set(rules, found);
       }
       return found;
     };
-  }, [tracks, history, finder, favorites]);
+  }, [tracks, history, finder, favorites, ratings]);
 }

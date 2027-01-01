@@ -1,5 +1,9 @@
 import type { LocalRepeat } from "@/lib/local/localQueue";
 import type { Effects, HoldEffect } from "@/lib/local/effects";
+import type { PadBoard } from "@/lib/local/padBoard";
+import type { PlayAlong } from "@/lib/local/playAlong";
+import type { TwoDecks } from "@/lib/local/twoDecks";
+import type { WordBoard } from "@/lib/local/wordBoard";
 import type { SoundSettings } from "@/lib/local/sound";
 import type { SoundRack } from "@/lib/local/soundRack";
 
@@ -21,6 +25,8 @@ export interface LocalTrack {
   trackNumber?: number;
   /** Seconds since 1970. */
   addedAt?: number;
+  /** Bytes. Only known for files on a computer. */
+  size?: number;
   /** The file's folder can't be reached right now. */
   missing?: boolean;
   /** Android's media database ID. */
@@ -85,12 +91,20 @@ export interface LocalPlayerApi {
   /** The song's tempo, for effects that follow the beat. */
   setBpm?(bpm: number | null): void;
   soundRack?(): SoundRack | null;
+  readonly pads?: PadBoard;
+  readonly along?: PlayAlong;
+  readonly words?: WordBoard;
+  readonly decks?: TwoDecks;
   /** Makes the sound go through it now, for meters. The song is opened again for that. */
   openRack?(): void;
   /** Fades to silence for the sleep timer. `onStop` is called when someone pauses or plays before it's over. */
   fadeOut?(ms: number, onStop: () => void): void;
   /** Brings the volume back when the music should go on after all. */
   endFade?(): void;
+  /** Part of the volume from 0 to 1, for the alarm. */
+  setRise?(level: number): void;
+  /** Whether a song makes sound right now. */
+  isHeard?(): boolean;
   toggleShuffle(): void;
   setRepeat(mode: LocalRepeat): void;
 }

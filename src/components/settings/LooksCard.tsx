@@ -2,14 +2,17 @@ import { useRef, useState } from "react";
 import { Check, ExternalLink, FileUp, Images, Link, MoreHorizontal, Pencil, Plus, Save, Trash2, Wand2 } from "lucide-react";
 import { NameDialog } from "@/components/library/NameDialog";
 import { LayoutPreview, ThemePreview } from "@/components/settings/previews";
+import { SaveLookDialog } from "@/components/settings/SaveLookDialog";
 import { SettingsCard } from "@/components/settings/SettingsCard";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { sceneNow } from "@/lib/applyScene";
 import { lookFile, lookFrom, lookLink, MAX_LOOKS, MAX_NAME, parseLook, sameLook, type SavedLook } from "@/lib/looks";
 import { isAndroidRuntime, openExternalUrl } from "@/lib/runtime";
 import { saveFile } from "@/lib/saveFile";
+import { sceneParts } from "@/lib/scene";
 import { STARTER_LOOKS } from "@/lib/starterLooks";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
@@ -87,16 +90,17 @@ export function LooksCard() {
     setLooks(looks.filter((l) => l.id !== look.id));
     show(`Deleted “${look.name}”.`, { undo: () => setLooks(before) });
   };
-  const replace = (look: SavedLook) => {
-    const before = looks;
+  const replace = async (look: SavedLook) => {
+    const scene = look.scene && (await sceneNow(look.scene));
+    const before = useAppStore.getState().looks;
     const { settings, visualizer } = lookFrom(useAppStore.getState(), look.name);
-    change(look.id, { settings, visualizer });
+    setLooks(before.map((l) => (l.id === look.id ? { ...l, settings, visualizer, ...(scene && { scene }) } : l)));
     show(`“${look.name}” is now the look you have`, { undo: () => setLooks(before) });
   };
   const copyLink = async (look: SavedLook) => {
     try {
       await navigator.clipboard.writeText(lookLink(look));
-      show(`Copied the link for “${look.name}”.`);
+      show(`Copied the link for “${look.name}”.${look.scene ? ` It doesn't have your ${sceneParts(look.scene)}.` : ""}`);
     } catch {
       showError("Couldn't copy the link. Try again.");
     }
@@ -104,7 +108,7 @@ export function LooksCard() {
   const saveLook = async (look: SavedLook) => {
     const name = look.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "look";
     try {
-      if (await saveFile(`${name}.glint-look.json`, lookFile(look))) show("Look saved to a file.");
+      if (await saveFile(`${name}.glint-look.json`, lookFile(look))) show(`Look saved to a file.${look.scene ? ` It doesn't have your ${sceneParts(look.scene)}.` : ""}`);
     } catch (err) {
       showError(`The file wasn't saved. ${messageOf(err)}`);
     }
@@ -114,7 +118,7 @@ export function LooksCard() {
     <SettingsCard
       icon={Images}
       title="Looks"
-      desc="A look is your theme, layout, colors, lyrics style and visualizer in one. Save the ones you like, or share them with a link. Nothing about you or your music is in them."
+      desc="A look is your theme, layout, colors, lyrics style and visualizer in one. Save the ones you like, with your lights and equalizer if you want, or share them with a link. Nothing about you or your music is in them."
       aside={<Button variant="outline" size="sm" className="shrink-0" disabled={looks.length >= MAX_LOOKS} onClick={() => setAsking({ kind: "new" })}><Plus /> Save this look</Button>}
     >
       {looks.length > 0 && (
@@ -135,6 +139,7 @@ export function LooksCard() {
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5 text-sm font-medium"><span className="line-clamp-2">{look.name}</span>{inUse && <Check aria-hidden className="h-3.5 w-3.5 shrink-0 text-primary" />}</span>
                       {look.author && <span className="block truncate text-xs text-muted-foreground">by {look.author}</span>}
+                      {look.scene && <span className="line-clamp-2 text-xs text-muted-foreground">With {sceneParts(look.scene)}</span>}
                     </span>
                   </button>
                   <DropdownMenu>
@@ -142,12 +147,13 @@ export function LooksCard() {
                       <Button variant="ghost" size="icon-sm" aria-label={`More for ${look.name}`}><MoreHorizontal /></Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem disabled={inUse} onSelect={() => use(look)}><Wand2 /> Use now</DropdownMenuItem>
+                      {/* The lights and the equalizer can be different now */}
+                      <DropdownMenuItem disabled={inUse && !look.scene} onSelect={() => use(look)}><Wand2 /> Use now</DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => void copyLink(look)}><Link /> Copy link</DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => void saveLook(look)}><Save /> Save to a file</DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem onSelect={() => setAsking({ kind: "rename", look })}><Pencil /> Rename</DropdownMenuItem>
-                      <DropdownMenuItem disabled={inUse} onSelect={() => replace(look)}><Save /> Replace with current look</DropdownMenuItem>
+                      <DropdownMenuItem disabled={inUse && !look.scene} onSelect={() => void replace(look)}><Save /> Replace with current look</DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => remove(look)}><Trash2 /> Delete</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -214,15 +220,7 @@ export function LooksCard() {
       </div>
 
       {asking?.kind === "add" && <AddLookDialog onClose={close} />}
-      {asking?.kind === "new" && (
-        <NameDialog
-          title="Save this look"
-          field="Look name"
-          action="Save"
-          onSubmit={(name) => setLooks([...looks, { ...lookFrom(useAppStore.getState(), name), id: `look-${Date.now()}` }])}
-          onClose={close}
-        />
-      )}
+      {asking?.kind === "new" && <SaveLookDialog onClose={close} />}
       {asking?.kind === "rename" && (
         <NameDialog title="Rename look" field="Look name" initial={asking.look.name} action="Rename" onSubmit={(name) => change(asking.look.id, { name: [...name].slice(0, MAX_NAME).join("") })} onClose={close} />
       )}

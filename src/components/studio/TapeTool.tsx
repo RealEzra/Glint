@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
+import { useMet } from "@/components/party/Met";
 import { Segmented } from "@/components/settings/controls";
 import { useFrames } from "@/components/studio/Screen";
 import { useReducedMotion } from "@/lib/motion";
@@ -78,6 +79,7 @@ function Cassette() {
   const calm = useAppStore((s) => s.animationPreset === "minimal") || reduced;
   const { side, moved, turning, turnOver } = useSides(calm);
   const sideB = side === "B";
+  useMet("side-b", sideB);
   // When the next song starts, its name stays on the label until the tape has turned away
   const label = useRef(upNext);
   if (!turning) label.current = upNext;

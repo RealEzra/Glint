@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Maximize2, PencilLine, Repeat, Share2 } from "lucide-react";
+import { AudioWaveform, Maximize2, PencilLine, Repeat, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRepeatLines } from "@/components/effects/RepeatLines";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -7,6 +7,7 @@ import { AmbientBackdrop } from "@/components/shared/AmbientBackdrop";
 import { LyricCardDialog } from "@/components/shared/LyricCardDialog";
 import { EditLyricsDialog } from "@/components/shared/EditLyricsDialog";
 import { SongTiming } from "@/components/settings/LyricsTiming";
+import { PlayLyrics, usePlayLyrics } from "@/components/shared/PlayLyrics";
 import { SyncedLyrics } from "@/components/shared/SyncedLyrics";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -58,9 +59,11 @@ export function LyricsView() {
   }, []);
 
   const repeat = useRepeatLines();
+  const words = usePlayLyrics();
 
   const actions = [
-    ...(repeat.canStart ? [{ label: "Repeat a verse", icon: Repeat, onClick: repeat.start }] : []),
+    ...(repeat.canStart && !words.on ? [{ label: "Repeat a verse", icon: Repeat, onClick: repeat.start }] : []),
+    ...(words.can && !words.on && !repeat.picking ? [{ label: "Play the lyrics", icon: AudioWaveform, onClick: words.start }] : []),
     { label: "Change lyrics", icon: PencilLine, onClick: () => setEditOpen(true) },
     { label: "Share a lyric card", icon: Share2, onClick: () => setCardOpen(true) },
     { label: "Ambient player", icon: Maximize2, onClick: () => setAmbientOpen(true) },
@@ -87,13 +90,13 @@ export function LyricsView() {
         )}
       </div>
 
-      {repeat.bar}
+      {!words.on && repeat.bar}
 
-      <ScrollArea className="lyrics-fade relative z-10 min-h-0 flex-1">
+      {words.on ? <PlayLyrics onEnd={words.stop} /> : <ScrollArea className="lyrics-fade relative z-10 min-h-0 flex-1">
         <div className="mx-auto max-w-5xl px-2 sm:px-7">
-          <SyncedLyrics large visible={!ambientOpen} picking={repeat.picking} onEdit={() => setEditOpen(true)} />
+          <SyncedLyrics large furigana visible={!ambientOpen} picking={repeat.picking} onEdit={() => setEditOpen(true)} />
         </div>
-      </ScrollArea>
+      </ScrollArea>}
 
       <LyricCardDialog open={cardOpen} onOpenChange={setCardOpen} />
       <EditLyricsDialog open={editOpen} onOpenChange={setEditOpen} />

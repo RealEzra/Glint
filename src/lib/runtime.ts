@@ -52,12 +52,12 @@ export interface AndroidMediaBridge {
   openShizuku?: () => void;
   /** Answers with a "glint-shizuku" event. */
   runShizuku?: (requestId: number, action: string, value: string) => void;
-  /** Answers with a "glint-musicbrainz" event. */
-  requestMusicBrainz?: (requestId: number, path: string) => void;
   /** Asks where to save, then answers with a "glint-file-saved" event. PNG files are sent as base64. */
   saveFile?: (name: string, contents: string) => void;
   getSafeAreaJson?: () => string;
   setFullscreen?: (enabled: boolean, lightTheme: boolean) => void;
+  /** What songs come out of right now, such as the name of a headset. Empty when that isn't known. */
+  getOutputName?: () => string;
   /** How often the screen refreshes while Glint is open. 0 leaves it to Android. */
   limitRefreshRate?: (hz: number) => void;
   /** Keeps the page's background as #rrggbb for the next start. */

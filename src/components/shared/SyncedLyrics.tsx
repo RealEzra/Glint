@@ -1,10 +1,12 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LocateFixed, Mic2, Music2, PencilLine, RefreshCw } from "lucide-react";
+import { PetPrint, usePrints } from "@/components/party/PetPrints";
 import { PulsingDots } from "@/components/shared/PulsingDots";
 import { QuietWords, SungWords } from "@/components/shared/SungWords";
 import { Button } from "@/components/ui/button";
 import { useSongLoop } from "@/hooks/useSongLoop";
 import { useLyricClock } from "@/hooks/useLyricClock";
+import { useFurigana } from "@/hooks/useFurigana";
 import { useLyrics } from "@/hooks/useLyrics";
 import { useRomanized } from "@/hooks/useRomanized";
 import { useTranslated } from "@/hooks/useTranslated";
@@ -53,6 +55,8 @@ interface SyncedLyricsProps {
   onEdit?: () => void;
   /** Off while the panel around them is closed, so they aren't sent off to be translated. */
   visible?: boolean;
+  /** Puts kana above kanji when Settings asks for it. Other places have no room for that. */
+  furigana?: boolean;
   /** Clicks choose lines instead of jumping to them. `first` is the time of the one that was already chosen. */
   picking?: { first: number | null; onPick: (timeMs: number) => void } | null;
 }
@@ -68,7 +72,7 @@ function TranslationNote({ translations, server, error, isFetching, retry }: Omi
   );
 }
 
-export function SyncedLyrics({ compact = false, large = false, className, onEdit, visible = true, picking = null }: SyncedLyricsProps) {
+export function SyncedLyrics({ compact = false, large = false, className, onEdit, visible = true, furigana = false, picking = null }: SyncedLyricsProps) {
   const track = usePlayerStore((s) => s.track);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const seek = usePlayerStore((s) => s.seek);
@@ -77,10 +81,12 @@ export function SyncedLyrics({ compact = false, large = false, className, onEdit
   const lyricsSize = useAppStore((s) => s.lyricsSize);
   const showKaraokeInterludes = useAppStore((s) => s.showKaraokeInterludes);
   const loop = useSongLoop();
+  const prints = usePrints();
   const offsetMs = useAppStore((s) => s.lyricsOffsetMs);
 
   const { data: original, isLoading, isError, isHidden, retry } = useLyrics(track, Boolean(track));
   const { lyrics, below } = useRomanized(original);
+  const kanji = useFurigana(lyrics, furigana);
   const translation = useTranslated(original, lyrics, visible);
   const { translations } = translation;
 
@@ -243,8 +249,10 @@ export function SyncedLyrics({ compact = false, large = false, className, onEdit
                   <span
                     key={dotIdx}
                     className={cn(
-                      "interlude-dot block rounded-full bg-foreground",
-                      compact ? "h-2.5 w-2.5" : large ? "h-4 w-4" : "h-3 w-3",
+                      "interlude-dot block",
+                      prints
+                        ? cn("interlude-print", compact ? "h-4 w-4" : large ? "h-8 w-8" : "h-6 w-6")
+                        : cn("rounded-full bg-foreground", compact ? "h-2.5 w-2.5" : large ? "h-4 w-4" : "h-3 w-3"),
                       isActive && isPlaying && "interlude-dot-pulse"
                     )}
                     style={
@@ -254,7 +262,9 @@ export function SyncedLyrics({ compact = false, large = false, className, onEdit
                         animationDelay: `${dotIdx * 220}ms`,
                       } as CSSProperties
                     }
-                  />
+                  >
+                    {prints && <PetPrint pet={prints} step={dotIdx} className="h-full w-full" />}
+                  </span>
                 ))}
               </div>
             );
@@ -264,6 +274,7 @@ export function SyncedLyrics({ compact = false, large = false, className, onEdit
             ? distance >= 3 ? 0.4 : isPast ? 0.42 : 0.55
             : isPast ? 0.52 : distance >= 3 ? 0.55 : 0.65;
           const latin = below?.get(item.text);
+          const readings = kanji?.get(item.text);
           const translated = translations?.get(item.text);
           const startMs = seekTarget(item.timeMs, offsetMs);
           const repeats = loop !== null && startMs >= loop.from && startMs < loop.to;
@@ -277,6 +288,7 @@ export function SyncedLyrics({ compact = false, large = false, className, onEdit
               type="button"
               data-active={isActive ? "true" : "false"}
               data-paused={!isPlaying ? "true" : "false"}
+              data-furigana={readings ? "" : undefined}
               data-repeats={repeats || undefined}
               data-picked={picking?.first === item.timeMs || undefined}
               style={
@@ -302,7 +314,7 @@ export function SyncedLyrics({ compact = false, large = false, className, onEdit
               )}
             >
               <span className="relative isolate block">
-                {isActive ? <SungWords item={item} playing={isPlaying} glow /> : <QuietWords text={item.text} />}
+                {isActive ? <SungWords item={item} playing={isPlaying} glow readings={readings} /> : <QuietWords text={item.text} readings={readings} />}
               </span>
               {latin && <span lang="und-Latn" className="mt-0.5 block text-[max(0.6em,0.8125rem)] font-semibold leading-snug tracking-normal text-foreground/80">{latin}</span>}
               {translated && <span lang={languageTag(translation.target)} className="mt-0.5 block text-[max(0.6em,0.8125rem)] font-medium italic leading-snug tracking-normal text-foreground/80">{translated}</span>}
@@ -336,10 +348,10 @@ export function SyncedLyrics({ compact = false, large = false, className, onEdit
       <div className={cn("space-y-4", large ? "py-[12vh]" : "py-6", className)}>
         <p className={cn("text-xs uppercase tracking-wider", large ? "text-foreground/70" : "text-muted-foreground")}>Lyrics without timing · From {lyricsSourceName(lyrics)}</p>
         <pre className={cn("whitespace-pre-wrap font-sans font-medium leading-relaxed text-foreground/85", compact ? "text-base" : large ? "text-xl sm:text-2xl" : "text-lg sm:text-xl")}>
-          {below || translations
+          {below || kanji || translations
             ? lyrics.plainLyrics.split("\n").map((line, i) => (
                 <span key={i} className="block min-h-[1lh]">
-                  {line}
+                  {kanji?.has(line) ? <span lang="ja" className="lyrics-furigana"><QuietWords text={line} readings={kanji.get(line)} /></span> : line}
                   {below?.has(line) && <span lang="und-Latn" className="mb-2 block text-[0.75em] leading-snug text-foreground/70">{below.get(line)}</span>}
                   {translations?.has(line) && <span lang={languageTag(translation.target)} className="mb-2 block text-[0.75em] italic leading-snug text-foreground/70">{translations.get(line)}</span>}
                 </span>

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { RestoreDialog } from "@/components/settings/BackupCard";
 import type { Backup } from "@/lib/backup/backup";
-import { declineBackup, lookAfterBackups } from "@/lib/backup/ownBackups";
+import { useBackupFolder } from "@/lib/backup/backupFolder";
+import { declineBackup } from "@/lib/backup/declined";
+import { lookAfterBackups } from "@/lib/backup/ownBackups";
 import { useExtrasStore } from "@/store/extrasStore";
 import { useMessageStore } from "@/store/messageStore";
 
@@ -20,12 +22,15 @@ export function OwnBackups() {
     if (!loaded) return;
     const look = async () => {
       try {
-        const backup = await lookAfterBackups(useExtrasStore.getState().listeningHistory.length);
+        const { listeningHistory, leftOutPlays } = useExtrasStore.getState();
+        const backup = await lookAfterBackups(listeningHistory.length + leftOutPlays.length);
         if (backup && !asked.current) setLost(backup);
         asked.current ||= backup !== null;
       } catch (e) {
         console.warn("Couldn't make a backup:", e);
       }
+      // Also when there's no new one, in case the folder was gone the last time
+      void useBackupFolder.getState().copy();
     };
     const first = window.setTimeout(look, FIRST_LOOK_MS);
     const timer = window.setInterval(look, LOOK_EVERY_MS);

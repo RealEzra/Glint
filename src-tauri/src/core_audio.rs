@@ -42,6 +42,7 @@ unsafe extern "C" {
 
 pub const SYSTEM: u32 = 1;
 pub const DEFAULT_OUTPUT: Address = address(b"dOut", b"glob");
+const NAME: Address = address(b"lnam", b"glob");
 pub const SAMPLE_RATE: Address = address(b"nsrt", b"glob");
 // Both since macOS 14.2
 const PROCESSES: Address = address(b"prs#", b"glob");
@@ -107,6 +108,11 @@ fn get_text(object: u32, address: &Address) -> Option<String> {
         Retained::from_raw(text)?
     };
     Some(text.to_string())
+}
+
+/// The device that the system plays through, as it's called in the sound settings.
+pub fn output_name() -> Option<String> {
+    get_text(get(SYSTEM, &DEFAULT_OUTPUT).ok()?, &NAME)
 }
 
 /// A program that sends sound to the speakers right now.

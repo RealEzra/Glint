@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { BuildGlow } from "@/components/effects/BuildGlow";
 import { useEffectsWork } from "@/lib/effects/available";
 import { climbSpeed, holdKey, loopedBack, msUntilLoop } from "@/lib/effects/controls";
 import { restoreLayout, stopKaraoke } from "@/lib/effects/karaoke";
@@ -32,10 +33,10 @@ export function EffectsHost() {
     };
   }, [works]);
 
-  return null;
+  return works ? <BuildGlow /> : null;
 }
 
-/** Holding 1 to 5 holds an effect. */
+/** Holding 1 to 6 holds an effect. */
 function listenToKeys() {
   const down = new Map<string, HoldEffect>();
   const onDown = (e: KeyboardEvent) => {

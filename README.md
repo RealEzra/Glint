@@ -18,8 +18,8 @@ Glint is a media player for your own music and everything else you listen to. Pl
 ## Features
 
 - **Ambient player:** 10 design themes, 6 layouts, and colors that shift smoothly with the album art. The **Stage** layout fills the window with the cover and large lyrics, and the cover moves with the beat. Covers can spin as vinyl, with a tonearm you drag to scrub.
-- **Synced lyrics:** animated karaoke lyrics from [LRCLIB](https://lrclib.net), with timing adjustment for tracks that are slightly off. Your own `.lrc` files work too, and you can swap, edit, or retime the lyrics of any song. Repeat a verse or a few lines to learn them.
-- **Music library:** browse, search, and play your own music on desktop and Android, with favorites, playlists, smart playlists that fill themselves, a queue, shuffle, and repeat. Plays MP3, M4A, FLAC, OGG, Opus, and WAV files.
+- **Synced lyrics:** animated karaoke lyrics from [LRCLIB](https://lrclib.net), with timing adjustment for tracks that are slightly off. Your own `.lrc` files work too, and you can swap, edit, or retime the lyrics of any song. Repeat a verse or a few lines to learn them, or turn them into a lyric card or a short video.
+- **Music library:** browse, search, and play your own music on desktop and Android, with favorites, star ratings, playlists, smart playlists that fill themselves, a queue, shuffle, and repeat. Plays MP3, M4A, FLAC, OGG, Opus, and WAV files.
 - **A seek bar that knows the song:** it shows your bookmarks, favorite moments, and the part you repeat, and the lyrics at the place you point at once you've opened them.
 - **Mini widget:** a see-through player that floats over your other windows, as a thin bar, a card, or a large view with lyrics. It snaps to screen edges, and mouse clicks can pass through it.
 - **Visualizers:** 9 built-in effects driven by your system audio and its beat, plus a studio for building your own from 13 kinds of layers, each with its own colors, movement, and reactions to the music. Share them as files.
@@ -28,15 +28,15 @@ Glint is a media player for your own music and everything else you listen to. Pl
 - **Effects (desktop only):** a filter, echo, reverb, moods such as slowed + reverb and nightcore, quieter vocals for karaoke, and a practice mode, for songs that Glint plays itself.
 - **Studio:** VU meters, loudness, a spectrum, an oscilloscope, a tape deck, and other tools you can arrange.
 - **For you:** mixes that flow from song to song, memories, a weekly recap, your favorite moments of songs, and a quiz about your own music.
-- **Listening stats:** play counts, trends, top tracks, and top artists, all stored on your device. Turn any year into cards you can save or share as pictures.
-- **Credits:** who wrote, played and produced a song, from your music files. If you allow it, credits can also come from [MusicBrainz](https://musicbrainz.org). Turn that on in **Settings > General**.
-- **Stats for nerds:** audio quality, BPM, and key from your music files, and a frame rate counter for the visualizers. If you allow it, BPM and key can also come from [GetSongBPM](https://getsongbpm.com). Without a BPM from either, Glint estimates one from the sound while visualizers listen to it. Turn it on in **Settings > General**.
+- **Listening stats:** play counts, trends, top tracks, and top artists, all stored on your device. Turn any year into cards you can save or share as pictures. You can add your Spotify streaming history, and leave out apps that shouldn't count.
+- **Credits:** who wrote, played and produced a song, from your music files. If you allow it, credits can also come from [credits.fm](https://credits.fm). Turn that on in **Settings > General**.
+- **Stats for nerds:** audio quality, BPM, and key from your music files, and a frame rate counter for the visualizers. If you allow it, BPM and key can also come from [ReccoBeats](https://reccobeats.com). Without a BPM from either, Glint estimates one from the sound while visualizers listen to it. Turn it on in **Settings > General**.
 - **Scrobbling (optional):** send what you play to [ListenBrainz](https://listenbrainz.org), with a queue for when you're offline.
 - **Discord status (optional, desktop only):** the current song on your Discord profile, gone when you pause.
-- **Backup and restore:** settings, playlists, notes, and listening history in one file you can move between devices. Restoring adds to what you have and deletes nothing. Glint also saves a backup on your device every week and keeps the last three, and you can go back to any of them.
+- **Backup and restore:** settings, playlists, notes, and listening history in one file you can move between devices. Restoring adds to what you have and deletes nothing. Glint also saves a backup on your device every week and keeps the last three, and you can go back to any of them. On desktop, it can also copy them to a folder you choose.
 - **OBS overlays:** transparent now-playing and lyrics widgets in 8 layouts and 8 themes.
 - **Stream tools:** song commands and requests for your chat through Streamer.bot and similar tools, and a list of the songs you played.
-- **Other screens:** open Glint from a TV, phone, or tablet on your network, or run it on a Spotify Car Thing through DeskThing. Choose music from your library on a TV or the Car Thing too.
+- **Other screens:** open Glint from a TV, phone, or tablet on your network, or run it on a Spotify Car Thing through DeskThing. Choose music from your library on a TV or the Car Thing too, or play **Guess the song** on the TV with phones to answer.
 - **Lights (desktop only):** PC lights, LED strips, and smart bulbs that follow the music.
 - **Music servers (desktop only):** play music from Downtify, Navidrome, and other Subsonic servers.
 - **Looks:** save how Glint looks and share it with a link or file.
@@ -126,6 +126,14 @@ In **Library > Playlists**, choose **Import** to open `.m3u` and `.m3u8` files f
 
 Both are in **Settings > Sound** and work for songs Glint plays itself, not for music from other apps. That page only shows while Glint plays your own music. The equalizer has 10 bands and some presets. When you raise a band, Glint turns the whole song down a little so it can't distort. Speed goes from half to double and keeps the pitch. While a song plays, you can also change it from the player's **•••** menu.
 
+### Speakers and headphones
+
+On Windows, choose where Glint's own songs play under **Play songs through** in **Settings > Sound**. Other apps stay on the speakers they use. If you unplug the device, Glint goes on with the one Windows uses, and comes back when you plug it in again. On all systems, each device keeps its own equalizer.
+
+### Wake up with music (desktop)
+
+Open the sleep timer in the player, choose **Wake up with music**, and set a time, days, and songs. The music starts very quietly and reaches the volume you chose after 10 minutes, along with your lights. Glint has to be open, also in the tray, and it can't wake a sleeping computer.
+
 ### Gapless playback and crossfade
 
 Songs from your library follow each other without a pause. On desktop, you can also fade them into each other for up to 12 seconds with **Blend songs together** in **Settings > Sound**. Songs that follow each other on an album don't fade, since many albums are made to flow on their own. Skipping to another song always changes right away.
@@ -141,6 +149,12 @@ While Glint plays your own music, open **Effects** in the player. Hold the keys 
 Open **Jam**, start one, and send your friends the link or the code. Everyone needs Glint. Glint never sends the music itself: each person plays the song from their own library, their music server, or Spotify (with [Soloist](#spotify-soloist)), and Glint shows who doesn't have it.
 
 The names you choose, the songs in the Jam, votes, and reactions go through Glint's server on Cloudflare. They're deleted when the Jam ends, which is 10 minutes after everyone has left or after 24 hours. Anyone with the link can join, up to 16 people, until the host locks the Jam. People who were in it before can still come back, unless the host removed them.
+
+When it's over, choose **Keep the songs** to save the ones you have as a playlist.
+
+### Guess the song on a TV
+
+Open Glint on a [TV or another display](#tv-and-looks), press OK on the remote and choose **Guess the song**. Up to six people join by scanning the code, with phones that are paired with Glint. The questions come from your own library.
 
 ### Even volume between songs
 
@@ -158,6 +172,8 @@ The phone web player and Car Thing show the same lyrics while the desktop app is
 
 Glint can spell out lyrics in other scripts so you can sing along. In **Settings > Lyrics**, choose whether they appear below the lyrics or instead of them. Japanese uses Hepburn, Korean uses Revised Romanization, and Chinese uses pinyin with tone marks. Cyrillic and Greek work too.
 
+For Japanese, you can also turn on **Furigana**, small kana above the kanji on the Lyrics page.
+
 This happens on your device, without an online service. It can get words wrong, mostly Japanese names and kanji that a song reads in its own way. Cantonese songs get Mandarin pinyin, since both are written with the same characters.
 
 ### Files and folders without the library
@@ -172,6 +188,8 @@ On desktop, you can also play music without adding it to the Library. On Home, c
 Keep Glint running while you stream. The overlay is served from `http://127.0.0.1:4190/obs`. When you change the design in Glint, OBS follows by itself. Links from Glint 0.6.0 and earlier keep their old design, so paste a new one once.
 
 If OBS runs on another computer, choose **Copy link** next to **OBS on another computer** instead, and paste that link into the Browser source there within 10 minutes. It pairs that OBS once, and other Browser sources in it work too. If the source shows a pairing page later, paste a new link, or right-click the source, choose **Interact**, and type the code from **Settings > Phones and TVs**.
+
+If you'd rather use OBS's own text and image sources, turn on **Song and cover as files** in **Settings > Chat and requests** and choose a folder. Glint keeps the song in `now-playing.txt` and its cover in `cover.png` there.
 
 ### Chat commands and song requests
 

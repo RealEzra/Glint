@@ -6,7 +6,9 @@ import {
 import { AppearanceTab } from "@/components/settings/AppearanceTab";
 import { BackupTab } from "@/components/settings/BackupTab";
 import { ChatTab } from "@/components/settings/ChatTab";
+import { CountedAppsCard } from "@/components/settings/CountedAppsCard";
 import { DiscordCard } from "@/components/settings/DiscordCard";
+import { ImportHistoryCard } from "@/components/settings/ImportHistoryCard";
 import { LightsTab } from "@/components/settings/LightsTab";
 import { MusicServerCard } from "@/components/settings/MusicServerCard";
 import { LayoutOptions, LyricLineOptions, LyricsOptions, MiniWidgetOptions, VisualizerOptions } from "@/components/settings/options";
@@ -14,6 +16,7 @@ import { ScrobbleCard } from "@/components/settings/ScrobbleCard";
 import { SectionReset, SettingsCard, SettingsPageContext } from "@/components/settings/SettingsCard";
 import { ShortcutsCard } from "@/components/settings/ShortcutsCard";
 import { SoloistTab } from "@/components/settings/SoloistTab";
+import { MeasureCard } from "@/components/settings/MeasureCard";
 import { SoundOptions } from "@/components/settings/SoundOptions";
 import { SystemTab } from "@/components/settings/SystemTab";
 import { TranslationCard } from "@/components/settings/TranslationCard";
@@ -220,11 +223,17 @@ function Page({ id, headingRef, onBack }: { id: SettingsTab; headingRef: React.R
 /** The page can still be open when something else starts to play. */
 function SoundPage() {
   if (!useOwnSound()) {
-    return <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">Play a song from your library or music server to change how it sounds. Other apps control their own sound.</p>;
+    return (
+      <>
+        <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">Play a song from your library or music server to change how it sounds. Other apps control their own sound.</p>
+        <MeasureCard />
+      </>
+    );
   }
   return (
     <>
       <SettingsCard icon={Volume2} title="Sound"><SoundOptions /></SettingsCard>
+      <MeasureCard />
       <SectionReset section="sound" name="Sound" />
     </>
   );
@@ -288,6 +297,8 @@ function PageContent({ id }: { id: SettingsTab }) {
               <SectionReset section="sharing" name="Discord" />
             </>
           )}
+          <CountedAppsCard />
+          <ImportHistoryCard />
         </>
       );
     case "system":

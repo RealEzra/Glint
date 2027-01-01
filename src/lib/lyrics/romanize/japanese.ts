@@ -62,6 +62,8 @@ export function readDictionary(bytes: Uint8Array): JapaneseDictionary {
 }
 
 export interface Token {
+  /** As it stands in the lyrics. */
+  text: string;
   reading: string;
   flags: number;
 }
@@ -78,7 +80,7 @@ const isHiragana = (c: string) => /[\u3041-\u309f]/.test(c);
 /** Splits text of only kana and kanji into words, choosing the cheapest way through. */
 export function splitWords(dict: JapaneseDictionary, text: string): Token[] {
   const steps: Step[][] = Array.from({ length: text.length + 1 }, () => []);
-  steps[0].push({ reading: "", flags: 0, right: dict.edge[1], total: 0, before: null });
+  steps[0].push({ text: "", reading: "", flags: 0, right: dict.edge[1], total: 0, before: null });
 
   const cheapest = (from: Step[], left: number) => {
     let best = from[0];
@@ -97,7 +99,7 @@ export function splitWords(dict: JapaneseDictionary, text: string): Token[] {
     if (steps[i].length === 0) continue;
     const add = (length: number, left: number, right: number, cost: number, reading: string, flags: number) => {
       const { best, total } = cheapest(steps[i], left);
-      steps[i + length].push({ reading, flags, right, total: total + cost, before: best });
+      steps[i + length].push({ text: text.slice(i, i + length), reading, flags, right, total: total + cost, before: best });
     };
 
     let known = false;
@@ -121,7 +123,7 @@ export function splitWords(dict: JapaneseDictionary, text: string): Token[] {
 
   const words: Token[] = [];
   let step: Step | null = cheapest(steps[text.length], dict.edge[0]).best;
-  for (; step?.before; step = step.before) words.unshift({ reading: step.reading, flags: step.flags });
+  for (; step?.before; step = step.before) words.unshift({ text: step.text, reading: step.reading, flags: step.flags });
   return words;
 }
 

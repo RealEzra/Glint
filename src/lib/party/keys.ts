@@ -4,6 +4,12 @@ export const SECRETS = {
   konami: ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"],
   party: [..."party"],
   cat: [..."cat"],
+  luna: [..."luna"],
+  quinn: [..."quinn"],
+  chunky: [..."chunky"],
+  bunny: [..."bunny"],
+  bunnies: [..."bunnies"],
+  pet: [..."pet"],
 } as const;
 
 export type Secret = keyof typeof SECRETS;

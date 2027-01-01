@@ -24,7 +24,7 @@ fn address(url: &str, has_body: bool) -> Option<Url> {
 pub async fn translate_lyrics(url: String, body: Option<String>) -> Result<Answer, String> {
     let url = address(&url, body.is_some()).ok_or("Glint can't send lyrics to this address.")?;
     if rustls::crypto::CryptoProvider::get_default().is_none() {
-        // The same one as the updater, see musicbrainz.rs
+        // The same one as the updater, see lights/net.rs
         #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
     }

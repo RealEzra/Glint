@@ -1,17 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ShieldCheck } from "lucide-react";
+import { Check, ShieldCheck } from "lucide-react";
 import { SettingRow, SwitchRow } from "@/components/settings/controls";
 import { SettingsCard } from "@/components/settings/SettingsCard";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 
+interface Permissions {
+  requests: boolean;
+  lights: boolean;
+}
+
 interface PairedDevice {
   id: string;
   name: string;
   addedAt: number;
   lastUsed: number;
+  /** What it can do besides playing music. */
+  may: Permissions;
 }
 
 export interface PairingInfo {
@@ -57,6 +64,7 @@ export function usePairing(enabled: boolean) {
     error,
     /** Without an ID, removes every device. */
     remove: (id: string | null) => run("remove_paired_devices", { id }),
+    setMay: (id: string, may: Permissions) => run("set_device_permissions", { id, may }),
     setAllowAll: (allow: boolean) => run("set_allow_all_devices", { allow }),
   };
 }
@@ -125,9 +133,15 @@ export function PairingCode({ info }: { info: PairingInfo | null }) {
   );
 }
 
+/** Things only some devices should do, each with its own switch. */
+const EXTRAS: { key: keyof Permissions; label: string }[] = [
+  { key: "requests", label: "Approve song requests" },
+  { key: "lights", label: "Turn the lights on or off" },
+];
+
 const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
-export function PairedDevices({ pairing: { info, error, remove, setAllowAll } }: { pairing: ReturnType<typeof usePairing> }) {
+export function PairedDevices({ pairing: { info, error, remove, setMay, setAllowAll } }: { pairing: ReturnType<typeof usePairing> }) {
   const [asking, setAsking] = useState(false);
   const devices = info?.devices ?? [];
   return (
@@ -136,18 +150,38 @@ export function PairedDevices({ pairing: { info, error, remove, setAllowAll } }:
         stacked={devices.length > 0}
         id="setting-paired-devices"
         label="Paired devices"
-        desc={devices.length === 0 ? "None yet. Scan the code above with your phone to add it." : "Removed devices lose access right away and have to pair again."}
+        desc={devices.length === 0 ? "None yet. Scan the code above with your phone to add it." : "Choose what else a device can do. Removed ones lose access right away and have to pair again."}
       >
         {devices.length > 0 && (
           <>
             <ul className="divide-y rounded-xl border">
               {devices.map((d) => (
-                <li key={d.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                <li key={d.id} className="space-y-2 px-3 py-2">
+                  <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm">{d.name}</p>
                     <p className="text-xs text-muted-foreground">Added {day(d.addedAt)} · Last used {day(d.lastUsed)}</p>
                   </div>
                   <Button variant="ghost" size="sm" className="shrink-0" aria-label={`Remove ${d.name}, added ${day(d.addedAt)}`} onClick={() => void remove(d.id)}>Remove</Button>
+                  </div>
+                  <div role="group" aria-label={`${d.name} can also`} className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                    Can also
+                    {EXTRAS.map(({ key, label }) => (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={d.may[key]}
+                        onClick={() => void setMay(d.id, { ...d.may, [key]: !d.may[key] })}
+                        className={cn(
+                          "inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border px-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          d.may[key] ? "border-primary bg-primary/12 text-foreground" : "border-border/70 hover:bg-accent/60 hover:text-foreground"
+                        )}
+                      >
+                        {d.may[key] && <Check aria-hidden className="h-3 w-3 text-primary" />}
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </li>
               ))}
             </ul>

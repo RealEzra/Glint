@@ -203,7 +203,7 @@ export function SongRequests({ overlayUrl }: { overlayUrl: string }) {
         {rules.on && (
           <>
             <p className="text-xs text-muted-foreground">Requests are part of Up next. Playing another album or closing Glint drops the ones still waiting.</p>
-            <SwitchRow label="Accept each request yourself" desc="Requests wait here until you accept or reject them." checked={rules.approve} onChange={(approve) => setRules({ approve })} />
+            <SwitchRow label="Accept each request yourself" desc="Requests wait here until you accept or reject them. A paired phone can do that too, if you allow it in Settings > Phones and TVs." checked={rules.approve} onChange={(approve) => setRules({ approve })} />
             <div className="grid gap-4 sm:grid-cols-2">
               {slider("perViewer", "Waiting songs for each viewer", String(rules.perViewer))}
               {slider("most", "Waiting songs in total", String(rules.most))}

@@ -12,8 +12,6 @@ export interface TrackDetails {
   year: number | null;
   label: string | null;
   isrc: string | null;
-  /** The recording's ID on MusicBrainz. */
-  musicBrainzId?: string | null;
   copyright: string | null;
   encoder: string | null;
   replayGain: string | null;

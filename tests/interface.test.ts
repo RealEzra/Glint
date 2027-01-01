@@ -34,7 +34,7 @@ test("Retro Hi-Fi is dark from the first moment, also with Dark mode off", () =>
   };
   expect([startsDark({ theme: "light", uiStyle: "hifi" }), startsDark({ theme: "light", uiStyle: "glass" }), startsDark({ uiStyle: "glass" })]).toEqual([true, false, true]);
   // The setting alone doesn't say it, so everything else asks showsDark
-  for (const file of ["App.tsx", "hooks/useAccentColor.ts", "hooks/useStartBackground.ts", "components/layout/AppBackdrop.tsx", "components/library/CoverPage.tsx"]) {
+  for (const file of ["MainShell.tsx", "hooks/useAccentColor.ts", "hooks/useStartBackground.ts", "components/layout/AppBackdrop.tsx", "components/library/CoverPage.tsx"]) {
     expect(read(file)).toContain("useAppStore(showsDark)");
     expect(read(file)).not.toMatch(/theme === "(dark|light)"/);
   }

@@ -560,14 +560,15 @@ mod platform {
     use std::time::{Duration, Instant};
     use tauri::{AppHandle, Emitter};
     use windows::core::GUID;
+    use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
     use windows::Win32::Media::Audio::{
         eConsole, eRender, IAudioCaptureClient, IAudioClient, IMMDevice, IMMDeviceEnumerator,
         MMDeviceEnumerator, AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED,
-        AUDCLNT_STREAMFLAGS_LOOPBACK, WAVEFORMATEX, WAVEFORMATEXTENSIBLE,
+        AUDCLNT_STREAMFLAGS_LOOPBACK, DEVICE_STATE_ACTIVE, WAVEFORMATEX, WAVEFORMATEXTENSIBLE,
     };
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
-        COINIT_MULTITHREADED,
+        COINIT_MULTITHREADED, STGM_READ,
     };
 
     const WAVE_FORMAT_PCM: u16 = 0x0001;
@@ -672,8 +673,23 @@ mod platform {
     /// Longest wait between two tries after the device is gone. There may be none at all for a while.
     const LONGEST_WAIT: Duration = Duration::from_secs(5);
 
-    fn default_device(enumerator: &IMMDeviceEnumerator) -> windows::core::Result<IMMDevice> {
-        unsafe { enumerator.GetDefaultAudioEndpoint(eRender, eConsole) }
+    /// Where the music plays: the device that Glint's songs were sent to, or else the system's.
+    fn wanted_device(enumerator: &IMMDeviceEnumerator) -> windows::core::Result<IMMDevice> {
+        match crate::output::listened().and_then(|label| find_device(enumerator, &label)) {
+            Some(device) => Ok(device),
+            None => unsafe { enumerator.GetDefaultAudioEndpoint(eRender, eConsole) },
+        }
+    }
+
+    /// The page knows devices by a name that begins with the one Windows has.
+    fn find_device(enumerator: &IMMDeviceEnumerator, label: &str) -> Option<IMMDevice> {
+        unsafe {
+            let all = enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE).ok()?;
+            (0..all.GetCount().ok()?).filter_map(|i| all.Item(i).ok()).find(|device| {
+                let name = device.OpenPropertyStore(STGM_READ).and_then(|store| store.GetValue(&PKEY_Device_FriendlyName));
+                name.is_ok_and(|name| crate::output::is_named(label, &name.to_string()))
+            })
+        }
     }
 
     fn device_id(device: &IMMDevice) -> Option<String> {
@@ -705,7 +721,7 @@ mod platform {
 
     impl Loopback {
         fn open(enumerator: &IMMDeviceEnumerator) -> Result<Self, String> {
-            let device = default_device(enumerator).map_err(|e| format!("No default audio output device found: {e}"))?;
+            let device = wanted_device(enumerator).map_err(|e| format!("No default audio output device found: {e}"))?;
             unsafe {
                 let audio_client: IAudioClient = device
                     .Activate(CLSCTX_ALL, None)
@@ -744,7 +760,7 @@ mod platform {
 
         /// Whether the sound goes somewhere else now, like to headphones. While Windows doesn't say, it doesn't.
         fn is_old(&self, enumerator: &IMMDeviceEnumerator) -> bool {
-            default_device(enumerator).ok().and_then(|d| device_id(&d)).is_some_and(|now| self.device.as_ref() != Some(&now))
+            wanted_device(enumerator).ok().and_then(|d| device_id(&d)).is_some_and(|now| self.device.as_ref() != Some(&now))
         }
 
         /// Takes what was played since the last time. Returns whether there was sound. Fails when the device is gone,
@@ -887,6 +903,25 @@ mod platform {
                 assert!(loopback.device.is_some() && !loopback.is_old(&enumerator));
                 loopback.device = Some("other".into());
                 assert!(loopback.is_old(&enumerator));
+            }
+        }
+
+        /// Looks up each speaker of this computer the way the page names it:
+        /// `cargo test --lib finds_every_speaker -- --ignored`
+        #[test]
+        #[ignore]
+        fn finds_every_speaker_by_its_name() {
+            let _com = ComGuard(unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok());
+            unsafe {
+                let enumerator: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).unwrap();
+                let all = enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE).unwrap();
+                for i in 0..all.GetCount().unwrap() {
+                    let device = all.Item(i).unwrap();
+                    let name = device.OpenPropertyStore(STGM_READ).unwrap().GetValue(&PKEY_Device_FriendlyName).unwrap().to_string();
+                    let found = find_device(&enumerator, &format!("{name} (Bluetooth)")).unwrap();
+                    assert_eq!(device_id(&found), device_id(&device));
+                }
+                assert!(find_device(&enumerator, "No such speaker").is_none());
             }
         }
     }

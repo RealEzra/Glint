@@ -15,6 +15,8 @@ export interface ListeningRecord {
   listenedMs?: number;
   /** When the play began. Also its key in the database. */
   playedAt: number;
+  /** For plays that came from a file instead: when that was, so all of them can be removed together. */
+  importId?: number;
 }
 
 export const playedMs = (r: ListeningRecord) => r.listenedMs ?? r.durationMs ?? 0;

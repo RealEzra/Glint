@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Check, Link2, Lock, LogOut } from "lucide-react";
+import { JamKeepButton } from "@/components/jam/JamKeep";
 import { JamNow } from "@/components/jam/JamNow";
 import { JamOptions } from "@/components/jam/JamOptions";
 import { JamPeople } from "@/components/jam/JamPeople";
@@ -58,6 +59,7 @@ export function JamRoom() {
           <JamPeople />
           <JamOptions />
           <div className="flex flex-wrap justify-end gap-2">
+            <JamKeepButton />
             {host && !alone && <Button variant="ghost" size="sm" onClick={() => setEnding(true)}>End for everyone</Button>}
             <Button variant="outline" size="sm" onClick={leave}><LogOut /> Leave</Button>
           </div>

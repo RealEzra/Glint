@@ -1,4 +1,8 @@
+#[cfg(desktop)]
+mod alarm;
 mod audio;
+#[cfg(desktop)]
+mod backup_folder;
 mod backups;
 #[cfg(target_os = "macos")]
 mod core_audio;
@@ -10,6 +14,8 @@ mod library;
 #[cfg(desktop)]
 mod guests;
 #[cfg(desktop)]
+mod host_remote;
+#[cfg(desktop)]
 mod lan_address;
 #[cfg(desktop)]
 mod lights;
@@ -18,17 +24,23 @@ mod home_network;
 #[cfg(desktop)]
 mod md5;
 mod media;
+#[cfg(desktop)]
+mod output;
 // Android has no server for other screens
 #[cfg_attr(not(desktop), allow(dead_code))]
 mod overlay;
 #[cfg(desktop)]
-mod musicbrainz;
+mod lrclib;
+#[cfg(desktop)]
+mod now_playing;
 #[cfg(desktop)]
 mod pairing;
 mod playlists;
 mod problems;
 #[cfg(desktop)]
 mod queue;
+#[cfg(desktop)]
+mod quiz;
 #[cfg(desktop)]
 mod remote;
 mod server;
@@ -154,6 +166,7 @@ fn before_quit(app: &AppHandle) {
     if let Some(soloist) = app.try_state::<SharedSoloist>() {
         soloist.0.stop();
     }
+    now_playing::quit(app);
     lights::quit(app);
 }
 
@@ -637,6 +650,10 @@ pub fn run() {
                 start_audio_samples,
                 keep_audio_samples,
                 stop_audio_samples,
+                alarm::set_alarm,
+                output::allow_output_choice,
+                output::get_output_device,
+                output::listen_to_output,
                 get_soloist_status,
                 download_soloist,
                 start_soloist,
@@ -662,6 +679,10 @@ pub fn run() {
                 backups::finish_backup,
                 backups::read_backup,
                 backups::delete_backups,
+                backup_folder::get_backup_folder,
+                backup_folder::pick_backup_folder,
+                backup_folder::copy_backup_to_folder,
+                backup_folder::leave_backup_folder,
                 problems::report_problem,
                 problems::get_problem_report,
                 server::get_server_status,
@@ -669,18 +690,27 @@ pub fn run() {
                 remote::answer_remote_request,
                 remote::ask_library,
                 remote::get_library_cover,
+                quiz::ask_quiz,
+                quiz::get_quiz_cover,
                 stream::get_stream_tools,
                 stream::set_stream_tools,
                 stream::reset_stream_key,
                 stream::sync_stream_requests,
                 stream::get_stream_requests,
+                now_playing::get_now_playing_files,
+                now_playing::set_now_playing_files,
+                now_playing::pick_now_playing_folder,
+                now_playing::use_now_playing_folder,
+                now_playing::write_now_playing,
                 guests::get_jukebox,
                 guests::set_jukebox,
                 pairing::get_pairing,
                 pairing::create_pairing_link,
                 pairing::remove_paired_devices,
                 pairing::set_allow_all_devices,
-                musicbrainz::ask_musicbrainz,
+                pairing::set_device_permissions,
+                lrclib::get_lyrics_puzzle,
+                lrclib::publish_lyrics,
                 translate::translate_lyrics,
                 subsonic::get_music_server,
                 subsonic::test_music_server,
@@ -699,7 +729,9 @@ pub fn run() {
                 lights::find_lights,
                 lights::test_light,
                 lights::preview_lights,
-                lights::set_lights_song
+                lights::set_lights_song,
+                lights::set_lights_rise,
+                lights::set_lights_bow
             ])
             .plugin(tauri_plugin_autostart::Builder::new().build())
             .plugin(tauri_plugin_dialog::init())
@@ -717,6 +749,9 @@ pub fn run() {
                 let pairing = Arc::new(pairing::Pairing::new(paired_devices));
                 app.manage(Arc::clone(&pairing));
                 app.manage(remote::SharedRemote::default());
+                app.manage(quiz::SharedQuiz::default());
+                app.manage(now_playing::NowPlayingFiles::new(app.path().app_data_dir()?.join("now-playing.json")));
+                app.manage(backup_folder::BackupFolder::new(app.path().app_data_dir()?.join("backup-folder.json")));
                 let stream_tools = stream::SharedStreamTools::new(stream::StreamTools::new(app.path().app_data_dir()?.join("stream-tools.json")));
                 app.manage(Arc::clone(&stream_tools));
                 let guests = guests::SharedGuests::default();

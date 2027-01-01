@@ -1,4 +1,5 @@
 import type { LocalRepeat } from "@/lib/local/localQueue";
+import { savedOutputs } from "@/lib/local/savedOutputs";
 import { DEFAULT_SOUND, equalizerHeadroom, type SoundSettings } from "@/lib/local/sound";
 import { readSnapshot } from "@/lib/local/savedQueue";
 import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
@@ -54,8 +55,12 @@ const slim = ({ path, title, artist, album, albumArtist, durationMs, mediaId }: 
   path, title, artist, album, albumArtist, durationMs, mediaId,
 });
 
+const forService = (gains: number[] | null) => ({ gains, headroom: gains ? equalizerHeadroom(gains) : 0 });
+
+/** With the equalizer of every known device, so the service can change it while the page sleeps. */
 const soundForService = ({ evenVolume, speed, equalizer }: SoundSettings) => ({
-  evenVolume, speed, gains: equalizer, headroom: equalizer ? equalizerHeadroom(equalizer) : 0,
+  evenVolume, speed, ...forService(equalizer),
+  devices: Object.fromEntries(Object.entries(savedOutputs().equalizers).map(([name, { on, gains }]) => [name, forService(on ? gains : null)])),
 });
 
 /** Sends commands to the media service and reads its state back. */

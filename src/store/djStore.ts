@@ -5,6 +5,7 @@ import {
   type Arc, type DjMinutes, type DjRequest, type DjSong, djSong, ENDLESS_BATCH, planQueue, rankEnergy, swapSong,
 } from "@/lib/foryou/smartDj";
 import type { ListeningRecord } from "@/lib/history/types";
+import { everyTrack } from "@/lib/local/hiddenCopies";
 import { normalizeText } from "@/lib/local/libraryIndex";
 import { TrackFinder, type TrackRef } from "@/lib/local/playlists";
 import { countPlays } from "@/lib/local/smartPlaylists";
@@ -56,22 +57,27 @@ interface DjStore {
 const WORK_MS = 12;
 const pause = () => new Promise<void>((resolve) => window.setTimeout(resolve));
 
-let prepared: { tracks: LocalTrack[]; favorites: TrackRef[]; history: ListeningRecord[]; songs: DjSong[] } | null = null;
+let prepared: { all: LocalTrack[]; favorites: TrackRef[]; history: ListeningRecord[]; songs: DjSong[]; hidden: DjSong[] } | null = null;
 
-/** Everything the planner knows about the library. Takes breaks, so a huge one doesn't freeze the page. */
-async function prepareSongs(): Promise<DjSong[]> {
-  const { tracks, favorites } = useLibraryStore.getState();
+/**
+ * Everything the planner knows about the library. Takes breaks, so a huge one doesn't freeze the page.
+ * Hidden copies are only there to start from, such as one in a playlist.
+ */
+async function prepareSongs(): Promise<{ songs: DjSong[]; hidden: DjSong[] }> {
+  const library = useLibraryStore.getState();
+  const { favorites } = library;
+  const all = everyTrack(library);
   const history = useExtrasStore.getState().listeningHistory;
-  if (prepared?.tracks === tracks && prepared.favorites === favorites && prepared.history === history) return prepared.songs;
+  if (prepared?.all === all && prepared.favorites === favorites && prepared.history === history) return prepared;
   await pause();
-  const finder = new TrackFinder(tracks);
+  const finder = new TrackFinder(all);
   await pause();
   const counts = countPlays(history, finder);
   const liked = new Set(finder.resolve(favorites).flatMap(({ track }) => (track ? [track.path] : [])));
   const lookUp = isDemoMode() ? demoTempo : (t: LocalTrack) => (t.bpm && t.key ? null : getCachedBpm(t.title, t.artist));
   const songs: DjSong[] = [];
   let since = performance.now();
-  for (const track of tracks) {
+  for (const track of all) {
     const found = lookUp(track);
     const count = counts.get(track.path);
     songs.push(djSong(track, {
@@ -86,8 +92,10 @@ async function prepareSongs(): Promise<DjSong[]> {
       since = performance.now();
     }
   }
-  prepared = { tracks, favorites, history, songs: rankEnergy(songs) };
-  return prepared.songs;
+  const ranked = rankEnergy(songs);
+  const shown = library.tracks.length;
+  prepared = { all, favorites, history, songs: ranked.slice(0, shown), hidden: ranked.slice(shown) };
+  return prepared;
 }
 
 /** The library's copy of what's playing, also when another app plays it. */
@@ -135,7 +143,7 @@ export const useDjStore = create<DjStore>((set, get) => {
       if (waiting > 4) return;
       adding = true;
       const mine = stopWatching;
-      const all = await prepareSongs();
+      const { songs: all } = await prepareSongs();
       // A small library starts over, but not with what was just heard
       const heard = songs.length + ENDLESS_BATCH > all.length * 0.8 ? songs.slice(-Math.floor(all.length / 3)) : songs;
       const more = planQueue(all, { ...plan.request, seed: plan.request.seed + songs.length }, heard);
@@ -171,17 +179,18 @@ export const useDjStore = create<DjStore>((set, get) => {
       const { start, arc, minutes } = get();
       set({ busy: true });
       try {
-        const songs = await prepareSongs();
+        const { songs, hidden } = await prepareSongs();
         if (mine !== turn) return;
+        const byPath = (path?: string) => [...songs, ...hidden].find((s) => s.track.path === path);
         const seed = Math.floor(Math.random() * 1e9);
         const usable = songs.filter((s) => !s.track.missing);
         const request: DjRequest = { arc, minutes, seed, now: Date.now() };
         let followsPlaying = false;
-        if (start.kind === "song") request.first = songs.find((s) => s.track.path === start.path);
+        if (start.kind === "song") request.first = byPath(start.path);
         else if (start.kind === "now") {
           const { track, localActive } = usePlayerStore.getState();
-          const path = libraryCopy(track, new TrackFinder(useLibraryStore.getState().tracks))?.path;
-          request.first = songs.find((s) => s.track.path === path);
+          const path = libraryCopy(track, new TrackFinder(everyTrack(useLibraryStore.getState())))?.path;
+          request.first = byPath(path);
           followsPlaying = localActive && Boolean(request.first);
         } else if (start.kind === "artist") {
           request.artist = normalizeText(start.name);

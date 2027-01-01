@@ -28,8 +28,8 @@ export type SettingsTab =
   | "system" | "shortcuts" | "backup";
 
 export type LibraryPage =
-  | { kind: "songs" | "albums" | "artists" | "genres" | "playlists" }
-  | { kind: "album" | "artist" | "genre"; key: string }
+  | { kind: "songs" | "albums" | "artists" | "genres" | "folders" | "playlists" | "duplicates" }
+  | { kind: "album" | "artist" | "genre" | "folder"; key: string }
   /** A null ID means favorites. */
   | { kind: "playlist"; id: string | null }
   | { kind: "server"; page: ServerPage };
@@ -47,6 +47,7 @@ export type RouteView =
   | { type: "stats" }
   | { type: "foryou" }
   | { type: "studio" }
+  | { type: "decks" }
   | { type: "jam" }
   | { type: "library"; page?: LibraryPage }
   | { type: "settings"; tab?: SettingsTab };
@@ -342,15 +343,17 @@ export interface AppPrefs {
   partyMode: boolean;
   /** Someone found party mode, so Settings shows it. */
   partyFound: boolean;
+  /** Draws how loud each part of the song is on the seek bar. */
+  seekShape: boolean;
   /** Small surprises, such as snow in December. */
   surprises: boolean;
   /** Stats for nerds: adds song details to the player menus. */
   nerdStats: boolean;
   /** Shows the frame rate counter while Stats for nerds is on. */
   nerdFps: boolean;
-  /** Look up BPM and key on GetSongBPM. The name is from when it covered credits too. */
+  /** Look up BPM and key online. The name is from when it covered credits too. */
   nerdCredits: boolean;
-  /** Look up credits on MusicBrainz. */
+  /** Look up credits online. */
   onlineCredits: boolean;
   /** Show the current song on Discord. */
   discordStatus: boolean;
@@ -375,6 +378,8 @@ export interface AppPrefs {
   showKaraokeInterludes: boolean;
   /** Lyrics in other scripts, spelled in Latin letters. */
   romanizedLyrics: RomanizedLyrics;
+  /** Small kana above the kanji in Japanese lyrics. */
+  furigana: boolean;
   // Stream overlay settings
   obsLayout: ObsLayout;
   obsTheme: ObsTheme;
@@ -474,6 +479,7 @@ const DEFAULT_PREFS: AppPrefs = {
   transition: "smooth",
   partyMode: false,
   partyFound: false,
+  seekShape: false,
   surprises: true,
   discordStatus: false,
   closeToTray: false,
@@ -498,6 +504,7 @@ const DEFAULT_PREFS: AppPrefs = {
   lyricsOffsetMs: 0,
   showKaraokeInterludes: true,
   romanizedLyrics: "off",
+  furigana: false,
   ...OBS_DEFAULTS,
   obsPresets: [],
   tv: TV_DEFAULTS,
@@ -722,6 +729,7 @@ interface AppStore extends AppPrefs {
   setCrossfade: (seconds: number) => void;
   setTransition: (style: TransitionStyle) => void;
   setPartyMode: (on: boolean) => void;
+  setSeekShape: (on: boolean) => void;
   setSurprises: (on: boolean) => void;
   setDiscordStatus: (enabled: boolean) => void;
   setNerdFps: (enabled: boolean) => void;
@@ -740,6 +748,7 @@ interface AppStore extends AppPrefs {
   setLyricsOffsetMs: (offsetMs: number) => void;
   setShowKaraokeInterludes: (show: boolean) => void;
   setRomanizedLyrics: (mode: RomanizedLyrics) => void;
+  setFurigana: (on: boolean) => void;
   setObsConfig: (patch: Partial<ObsConfig>) => void;
   setObsPresets: (presets: ObsPreset[]) => void;
   setTv: (patch: Partial<TvPrefs>) => void;
@@ -816,113 +825,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       showTvPrefs(shared);
       return fits;
     }
-    const next: AppPrefs = {
-      theme: patch.theme ?? state.theme,
-      uiStyle: patch.uiStyle ?? state.uiStyle,
-      accent: patch.accent ?? state.accent,
-      dynamicColors: patch.dynamicColors ?? state.dynamicColors,
-      adaptiveControls: patch.adaptiveControls ?? state.adaptiveControls,
-      ambientMotion: patch.ambientMotion ?? state.ambientMotion,
-      followSystemMotion: patch.followSystemMotion ?? state.followSystemMotion,
-      welcomeDone: patch.welcomeDone ?? state.welcomeDone,
-      glassIntensity: patch.glassIntensity ?? state.glassIntensity,
-      coverShape: patch.coverShape ?? state.coverShape,
-      widgetLayout: patch.widgetLayout ?? state.widgetLayout,
-      deskThingLayout: patch.deskThingLayout ?? state.deskThingLayout,
-      ambientLyrics: patch.ambientLyrics ?? state.ambientLyrics,
-      ambientAutoHide: patch.ambientAutoHide ?? state.ambientAutoHide,
-      miniLayout: patch.miniLayout ?? state.miniLayout,
-      miniStyle: patch.miniStyle ?? state.miniStyle,
-      miniShape: patch.miniShape ?? state.miniShape,
-      miniOpacity: patch.miniOpacity ?? state.miniOpacity,
-      miniOnTop: patch.miniOnTop ?? state.miniOnTop,
-      miniLocked: patch.miniLocked ?? state.miniLocked,
-      miniAtStart: patch.miniAtStart ?? state.miniAtStart,
-      backgroundEffect: patch.backgroundEffect ?? state.backgroundEffect,
-      visualizerOptions: patch.visualizerOptions ?? state.visualizerOptions,
-      visualizerFps: patch.visualizerFps ?? state.visualizerFps,
-      beatSync: patch.beatSync ?? state.beatSync,
-      reactToMusic: patch.reactToMusic ?? state.reactToMusic,
-      reactAsked: patch.reactAsked ?? state.reactAsked,
-      pulseStrength: patch.pulseStrength ?? state.pulseStrength,
-      followMood: patch.followMood ?? state.followMood,
-      appBackdrop: patch.appBackdrop ?? state.appBackdrop,
-      nerdStats: patch.nerdStats ?? state.nerdStats,
-      nerdFps: patch.nerdFps ?? state.nerdFps,
-      nerdCredits: patch.nerdCredits ?? state.nerdCredits,
-      onlineCredits: patch.onlineCredits ?? state.onlineCredits,
-      evenVolume: patch.evenVolume ?? state.evenVolume,
-      playbackSpeed: patch.playbackSpeed ?? state.playbackSpeed,
-      equalizerOn: patch.equalizerOn ?? state.equalizerOn,
-      equalizerGains: patch.equalizerGains ?? state.equalizerGains,
-      crossfade: patch.crossfade ?? state.crossfade,
-      transition: patch.transition ?? state.transition,
-      partyMode: patch.partyMode ?? state.partyMode,
-      partyFound: patch.partyFound ?? state.partyFound,
-      surprises: patch.surprises ?? state.surprises,
-      discordStatus: patch.discordStatus ?? state.discordStatus,
-      closeToTray: patch.closeToTray ?? state.closeToTray,
-      customVisualizers: patch.customVisualizers ?? state.customVisualizers,
-      activeCustomVisualizerId: patch.activeCustomVisualizerId ?? state.activeCustomVisualizerId,
-      customTheme: patch.customTheme ?? state.customTheme,
-      eqStyle: patch.eqStyle ?? state.eqStyle,
-      eqPreset: patch.eqPreset ?? state.eqPreset,
-      eqBands: patch.eqBands ?? state.eqBands,
-      eqBarCount: patch.eqBarCount ?? state.eqBarCount,
-      eqMirrored: patch.eqMirrored ?? state.eqMirrored,
-      eqPeakCaps: patch.eqPeakCaps ?? state.eqPeakCaps,
-      pillSingleLyric: patch.pillSingleLyric ?? state.pillSingleLyric,
-      animateWidgetLyrics: patch.animateWidgetLyrics ?? state.animateWidgetLyrics,
-      idleIndicator: patch.idleIndicator ?? state.idleIndicator,
-      showDeskThingControls: patch.showDeskThingControls ?? state.showDeskThingControls,
-      animationPreset: patch.animationPreset ?? state.animationPreset,
-      lyricsSize: patch.lyricsSize ?? state.lyricsSize,
-      lyricsOffsetMs: patch.lyricsOffsetMs ?? state.lyricsOffsetMs,
-      showKaraokeInterludes: patch.showKaraokeInterludes ?? state.showKaraokeInterludes,
-      romanizedLyrics: patch.romanizedLyrics ?? state.romanizedLyrics,
-      obsLayout: patch.obsLayout ?? state.obsLayout,
-      obsTheme: patch.obsTheme ?? state.obsTheme,
-      obsFont: patch.obsFont ?? state.obsFont,
-      obsAnimation: patch.obsAnimation ?? state.obsAnimation,
-      obsAutoHide: patch.obsAutoHide ?? state.obsAutoHide,
-      obsChangeOnly: patch.obsChangeOnly ?? state.obsChangeOnly,
-      obsChangeSeconds: patch.obsChangeSeconds ?? state.obsChangeSeconds,
-      obsShowLyrics: patch.obsShowLyrics ?? state.obsShowLyrics,
-      obsShowEq: patch.obsShowEq ?? state.obsShowEq,
-      obsShowProgress: patch.obsShowProgress ?? state.obsShowProgress,
-      obsShowAlbum: patch.obsShowAlbum ?? state.obsShowAlbum,
-      obsShowTimestamps: patch.obsShowTimestamps ?? state.obsShowTimestamps,
-      obsShowCover: patch.obsShowCover ?? state.obsShowCover,
-      obsFlip: patch.obsFlip ?? state.obsFlip,
-      obsGlow: patch.obsGlow ?? state.obsGlow,
-      obsScale: patch.obsScale ?? state.obsScale,
-      obsOpacity: patch.obsOpacity ?? state.obsOpacity,
-      obsRadius: patch.obsRadius ?? state.obsRadius,
-      obsAccentOverride: patch.obsAccentOverride ?? state.obsAccentOverride,
-      obsAlign: patch.obsAlign ?? state.obsAlign,
-      obsBeat: patch.obsBeat ?? state.obsBeat,
-      obsPresets: patch.obsPresets ?? state.obsPresets,
-      tv: patch.tv ?? state.tv,
-      looks: patch.looks ?? state.looks,
-      soloistEnabled: patch.soloistEnabled ?? state.soloistEnabled,
-      soloistWsUrl: patch.soloistWsUrl ?? state.soloistWsUrl,
-      soloistApiKey: patch.soloistApiKey ?? state.soloistApiKey,
-      soloistRememberKey: patch.soloistRememberKey ?? state.soloistRememberKey,
-      soloistAutoStart: patch.soloistAutoStart ?? state.soloistAutoStart,
-      soloistDeviceName: patch.soloistDeviceName ?? state.soloistDeviceName,
-      enableDevUpdates: patch.enableDevUpdates ?? state.enableDevUpdates,
-      shortcutsOn: patch.shortcutsOn ?? state.shortcutsOn,
-      shortcuts: patch.shortcuts ?? state.shortcuts,
-      appIcon: patch.appIcon ?? state.appIcon,
-      appIconUseThemeColor: patch.appIconUseThemeColor ?? state.appIconUseThemeColor,
-      appIconColor: patch.appIconColor ?? state.appIconColor,
-      androidFullscreen: patch.androidFullscreen ?? state.androidFullscreen,
-      shizukuDockMode: patch.shizukuDockMode ?? state.shizukuDockMode,
-      shizukuDockDnd: patch.shizukuDockDnd ?? state.shizukuDockDnd,
-      dockOnCharge: patch.dockOnCharge ?? state.dockOnCharge,
-      dockLandscape: patch.dockLandscape ?? state.dockLandscape,
-      dockBrightness: patch.dockBrightness ?? state.dockBrightness,
-    };
+    const next = { ...get().currentPrefs() };
+    // Left out means unchanged, and so does undefined
+    for (const [key, value] of Object.entries(patch)) if (value != null && key in next) Object.assign(next, { [key]: value });
     // First, so settings that can't be shown are never saved
     applyAppearanceToDocument(next);
     const fits = savePrefs(next);
@@ -1022,6 +927,7 @@ export const useAppStore = create<AppStore>((set, get) => {
     setCrossfade: (crossfade) => updatePrefs({ crossfade }),
     setTransition: (transition) => updatePrefs({ transition }),
     setPartyMode: (partyMode) => updatePrefs(partyMode ? { partyMode, partyFound: true } : { partyMode }),
+    setSeekShape: (seekShape) => updatePrefs({ seekShape }),
     setSurprises: (surprises) => updatePrefs({ surprises }),
     setDiscordStatus: (discordStatus) => updatePrefs({ discordStatus }),
     setCloseToTray: (closeToTray) => updatePrefs({ closeToTray }),
@@ -1052,6 +958,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       updatePrefs({ lyricsOffsetMs: Math.max(-2000, Math.min(2000, lyricsOffsetMs)) }),
     setShowKaraokeInterludes: (showKaraokeInterludes) => updatePrefs({ showKaraokeInterludes }),
     setRomanizedLyrics: (romanizedLyrics) => updatePrefs({ romanizedLyrics }),
+    setFurigana: (furigana) => updatePrefs({ furigana }),
     setObsConfig: (patch) => updatePrefs(patch),
     setObsPresets: (obsPresets) => updatePrefs({ obsPresets }),
     setTv: (patch) => updatePrefs({ tv: { ...get().tv, ...patch } }),

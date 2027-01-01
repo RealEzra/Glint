@@ -21,9 +21,9 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   ...load(),
   change: (patch) => {
     set(patch);
-    const { rack, tapeLook, vuReference, sweepMs, scopeView, tubes } = get();
+    const { change: _, resetRack: __, ...settings } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ rack, tapeLook, vuReference, sweepMs, scopeView, tubes } satisfies StudioSettings));
+      localStorage.setItem(KEY, JSON.stringify(settings satisfies StudioSettings));
     } catch {
       // It still works until Glint closes
     }

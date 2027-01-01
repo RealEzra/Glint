@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { FileDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { everyTrack } from "@/lib/local/hiddenCopies";
 import { decodeM3u, M3uMatcher, parseM3u } from "@/lib/local/m3u";
 import type { LocalTrack } from "@/lib/local/types";
 import { isAndroidRuntime } from "@/lib/runtime";
@@ -32,7 +33,7 @@ export function ImportPlaylists() {
   const navigate = useAppStore((s) => s.navigate);
 
   const read = async (files: File[]) => {
-    const matcher = new M3uMatcher(useLibraryStore.getState().tracks);
+    const matcher = new M3uMatcher(everyTrack(useLibraryStore.getState()));
     const result: Outcome = { made: [], songs: 0, missing: [], empty: [] };
     let lastId = "";
     for (const file of files) {

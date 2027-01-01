@@ -2,10 +2,11 @@
 export const MAX_TEMPO_CHANGE = 0.08;
 
 /** Below this, there's no telling where the beats are. */
-const MIN_CONFIDENCE = 0.25;
+const MIN_CLEAR = 1.6;
 /** The most the speed is changed on top while the beats still drift, which nobody hears under another song. */
 const MAX_NUDGE = 0.025;
 
+const wrap = (value: number, period: number) => ((value % period) + period) % period;
 const known = (bpm: number | null | undefined): bpm is number => typeof bpm === "number" && bpm >= 40 && bpm <= 250;
 
 /** How fast to play `next` so its beat fits `current`, or fits every other beat. Null when they're too different. */
@@ -30,21 +31,71 @@ export function onsetsOf(samples: Float32Array, sampleRate: number, stepSeconds:
   return onsets;
 }
 
+export interface Onset {
+  /** In seconds of the song. */
+  at: number;
+  strength: number;
+}
+
+const SLOT_SECONDS = 0.01;
+/** How much of a hit counts for the slots around it, since drums are never exactly on time. */
+const BLUR = [0.14, 0.6, 1, 0.6, 0.14];
+
+/** Lays all beats of a tempo over each other. `clear` is how much more happens at the best place than usual. */
+function foldBeats(onsets: Onset[], bpm: number): { beatAt: number; clear: number } {
+  const period = 60 / bpm;
+  const slots = Math.max(8, Math.round(period / SLOT_SECONDS));
+  const heard = new Float64Array(slots);
+  const times = new Float64Array(slots);
+  for (const { at, strength } of onsets) {
+    const slot = Math.floor((wrap(at, period) / period) * slots) % slots;
+    heard[slot] += strength;
+    times[slot]++;
+  }
+  const level = Array.from(heard, (sum, i) => sum / Math.max(1, times[i]));
+  const near = (i: number) => BLUR.reduce((sum, part, k) => sum + part * level[(i + k - 2 + slots) % slots], 0);
+  const blurred = level.map((_, i) => near(i));
+  const best = blurred.indexOf(Math.max(...blurred));
+  const usual = blurred.reduce((sum, v) => sum + v, 0) / slots;
+  if (usual <= 0) return { beatAt: 0, clear: 0 };
+  // Between two slots, closer to the stronger one
+  const [before, after] = [blurred[(best - 1 + slots) % slots], blurred[(best + 1) % slots]];
+  const bend = before - 2 * blurred[best] + after;
+  const between = bend < 0 ? (0.5 * (before - after)) / bend : 0;
+  return { beatAt: wrap(((best + 0.5 + between) / slots) * period, period), clear: blurred[best] / usual };
+}
+
+/** One loud hit shouldn't count more than all the others. */
+function capped(onsets: Onset[]): Onset[] {
+  const most = onsets.map((o) => o.strength).sort((a, b) => b - a)[Math.floor(onsets.length * 0.01)] ?? 0;
+  return onsets.map(({ at, strength }) => ({ at, strength: Math.min(most, strength) }));
+}
+
 /**
  * Where a beat is, in seconds of the song, when the tempo is known. It's the place where most sudden sounds line
  * up, so it's a good guess and not a fact: songs without drums, or whose tempo moves, can be off. Null without a clear beat.
  */
-export function findBeat(onsets: { at: number; strength: number }[], bpm: number): number | null {
-  const period = 60 / bpm;
-  let [re, im, all] = [0, 0, 0];
-  for (const { at, strength } of onsets) {
-    const turn = (2 * Math.PI * at) / period;
-    re += strength * Math.cos(turn);
-    im += strength * Math.sin(turn);
-    all += strength;
+export function findBeat(onsets: Onset[], bpm: number): number | null {
+  const { beatAt, clear } = foldBeats(capped(onsets), bpm);
+  return clear < MIN_CLEAR ? null : beatAt;
+}
+
+const SLOWEST = 65;
+const FASTEST = 180;
+/** Most songs are around this tempo, which decides between a tempo and its half or double. */
+const USUAL_BPM = 115;
+
+/** The tempo that fits several parts of a song best. Parts of about 12 seconds are exact enough. Null without a clear beat. */
+export function findTempo(parts: Onset[][]): number | null {
+  const all = parts.filter((part) => part.length > 0).map(capped);
+  if (all.length === 0) return null;
+  let best = { bpm: 0, score: 0, clear: 0 };
+  for (let bpm = SLOWEST; bpm <= FASTEST; bpm += 0.25) {
+    const clear = all.reduce((sum, part) => sum + foldBeats(part, bpm).clear, 0) / all.length;
+    const score = (clear - 1) * Math.exp(-0.5 * (Math.log2(bpm / USUAL_BPM) / 0.9) ** 2);
+    if (score > best.score) best = { bpm, score, clear };
   }
-  if (all <= 0 || Math.hypot(re, im) / all < MIN_CONFIDENCE) return null;
-  return wrap((Math.atan2(im, re) / (2 * Math.PI)) * period, period);
+  return best.clear < MIN_CLEAR ? null : best.bpm;
 }
 
 /** A song's beats. `beatAt` is one of them, in seconds of the song, and `rate` is how fast it plays. */
@@ -54,10 +105,11 @@ export interface Grid {
   rate: number;
 }
 
-const wrap = (value: number, period: number) => ((value % period) + period) % period;
-
 /** Seconds between two beats, as heard. */
 export const beatSeconds = ({ bpm, rate }: Grid) => 60 / bpm / rate;
+
+/** How long until the song's next beat is heard, in seconds. */
+export const secondsToBeat = (grid: Grid, at: number): number => wrap((grid.beatAt - at) / grid.rate, beatSeconds(grid));
 
 /** How long to wait before `next` starts from its beginning, in seconds, so the beats fall together. */
 export function waitForBeat(current: Grid, currentAt: number, next: Grid): number {
@@ -68,7 +120,9 @@ export function waitForBeat(current: Grid, currentAt: number, next: Grid): numbe
 /** How many seconds the beats of `next` come too late. Less than 0 when they're early. */
 export function beatsLate(current: Grid, currentAt: number, next: Grid, nextAt: number): number {
   const period = Math.min(beatSeconds(current), beatSeconds(next));
-  const late = wrap((currentAt - current.beatAt) / current.rate - (nextAt - next.beatAt) / next.rate, period);
+  // Counted in beats, because the seconds since a beat say nothing once one song is a little faster
+  const beats = (grid: Grid, at: number) => ((at - grid.beatAt) / grid.rate / beatSeconds(grid)) * Math.round(beatSeconds(grid) / period);
+  const late = wrap(beats(current, currentAt) - beats(next, nextAt), 1) * period;
   return late > period / 2 ? late - period : late;
 }
 

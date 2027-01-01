@@ -87,7 +87,7 @@ function Connected({ name, on }: { name: string; on: boolean }) {
       </SettingRow>
       <SwitchRow
         label="Send what I play"
-        desc="Songs count after half their length or 4 minutes. Plays from every app Glint follows are sent, including videos. If Spotify is already linked to ListenBrainz, its songs can count twice."
+        desc="Songs count after half their length or 4 minutes. Plays from every app that counts are sent, including videos. You can choose those apps below. If Spotify is already linked to ListenBrainz, its songs can count twice."
         checked={on}
         onChange={setOn}
       />

@@ -1,5 +1,6 @@
 //! One thread that drives every light, at most 30 times a second and only while there's something to show.
 //! Anything that can take long, like connecting, happens on other threads.
+use super::bow::Bow;
 use super::kept::{Kept, Saved};
 use super::limiter::Limiter;
 use super::show::{paint, sound_now, Mode, Scene};
@@ -33,6 +34,10 @@ pub type Open = fn(&Device, &Saved) -> Opened;
 pub enum Msg {
     Settings(Box<Settings>),
     Song { colors: Option<[Rgb; 3]>, playing: bool, gentle: bool },
+    /// The lights start dark and are as bright as usual after this long.
+    Rise(Option<Duration>),
+    /// Gold passes once along the lights, or stops doing that.
+    Bow(bool),
     Preview(bool),
     Test(String),
     Opened(String, u32, Opened),
@@ -95,6 +100,8 @@ pub struct Engine {
     playing: bool,
     paused_at: Option<Instant>,
     gentle: bool,
+    rise: Option<(Instant, Duration)>,
+    bow: Option<Bow>,
     preview: Option<Limiter>,
     show_preview: Box<dyn Fn(Vec<[u8; 3]>) + Send>,
     preview_at: Option<Instant>,
@@ -115,6 +122,12 @@ fn scale(colors: Vec<Rgb>, by: f32) -> Vec<Rgb> {
     colors.into_iter().map(|c| c.map(|v| v * by)).collect()
 }
 
+/// How bright it is after `passed`, from 0 to 1. Eyes see an even rise when it starts slowly.
+fn rise(passed: Duration, long: Duration) -> f32 {
+    let part = (passed.as_secs_f32() / long.as_secs_f32().max(0.001)).min(1.0);
+    (part * part).max(0.004)
+}
+
 fn differ(a: &[Rgb], b: &[Rgb]) -> bool {
     a.len() != b.len() || a.iter().flatten().zip(b.iter().flatten()).any(|(a, b)| (a - b).abs() > 0.002)
 }
@@ -133,6 +146,8 @@ impl Engine {
             playing: false,
             paused_at: None,
             gentle: false,
+            rise: None,
+            bow: None,
             preview: None,
             show_preview: Box::new(show_preview),
             preview_at: None,
@@ -164,18 +179,18 @@ impl Engine {
                     let _ = done.send(());
                     return;
                 }
-                Ok(message) => self.take(message),
+                Ok(message) => self.take(message, Instant::now()),
                 Err(RecvTimeoutError::Disconnected) => return,
                 Err(RecvTimeoutError::Timeout) => {}
             }
             // Many messages at once don't make the lights any faster
             if next.is_none_or(|at| Instant::now() >= at) {
-                next = self.tick().map(|wait| self.last + wait);
+                next = self.tick(Instant::now()).map(|wait| self.last + wait);
             }
         }
     }
 
-    fn take(&mut self, message: Msg) {
+    fn take(&mut self, message: Msg, now: Instant) {
         match message {
             Msg::Settings(new) => {
                 for old in &self.settings.devices {
@@ -190,21 +205,36 @@ impl Engine {
                     }
                 }
                 self.settings = *new;
+                if !self.settings.enabled {
+                    self.bow = None;
+                }
                 if self.give_back_until.is_none() {
                     self.kept.only(&self.settings.devices);
-                    self.give_back_until = Some(Instant::now() + GIVE_BACK_FOR);
+                    self.give_back_until = Some(now + GIVE_BACK_FOR);
                 }
             }
             Msg::Song { colors, playing, gentle } => {
                 let colors = colors.unwrap_or(USUAL);
-                if colors != self.wanted_colors {
+                let new_colors = colors != self.wanted_colors;
+                if new_colors {
                     self.kept.song(colors);
                 }
                 self.wanted_colors = colors;
                 if self.playing && !playing {
-                    self.paused_at = Some(Instant::now());
+                    self.paused_at = Some(now);
+                }
+                if let Some(bow) = self.bow.as_mut().filter(|_| !playing || gentle || new_colors) {
+                    bow.end(now);
                 }
                 (self.playing, self.gentle) = (playing, gentle);
+            }
+            Msg::Rise(long) => self.rise = long.map(|long| (now, long)),
+            Msg::Bow(true) if self.settings.enabled && self.playing && !self.gentle => self.bow = Some(Bow::new(now)),
+            Msg::Bow(true) => {}
+            Msg::Bow(false) => {
+                if let Some(bow) = &mut self.bow {
+                    bow.end(now);
+                }
             }
             Msg::Preview(on) => {
                 if on != self.preview.is_some() {
@@ -213,7 +243,7 @@ impl Engine {
             }
             Msg::Test(id) => {
                 let slot = self.slots.entry(id).or_default();
-                slot.test = Some(Instant::now());
+                slot.test = Some(now);
                 if slot.out.is_none() && slot.closing.is_none() {
                     slot.retry_at = None;
                 }
@@ -232,7 +262,7 @@ impl Engine {
                         slot.out = Some(out);
                         (slot.fails, slot.problem) = (0, None);
                         // Time spent connecting doesn't count
-                        slot.test = slot.test.map(|_| Instant::now());
+                        slot.test = slot.test.map(|_| now);
                     }
                     Err(problem) => {
                         slot.test = None;
@@ -245,8 +275,7 @@ impl Engine {
     }
 
     /// Returns how long to wait, or None when there's nothing to do.
-    fn tick(&mut self) -> Option<Duration> {
-        let now = Instant::now();
+    fn tick(&mut self, now: Instant) -> Option<Duration> {
         let passed = now.duration_since(self.last).as_secs_f32();
         self.last = now;
         let part = 1.0 - (-passed / 1.2).exp();
@@ -257,6 +286,8 @@ impl Engine {
         let sound = sound_now();
         let mut scene = Scene { mode: self.settings.mode, colors: &self.colors, sound: &sound, still: self.gentle, time, now };
         let playing = self.playing || self.paused_at.is_some_and(|at| now.duration_since(at) < PAUSED_AFTER);
+        let risen = self.rise.map_or(1.0, |(since, long)| rise(now.duration_since(since), long));
+        self.bow.take_if(|bow| bow.is_over(now));
         let mut wait = None;
         let mut statuses = HashMap::new();
 
@@ -315,7 +346,11 @@ impl Engine {
                     let wave = 0.5 - 0.5 * (t.as_secs_f32() * std::f32::consts::PI).cos();
                     vec![TEST_COLORS[(t > TEST / 2) as usize].map(|v| v * wave); count]
                 }
-                None if playing => paint(&scene, &strips),
+                None if playing => {
+                    let colors = paint(&scene, &strips);
+                    let colors = if let Some(bow) = &self.bow { bow.over(colors, out.is_slow(), now) } else { colors };
+                    scale(colors, risen)
+                }
                 None if self.settings.idle == Idle::Dim => scale(paint(&Scene { mode: Mode::Calm, still: true, ..scene }, &strips), 0.15),
                 None => vec![[0.0; 3]; count],
             };
@@ -543,12 +578,28 @@ mod tests {
     #[test]
     fn rests_when_idle_and_lets_go_on_quit() {
         let settings = Settings { enabled: true, idle: Idle::Dim, devices: vec![device("d", "x")], ..Default::default() };
+        // With a clock of its own, because the last bit of the fade comes at a slightly different time on every computer
+        let begin = Instant::now();
+        let mut engine = Engine::new(settings.clone(), open, SharedStatus::default(), channel().0, |_| {});
+        (engine.start, engine.last) = (begin, begin);
+        engine.take(song(false), begin);
+        let shown = Log::default();
+        engine.slots.entry("d".into()).or_default().out = Some(Box::new(Fake(shown.clone())));
+        let mut run_until = |from: u64, to: u64| {
+            let mut at = Duration::from_millis(from);
+            while at < Duration::from_millis(to) {
+                at += engine.tick(begin + at).unwrap();
+            }
+            shown.lock().unwrap().len()
+        };
+        let count = run_until(0, 8000);
+        assert!(count > 2);
+        assert_eq!(run_until(8000, 60_000), count);
+
         let (messages, _, _) = start(settings.clone());
         messages.send(song(false)).unwrap();
-        pause(4800);
-        let count = log("d").lock().unwrap().len();
-        pause(600);
-        assert_eq!(log("d").lock().unwrap().len(), count);
+        pause(1500);
+        assert!(!log("d").lock().unwrap().is_empty());
         // A name isn't a reason to connect again
         let mut renamed = settings.clone();
         renamed.devices[0].name = "New".into();
@@ -557,6 +608,86 @@ mod tests {
         assert!(log("d").lock().unwrap().iter().all(|l| l.1.is_some()));
         quit(&messages);
         assert!(log("d").lock().unwrap().last().unwrap().1.is_none());
+    }
+
+    /// Has a clock of its own, so a slow computer doesn't matter.
+    #[test]
+    fn gets_brighter_with_the_alarm() {
+        let settings = Settings { enabled: true, brightness: 1.0, devices: vec![device("rise", "x")], ..Default::default() };
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut engine = Engine::new(settings, open, SharedStatus::default(), channel().0, |_| {});
+        (engine.start, engine.last) = (start, start);
+        engine.take(Msg::Rise(Some(Duration::from_millis(2400))), start);
+        engine.take(song(true), start);
+        let shown = Log::default();
+        engine.slots.entry("rise".into()).or_default().out = Some(Box::new(Fake(shown.clone())));
+        let mut levels = vec![];
+        for ms in (0..3400).step_by(33) {
+            engine.tick(at(ms));
+            let level = shown.lock().unwrap().last().and_then(|l| l.1.as_ref()).map_or(0.0, |c| c.iter().flatten().fold(0.0f32, |a, b| a.max(*b)));
+            levels.push(level);
+        }
+        let brightest = |from: usize, to: usize| levels[from / 33..to / 33].iter().fold(0.0f32, |a, b| a.max(*b));
+        let (first, middle, last) = (brightest(0, 600), brightest(900, 1300), brightest(2900, 3400));
+        assert!(first < 0.05 && middle > first && middle < last * 0.6 && last > 0.2, "{first} {middle} {last}");
+        assert_eq!([rise(Duration::ZERO, Duration::from_secs(1)), rise(Duration::from_secs(9), Duration::from_secs(1))], [0.004, 1.0]);
+    }
+
+    /// Drives the engine by hand, with a clock of its own.
+    #[test]
+    fn bows_once_and_ends_with_the_song() {
+        let settings = Settings { enabled: true, brightness: 1.0, devices: vec![Device { brightness: 1.0, ..device("bow", "x") }], ..Default::default() };
+        let blue = |playing, gentle, shade| Msg::Song { colors: Some([[0.0, 0.0, shade]; 3]), playing, gentle };
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        // Plays for three seconds, then sends the messages at their times. Returns the red of the first light.
+        let run = |settings: &Settings, first: Msg, messages: Vec<(u64, Msg)>| {
+            let (sender, _inbox) = channel();
+            let mut engine = Engine::new(settings.clone(), open, SharedStatus::default(), sender, |_| {});
+            (engine.start, engine.last) = (start, start);
+            engine.take(first, start);
+            let shown = Log::default();
+            let slot = engine.slots.entry("bow".into()).or_default();
+            slot.out = Some(Box::new(Fake(shown.clone())));
+            let mut messages = messages.into_iter().peekable();
+            let mut red = vec![];
+            for ms in (0..9000).step_by(33) {
+                while let Some((_, message)) = messages.next_if(|(when, _)| *when <= ms) {
+                    engine.take(message, at(ms));
+                }
+                engine.tick(at(ms));
+                red.push(shown.lock().unwrap().last().and_then(|l| l.1.as_ref()).map_or(0.0, |colors| colors[0][0]));
+            }
+            red
+        };
+        let most = |red: &[f32], from: usize, to: usize| red[from / 33..to / 33].iter().fold(0.0f32, |a, b| a.max(*b));
+
+        let whole = run(&settings, blue(true, false, 1.0), vec![(3000, Msg::Bow(true))]);
+        assert!(most(&whole, 0, 3000) < 0.01 && most(&whole, 3000, 7000) > 0.75 && most(&whole, 7200, 9000) < 0.01, "{whole:?}");
+        assert!(whole.windows(2).all(|w| (w[1] - w[0]).abs() < 0.1));
+
+        // At a pause, a new song or when it's told to, it goes within a second, without a jump. With reduced motion
+        // everything fades slowly, this too
+        for (end, gone) in [(blue(false, false, 1.0), 5400), (blue(true, false, 0.5), 5400), (Msg::Bow(false), 5400), (blue(true, true, 1.0), 8000)] {
+            let red = run(&settings, blue(true, false, 1.0), vec![(3000, Msg::Bow(true)), (4500, end)]);
+            assert!(most(&red, 4000, 4500) > 0.75 && red.windows(2).all(|w| (w[1] - w[0]).abs() < 0.15), "{red:?}");
+            assert!(most(&red, gone, 9000) < 0.01, "{red:?}");
+        }
+
+        // Never by itself later: not while paused, with reduced motion or with the lights off
+        for first in [blue(false, false, 1.0), blue(true, true, 1.0)] {
+            assert!(most(&run(&settings, first, vec![(1000, Msg::Bow(true)), (1500, blue(true, false, 1.0))]), 0, 9000) < 0.01);
+        }
+        let off = || Msg::Settings(Box::new(Settings { enabled: false, ..settings.clone() }));
+        let on = Msg::Settings(Box::new(settings.clone()));
+        let mut engine = Engine::new(settings.clone(), open, SharedStatus::default(), channel().0, |_| {});
+        engine.take(blue(true, false, 1.0), start);
+        engine.take(Msg::Bow(true), start);
+        assert!(engine.bow.is_some());
+        engine.take(off(), at(100));
+        engine.take(on, at(200));
+        assert!(engine.bow.is_none());
     }
 
     #[test]

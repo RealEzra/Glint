@@ -404,6 +404,11 @@ html.obs-transparent #root {
   will-change: transform, opacity;
 }
 
+/* The glow is round, and a pet's print isn't */
+.interlude-print {
+  box-shadow: none;
+}
+
 .interlude-dot-pulse {
   animation: dot-breathe 1.6s ease-in-out infinite;
 }

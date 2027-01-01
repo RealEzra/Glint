@@ -4,8 +4,11 @@
 use crate::{
     control_playback,
     guests::{self, GuestRequest, NoGuest, SharedGuests},
+    host_remote::{self, HostAction, NotDone},
+    lights::SharedLights,
     overlay::OverlayState,
     pairing::{PairRequest, Refused, SharedPairing},
+    quiz::{self, QuizRequest, SharedQuiz},
     remote::{self, NoAnswer, RemoteRequest, StreamCommand},
     stream::{self, NoEntry, Pulses, SharedStreamTools},
     ControlRequest,
@@ -192,6 +195,9 @@ struct Server {
     /// Called when a TV turned the jukebox on or off.
     jukebox_turned: Box<dyn Fn(bool) + Send + Sync>,
     pulses: Arc<Pulses>,
+    /// Turns the lights on or off, or only looks. Nothing when there are none.
+    lights: Box<dyn Fn(Option<bool>) -> Result<Option<bool>, String> + Send + Sync>,
+    quiz: SharedQuiz,
 }
 
 #[cfg(desktop)]
@@ -264,6 +270,46 @@ fn answer_guest(stream: &mut TcpStream, server: &Server, method: &str, secret: &
         Err(NoGuest::Over) => write_error(stream, "401 Unauthorized", "This code doesn't work anymore. Scan the one on the TV again."),
         Err(NoGuest::TooMany) => write_error(stream, "429 Too Many Requests", "That was a bit fast. Try again in a moment."),
         Err(NoGuest::TooManySongs) => write_error(stream, "429 Too Many Requests", "You added a lot of songs. Try again in a few minutes."),
+    }
+}
+
+/// Song requests and lights, for a device that may. `token` is the device's own, so nobody has these without pairing,
+/// also not on this computer or while all devices are let in.
+#[cfg(desktop)]
+fn answer_host(stream: &mut TcpStream, server: &Server, method: &str, token: Option<&str>, body: &[u8]) {
+    let may = token.map(|t| server.pairing.may(t)).unwrap_or_default();
+    let done = if method == "GET" {
+        host_remote::state(may, &server.ask, &server.lights)
+    } else {
+        let action = serde_json::from_slice::<HostAction>(body).ok().filter(|_| body.len() <= remote::MAX_REQUEST_BYTES);
+        let Some(action) = action else {
+            return write_error(stream, "400 Bad Request", "Glint doesn't know that request");
+        };
+        host_remote::act(may, action, &server.ask, &server.lights)
+    };
+    match done {
+        Ok(state) => write_response(stream, "200 OK", "application/json", &state.to_string()),
+        Err(NotDone::NotAllowed) => write_error(stream, "403 Forbidden", "This device isn't allowed to do that. Change it in Glint's settings on your computer."),
+        Err(NotDone::NoAnswer) => write_error(stream, "503 Service Unavailable", NO_ANSWER),
+        Err(NotDone::Failed(why)) => write_error(stream, "409 Conflict", &why),
+    }
+}
+
+/// Guess the song. Who plays comes from the pairing, or from the address where every device is let in without it.
+#[cfg(desktop)]
+fn answer_quiz(stream: &mut TcpStream, server: &Server, token: Option<&str>, body: &[u8]) {
+    let Ok(from) = stream.peer_addr() else { return };
+    let request = serde_json::from_slice::<QuizRequest>(body).ok().filter(|_| body.len() <= remote::MAX_REQUEST_BYTES);
+    let Some(request) = request else {
+        return write_error(stream, "400 Bad Request", "Glint doesn't know that request");
+    };
+    let player = quiz::player(token.and_then(|t| server.pairing.device(t)), from.ip().to_canonical());
+    match server.quiz.ask(Some(player), request, &server.ask) {
+        Ok(answer) => {
+            let status = if answer["ok"] == true { "200 OK" } else { "409 Conflict" };
+            write_response(stream, status, "application/json", &answer.to_string());
+        }
+        Err(NoAnswer) => write_error(stream, "503 Service Unavailable", NO_ANSWER),
     }
 }
 
@@ -581,6 +627,20 @@ fn handle_connection(mut stream: TcpStream, server: &Server) {
                 Err(NoAnswer) => write_error(&mut stream, "503 Service Unavailable", NO_ANSWER),
             }
         }
+        ("GET" | "POST", "/api/host") => answer_host(&mut stream, server, method, token.as_deref(), &body),
+        ("POST", "/api/quiz") => answer_quiz(&mut stream, server, token.as_deref(), &body),
+        ("GET", "/api/quiz/cover") => {
+            let Some(round) = query(raw_path, "round").and_then(|round| round.parse().ok()) else {
+                return write_error(&mut stream, "400 Bad Request", "Glint doesn't know that cover");
+            };
+            match (server.ask)(&RemoteRequest::QuizCover { round }) {
+                Ok(answer) => match remote::read_picture(&answer) {
+                    Some((kind, bytes)) => write_bytes_response(&mut stream, "200 OK", kind, "X-Content-Type-Options: nosniff\r\n", &bytes),
+                    None => write_error(&mut stream, "404 Not Found", "There's no picture for this round"),
+                },
+                Err(NoAnswer) => write_error(&mut stream, "503 Service Unavailable", NO_ANSWER),
+            }
+        }
         ("GET", "/api/cover") => {
             let id = raw_path.split_once("?id=").and_then(|(_, id)| remote::Id::try_from(id.to_string()).ok());
             let Some(id) = id else {
@@ -783,7 +843,8 @@ pub fn start_companion_server(
 ) {
     std::thread::spawn(move || {
         let pulses = listen_for_pulses(&app);
-        let (assets, window, main, jukebox) = (app.clone(), app.clone(), app.clone(), app.clone());
+        let quiz = tauri::Manager::state::<SharedQuiz>(&app).inner().clone();
+        let (assets, window, main, jukebox, lamps) = (app.clone(), app.clone(), app.clone(), app.clone(), app.clone());
         let server = Server {
             overlay,
             pairing,
@@ -798,6 +859,12 @@ pub fn start_companion_server(
             guests,
             jukebox_turned: Box::new(move |on| guests::tell_main_window(&jukebox, on)),
             pulses,
+            lights: Box::new(move |on| {
+                use tauri::Manager;
+                // They start a moment after the server
+                lamps.try_state::<SharedLights>().map_or(Ok(None), |lights| lights.switch(on))
+            }),
+            quiz,
         };
         keep_serving(server, &status, Ipv4Addr::UNSPECIFIED, COMPANION_SERVER_PORT);
     });
@@ -826,6 +893,7 @@ mod tests {
         pulses: Arc<Pulses>,
         /// Whether the sound is captured.
         listening: Arc<AtomicBool>,
+        lights: Arc<AtomicBool>,
     }
 
     /// A real server on a free port. Tests can only connect from this computer, so `network` treats them as another device.
@@ -847,6 +915,7 @@ mod tests {
             move |on| listening.store(on, Ordering::SeqCst)
         })));
         let guests = SharedGuests::default();
+        let lights = Arc::new(AtomicBool::new(false));
         let turned = Arc::new(Mutex::new(Vec::new()));
         let controls = Arc::new(AtomicUsize::new(0));
         let lookups = Arc::new(AtomicUsize::new(0));
@@ -886,6 +955,8 @@ mod tests {
                         Some("jump") => Err(NoAnswer),
                         Some("guestAdd") => Ok(serde_json::json!({ "ok": true, "added": true, "say": "Added it." })),
                         Some("stream") => Ok(serde_json::json!({ "ok": true, "say": "/ban\nSecret song" })),
+                        Some("quiz") => Ok(serde_json::json!({ "ok": true, "on": true, "choices": ["Secret song"] })),
+                        Some("quizCover") => Ok(serde_json::json!({ "ok": true, "cover": "data:image/png;base64,U2VjcmV0" })),
                         _ => Ok(serde_json::json!({ "ok": true, "items": ["Secret song"] })),
                     }
                 }
@@ -897,8 +968,16 @@ mod tests {
                 move |on| turned.lock().unwrap().push(on)
             }),
             pulses: Arc::clone(&pulses),
+            lights: Box::new({
+                let lights = Arc::clone(&lights);
+                move |on| {
+                    on.inspect(|on| lights.store(*on, Ordering::SeqCst));
+                    Ok(Some(lights.load(Ordering::SeqCst)))
+                }
+            }),
+            quiz: SharedQuiz::default(),
         };
-        (TestServer { port, overlay, pairing, controls, lookups, asked, tools, guests, turned, pulses, listening }, server)
+        (TestServer { port, overlay, pairing, controls, lookups, asked, tools, guests, turned, pulses, listening, lights }, server)
     }
 
     impl TestServer {
@@ -1409,6 +1488,100 @@ mod tests {
         assert!(library(QUEUE).starts_with("HTTP/1.1 401 "));
         assert!(server.get("/api/cover?id=ab-1", &cookie).starts_with("HTTP/1.1 401 "));
         assert_eq!(server.asked.lock().unwrap().len(), asked);
+    }
+
+    #[test]
+    fn only_devices_with_the_permission_approve_requests_or_change_the_lights() {
+        let server = start("http-host", true);
+        let (get, post) = (|headers: &str| server.get("/api/host", headers), |headers: &str, body: &str| server.ask("POST", "/api/host", headers, body));
+        let (approve, light) = (r#"{"type":"answer","id":"ab-1","accept":true}"#, r#"{"type":"lights","on":true}"#);
+        let asked = || std::mem::take(&mut *server.asked.lock().unwrap());
+        // Not paired, also not with a guest's code
+        let guest = as_guest(&guest_secret(&server));
+        for headers in ["", &guest] {
+            assert!(get(headers).starts_with("HTTP/1.1 401 ") && post(headers, light).starts_with("HTTP/1.1 401 "));
+        }
+        let link = server.pairing.0.new_link(Instant::now()).unwrap();
+        let cookie = cookie_from(&server.pair(serde_json::json!({ "link": link })));
+        // Paired, but nobody allowed it
+        assert!(get(&cookie).ends_with(r#"{"lights":null,"ok":true,"requests":null}"#), "{}", get(&cookie));
+        for body in [approve, light] {
+            assert!(post(&cookie, body).starts_with("HTTP/1.1 403 "));
+        }
+        assert!(asked().is_empty() && !server.lights.load(Ordering::SeqCst));
+
+        let id = server.pairing.0.info(Instant::now()).unwrap();
+        let id = serde_json::to_value(id).unwrap()["devices"][0]["id"].as_str().unwrap().to_string();
+        let allow = |requests, lights| server.pairing.0.set_may(&id, crate::pairing::May { requests, lights }).unwrap();
+        // One doesn't come with the other
+        allow(true, false);
+        assert!(post(&cookie, light).starts_with("HTTP/1.1 403 ") && !server.lights.load(Ordering::SeqCst));
+        assert!(asked().is_empty());
+        let answer = post(&cookie, approve);
+        assert!(answer.starts_with("HTTP/1.1 200 ") && answer.contains(r#""lights":null"#) && answer.contains("Secret song"));
+        assert_eq!(asked(), [serde_json::json!({ "type": "answerRequest", "id": "ab-1", "accept": true }), serde_json::json!({ "type": "requests" })]);
+        allow(false, true);
+        assert!(post(&cookie, approve).starts_with("HTTP/1.1 403 "));
+        assert!(post(&cookie, light).ends_with(r#"{"lights":{"on":true},"ok":true,"requests":null}"#));
+        assert!(server.lights.load(Ordering::SeqCst) && asked().is_empty());
+
+        // The usual address for phones doesn't take them, and nothing else gets through here
+        for body in [r#"{"type":"requests"}"#, r#"{"type":"answerRequest","id":"ab-1","accept":true}"#] {
+            assert!(server.ask("POST", "/api/library", &cookie, body).starts_with("HTTP/1.1 400 "));
+        }
+        for body in [r#"{"type":"lights","on":true,"brightness":1}"#, r#"{"type":"lights"}"#, r#"{"type":"answer","id":"../a","accept":true}"#, r#"{"type":"mode"}"#, "x"] {
+            assert!(post(&cookie, body).starts_with("HTTP/1.1 400 "), "{body}");
+        }
+        let website = format!("{cookie}Origin: https://example.com\r\n");
+        assert!(post(&website, light).starts_with("HTTP/1.1 403 "));
+        // Taken back, and with everyone let in: a device without a name of its own still may nothing
+        allow(false, false);
+        assert!(post(&cookie, light).starts_with("HTTP/1.1 403 "));
+        server.pairing.0.set_allow_all(true).unwrap();
+        assert!(post("", light).starts_with("HTTP/1.1 403 ") && get("").contains(r#""lights":null"#));
+        assert!(asked().is_empty());
+    }
+
+    #[test]
+    fn only_devices_that_were_let_in_play_and_never_for_each_other() {
+        let server = start("http-quiz", true);
+        let post = |headers: &str, body: &str| server.ask("POST", "/api/quiz", headers, body);
+        let asked = || std::mem::take(&mut *server.asked.lock().unwrap());
+        let (open, join) = (r#"{"screen":true,"action":{"type":"open","game":"cover"}}"#, r#"{"action":{"type":"join","name":"Ann"}}"#);
+        let guest = as_guest(&guest_secret(&server));
+        for headers in ["", &guest] {
+            assert!(post(headers, open).starts_with("HTTP/1.1 401 ") && post(headers, join).starts_with("HTTP/1.1 401 "));
+            assert!(server.get("/api/quiz/cover?round=1", headers).starts_with("HTTP/1.1 401 "));
+        }
+        let paired = || {
+            let link = server.pairing.0.new_link(Instant::now()).unwrap();
+            cookie_from(&server.pair(serde_json::json!({ "link": link })))
+        };
+        let (tv, phone) = (paired(), paired());
+        // Without a game nothing reaches the main window
+        assert!(post(&phone, join).ends_with(r#"{"ok":true,"on":false}"#) && asked().is_empty());
+        assert!(post(&tv, open).contains("Secret song"));
+        assert!(post(&phone, join).starts_with("HTTP/1.1 200 ") && post(&phone, "{}").starts_with("HTTP/1.1 200 "));
+        let players: Vec<_> = asked().iter().map(|r| r["player"].as_str().unwrap().to_string()).collect();
+        assert!(players[0] != players[1] && players[1] == players[2] && players.iter().all(|p| p.starts_with("device ")));
+
+        // The usual address for phones doesn't take it, also not with another player's name
+        for body in [r#"{"type":"quiz","player":"device a","screen":false,"action":null}"#, r#"{"type":"quizCover","round":1}"#] {
+            assert!(server.ask("POST", "/api/library", &phone, body).starts_with("HTTP/1.1 400 "));
+        }
+        for body in [r#"{"player":"device a"}"#, r#"{"action":{"type":"answer","round":1,"choice":300}}"#, "x"] {
+            assert!(post(&phone, body).starts_with("HTTP/1.1 400 "), "{body}");
+        }
+        assert!(post(&format!("{phone}Origin: https://example.com\r\n"), join).starts_with("HTTP/1.1 403 "));
+        assert!(asked().is_empty());
+        let cover = server.get("/api/quiz/cover?round=1", &phone);
+        assert!(cover.contains("image/png") && cover.contains("no-store") && cover.ends_with("Secret"));
+        assert!(server.get("/api/quiz/cover?round=x", &phone).starts_with("HTTP/1.1 400 "));
+        // Everyone is let in: such a device is known by its address
+        server.pairing.0.set_allow_all(true).unwrap();
+        asked();
+        post("", join);
+        assert_eq!(asked()[0]["player"], "address 127.0.0.1");
     }
 
     fn wait_for(status: &ServerStatus, wanted: ServerState) {

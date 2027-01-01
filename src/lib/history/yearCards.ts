@@ -89,7 +89,7 @@ function box(ctx: Ctx, x: number, y: number, w: number, h: number, radius: numbe
   ctx.fill();
 }
 
-function star(ctx: Ctx, x: number, y: number, size: number, color: string) {
+export function star(ctx: Ctx, x: number, y: number, size: number, color: string) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size / 120, size / 120);

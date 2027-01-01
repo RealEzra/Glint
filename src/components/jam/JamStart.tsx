@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ListMusic, Loader2, PartyPopper, ShieldCheck, Users } from "lucide-react";
+import { JamKeepCard } from "@/components/jam/JamKeep";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -48,6 +49,7 @@ export function JamStart() {
   return (
     <div className="space-y-6">
       {problem && <p role="alert" className="rounded-xl border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm">{problem}</p>}
+      <JamKeepCard />
       {before && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm">
           <span className="min-w-0">Before the Jam, you were playing “{before[0].title}”{before.length > 1 && ` and ${before.length - 1} more`}.</span>

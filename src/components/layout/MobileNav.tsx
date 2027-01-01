@@ -77,7 +77,7 @@ export function MobileNav() {
   const [moreOpen, setMoreOpen] = useState(false);
   // On computers the stream overlay has a row of its own. Other screens are part of Settings.
   const more = isAndroidRuntime() ? MORE : [...MORE, OVERLAY];
-  const shown = route.type === "deskthing" || (route.type === "obs" && isAndroidRuntime()) ? "settings" : route.type;
+  const shown = route.type === "deskthing" || (route.type === "obs" && isAndroidRuntime()) ? "settings" : route.type === "decks" ? "studio" : route.type;
   // The sidebar takes over in wider windows
   const wide = useMediaQuery("(min-width: 768px)");
   useEffect(() => {

@@ -7,9 +7,14 @@ import { followDemoSound } from "@/lib/demo/demoSound";
 import { AndroidPlayer, canPlayOnAndroid } from "@/lib/local/androidPlayer";
 import { loadLocalCover } from "@/lib/local/covers";
 import { LocalPlayer } from "@/lib/local/localPlayer";
+import type { PadBoard } from "@/lib/local/padBoard";
+import type { PlayAlong } from "@/lib/local/playAlong";
+import type { TwoDecks } from "@/lib/local/twoDecks";
+import type { WordBoard } from "@/lib/local/wordBoard";
 import { type Effects, type HoldEffect, NO_EFFECTS } from "@/lib/local/effects";
 import { DEFAULT_SOUND, type SoundSettings } from "@/lib/local/sound";
 import type { SoundRack } from "@/lib/local/soundRack";
+import { everyTrack } from "@/lib/local/hiddenCopies";
 import { TrackFinder } from "@/lib/local/playlists";
 import { forgetQueue, loadQueue, type QueueOffer, readPosition, updateSnapshot } from "@/lib/local/savedQueue";
 import type { LocalPlayerApi, LocalPlayerState, LocalTrack, PlayOptions } from "@/lib/local/types";
@@ -59,7 +64,7 @@ export interface CompanionTrack {
 }
 
 /** Waits until the saved library has been read. New files may still be looked for after that. */
-function libraryLoaded(): Promise<void> {
+export function libraryLoaded(): Promise<void> {
   const loaded = () => !["idle", "loading"].includes(useLibraryStore.getState().status);
   if (loaded()) return Promise.resolve();
   return new Promise((resolve) => {
@@ -196,6 +201,7 @@ const LOCAL_QUEUE_ROWS = 50;
 let localPlayer: LocalPlayerApi | null = null;
 let sound = DEFAULT_SOUND;
 let effects = NO_EFFECTS;
+let rise = 1;
 const localCovers = new Map<string, string>();
 let lastMirroredTrack: CompanionTrack | null | undefined;
 let lastMirroredNext: string | undefined;
@@ -342,10 +348,21 @@ interface PlayerStore {
   setSound: (sound: SoundSettings) => void;
   /** Use `effectsStore` instead, which also remembers what's on. */
   setEffects: (effects: Effects) => void;
+  /** Part of the volume of Glint's own songs, for the alarm. Also for a player that isn't there yet. */
+  setLocalRise: (level: number) => void;
+  localHeard: () => boolean;
   holdEffect: (effect: HoldEffect | null) => void;
   setLocalBpm: (bpm: number | null) => void;
   /** Where Glint's own music goes through, for meters. Null when there are no effects. */
   soundRack: () => SoundRack | null;
+  /** Pieces of the song to play by hand. Null while something else plays. */
+  pads: () => PadBoard | null;
+  /** An instrument to play along with the song. Null while something else plays. */
+  along: () => PlayAlong | null;
+  /** Plays sung words of the song. Null while something else plays. */
+  words: () => WordBoard | null;
+  /** Two records to mix by hand. Null while something else plays. */
+  decks: () => TwoDecks | null;
   /** Lets meters see Glint's own music without listening to the whole computer. False when that isn't possible. */
   openSoundRack: () => boolean;
   /** Adds songs to the queue, or plays them when nothing local is loaded and then returns false. */
@@ -683,6 +700,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     }
     localPlayer.setSound(sound);
     localPlayer.setEffects?.(effects);
+    localPlayer.setRise?.(rise);
     set({ localActive: true, savedQueue: null, actionError: null });
     return localPlayer;
   };
@@ -1597,7 +1615,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       const saved = await loadQueue();
       if (!saved) return;
       await Promise.all([libraryLoaded(), useServerStore.getState().init()]);
-      const finder = new TrackFinder(useLibraryStore.getState().tracks, useServerStore.getState().server?.key);
+      const finder = new TrackFinder(everyTrack(useLibraryStore.getState()), useServerStore.getState().server?.key);
       // Files opened without the library have to be opened again before they may play
       const others = saved.songs.filter((t) => !finder.find(t) && !isServerPath(t.path)).map((t) => t.path);
       const opened = others.length > 0 ? await invoke<LocalTrack[]>("load_local_media", { paths: others }).catch(() => []) : [];
@@ -1678,9 +1696,18 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       effects = next;
       localPlayer?.setEffects?.(next);
     },
+    setLocalRise: (level) => {
+      rise = level;
+      localPlayer?.setRise?.(level);
+    },
+    localHeard: () => get().localActive && localPlayer?.isHeard?.() === true,
     holdEffect: (effect) => localPlayer?.hold?.(effect),
     setLocalBpm: (bpm) => localPlayer?.setBpm?.(bpm),
     soundRack: () => (get().localActive && localPlayer?.soundRack?.()) || null,
+    pads: () => (get().localActive && localPlayer?.pads) || null,
+    along: () => (get().localActive && localPlayer?.along) || null,
+    words: () => (get().localActive && localPlayer?.words) || null,
+    decks: () => (get().localActive && localPlayer?.decks) || null,
     openSoundRack: () => {
       if (get().localActive) localPlayer?.openRack?.();
       return get().soundRack() !== null;

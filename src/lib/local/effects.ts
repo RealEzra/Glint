@@ -1,3 +1,5 @@
+import type { Walk } from "@/lib/local/walk";
+
 /** Effects for songs that Glint plays itself. Everything is off at 0. */
 export interface Effects {
   /** The DJ filter, from -1 to 1. Left takes away the highs, right takes away the lows. */
@@ -20,6 +22,8 @@ export interface Effects {
   radio: number;
   /** Takes away what's in the middle of the stereo sound, which is mostly the singer. */
   lessVocals: number;
+  /** Hears the song from somewhere on a map. */
+  walk: Walk | null;
   compressor: CompressorSettings;
 }
 
@@ -39,7 +43,7 @@ export interface CompressorSettings {
 export const DEFAULT_COMPRESSOR: CompressorSettings = { on: false, threshold: -24, ratio: 4, knee: 12, attack: 0.01, release: 0.2, makeup: 0 };
 
 export const NO_EFFECTS: Effects = {
-  filter: 0, resonance: 0.2, pitch: 0, pitchFollowsSpeed: false, tempo: 1, reverb: 0, echo: 0, warmth: 0, orbit: 0, radio: 0, lessVocals: 0,
+  filter: 0, resonance: 0.2, pitch: 0, pitchFollowsSpeed: false, tempo: 1, reverb: 0, echo: 0, warmth: 0, orbit: 0, radio: 0, lessVocals: 0, walk: null,
   compressor: DEFAULT_COMPRESSOR,
 };
 
@@ -49,6 +53,7 @@ export const HOLD_EFFECTS = [
   { id: "echo-out", label: "Echo out" },
   { id: "stutter", label: "Stutter" },
   { id: "tape-stop", label: "Tape stop" },
+  { id: "build-up", label: "Build-up" },
 ] as const;
 
 /** An effect that only lasts while a button is held. */
@@ -103,8 +108,8 @@ export function compressedDb(db: number, { threshold, ratio, knee }: Pick<Compre
 
 /** Whether anything here changes the sound. */
 export function changesSound(effects: Effects): boolean {
-  const { filter, pitch, reverb, echo, warmth, orbit, radio, lessVocals, compressor } = effects;
-  return Math.abs(filter) >= 0.02 || [pitch, reverb, echo, warmth, orbit, radio, lessVocals].some(Boolean) || compressor.on;
+  const { filter, pitch, reverb, echo, warmth, orbit, radio, lessVocals, walk, compressor } = effects;
+  return Math.abs(filter) >= 0.02 || [pitch, reverb, echo, warmth, orbit, radio, lessVocals].some(Boolean) || walk !== null || compressor.on;
 }
 
 /** Whether any effect is on, including speed. */

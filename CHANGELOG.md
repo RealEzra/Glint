@@ -2,6 +2,52 @@
 
 What's new in each version of Glint. The app shows this file too, so write it for the people who use Glint.
 
+## Unreleased
+
+### New
+- **Build-up and drop:** hold **Build-up** in **Effects**, or the 6 key, and the music gets thinner and faster the longer you hold. Let go and it all comes back on the beat. For music that Glint plays itself, on desktop.
+- **Remix pads:** a new tool in the **Studio** cuts what you just heard into eight pads. Play them with the mouse or the keys T Y U I and G H J K, forwards, backwards or on repeat. They always fit the beat, and the song carries on in the right place. If you changed your Studio before, find it under **Add a tool**.
+- **Record your remix:** press the red button below the pads, then turn the filter, hold effects and play pads. Glint does it all again at the same places in the song, as often as you like. Your remixes are saved with each song, and in your backups.
+- **Keys:** a small piano in the **Studio** to play along with your music. The keys that fit the song light up, and drums follow its beat for as long as you hold them. Play with the mouse, your computer's keyboard, or a MIDI keyboard, and turn on **Always fits** to never hit a wrong note. Find it under **Add a tool**.
+- **Walk around the music:** open the map in **Effects** and drag yourself through the rooms. Hear your song from the next room, in a stadium or underwater, or move the speaker instead. **Stroll by itself** takes you for a walk. Best with headphones.
+- **Play the lyrics:** on the Lyrics page, choose **Play the lyrics** and click words to hear them. They line up at the bottom, so you can make the singer say something new, on the beat and on repeat. If the lyrics don't have a time for each word, you play whole lines instead.
+- **Two decks:** mix like a DJ. The song that's playing and the next one lie on two records, with a slider between them and bass and treble knobs for each. Turn them by hand, choose **Match the beat** to get both to the same speed, and slide over: the new song takes the lead. Open it from the **Studio**. For music that Glint plays itself, on desktop.
+- **Get to know your songs:** let Glint listen through your library once to find each song's BPM and loudness. After that, Smart DJ, smart playlists, crossfades on the beat and **Even out volume** also work for songs whose files don't say. Your files stay as they are. Start it in **Settings > Sound** on desktop.
+- **The song's shape:** see the loud and quiet parts of a song right on the seek bar. Turn on **Show the song's shape** in **Settings > Player**.
+- **Guess the song on your TV:** press OK on the remote and choose **Guess the song**. The TV shows a cover that slowly gets clearer, or plays a song, and up to six people answer on their phones. The faster you are, the more points you get.
+- **Folders:** browse your library the way it lies on your disk, and play, shuffle, or queue a whole folder.
+- **Duplicate songs:** find songs you have more than once, compare the copies, and hide the extra ones from your library. Your files stay untouched, playlists keep working, and you can show hidden copies again. Choose **Manage** in **Library**.
+- **Stars:** rate songs from one to five stars in any song menu or in the player, sort your library by them, and use them in smart playlists.
+- **Your speakers, your sound:** on Windows, choose which speakers or headphones Glint's own songs play through in **Settings > Sound**. On all systems, each device keeps its own equalizer.
+- **Wake up with your own music:** set a time and days in the sleep timer, and your music slowly gets louder, along with your lights. Glint has to be open and the computer awake.
+- **Earlier plays from Spotify:** add your Spotify streaming history to Stats, For you, and smart playlists. You see what's in it first, plays Glint already has don't count twice, and you can remove it again. Find it in **Settings > Listening activity**.
+- **Receipt:** share your stats as a record store receipt, with your top songs as items and the minutes you listened as prices. Choose **Share range** in **Stats**.
+- **Apps that count:** leave an app, such as your browser, out of Stats, ListenBrainz, and Discord. You can also remove a single play from Stats.
+- **Lyric videos:** turn a few lines into a short video. Choose **Video** when you share a lyric card. On Windows and macOS.
+- **Furigana:** small kana above the kanji in Japanese lyrics. Turn it on in **Settings > Lyrics**.
+- **Save and share your lyrics:** save a song's lyrics as a file from **Change lyrics**, with your timing in it. On desktop, you can also share lyrics you timed yourself with everyone who uses LRCLIB.
+- **Keep the songs of a Jam:** save what played in a Jam as a playlist, during the Jam or after it. Glint saves the songs you have, and lists the others so you can copy their names.
+- **Approve requests from your phone:** let a paired phone accept or turn down song requests, or turn your lights on and off. Choose what each device can do under **Paired devices** in **Settings > Phones and TVs**.
+- **Looks with lights and sound:** when you save a look, it can also remember your lights and your equalizer. Looks you share never include them.
+- **Backups where you want them:** keep a copy of each weekly backup in a folder you choose, for example a synced one or on another disk. Turn it on in **Settings > Backup and storage** on desktop.
+- **Your song as files for OBS:** Glint can keep the current song in `now-playing.txt` and its cover in `cover.png`, in a folder you choose. Turn it on in **Settings > Chat and requests**.
+- **New Year's Eve:** keep the Ambient player open at midnight, on your computer or your TV. Turn off **Small surprises** if you don't want it.
+- **Luna, Quinn and Chunky:** a real cat and two real bunnies have moved into Glint. If you're lucky, they come to sit with you.
+- **More small surprises:** some songs bring their own weather, your most played ones get a special record, and the needle has its own way to end a night of music. The Ambient player sometimes has a quiet line about a song, and snow doesn't just fall. Pet someone and see what happens.
+- **What you found:** **Settings > Appearance** remembers the small surprises you've come across, with hints for the rest.
+
+### Improved
+- **Credits** now show who performed, wrote, produced and recorded a song, with what everyone did, for far more songs than before. They come from credits.fm instead of MusicBrainz, still only if you allow it.
+- **BPM and key** are found for far more songs. They come from ReccoBeats instead of GetSongBPM.
+- **Home** knows when it's late.
+- **Faster start**, above all on phones and TVs, and a much lighter stream overlay in OBS.
+- **Lyrics timing:** **Change lyrics** marks the timing that most uploads agree on, and says when the lyrics you use are off.
+- **Stats** and **For you** stay quick with a very long history.
+- **Lights** turn gold for a moment when you reach 100, 1,000, 5,000, or 10,000 songs.
+- **Year in review** tells you your first song of the year, if Glint was there for it.
+- **Favorites:** adding a song sends a few small stars out of the heart.
+- **Crossfades on the beat** find the beat of more songs, and find it more exactly.
+
 ## 0.7.0 - 2026-12-31
 
 ### New

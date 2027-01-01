@@ -37,7 +37,7 @@ export function demoDetails(path: string): TrackDetails {
     credits: [
       { role: "Written by", names: [song.artist] },
       { role: "Produced by", names: [ENGINEERS[n % 4], ENGINEERS[(n + 1) % 4]] },
-      { role: "Mixed by", names: [ENGINEERS[(n + 2) % 4]] },
+      { role: "Mix engineer", names: [ENGINEERS[(n + 2) % 4]] },
     ],
   };
 }

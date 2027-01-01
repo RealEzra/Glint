@@ -2,7 +2,6 @@
 import { CLOSED, isCode, newCode } from "../src/lib/jam/protocol";
 import { JamRelay, type Peer, type PeerInfo } from "../src/lib/jam/relay";
 import { JamRoom, type SavedRoom } from "../src/lib/jam/room";
-import { APP_ORIGINS } from "./bpm";
 
 // The parts of Cloudflare's runtime that are used here
 interface RoomSocket {
@@ -38,7 +37,8 @@ export interface JamEnv {
   JAM_START_LIMIT?: Limit;
 }
 
-const ORIGINS = [...APP_ORIGINS, "https://demo.glintmedia.app"];
+/** The app on Windows and Android, on macOS and Linux, while it's being developed, and the web demo. */
+const ORIGINS = ["http://tauri.localhost", "tauri://localhost", "http://localhost:1420", "https://demo.glintmedia.app"];
 
 /** `POST /api/jam` starts a Jam and answers with its code. `/api/jam/<code>` is the connection to one. */
 export async function answerJam(request: Request, env: JamEnv): Promise<Response> {

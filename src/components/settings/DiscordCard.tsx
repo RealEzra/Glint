@@ -32,7 +32,7 @@ export function DiscordCard() {
         label="Show what you play on Discord"
         desc={
           available
-            ? "Anyone who can see your profile sees the title, artist, album and cover. This includes every app Glint follows, such as videos in your browser."
+            ? "Anyone who can see your profile sees the title, artist, album and cover. This includes every app that counts, such as videos in your browser. You can choose those apps below."
             : "Set this up in Glint's desktop app."
         }
         checked={available && on}

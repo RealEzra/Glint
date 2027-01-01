@@ -7,7 +7,7 @@ import { largeSpotifyCover } from "@/lib/spotifyCover";
 import { type CompanionTrack, usePlayerStore } from "@/store/playerStore";
 
 /** A larger version of the usual cover, or null when there is none. */
-async function findSharpCover(uid: string | undefined, coverUrl: string): Promise<string | null> {
+export async function findSharpCover(uid: string | undefined, coverUrl: string): Promise<string | null> {
   const song = usePlayerStore.getState().localPlaying();
   if (!song) return fullCover(coverUrl) ?? largeSpotifyCover(coverUrl);
   // Android only gives out one size

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ChevronLeft, ChevronRight, ListMusic, Maximize, Monitor, Moon, Palette, Pause, Play, QrCode as QrCodeIcon, SkipBack, SkipForward, Sparkles, Turtle, UserRound, Wand2, WifiOff, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ListMusic, Maximize, Monitor, Moon, Palette, Pause, Play, QrCode as QrCodeIcon, SkipBack, SkipForward, Sparkles, Trophy, Turtle, UserRound, Wand2, WifiOff, X } from "lucide-react";
 import { ScreenWeather } from "@/components/party/AmbientWeather";
 import { AmbientBackdrop, preloadAlbumVisuals } from "@/components/shared/AmbientBackdrop";
 import { CrossfadeCover } from "@/components/shared/CrossfadeCover";
@@ -11,6 +11,7 @@ import { SingleLineKaraoke } from "@/components/shared/SingleLineKaraoke";
 import { SyncedLyrics } from "@/components/shared/SyncedLyrics";
 import { VinylRecord } from "@/components/shared/VinylRecord";
 import { TvLibrary } from "@/components/tv/TvLibrary";
+import { TvQuiz } from "@/components/tv/TvQuiz";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { type KeptAwake, useKeepAwake } from "@/hooks/useKeepAwake";
 import { useLyrics } from "@/hooks/useLyrics";
@@ -300,7 +301,7 @@ interface Jukebox {
   turn: (on: boolean) => void;
 }
 
-function Menu({ kept, jukebox, onChoose, onClose, onExit }: { kept: KeptAwake; jukebox?: Jukebox; onChoose: () => void; onClose: () => void; onExit?: () => void }) {
+function Menu({ kept, jukebox, onChoose, onQuiz, onClose, onExit }: { kept: KeptAwake; jukebox?: Jukebox; onChoose: () => void; onQuiz: () => void; onClose: () => void; onExit?: () => void }) {
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const { togglePlay, nextTrack, previousTrack } = usePlayerStore.getState();
   const { tv, setTv, uiStyle, setUiStyle, backgroundEffect, setBackgroundEffect, ambientMotion, looks, applyPrefs, currentPrefs, tvHasOwnLook, resetTvLook } = useAppStore();
@@ -347,6 +348,7 @@ function Menu({ kept, jukebox, onChoose, onClose, onExit }: { kept: KeptAwake; j
       </div>
       <div data-tv-row>
         <button ref={choose} type="button" onClick={onChoose}><ListMusic /> Choose music</button>
+        <button type="button" onClick={onQuiz}><Trophy /> Guess the song</button>
       </div>
       <div data-tv-row role="group" aria-label="Layout">
         {TV_LAYOUTS.map((l) => (
@@ -385,13 +387,19 @@ const CLOSED = 0;
 const MENU = 1;
 const LIBRARY = 2;
 const GROUP = 3;
+/** Next to the library, one step in from the menu too. */
+type Page = "library" | "quiz";
 /** The step that the browser's history is at. */
 const stepInHistory = () => Number(window.history.state?.tvMenu ?? CLOSED);
 
 /** What's playing, big enough to see across a room. Works with a remote, a keyboard, touch or nothing at all. */
-export function TvScreen({ onExit, jukebox }: { onExit?: () => void; jukebox?: Jukebox }) {
+export function TvScreen({ onExit, jukebox, phones }: { onExit?: () => void; jukebox?: Jukebox; /** Where phones open the player, to join a game. */ phones?: string }) {
   const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(CLOSED);
+  const [page, setPage] = useState<Page>("library");
+  const quiz = open >= LIBRARY && page === "quiz";
+  /** A running game asks once more before Back ends it. */
+  const mayLeave = useRef(() => true);
   const menu = open !== CLOSED;
   const [mouse, setMouse] = useState(false);
   const track = usePlayerStore((s) => s.track);
@@ -426,6 +434,10 @@ export function TvScreen({ onExit, jukebox }: { onExit?: () => void; jukebox?: J
     if (isWebPage() && stepInHistory() < step) window.history.pushState({ tvMenu: step }, "");
   }, [wake]);
   const openMenu = useCallback(() => goIn(MENU), [goIn]);
+  const enter = (next: Page) => {
+    setPage(next);
+    goIn(LIBRARY);
+  };
   const close = useCallback(() => setOpen(CLOSED), []);
   useEffect(() => {
     if (open === CLOSED) wake();
@@ -433,13 +445,17 @@ export function TvScreen({ onExit, jukebox }: { onExit?: () => void; jukebox?: J
     if (isWebPage() && stepInHistory() > open) window.history.go(open - stepInHistory());
   }, [open, wake]);
   useEffect(() => {
-    const onBack = () => setOpen((now) => Math.min(now, stepInHistory()));
+    const onBack = () => {
+      if (quiz && stepInHistory() < LIBRARY && !mayLeave.current()) return window.history.pushState({ tvMenu: LIBRARY }, "");
+      setOpen((now) => Math.min(now, stepInHistory()));
+    };
     window.addEventListener("popstate", onBack);
     return () => window.removeEventListener("popstate", onBack);
-  }, []);
+  }, [quiz]);
 
   useEffect(() => {
-    if (!menu) return;
+    // In a game, people look at the TV and use their phones
+    if (!menu || quiz) return;
     let timer = 0;
     const wait = () => {
       window.clearTimeout(timer);
@@ -452,7 +468,7 @@ export function TvScreen({ onExit, jukebox }: { onExit?: () => void; jukebox?: J
       window.clearTimeout(timer);
       for (const name of events) window.removeEventListener(name, wait);
     };
-  }, [menu, open, close]);
+  }, [menu, open, quiz, close]);
 
   useEffect(() => {
     let timer = 0;
@@ -485,9 +501,12 @@ export function TvScreen({ onExit, jukebox }: { onExit?: () => void; jukebox?: J
       if (e.repeat && !["left", "right", "up", "down"].includes(key)) return;
       wake();
       const { togglePlay, nextTrack, previousTrack } = usePlayerStore.getState();
+      // Music would give the answer away, or play over it
+      if (quiz && (key === "play" || key === "next" || key === "previous")) return;
       if (key === "play") return void togglePlay();
       if (key === "next") return void nextTrack();
       if (key === "previous") return void previousTrack();
+      if (key === "back" && quiz && !mayLeave.current()) return;
       if (key === "back") return menu ? setOpen((now) => now - 1) : onExit?.();
       if (!menu) return openMenu();
       // The lists of the library, on the left. Their contents are the rows.
@@ -506,7 +525,7 @@ export function TvScreen({ onExit, jukebox }: { onExit?: () => void; jukebox?: J
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [menu, onExit, openMenu, wake]);
+  }, [menu, quiz, onExit, openMenu, wake]);
 
   return (
     <div
@@ -534,8 +553,9 @@ export function TvScreen({ onExit, jukebox }: { onExit?: () => void; jukebox?: J
         </>
       )}
       <div className="tv-dim" data-on={stage === "dim" && !menu} />
-      {open === MENU && <Menu kept={kept} jukebox={jukebox} onChoose={() => goIn(LIBRARY)} onClose={close} onExit={onExit} />}
-      {open >= LIBRARY && <TvLibrary inGroup={open === GROUP} onGroup={(on) => (on ? goIn(GROUP) : setOpen(LIBRARY))} onDone={close} />}
+      {open === MENU && <Menu kept={kept} jukebox={jukebox} onChoose={() => enter("library")} onQuiz={() => enter("quiz")} onClose={close} onExit={onExit} />}
+      {quiz && <TvQuiz phones={phones && `${phones}/?quiz`} mayLeave={mayLeave} onDone={() => setOpen(MENU)} />}
+      {open >= LIBRARY && !quiz && <TvLibrary inGroup={open === GROUP} onGroup={(on) => (on ? goIn(GROUP) : setOpen(LIBRARY))} onDone={close} />}
     </div>
   );
 }

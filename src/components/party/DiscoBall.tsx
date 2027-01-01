@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { InBackdrop } from "@/components/party/InBackdrop";
+import { Met } from "@/components/party/Met";
 import { useEstimatedBpm } from "@/lib/audio/beatSync";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import { useReducedMotion } from "@/lib/motion";
@@ -46,6 +47,7 @@ export function DiscoBall({ open }: { open: boolean }) {
   return (
     <InBackdrop>
       <div aria-hidden data-phase={phase} className="party-over party-disco">
+        <Met id="disco" />
         {SPOTS.map((style, i) => <span key={i} className="party-spot" style={style} />)}
         <div className="party-ball">
           <Ball />
@@ -115,12 +117,14 @@ function drawBall(ctx: CanvasRenderingContext2D, turn: number) {
   ctx.restore();
 }
 
-function Ball() {
+/** With `still` it hangs there without turning. */
+export function Ball({ still }: { still?: boolean }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(2, 0, 0, 2, 0, 0);
+    if (still) return drawBall(ctx, 0);
     const start = performance.now();
     const draw = () => {
       if (!document.hidden) drawBall(ctx, (performance.now() - start) / TURN_MS);
@@ -128,6 +132,6 @@ function Ball() {
     draw();
     const timer = window.setInterval(draw, FRAME_MS);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [still]);
   return <canvas ref={ref} width={SIZE * 2} height={SIZE * 2} />;
 }

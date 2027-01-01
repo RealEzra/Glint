@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { version as appVersion } from "../../../package.json";
 import { type Backup, backupContents, backupParts, parseBackup } from "@/lib/backup/backup";
 import { collectBackup } from "@/lib/backup/backupFile";
+import { readDeclined } from "@/lib/backup/declined";
 import { isAndroidRuntime, isMainWindow, isTauriRuntime } from "@/lib/runtime";
 
 export interface SavedBackup {
@@ -15,8 +16,6 @@ const DAY = 86_400_000;
 const EVERY_MS = 7 * DAY;
 /** How much crosses to Rust at once. More would be felt. */
 const PART_LENGTH = 400_000;
-/** The newest backup that the person didn't want back. */
-const DECLINED_KEY = "glint_backup_declined";
 
 /** Only the app itself has a folder, not the web player, the widget or the demo. */
 export const makesOwnBackups = () => isMainWindow() || (isTauriRuntime() && isAndroidRuntime());
@@ -64,15 +63,6 @@ async function read(name: string): Promise<Backup> {
   return parseBackup(raw, appVersion);
 }
 
-const readDeclined = () => Number(localStorage.getItem(DECLINED_KEY)) || 0;
-export function declineBackup(createdAt: number) {
-  try {
-    localStorage.setItem(DECLINED_KEY, String(createdAt));
-  } catch {
-    // Then it asks again next time
-  }
-}
-
 let last: Promise<unknown> = Promise.resolve();
 /** One at a time, since they share a file until it's finished. */
 function inTurn<T>(work: () => Promise<T>): Promise<T> {
@@ -95,6 +85,12 @@ export async function lookAfterBackups(plays: number): Promise<Backup | null> {
     return null;
   });
 }
+
+/** For when a first one is needed now. Does nothing when there's one already. */
+export const makeFirstBackup = (): Promise<void> =>
+  inTurn(async () => {
+    if ((await invoke<SavedBackup[]>("list_backups")).length === 0) await write();
+  });
 
 /** The ones there are, newest first. */
 export const listOwnBackups = (): Promise<SavedBackup[]> => inTurn(() => invoke<SavedBackup[]>("list_backups"));

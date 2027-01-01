@@ -1,0 +1,48 @@
+/**
+ * The small surprises that have a place on the shelf in Settings. `hint` helps to find one without saying what it is, and
+ * `met` is for people who know it already.
+ */
+export const SHELF = [
+  { id: "luna", name: "Luna", met: "Call her over", hint: "Type “pet” into search, and see who comes." },
+  { id: "bunnies", name: "Quinn and Chunky", met: "Call them over", hint: "Two best friends. Type “pet” into search once more." },
+  { id: "snow", name: "Snow", met: "In December, and with songs about it", hint: "The Ambient player, in the last month of the year." },
+  { id: "rain", name: "Rain", met: "With songs about it", hint: "Some songs bring their own weather." },
+  { id: "newyear", name: "New Year", met: "At midnight, and all of January 1", hint: "The Ambient player, on the right night of the year." },
+  { id: "star", name: "A shooting star", met: "Late at night, with some luck", hint: "For people who still listen deep in the night." },
+  { id: "disco", name: "Disco ball", met: "Comes down for about 120 BPM", hint: "A steady beat, and some luck." },
+  { id: "dust", name: "Dust", met: "On songs you left alone for a year", hint: "Play something you forgot about long ago." },
+  { id: "award", name: "A metal record", met: "Gold after 50 plays, platinum after 100", hint: "Play one song again, and again, and again." },
+  { id: "note", name: "A quiet line", met: "When there's something to say about a song", hint: "Some songs have a story with you." },
+  { id: "groove", name: "The last groove", met: "Where the needle stays for a moment", hint: "Let a record play to its very end." },
+  { id: "milestone", name: "A round number", met: "Thanks for listening here", hint: "Just keep listening." },
+  { id: "smile", name: "A happy equalizer", met: "Bass and treble up, the middle down", hint: "The equalizer in the Studio can be cheered up." },
+  { id: "side-b", name: "Side B", met: "Says what's up next", hint: "The tape in the Studio has a back." },
+  { id: "party", name: "Party mode", met: "Has its own switch above", hint: "What's a night of dancing called? Tell search." },
+] as const satisfies readonly { id: string; name: string; met: string; hint: string }[];
+
+export type Surprise = (typeof SHELF)[number]["id"];
+
+const isSurprise = (id: unknown): id is Surprise => SHELF.some((s) => s.id === id);
+
+/**
+ * What was found, from what was saved. Before there was a shelf nobody wrote it down, so then it's only what's known
+ * anyway: whoever reached a milestone had a card about it.
+ */
+export function readFound(saved: string | null, reached: number): Surprise[] {
+  if (saved === null) return reached > 0 ? ["milestone"] : [];
+  try {
+    const list: unknown = JSON.parse(saved);
+    return Array.isArray(list) ? [...new Set(list.filter(isSurprise))] : [];
+  } catch {
+    return [];
+  }
+}
+
+/** What stands on the shelf, first what was found, in that order, and then the rest. Empty until something was found. */
+export function shelfOf(found: readonly Surprise[]): { item: (typeof SHELF)[number]; isFound: boolean }[] {
+  if (found.length === 0) return [];
+  return [
+    ...found.map((id) => ({ item: SHELF.find((s) => s.id === id)!, isFound: true })),
+    ...SHELF.filter((s) => !found.includes(s.id)).map((item) => ({ item, isFound: false })),
+  ];
+}

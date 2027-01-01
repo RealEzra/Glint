@@ -1,5 +1,7 @@
 // What the phone web player and the main window say to each other. src-tauri/src/remote.rs checks the requests.
 
+import type { QuizAction } from "@/lib/quiz/party";
+
 export type RemoteList = "songs" | "albums" | "artists" | "playlists";
 
 /** The songs of a list, or of one album, artist or playlist in it. */
@@ -18,6 +20,12 @@ export type RemoteRequest =
   | { type: "cover"; id: string }
   /** From the guest page, src-tauri/src/guest.html. The server never takes this one from phones. */
   | { type: "guestAdd"; id: string }
+  /** For phones that may approve requests, through /api/host. The server never takes these two from phones either. */
+  | { type: "requests" }
+  | { type: "answerRequest"; id: string; accept: boolean }
+  /** Guess the song, through /api/quiz. The server says who the player is, so it never takes these two from phones either. */
+  | { type: "quiz"; player: string | null; screen: boolean; action: QuizAction | null }
+  | { type: "quizCover"; round: number }
   /** From a stream's chat. The server never takes this one from phones. */
   | { type: "stream"; command: StreamCommand; user: string; text: string };
 

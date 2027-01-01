@@ -20,9 +20,6 @@ import android.webkit.JavascriptInterface
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
-import kotlin.concurrent.thread
 
 class GlintMediaBridge(
   private val activity: MainActivity,
@@ -57,6 +54,9 @@ class GlintMediaBridge(
       false
     }
   }
+
+  @JavascriptInterface
+  fun getOutputName(): String = SoundOutput.name(context)
 
   @JavascriptInterface
   fun openNotificationAccessSettings() {
@@ -478,32 +478,6 @@ class GlintMediaBridge(
 
   @JavascriptInterface
   fun forgetSavedQueue() = savedQueue.forget()
-
-  /** Asks for something under MusicBrainz's recordings and answers with a "glint-musicbrainz" event. Status 0 means no connection. */
-  @JavascriptInterface
-  fun requestMusicBrainz(requestId: Int, path: String) {
-    thread {
-      val answer = JSONObject().put("id", requestId).put("status", 0)
-      try {
-        require(path.startsWith("?") || path.startsWith("/") && !path.contains(".."))
-        val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        val connection = URL("https://musicbrainz.org/ws/2/recording$path").openConnection() as HttpURLConnection
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 15_000
-        // MusicBrainz wants to know which app is asking
-        connection.setRequestProperty("User-Agent", "Glint/$version ( https://glintmedia.app )")
-        try {
-          val status = connection.responseCode
-          if (status == 200) answer.put("body", connection.inputStream.bufferedReader().use { it.readText() })
-          answer.put("status", status)
-        } finally {
-          connection.disconnect()
-        }
-      } catch (_: Exception) {
-      }
-      activity.sendToPage("glint-musicbrainz", answer)
-    }
-  }
 
   /** Asks where to save, then answers with a "glint-file-saved" event. PNG files are sent as base64. */
   @JavascriptInterface

@@ -1,7 +1,9 @@
 import { type ComponentType, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AudioLines, Plus, RotateCcw } from "lucide-react";
+import { AudioLines, Disc3, Plus, RotateCcw } from "lucide-react";
 import { CompressorTool } from "@/components/studio/CompressorTool";
 import { LoudnessTool } from "@/components/studio/LoudnessTool";
+import { KeysTool } from "@/components/studio/KeysTool";
+import { RemixTool } from "@/components/studio/RemixTool";
 import { ScopeTool } from "@/components/studio/ScopeTool";
 import { SpectrogramTool } from "@/components/studio/SpectrogramTool";
 import { SpectrumTool } from "@/components/studio/SpectrumTool";
@@ -31,6 +33,8 @@ const INSIDES: Record<ToolId, ComponentType> = {
   loudness: memo(LoudnessTool),
   spectrum: memo(SpectrumTool),
   compressor: memo(CompressorTool),
+  remix: memo(RemixTool),
+  keys: memo(KeysTool),
   tape: memo(TapeTool),
   scope: memo(ScopeTool),
   stereo: memo(StereoTool),
@@ -97,23 +101,26 @@ export function StudioView() {
           <h1 className="text-2xl font-bold tracking-tight">Studio</h1>
           <p className="text-sm text-muted-foreground">Meters and tools for what's playing. Arrange them the way you like.</p>
         </div>
-        {(missing.length > 0 || !usual) && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button data-add variant="outline" size="sm"><Plus /> Add a tool</Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
-              {missing.map((t) => (
-                <DropdownMenuItem key={t.id} onSelect={() => add(t.id)}>
-                  <Plus />
-                  <span className="min-w-0"><span className="block font-medium">{t.name}</span><span className="block text-xs text-muted-foreground">{t.desc}</span></span>
-                </DropdownMenuItem>
-              ))}
-              {missing.length > 0 && !usual && <DropdownMenuSeparator />}
-              {!usual && <DropdownMenuItem onSelect={() => useStudioStore.getState().resetRack()}><RotateCcw /> Put everything back</DropdownMenuItem>}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {soundControls && <Button variant="outline" size="sm" onClick={() => useAppStore.getState().navigate({ type: "decks" })}><Disc3 /> Two decks</Button>}
+          {(missing.length > 0 || !usual) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button data-add variant="outline" size="sm"><Plus /> Add a tool</Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
+                {missing.map((t) => (
+                  <DropdownMenuItem key={t.id} onSelect={() => add(t.id)}>
+                    <Plus />
+                    <span className="min-w-0"><span className="block font-medium">{t.name}</span><span className="block text-xs text-muted-foreground">{t.desc}</span></span>
+                  </DropdownMenuItem>
+                ))}
+                {missing.length > 0 && !usual && <DropdownMenuSeparator />}
+                {!usual && <DropdownMenuItem onSelect={() => useStudioStore.getState().resetRack()}><RotateCcw /> Put everything back</DropdownMenuItem>}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
       </header>
       <ListenPrompt />
       <p role="status" className="sr-only">{news}</p>

@@ -317,12 +317,13 @@ section > .fx-heading:first-child {
 }
 .fx-holds {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 8px;
   padding-bottom: 3px;
 }
 .fx-hold {
   position: relative;
+  isolation: isolate;
   display: flex;
   min-width: 0;
   height: 70px;
@@ -372,6 +373,95 @@ section > .fx-heading:first-child {
   box-shadow: var(--fx-key-down), inset 0 0 0 1.5px var(--primary);
   transform: translateY(var(--fx-key-move));
 }
+
+/* ---- Build-up ---- */
+
+@keyframes build-rises {
+  from { transform: scaleY(0); }
+}
+@keyframes build-lands {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes build-glows {
+  from { opacity: 0; }
+}
+@keyframes build-ring {
+  from { opacity: 0.55; transform: scale(0.25); }
+  to { opacity: 0; transform: scale(1.5); }
+}
+.fx-build {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+}
+/* The others turn the primary color, which can't be read on this */
+.fx-hold[aria-pressed="true"]:has(> .fx-build) {
+  color: var(--foreground);
+}
+.fx-build::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklch, var(--primary) 38%, transparent);
+  transform-origin: bottom;
+  opacity: 0;
+}
+.fx-build[data-phase="up"]::before {
+  opacity: 1;
+  animation: build-rises var(--build-ms) linear;
+}
+.fx-build[data-phase="drop"]::before {
+  background: var(--primary);
+  animation: build-lands 700ms ease-out;
+}
+.fx-build-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fx-build-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 18vmin color-mix(in oklch, var(--primary) 80%, transparent);
+  opacity: 0;
+}
+.fx-build-glow[data-phase="up"]::before {
+  opacity: 0.85;
+  animation: build-glows var(--build-ms) ease-in;
+}
+.fx-build-glow[data-phase="drop"]::before {
+  animation: build-lands 500ms ease-out;
+}
+.fx-build-glow::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 110vmax;
+  height: 110vmax;
+  margin: -55vmax 0 0 -55vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 42%, color-mix(in oklch, var(--primary) 70%, transparent) 60%, transparent 70%);
+  opacity: 0;
+}
+.fx-build-glow[data-phase="drop"]::after {
+  animation: build-ring 900ms cubic-bezier(0.16, 0.7, 0.3, 1);
+}
+:root:is([data-motion="minimal"], [data-reduce-motion="true"]) .fx-build-glow {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-build-glow {
+    display: none;
+  }
+}
+
 .fx-chip {
   display: inline-flex;
   height: 32px;
@@ -695,6 +785,167 @@ section > .fx-heading:first-child {
   --fx-key-edge: 1px solid rgb(255 255 255 / 0.18);
   --fx-key-shadow: 0 5px 12px rgb(0 0 0 / 0.25), inset 0 1px 0 rgb(255 255 255 / 0.25);
   --fx-key-down: inset 0 2px 6px rgb(0 0 0 / 0.3);
+}
+
+/* ---- Walking around ---- */
+
+.fx[hidden] {
+  display: none;
+}
+.fx-walk-open {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid var(--fx-edge);
+  border-radius: var(--fx-radius);
+  background: var(--fx-face);
+  box-shadow: var(--fx-module-shadow);
+  padding: 10px 14px 10px 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease;
+}
+.fx-walk-open:hover {
+  background: var(--accent);
+}
+.fx-walk-open > svg {
+  width: 62px;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.fx-walk-open circle {
+  fill: var(--primary);
+}
+.fx-map {
+  position: relative;
+  aspect-ratio: 100 / 64;
+  border-radius: calc(var(--fx-radius) * 0.4);
+  background: var(--fx-well);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.fx-map > svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.fx-map-walls {
+  fill: none;
+  stroke: color-mix(in oklch, var(--foreground) 62%, var(--popover));
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+.fx-walk-open .fx-map-walls {
+  stroke-width: 3;
+}
+.fx-map-floor {
+  fill: transparent;
+}
+.fx-map-floor[data-room="stadium"] {
+  fill: color-mix(in oklch, oklch(0.68 0.13 150) 16%, transparent);
+}
+.fx-map-floor[data-room="pool"] {
+  fill: color-mix(in oklch, oklch(0.65 0.13 235) 26%, transparent);
+}
+.fx-map-floor[data-room="living"] {
+  fill: color-mix(in oklch, oklch(0.72 0.1 65) 15%, transparent);
+}
+.fx-map-things,
+.fx-map-water {
+  fill: none;
+  stroke: color-mix(in oklch, var(--foreground) 26%, transparent);
+  stroke-width: 0.45;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.fx-map-water {
+  stroke: color-mix(in oklch, oklch(0.65 0.13 235) 60%, transparent);
+  stroke-width: 0.6;
+}
+/* How the sound gets to you */
+.fx-map-way {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 0.6;
+  stroke-dasharray: 1.6 1.6;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity var(--dur-base) ease;
+}
+.fx-map[data-on="true"] .fx-map-way {
+  opacity: 0.65;
+}
+.fx-map-name {
+  position: absolute;
+  padding: 0 2px;
+  font-size: 0.6875rem;
+  line-height: 1;
+  color: color-mix(in oklch, var(--foreground) 78%, transparent);
+  pointer-events: none;
+  transform: translateY(calc(-100% - 6px));
+}
+.fx-map-you,
+.fx-map-speaker,
+.fx-map-waves {
+  position: absolute;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  place-items: center;
+}
+.fx-map-you,
+.fx-map-speaker {
+  border-radius: 50%;
+  outline: none;
+  cursor: grab;
+  touch-action: none;
+  transition: left var(--walk-step) linear, top var(--walk-step) linear;
+}
+.fx-map-you[data-dragged="true"],
+.fx-map-speaker[data-dragged="true"] {
+  cursor: grabbing;
+  transition: none;
+}
+.fx-map-you::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border: 2.5px solid #fff;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.45);
+}
+.fx-map-you:focus-visible,
+.fx-map-speaker:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -3px;
+}
+.fx-map-speaker > svg {
+  width: 23px;
+  height: 23px;
+  border-radius: 5px;
+  background: var(--popover);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  padding: 2px;
+  color: var(--foreground);
+}
+.fx-map-waves {
+  pointer-events: none;
+}
+.fx-map-waves > i {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--primary);
+  border-radius: 50%;
+  opacity: calc(var(--beat, 0) * 0.65);
+  transform: scale(calc(0.8 + var(--energy, 0) * 0.5 + (1 - var(--beat, 0)) * 0.35));
+}
+.fx-map-waves > i + i {
+  opacity: calc(var(--beat, 0) * 0.3);
+  transform: scale(calc(1.2 + var(--energy, 0) * 0.7 + (1 - var(--beat, 0)) * 0.5));
 }
 
 :root[data-reduce-motion="true"] .fx-pad-way,

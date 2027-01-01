@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Pencil, Play, Plus, Square, Star, Trash2 } from "lucide-react";
+import { Flag, Pencil, Play, Plus, Square, Trash2 } from "lucide-react";
 import { MomentDialog } from "@/components/foryou/MomentDialog";
 import { useTint, useTrackCover } from "@/components/foryou/tint";
 import { LocalCover } from "@/components/library/LocalCover";
@@ -104,7 +104,7 @@ export function Moments() {
       </div>
       {moments.length === 0 ? (
         <div className="fy-empty">
-          <Star aria-hidden className="h-7 w-7 shrink-0 text-primary" />
+          <Flag aria-hidden className="h-7 w-7 shrink-0 text-primary" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">Keep the best seconds of a song</p>
             <p className="text-sm text-muted-foreground">

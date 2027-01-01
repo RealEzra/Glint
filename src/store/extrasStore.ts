@@ -1,6 +1,8 @@
 import { create } from "zustand";
+import { declineBackup } from "@/lib/backup/declined";
 import { type BackupData, mergeNotes, mergePinned } from "@/lib/backup/backup";
-import { addPlays, clearHistory, loadHistory, savePlay } from "@/lib/history/historyDb";
+import { countsFrom, splitPlays } from "@/lib/history/countedApps";
+import { addPlays, clearHistory, deletePlays, loadHistory, saveImport, savePlay } from "@/lib/history/historyDb";
 import type { ListeningRecord } from "@/lib/history/types";
 import { keep } from "@/lib/keep";
 import { isDemoMode } from "@/lib/runtime";
@@ -63,6 +65,10 @@ export function parseSpotifyShareInput(
 
 const STORAGE_KEY_NOTES = "glint_companion_notes_v1";
 const STORAGE_KEY_PINNED = "glint_pinned_collections_v1";
+/** Not one of the settings, so a backup from another day can't start sharing an app's plays again. */
+const STORAGE_KEY_IGNORED = "glint_ignored_apps_v1";
+/** Plays that were removed while they still ran, which would be saved again. */
+const removed = new Set<number>();
 
 function loadNotes(): Record<string, TrackNoteEntry> {
   try {
@@ -89,6 +95,17 @@ function loadPinned(): PinnedCollection[] {
 function savePinned(items: PinnedCollection[]) {
   keep(STORAGE_KEY_PINNED, JSON.stringify(items));
 }
+
+function loadIgnored(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY_IGNORED) ?? "[]");
+    return Array.isArray(saved) ? saved.filter((app) => typeof app === "string" && app) : [];
+  } catch {
+    return [];
+  }
+}
+
+const byTime = (a: ListeningRecord, b: ListeningRecord) => a.playedAt - b.playedAt;
 
 interface ExtrasStore {
   sleepEndsAt: number | null;
@@ -122,7 +139,12 @@ interface ExtrasStore {
   addBookmark: (trackId: string, timeMs: number, label: string) => void;
   removeBookmark: (trackId: string, bookmarkId: string) => void;
 
+  /** The plays that count, oldest first. */
   listeningHistory: ListeningRecord[];
+  /** Plays of apps that don't count. */
+  leftOutPlays: ListeningRecord[];
+  ignoredApps: string[];
+  setAppCounts: (app: string, counts: boolean) => void;
   /** The saved plays could be read, so what's in the list is all there is. */
   historyLoaded: boolean;
   /** The last play couldn't be saved, so it will be gone after a restart. */
@@ -130,7 +152,12 @@ interface ExtrasStore {
   loadHistory: () => Promise<void>;
   /** Adds a play, or updates the one that began at the same moment. */
   recordPlay: (entry: ListeningRecord) => void;
+  /** Returns a way to take it back. */
+  removePlay: (play: ListeningRecord) => () => void;
   clearStats: () => Promise<void>;
+  /** Adds plays from a file. Throws when they can't be saved, and then adds none. */
+  importPlays: (plays: ListeningRecord[], progress: (saved: number) => void) => Promise<void>;
+  removeImport: (importId: number) => Promise<void>;
 
   pinnedCollections: PinnedCollection[];
   pinSpotifyLink: (input: string) => Promise<{ ok: boolean; error?: string }>;
@@ -236,22 +263,36 @@ export const useExtrasStore = create<ExtrasStore>((set, get) => ({
   },
 
   listeningHistory: [],
+  leftOutPlays: [],
+  ignoredApps: loadIgnored(),
+  setAppCounts: (app, counts) => {
+    const { ignoredApps, listeningHistory, leftOutPlays } = get();
+    const others = ignoredApps.filter((a) => a !== app);
+    const ignored = counts ? others : [...others, app];
+    keep(STORAGE_KEY_IGNORED, ignored.length > 0 ? JSON.stringify(ignored) : null);
+    const { counted, leftOut } = splitPlays([...listeningHistory, ...leftOutPlays].sort(byTime), ignored);
+    set({ ignoredApps: ignored, listeningHistory: counted, leftOutPlays: leftOut });
+  },
   historyLoaded: false,
   historyError: false,
   loadHistory: async () => {
     // The demo shows made-up plays, which shouldn't be kept
     if (isDemoMode()) return;
     try {
-      const saved = await loadHistory();
+      const saved = await loadHistory(true);
       // Keep plays from while it was loading
       const known = new Set(saved.map((p) => p.playedAt));
-      set((s) => ({ historyLoaded: true, listeningHistory: [...saved, ...s.listeningHistory.filter((p) => !known.has(p.playedAt))] }));
+      set((s) => {
+        const { counted, leftOut } = splitPlays(saved, s.ignoredApps);
+        return { historyLoaded: true, listeningHistory: [...counted, ...s.listeningHistory.filter((p) => !known.has(p.playedAt))], leftOutPlays: leftOut };
+      });
     } catch (e) {
       console.warn("Couldn't load the listening history:", e);
       set({ historyError: true });
     }
   },
   recordPlay: (entry) => {
+    if (removed.has(entry.playedAt)) return;
     const history = get().listeningHistory;
     // Only the newest play still changes
     const from = history[history.length - 1]?.playedAt === entry.playedAt ? -1 : history.length;
@@ -265,8 +306,27 @@ export const useExtrasStore = create<ExtrasStore>((set, get) => ({
       }
     );
   },
+  removePlay: (play) => {
+    const { playedAt } = play;
+    removed.add(playedAt);
+    set((s) => ({ listeningHistory: s.listeningHistory.filter((p) => p.playedAt !== playedAt) }));
+    const saving = (work: Promise<void>) => work.then(() => set({ historyError: false }), (e) => {
+      console.warn("Couldn't change the listening history:", e);
+      set({ historyError: true });
+    });
+    const gone = isDemoMode() ? Promise.resolve() : saving(deletePlays([playedAt]));
+    return () => {
+      removed.delete(playedAt);
+      // Its app may have stopped counting since
+      set((s) => {
+        const list = countsFrom(play.source, s.ignoredApps) ? "listeningHistory" : "leftOutPlays";
+        return { [list]: [...s[list].filter((p) => p.playedAt !== playedAt), play].sort(byTime) };
+      });
+      if (!isDemoMode()) void gone.then(() => saving(savePlay(play)));
+    };
+  },
   clearStats: async () => {
-    set({ listeningHistory: [] });
+    set({ listeningHistory: [], leftOutPlays: [] });
     if (isDemoMode()) return;
     try {
       await clearHistory();
@@ -274,6 +334,24 @@ export const useExtrasStore = create<ExtrasStore>((set, get) => ({
       set({ historyError: true });
       throw e;
     }
+  },
+
+  importPlays: async (plays, progress) => {
+    if (!isDemoMode()) await saveImport(plays, progress);
+    set((s) => {
+      const { counted, leftOut } = splitPlays(plays, s.ignoredApps);
+      const added = (now: ListeningRecord[], more: ListeningRecord[]) => (more.length > 0 ? [...now, ...more].sort(byTime) : now);
+      return { listeningHistory: added(s.listeningHistory, counted), leftOutPlays: added(s.leftOutPlays, leftOut) };
+    });
+  },
+  removeImport: async (importId) => {
+    const { listeningHistory, leftOutPlays } = get();
+    const gone = [...listeningHistory, ...leftOutPlays].filter((p) => p.importId === importId);
+    if (!isDemoMode()) await deletePlays(gone.map((p) => p.playedAt));
+    // Or else Glint would think that they were lost and offer its last backup
+    declineBackup(Date.now());
+    const without = (plays: ListeningRecord[]) => plays.filter((p) => p.importId !== importId);
+    set((s) => ({ listeningHistory: without(s.listeningHistory), leftOutPlays: without(s.leftOutPlays) }));
   },
 
   pinnedCollections: loadPinned(),
@@ -332,8 +410,9 @@ export const useExtrasStore = create<ExtrasStore>((set, get) => ({
     const saved = isDemoMode() ? plays.filter((p) => !known.has(p.playedAt)) : await addPlays(plays);
     set((s) => {
       const stored = new Set(saved.map((p) => p.playedAt));
-      const unsaved = s.listeningHistory.filter((p) => !stored.has(p.playedAt));
-      return { listeningHistory: [...saved, ...unsaved].sort((a, b) => a.playedAt - b.playedAt) };
+      const unsaved = [...s.listeningHistory, ...s.leftOutPlays].filter((p) => !stored.has(p.playedAt));
+      const { counted, leftOut } = splitPlays([...saved, ...unsaved].sort(byTime), s.ignoredApps);
+      return { listeningHistory: counted, leftOutPlays: leftOut };
     });
 
     const trackNotes = mergeNotes(get().trackNotes, notes);
@@ -345,3 +424,6 @@ export const useExtrasStore = create<ExtrasStore>((set, get) => ({
     set({ pinnedCollections });
   },
 }));
+
+/** Whether plays from the player's current source are kept and shared. */
+export const appCounts = (source: string | undefined): boolean => countsFrom(source, useExtrasStore.getState().ignoredApps);

@@ -4,8 +4,11 @@ import { createPortal } from "react-dom";
 /** The backdrop of the Ambient player, a TV or the phone player. Its bloom sits two levels below it. */
 const findBackdrop = () => document.querySelector(":is(.ambient-shell, .web-player) .backdrop-bloom")?.parentElement?.parentElement ?? null;
 
-/** Puts something right above the Ambient player's background, behind everything else in it. Only for while it's open. */
-export function InBackdrop({ children }: { children: ReactNode }) {
+/**
+ * Puts something right above the Ambient player's background, behind everything else in it, or with `front` over all of
+ * it. Only for while it's open.
+ */
+export function InBackdrop({ children, front }: { children: ReactNode; front?: boolean }) {
   const [backdrop, setBackdrop] = useState<Element | null>(null);
   useEffect(() => {
     let frame = 0;
@@ -26,5 +29,6 @@ export function InBackdrop({ children }: { children: ReactNode }) {
       window.removeEventListener("resize", onResize);
     };
   }, []);
-  return backdrop && createPortal(children, backdrop);
+  const place = front ? backdrop?.closest(".ambient-shell, .web-player") : backdrop;
+  return place ? createPortal(children, place) : null;
 }

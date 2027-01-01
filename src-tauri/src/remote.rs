@@ -1,6 +1,7 @@
 //! What phones and other screens can ask about the queue and the library. The main window has both, so it answers.
 //! Everything a device sends is checked here first. Songs only go by IDs that the main window made up, never by file.
 
+use crate::quiz::QuizAction;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -60,6 +61,16 @@ pub enum RemoteRequest {
     /// Adds a guest's song. Guests have their own address, so phones can't send it here.
     #[serde(skip_deserializing)]
     GuestAdd { id: Id },
+    /// The song requests of a stream, to approve. Only host_remote.rs asks this, for devices with that permission.
+    #[serde(skip_deserializing)]
+    Requests {},
+    #[serde(skip_deserializing)]
+    AnswerRequest { id: Id, accept: bool },
+    /// Guess the song on a TV. quiz.rs asks this, and says who is playing.
+    #[serde(skip_deserializing)]
+    Quiz { player: Option<String>, screen: bool, action: Option<QuizAction> },
+    #[serde(skip_deserializing)]
+    QuizCover { round: u8 },
     /// A command from a stream's chat. It has its own addresses and key, so phones can't send it here.
     #[serde(skip_deserializing)]
     Stream { command: StreamCommand, user: String, text: String },
@@ -242,6 +253,10 @@ mod tests {
             json!({ "type": "cover", "id": "ab12-s3" }),
             json!({ "type": "stream", "command": "skip", "user": "a", "text": "" }),
             json!({ "type": "guestAdd", "id": "ab12-s3" }),
+            json!({ "type": "requests" }),
+            json!({ "type": "quiz", "player": "device a", "screen": false, "action": null }),
+            json!({ "type": "quizCover", "round": 1 }),
+            json!({ "type": "answerRequest", "id": "ab12-s3", "accept": true }),
             json!({ "type": "delete" }),
             json!([]),
         ] {

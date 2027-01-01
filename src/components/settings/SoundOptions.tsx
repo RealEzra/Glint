@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { RotateCcw } from "lucide-react";
 import { ChoiceGrid, Segmented, SettingRow, SliderRow, SwitchRow, type Choice } from "@/components/settings/controls";
 import { Button } from "@/components/ui/button";
+import { chooseOutput, findOutputs, useOutputStore } from "@/lib/local/outputDevice";
 import type { EvenVolume } from "@/lib/local/replayGain";
 import { EQUALIZER_BANDS, EQUALIZER_PRESETS, MAX_BAND_DB, MAX_SPEED, MIN_SPEED } from "@/lib/local/sound";
 import { MAX_CROSSFADE, TRANSITION_STYLES, type TransitionStyle } from "@/lib/local/transitions";
@@ -18,12 +20,15 @@ export function SoundOptions() {
   const setEqualizerOn = useAppStore((s) => s.setEqualizerOn);
   const mode = useAppStore((s) => s.evenVolume);
   const setMode = useAppStore((s) => s.setEvenVolume);
+  const output = useOutputStore((s) => s.current);
+  useEffect(() => void findOutputs(), []);
   return (
     <>
+      <OutputOption />
       <SwitchRow
         id="setting-equalizer"
         label="Equalizer"
-        desc="Changes how songs from your library sound. It doesn't affect other apps."
+        desc={`Changes how songs from your library sound. It doesn't affect other apps.${output ? ` Each device keeps its own, and this one is for ${output}.` : ""}`}
         checked={equalizerOn}
         onChange={setEqualizerOn}
       />
@@ -35,11 +40,41 @@ export function SoundOptions() {
         stacked
         id="setting-even-volume"
         label="Even out volume"
-        desc="Plays songs from your library about equally loud, using the ReplayGain values in their files. Songs without one are turned down a little. By album keeps the quiet songs on an album quiet."
+        desc="Plays songs from your library about equally loud, using the ReplayGain values in their files, or what Glint measured. Songs without either are turned down a little. By album keeps the quiet songs on an album quiet."
       >
         <Segmented label="Even out volume" options={EVEN_VOLUME_OPTIONS} value={mode} onChange={setMode} />
       </SettingRow>
     </>
+  );
+}
+
+/** The system's own device has no name of its own. */
+const SYSTEM = "";
+
+function OutputOption() {
+  const { canChoose, outputs, chosen, current } = useOutputStore();
+  if (!canChoose || (outputs.length < 2 && !chosen)) return null;
+  const away = chosen !== null && !outputs.some((o) => o.name === chosen);
+  return (
+    <SettingRow
+      stacked
+      id="setting-output-device"
+      label="Play songs through"
+      desc={away
+        ? `${chosen} isn't connected. Songs play through ${current ?? "your system's device"} until it's back.`
+        : "Where songs from your library come out. Other apps stay where they are."}
+    >
+      <select
+        aria-label="Play songs through"
+        value={chosen ?? SYSTEM}
+        onChange={(e) => chooseOutput(e.target.value || null)}
+        className="h-8 w-full max-w-sm truncate rounded-lg border border-border bg-background px-2 text-xs"
+      >
+        <option value={SYSTEM}>Same as the system</option>
+        {away && <option value={chosen}>{chosen} (not connected)</option>}
+        {outputs.map((o) => <option key={o.id} value={o.name}>{o.name}</option>)}
+      </select>
+    </SettingRow>
   );
 }
 

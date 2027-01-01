@@ -153,6 +153,24 @@ test("the volume still changes when there's no room to save it", async () => {
   expect(state.volume).toBe(30);
 });
 
+test("the alarm's level is a part of the volume, also for the next song", async () => {
+  player.play([song("a"), song("b")]);
+  await settle();
+  const loud = () => player["deck"].audio.volume;
+  player.setVolume(60);
+  const full = loud();
+  player.setRise(0.25);
+  expect(loud()).toBeCloseTo(full / 4);
+  expect([state.volume, player.isHeard()]).toEqual([60, true]);
+  player.next();
+  await settle();
+  expect(loud()).toBeCloseTo(full / 4);
+  player.setRise(1);
+  expect(loud()).toBeCloseTo(full);
+  player.toggle();
+  expect(player.isHeard()).toBe(false);
+});
+
 test("one missing song is skipped and stays out, so Previous works", async () => {
   missing = new Set(["b"]);
   player.play([..."abcd"].map(song), { startIndex: 0 });

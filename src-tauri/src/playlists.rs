@@ -29,11 +29,25 @@ pub struct Playlist {
     rules: Option<serde_json::Value>,
 }
 
+/// A song with 1 to 5 stars.
+#[derive(Serialize, Deserialize, Default, Clone)]
+#[serde(default)]
+pub struct Rating {
+    #[serde(flatten)]
+    song: TrackRef,
+    stars: u8,
+}
+
 #[derive(Serialize, Deserialize, Default, Clone)]
 #[serde(rename_all = "camelCase", default)]
 pub struct PlaylistFile {
     favorites: Vec<TrackRef>,
     playlists: Vec<Playlist>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    ratings: Vec<Rating>,
+    /// Copies of songs that the library leaves out.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    hidden: Vec<TrackRef>,
 }
 
 /// Held while reading or writing, so quick edits can't overlap.
@@ -70,6 +84,16 @@ mod tests {
         let saved = r#"{"favorites":[],"playlists":[
             {"id":"a","name":"Old","createdAt":1,"tracks":[]},
             {"id":"b","name":"Smart","createdAt":2,"tracks":[],"rules":{"order":"plays","limit":25}}]}"#;
+        let file: PlaylistFile = serde_json::from_str(saved).unwrap();
+        let written = serde_json::to_value(&file).unwrap();
+        assert_eq!(written, serde_json::from_str::<serde_json::Value>(saved).unwrap());
+    }
+
+    #[test]
+    fn keeps_stars_and_hidden_copies() {
+        let saved = r#"{"favorites":[],"playlists":[],
+            "ratings":[{"path":"/a.mp3","title":"A","artist":"B","album":"C","durationMs":1000,"stars":4}],
+            "hidden":[{"path":"/b.mp3","title":"A","artist":"B","album":"C","durationMs":1000}]}"#;
         let file: PlaylistFile = serde_json::from_str(saved).unwrap();
         let written = serde_json::to_value(&file).unwrap();
         assert_eq!(written, serde_json::from_str::<serde_json::Value>(saved).unwrap());

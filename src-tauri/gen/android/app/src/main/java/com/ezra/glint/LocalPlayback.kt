@@ -282,13 +282,26 @@ class LocalPlayback(
     publishQueue()
   }
 
-  /** {evenVolume, speed, gains (or null when the equalizer is off), headroom} */
+  /** The equalizer of each device that has one: {name: {gains, headroom}}. */
+  private var devices: JSONObject? = null
+
+  /** The page may be asleep when a headset connects, so its equalizer comes from here. A new device keeps what's on. */
+  fun outputChanged(name: String) {
+    devices?.optJSONObject(name)?.let(::setEqualizer)
+  }
+
+  private fun setEqualizer(from: JSONObject) {
+    val gains = from.optJSONArray("gains")
+    equalizer.set(gains?.let { FloatArray(it.length()) { i -> it.getDouble(i).toFloat() } }, from.optDouble("headroom", 0.0).toFloat())
+  }
+
+  /** {evenVolume, speed, gains (or null when the equalizer is off), headroom, devices} */
   private fun setSound(sound: JSONObject) {
     evenVolume = sound.getString("evenVolume")
     player.volume = gain.volume(evenVolume)
     player.setPlaybackSpeed(sound.getDouble("speed").toFloat())
-    val gains = sound.optJSONArray("gains")
-    equalizer.set(gains?.let { FloatArray(it.length()) { i -> it.getDouble(i).toFloat() } }, sound.optDouble("headroom", 0.0).toFloat())
+    devices = sound.optJSONObject("devices")
+    setEqualizer(sound)
   }
 
   private fun readGain(tracks: Tracks) = ReplayGain().apply {

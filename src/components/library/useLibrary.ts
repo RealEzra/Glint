@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { everyTrack } from "@/lib/local/hiddenCopies";
 import { TrackFinder, type TrackRef } from "@/lib/local/playlists";
 import type { LocalTrack } from "@/lib/local/types";
 import { useLibraryStore } from "@/store/libraryStore";
@@ -14,7 +15,7 @@ function finderFor(tracks: LocalTrack[], server: string | null): TrackFinder {
 
 export function useTrackFinder(): TrackFinder {
   const server = useServerStore((s) => s.server?.key ?? null);
-  return finderFor(useLibraryStore((s) => s.tracks), server);
+  return finderFor(useLibraryStore(everyTrack), server);
 }
 
 /** Favorite songs by library path, with the saved entry each one came from. */

@@ -3,6 +3,7 @@ import { ChoiceGrid, SettingRow, SwitchRow } from "@/components/settings/control
 import { LooksCard } from "@/components/settings/LooksCard";
 import { AccentOptions, AnimationFeelOption, CustomThemeOptions, ThemeOptions } from "@/components/settings/options";
 import { SectionReset, SettingsCard } from "@/components/settings/SettingsCard";
+import { SurpriseShelf } from "@/components/settings/SurpriseShelf";
 import { GlintLogo } from "@/components/shared/GlintLogo";
 import { useSystemReducedMotion } from "@/lib/motion";
 import { isAndroidRuntime } from "@/lib/runtime";
@@ -80,6 +81,7 @@ export function AppearanceTab() {
           <SwitchRow id="setting-party-mode" label="Party mode" desc="A slow rainbow across all of Glint, instead of your own colors." checked={partyMode} onChange={setPartyMode} />
         )}
         <SwitchRow id="setting-surprises" label="Small surprises" desc="Little things that turn up now and then, such as snow in the Ambient player in December." checked={surprises} onChange={setSurprises} />
+        {surprises && <SurpriseShelf />}
       </SettingsCard>
       <SectionReset section="appearance" name="Appearance" />
     </>

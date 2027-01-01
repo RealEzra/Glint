@@ -17,7 +17,8 @@
 .tv-stage,
 .tv-idle,
 .tv-menu,
-.tv-library {
+.tv-library,
+.tv-quiz {
   --tv: min(1cqw, 1.7778cqh);
   font-size: calc(var(--tv) * 2);
   line-height: 1.25;
@@ -219,7 +220,8 @@
   .tv-stage,
   .tv-idle,
   .tv-menu,
-  .tv-library {
+  .tv-library,
+  .tv-quiz {
     --tv: min(1.8cqw, 1.15cqh);
   }
 
@@ -319,7 +321,8 @@
   font-size: max(15px, calc(var(--tv) * 1.6));
 }
 
-.tv-menu [data-tv-row] {
+.tv-menu [data-tv-row],
+.tv-quiz [data-tv-row] {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -327,7 +330,8 @@
 }
 
 .tv-menu button,
-.tv-library button {
+.tv-library button,
+.tv-quiz button {
   display: inline-flex;
   align-items: center;
   gap: 0.5em;
@@ -346,13 +350,15 @@
 
 /* The only way to see where a remote is, so it has to stand out in every theme */
 .tv-menu button:focus,
-.tv-library button:focus {
+.tv-library button:focus,
+.tv-quiz button:focus {
   outline: calc(var(--tv) * 0.35) solid var(--foreground);
   outline-offset: calc(var(--tv) * 0.15);
 }
 
 .tv-menu svg,
-.tv-library svg {
+.tv-library svg,
+.tv-quiz button svg {
   width: 1.3em;
   height: 1.3em;
 }
@@ -450,4 +456,238 @@
 .tv[data-light="true"] .lyric-line {
   transform: none !important;
   transition: none;
+}
+
+/* Guess the song. It fills the screen, since the whole room looks at it. */
+.tv-quiz {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--tv) * 1.6);
+  padding: 5cqh 5cqw;
+  overflow-y: auto;
+  color: #fff;
+  background: linear-gradient(135deg, var(--fy-1), var(--fy-2));
+}
+
+.tv-quiz button {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.tv-quiz button[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.34);
+}
+
+.tv-quiz button[data-main]:not([aria-disabled="true"]) {
+  background: #fff;
+  color: #17151f;
+}
+
+.tv-quiz button[aria-disabled="true"] {
+  opacity: 0.6;
+}
+
+.tv-quiz button:focus {
+  outline-color: #fff;
+  outline-offset: calc(var(--tv) * 0.35);
+}
+
+.tv-quiz-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--tv) * 4);
+}
+
+.tv-quiz-title {
+  font-size: calc(var(--tv) * 3.4);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.tv-quiz-text {
+  margin-top: 0.4em;
+  font-size: calc(var(--tv) * 1.8);
+}
+
+.tv-quiz-code {
+  flex: none;
+  width: calc(var(--tv) * 24);
+  height: calc(var(--tv) * 24);
+  overflow: hidden;
+  border-radius: calc(var(--tv) * 1.4);
+}
+
+.tv-quiz-picture {
+  --size: min(calc(var(--tv) * 36), 58cqh);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size);
+  height: var(--size);
+  overflow: hidden;
+  border-radius: calc(var(--tv) * 2);
+  background: rgb(0 0 0 / 0.25);
+}
+
+.tv-quiz-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tv-quiz-picture svg {
+  width: 34%;
+  height: 34%;
+}
+
+.tv-quiz-seconds {
+  flex: none;
+  min-width: 1.3em;
+  font-size: calc(var(--tv) * 3.4);
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tv-quiz .tv-track > div {
+  background: #fff;
+  transition: transform 1s linear;
+}
+
+.tv[data-light="true"] .tv-quiz .tv-track > div {
+  transition: none;
+}
+
+.tv-quiz-choices {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--tv) * 1);
+}
+
+.tv-quiz-choices li {
+  --lines: 1;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--tv) * 1.2);
+  min-width: 0;
+  padding: calc(var(--tv) * 0.8) calc(var(--tv) * 1.2);
+  border-radius: calc(var(--tv) * 1.4);
+  background: rgb(255 255 255 / 0.14);
+  line-height: 1.3;
+}
+
+.tv-quiz-choices li[data-result="right"] {
+  background: #fff;
+  color: #17151f;
+}
+
+.tv-quiz-choices li[data-result="other"] {
+  opacity: 0.6;
+}
+
+.tv-quiz-letter,
+.tv-quiz-dot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.8em;
+  height: 1.8em;
+  border-radius: 99px;
+  font-weight: 800;
+}
+
+.tv-quiz-letter {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.tv-quiz-letter svg,
+.tv-quiz-dot svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.tv-quiz-players {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--tv) * 0.8);
+}
+
+.tv-quiz-player {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  min-width: 0;
+  padding: 0.3em 0.9em 0.3em 0.35em;
+  border-radius: 99px;
+  background: rgb(0 0 0 / 0.22);
+  font-weight: 600;
+}
+
+.tv-quiz-player[data-away="true"] {
+  opacity: 0.55;
+}
+
+.tv-quiz-gain {
+  padding: 0 0.5em;
+  border-radius: 99px;
+  background: #fff;
+  color: #17151f;
+  font-size: 0.8em;
+}
+
+.tv-quiz-end {
+  width: min(100%, calc(var(--tv) * 50));
+}
+
+.tv-quiz-end ol {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--tv) * 0.8);
+  margin-top: calc(var(--tv) * 2);
+}
+
+.tv-quiz-leave {
+  position: absolute;
+  top: 5cqh;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.6em 1.4em;
+  border-radius: 99px;
+  background: #fff;
+  color: #17151f;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@container (orientation: portrait) {
+  .tv-quiz-main {
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+  }
+
+  .tv-quiz-main > .flex-1 {
+    flex: none;
+  }
+
+  .tv-quiz-picture,
+  .tv-quiz-code {
+    align-self: center;
+  }
+
+  .tv-quiz-picture {
+    --size: min(70cqw, 34cqh);
+  }
+
+  .tv-quiz-players {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

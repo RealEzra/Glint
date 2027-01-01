@@ -9,6 +9,8 @@ import { coverOnly, isOnServer } from "@/lib/server/serverSong";
 
 export interface SharedLibraryData extends PlaylistFile {
   tracks: LocalTrack[];
+  /** Copies the library leaves out. They can still be in playlists and in the queue. */
+  hiddenTracks?: LocalTrack[];
   history: ListeningRecord[];
   loading: boolean;
   /** The key of the connected music server, whose songs can be in playlists. */
@@ -76,7 +78,7 @@ export class SharedLibrary {
   private once<T>(key: string, make: (data: SharedLibraryData) => T): T {
     const next = this.read();
     const last = this.data;
-    const same = last && (["tracks", "history", "favorites", "playlists", "server"] as const).every((k) => last[k] === next[k]);
+    const same = last && (["tracks", "hiddenTracks", "history", "favorites", "playlists", "server"] as const).every((k) => last[k] === next[k]);
     if (!same) this.memo.clear();
     this.data = next;
     if (!this.memo.has(key)) this.memo.set(key, make(next));
@@ -85,7 +87,7 @@ export class SharedLibrary {
 
   /** Songs in folders that can't be reached right now can't be played, so they're left out. */
   private tracks = () => this.once("tracks", ({ tracks }) => sortSongs(tracks.filter((t) => !t.missing), "title"));
-  private byPath = () => this.once("paths", ({ tracks }) => new Map(tracks.map((t) => [t.path, t])));
+  private byPath = () => this.once("paths", ({ tracks, hiddenTracks = [] }) => new Map([...tracks, ...hiddenTracks].map((t) => [t.path, t])));
 
   private groups(list: RemoteList): Group[] {
     const tracks = this.tracks();
@@ -100,8 +102,8 @@ export class SharedLibrary {
     });
   }
 
-  private playlists({ history, favorites, playlists, server }: SharedLibraryData, tracks: LocalTrack[]): Group[] {
-    const finder = new TrackFinder(tracks, server);
+  private playlists({ hiddenTracks = [], history, favorites, playlists, server }: SharedLibraryData, tracks: LocalTrack[]): Group[] {
+    const finder = new TrackFinder([...tracks, ...hiddenTracks.filter((t) => !t.missing)], server);
     const found = (refs: PlaylistFile["favorites"]) => finder.resolve(refs).flatMap(({ track }) => track ?? []);
     const liked = found(favorites);
     const likedPaths = new Set(liked.map((t) => t.path));

@@ -108,7 +108,7 @@ function Connected() {
     ? lanIp && `http://${lanIp}:${serverPort}`
     : window.location.protocol.startsWith("http") && !/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(window.location.hostname) && window.location.origin;
 
-  return <TvScreen onExit={inApp ? closeWindow : undefined} jukebox={base ? { on, url: path && base + path, turn } : undefined} />;
+  return <TvScreen onExit={inApp ? closeWindow : undefined} jukebox={base ? { on, url: path && base + path, turn } : undefined} phones={base || undefined} />;
 }
 
 /** The whole page or window on a TV, tablet or second display. */

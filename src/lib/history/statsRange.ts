@@ -532,6 +532,8 @@ function computeSessionsAndAlbumContinuity(
 }
 
 /** Everything Stats shows, from the plays that began in the range. */
+const newest = (plays: ListeningRecord[], most: number) => plays.sort((a, b) => b.playedAt - a.playedAt).slice(0, most);
+
 export function statsFor(history: readonly ListeningRecord[], range: StatsRange, today: number, options?: StatsOptions) {
   const limit = options?.limit ?? TOP;
   const sortBy: StatsSort = options?.sortBy ?? "plays";
@@ -798,11 +800,11 @@ export function statsFor(history: readonly ListeningRecord[], range: StatsRange,
       perDay.set(day, { plays: 1, ms, tracks });
     }
 
-    // Sorting a long history just for these would be slow
-    if (recent.length < recentLimit || play.playedAt > recent[recent.length - 1].playedAt) {
-      recent = [...recent, play].sort((a, b) => b.playedAt - a.playedAt).slice(0, recentLimit);
-    }
+    // Sorting a long history just for these would be slow, so it's a few at a time
+    recent.push(play);
+    if (recent.length > recentLimit * 8 + 100) recent = newest(recent, recentLimit);
   }
+  recent = newest(recent, recentLimit);
 
   // Peak 7×24 listening window
   let peakWindow: PeakWindow | null = null;

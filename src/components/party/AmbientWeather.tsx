@@ -1,8 +1,11 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { InBackdrop } from "@/components/party/InBackdrop";
+import { Met, useMet } from "@/components/party/Met";
+import { NewYear } from "@/components/party/NewYear";
 import { useToday } from "@/hooks/useToday";
 import { startCalmLoop } from "@/lib/calmLoop";
 import { useReducedMotion } from "@/lib/motion";
+import { STAR_PATH } from "@/lib/party/star";
 import { starFalls, type Weather, weatherFor } from "@/lib/party/surprises";
 import { isAndroidRuntime, isDemoMode, isHandheld, isTauriRuntime } from "@/lib/runtime";
 import { isTvBrowser } from "@/lib/tv";
@@ -11,7 +14,7 @@ import { usePlayerStore } from "@/store/playerStore";
 
 const FLAKES = 42;
 const SPARKLES = 26;
-const STAR_PATH = "M12 0c.9 7.6 3.5 10.9 12 12-8.5 1.1-11.1 4.4-12 12-.9-7.6-3.5-10.9-12-12C8.5 10.9 11.1 7.6 12 0Z";
+const DROPS = 90;
 /** Soft and small, so more pixels than this wouldn't be seen. */
 const MAX_SHARPNESS = 1.5;
 
@@ -38,6 +41,14 @@ function sparkle(): Bit {
   return { x: between(0.02, 0.97), y: between(0.03, 0.92), size: between(7, 18), seconds: between(5, 10), at: -between(0, 0.8), opacity: 0.8, sway: 0 };
 }
 
+/** Far drops are shorter, slower and paler. */
+function drop(): Bit {
+  const near = Math.random() ** 1.6;
+  return { x: between(0, 1.12), y: 0, size: 11 + near * 19, seconds: 1.35 - near * 0.65, at: Math.random(), opacity: 0.14 + near * 0.26, sway: -0.05 };
+}
+
+const MAKE = { snow: () => Array.from({ length: FLAKES }, flake), sparkle: () => Array.from({ length: SPARKLES }, sparkle), rain: () => Array.from({ length: DROPS }, drop) };
+
 /** One soft flake to copy, on a light background with a shadow because white alone wouldn't show. */
 function flakePicture(light: boolean): HTMLCanvasElement {
   const picture = document.createElement("canvas");
@@ -54,7 +65,7 @@ function flakePicture(light: boolean): HTMLCanvasElement {
   return picture;
 }
 
-/** Snow in December, and sparkles on New Year's Day. */
+/** Snow in December, rain with songs about it, and sparkles on New Year's Day. */
 export function AmbientWeather({ open }: { open: boolean }) {
   const reduced = useReducedMotion();
   const calm = useAppStore((s) => s.animationPreset === "minimal");
@@ -75,7 +86,13 @@ export function AmbientWeather({ open }: { open: boolean }) {
 export function ScreenWeather() {
   const own = useAppStore((s) => s.surprises);
   const computer = usePlayerStore((s) => s.computerSurprises);
-  return <AmbientWeather open={isTauriRuntime() || isDemoMode() ? own : computer} />;
+  const on = isTauriRuntime() || isDemoMode() ? own : computer;
+  return (
+    <>
+      <AmbientWeather open={on} />
+      <NewYear open={on} />
+    </>
+  );
 }
 
 /** Phones and TVs draw it less often, since it moves slowly anyway. */
@@ -83,8 +100,9 @@ const isWeak = () => isAndroidRuntime() || isTvBrowser(navigator.userAgent) || i
 
 /** Everything on one canvas. As an element of its own, each flake kept a phone busy at every refresh. */
 function WeatherCanvas({ weather }: { weather: NonNullable<Weather> }) {
+  useMet(weather === "sparkle" ? "newyear" : weather);
   const ref = useRef<HTMLCanvasElement | null>(null);
-  const [bits] = useState(() => (weather === "snow" ? Array.from({ length: FLAKES }, flake) : Array.from({ length: SPARKLES }, sparkle)));
+  const [bits] = useState(() => MAKE[weather]());
   const light = useAppStore((s) => s.theme === "light");
   // On phones it stands still with the music, so a paused song costs nothing
   const moves = usePlayerStore((s) => s.isPlaying) || !isWeak();
@@ -109,6 +127,18 @@ function WeatherCanvas({ weather }: { weather: NonNullable<Weather> }) {
           const around = light ? wide * 2 : wide;
           ctx.globalAlpha = opacity;
           ctx.drawImage(picture, (x + sway * Math.sin(at * Math.PI * 1.7)) * w - around / 2, (at * 1.08 - 0.04) * h - around / 2, around, around);
+          continue;
+        }
+        if (weather === "rain") {
+          // Along the way it falls, with the wind
+          const [left, top] = [(x + sway * at) * w, (at * 1.1 - 0.06) * h];
+          ctx.globalAlpha = opacity;
+          ctx.lineWidth = (0.7 + size / 38) * scale;
+          ctx.strokeStyle = light ? "rgb(70 98 140)" : "rgb(205 220 245)";
+          ctx.beginPath();
+          ctx.moveTo(left, top);
+          ctx.lineTo(left + (sway * w * wide) / h, top + wide);
+          ctx.stroke();
           continue;
         }
         const glow = Math.sin(at * Math.PI) ** 2;
@@ -140,7 +170,10 @@ function WeatherCanvas({ weather }: { weather: NonNullable<Weather> }) {
           last = now;
           for (const bit of bits) {
             bit.at += passed / bit.seconds;
-            if (bit.at >= 1) bit.at -= 1;
+            if (bit.at < 1) continue;
+            bit.at -= 1;
+            // Or the same drops would come down again and again
+            if (weather === "rain") bit.x = between(0, 1.12);
           }
           draw();
         })
@@ -172,6 +205,7 @@ export function ShootingStar({ open }: { open: boolean }) {
   return (
     <InBackdrop>
       <div aria-hidden className="party-over">
+        <Met id="star" />
         <span key={star.id} className="party-star" style={star.style} onAnimationEnd={() => setStar(null)} />
       </div>
     </InBackdrop>

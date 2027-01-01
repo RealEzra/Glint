@@ -134,6 +134,78 @@
   background: linear-gradient(90deg, oklch(0.62 0.15 75), transparent);
 }
 
+/* Out of the heart when a song becomes a favorite */
+@keyframes burst-flies {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  22% { opacity: 1; }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1); }
+}
+.party-burst {
+  position: absolute;
+  inset: 0;
+  color: var(--primary);
+  pointer-events: none;
+}
+.party-burst svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  fill: currentColor;
+  opacity: 0;
+  animation: burst-flies 620ms cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+
+/* ---- New Year ---- */
+
+@keyframes count-passes {
+  0% { opacity: 0; transform: scale(1.04); }
+  25%, 68% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: scale(0.98); }
+}
+@keyframes year-arrives {
+  from { opacity: 0; letter-spacing: 0.2em; }
+}
+@keyframes year-veil {
+  0%, 74% { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* The lights go down: what's left of the player is a dark glow in the album's colors. Clicks still go through. */
+.party-count {
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: rgb(8 7 10 / 0.62);
+  -webkit-backdrop-filter: blur(56px) saturate(1.15);
+  backdrop-filter: blur(56px) saturate(1.15);
+  color: #fff;
+  animation: motion-fade-in 900ms ease-out;
+}
+:root:not(.dark) .party-count {
+  background: rgb(8 7 10 / 0.76);
+}
+.party-count span {
+  font-size: min(62vh, 62vw);
+  font-weight: 200;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
+  opacity: 0.94;
+  animation: count-passes 1000ms ease-in-out both;
+}
+.party-count[data-year="true"] {
+  animation: year-veil 11s ease-in-out both;
+}
+.party-count[data-year="true"] span {
+  background: linear-gradient(180deg, #fff6df, #e2b464);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: min(40vh, 30vw);
+  animation: year-arrives 2600ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
 /* ---- Disco ball ---- */
 
 @keyframes ball-lowers {
@@ -196,7 +268,7 @@
   animation: motion-fade-out 2600ms ease-in forwards;
 }
 
-/* ---- Cat ---- */
+/* ---- Luna, the cat ---- */
 
 @keyframes cat-arrives {
   from { opacity: 0; transform: translate3d(0, 22px, 0) scaleY(0.8); }
@@ -206,8 +278,8 @@
   to { opacity: 0; transform: translate3d(0, 24px, 0) scaleY(0.85); }
 }
 @keyframes cat-tail {
-  0%, 100% { transform: rotate(-7deg); }
-  50% { transform: rotate(14deg); }
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(5deg); }
 }
 @keyframes cat-blink {
   0%, 94%, 100% { transform: scaleY(1); }
@@ -222,112 +294,205 @@
   25%, 75% { opacity: 1; }
   to { opacity: 0; transform: translate3d(-50%, -14px, 0); }
 }
-.party-cat {
-  --fur: color-mix(in oklch, var(--foreground) 86%, var(--background));
+.party-pets {
   position: absolute;
   right: 23%;
-  bottom: calc(100% - 13px);
-  width: 66px;
-  height: 72px;
+  bottom: calc(100% - 1px);
+  display: flex;
+  gap: 6px;
+}
+.party-pet {
+  position: relative;
+  height: 68px;
+  -webkit-touch-callout: none;
   cursor: pointer;
   border-radius: 16px;
   transform-origin: 50% 100%;
   animation: cat-arrives 520ms ease-out;
 }
-/* Clear of the seek line and the buttons below it */
 @media (max-width: 767px) {
-  .party-cat {
+  .party-pets {
     right: 1rem;
-    bottom: 100%;
   }
 }
-.party-cat:focus-visible {
+.party-pet:focus-visible {
   outline: 2px solid var(--ring);
 }
-.party-cat svg {
+.party-pet svg {
   overflow: visible;
 }
-.party-cat[data-mood="leaving"] {
+.party-pet[data-mood="leaving"] {
   animation: cat-leaves 450ms ease-in forwards;
 }
-.cat-fur, .cat-paw {
-  fill: var(--fur);
-}
-.cat-paw {
-  stroke: color-mix(in oklch, var(--fur) 72%, var(--background));
-  stroke-width: 1;
-}
-.cat-chest {
-  fill: color-mix(in oklch, var(--fur) 82%, var(--background));
-}
-.cat-ear {
-  fill: oklch(0.72 0.09 20);
-}
-.cat-tail {
+/* Her own colors, in every theme */
+.luna-fur { fill: #80623f; }
+.luna-back { fill: #5f4830; }
+.luna-leg { fill: #7c5f3e; }
+.luna-dark { fill: #2b211a; }
+/* Or her ears and the tip of her tail get lost on a dark page */
+.luna-edge { stroke: #5d4833; stroke-width: 0.8; stroke-linejoin: round; }
+.luna-ruff { fill: #a37d4e; }
+.luna-flank { fill: #77593a; }
+.luna-muzzle { fill: #ad8757; }
+.luna-chin { fill: #efe6d8; }
+.luna-ear { fill: #c08d7c; }
+.luna-iris { fill: #cfc63a; }
+.pet-black { fill: #15100d; }
+.pet-light { fill: #fff; }
+.luna-nose { fill: #d98a7c; stroke: #1c1511; stroke-width: 0.7; }
+.luna-stripe, .luna-strand, .luna-crown, .luna-brow, .luna-line, .luna-toes, .luna-whiskers {
   fill: none;
-  stroke: var(--fur);
-  stroke-width: 7;
   stroke-linecap: round;
-  transform-origin: 58px 70px;
+}
+.luna-stripe { stroke: #2b211a; stroke-width: 1.5; }
+.luna-wide { stroke-width: 2.2; opacity: 0.85; }
+.luna-thin { stroke-width: 1; opacity: 0.6; }
+.luna-soft { opacity: 0.45; }
+.luna-strand { stroke: #e3cda6; stroke-width: 0.8; opacity: 0.8; }
+.luna-crown { stroke: #b08a5a; }
+.luna-brow { stroke: #c9a878; stroke-width: 1.3; }
+.luna-line { stroke: #1c1511; }
+.luna-shut { stroke-width: 1.7; }
+.luna-toes { stroke: #6b5238; stroke-width: 0.7; }
+.luna-whiskers { stroke: #f4eee2; stroke-width: 0.55; }
+:root:not(.dark) .luna-whiskers { stroke: #8d7a62; }
+.cat-tail {
+  transform-origin: 63px 78px;
   animation: cat-tail 3.8s ease-in-out infinite;
 }
 .cat-head {
-  transform-origin: 42px 46px;
+  transform-origin: 42px 48px;
   transform: translateY(calc(var(--beat, 0) * 3.5px)) rotate(calc(var(--beat, 0) * -4deg));
   transition: transform 90ms ease-out;
 }
 .cat-eyes {
-  transform-origin: 42px 30px;
+  transform-origin: 42px 29px;
   animation: cat-blink 5.2s linear infinite;
 }
-.cat-eye {
-  fill: oklch(0.86 0.15 110);
-}
 .cat-pupils {
-  fill: #14151a;
-  transform: translateX(-1.4px);
+  transform: translateX(-1.1px);
   transition: transform 260ms ease-out;
 }
-/* It looks at whoever points at it */
-.party-cat:is(:hover, :focus-visible) .cat-pupils {
+/* She looks at whoever points at her */
+.party-pet:is(:hover, :focus-visible) .cat-pupils {
   transform: none;
 }
-.cat-nose {
-  fill: oklch(0.68 0.12 15);
-}
-.cat-line {
-  fill: none;
-  stroke: var(--background);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-}
-.cat-whiskers {
-  stroke: color-mix(in oklch, var(--foreground) 55%, transparent);
-  stroke-width: 0.9;
-}
-.cat-happy {
-  opacity: 0;
-  stroke-width: 2;
-}
-.cat-collar {
-  fill: none;
-  stroke: var(--primary);
-  stroke-width: 3.4;
-  stroke-linecap: round;
-}
-.cat-bell {
-  fill: oklch(0.83 0.14 88);
-}
-.party-cat[data-mood="purring"] .cat-eyes {
+.pet-happy {
   opacity: 0;
 }
-.party-cat[data-mood="purring"] .cat-happy {
+.party-pet[data-mood="purring"] .cat-eyes {
+  opacity: 0;
+}
+.party-pet[data-mood="purring"] .pet-happy {
   opacity: 1;
 }
-.party-cat[data-mood="purring"] .cat-head {
+.party-pet[data-mood="purring"] .cat-head {
   animation: cat-purr 180ms linear infinite;
 }
-/* It breathes for a few minutes, then sleeps too deeply to see. Endless motion would keep a paused phone warm. */
+/* She listens up while the music builds */
+.party-pets[data-phase="up"] .cat-pupils {
+  transform: none;
+}
+/* Quinn and Chunky */
+.chunky-fur { fill: #1c1a1d; }
+.chunky-edge { stroke: #4c4850; stroke-width: 0.7; stroke-linejoin: round; }
+.chunky-ear { fill: #b99fa1; }
+.chunky-foot { fill: #4d4038; }
+.chunky-ring { fill: #cbbcae; }
+.chunky-eye { fill: #2a1710; }
+.chunky-nose { fill: #4a4147; }
+.chunky-leg, .chunky-sheen, .chunky-tuft, .chunky-line, .chunky-whisk, .quinn-shade, .quinn-line, .quinn-lid, .quinn-whisk {
+  fill: none;
+  stroke-linecap: round;
+}
+.chunky-leg { stroke: #4c4850; stroke-width: 0.9; }
+.chunky-sheen { stroke: #3a363d; stroke-width: 1.3; }
+.chunky-tuft { stroke: #8f8b94; }
+.chunky-line { stroke: #a39aa3; stroke-width: 1.3; }
+.chunky-thin { stroke: #746b74; stroke-width: 0.9; }
+.chunky-whisk { stroke: #cfc9d0; stroke-width: 0.45; }
+:root:not(.dark) .chunky-whisk { stroke: #77707a; }
+.quinn-fur { fill: #f5f2ec; }
+.quinn-edge { stroke: #cbc2b6; stroke-width: 0.7; stroke-linejoin: round; }
+.quinn-cream { fill: #efe0c8; }
+.quinn-foot { fill: #ead8bb; }
+.quinn-patch { fill: #625860; }
+.quinn-iris { fill: #93a9c0; }
+.quinn-nose { fill: #d9a196; }
+.quinn-shade { stroke: #d8d0c5; stroke-width: 1.3; }
+.quinn-line { stroke: #a98a80; stroke-width: 0.9; }
+.quinn-lid { stroke: #201a1e; stroke-width: 1.3; }
+.quinn-whisk { stroke: #bdb3a8; stroke-width: 0.45; }
+.bunny, .bunny-head, .bunny-ears, .bunny-eyes, .bunny-nose, .bunny-breath {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.bunny-head {
+  transform: translateY(calc(var(--beat, 0) * 2.5px));
+  transition: transform 90ms ease-out;
+}
+.bunny-second .bunny-head {
+  transform: translateY(calc(var(--beat, 0) * 1.5px)) rotate(calc(var(--beat, 0) * 3deg));
+}
+/* Chunky's stand up, and Quinn's swing out */
+.bunny-ears {
+  transform: scaleY(calc(1 - var(--beat, 0) * 0.07));
+  transition: transform 90ms ease-out;
+}
+.bunny-second .bunny-ears {
+  transform-origin: 50% 0;
+  transform: scaleX(calc(1 + var(--beat, 0) * 0.06));
+}
+.bunny-nose {
+  transform-origin: 50% 50%;
+  transform: translateY(calc(var(--beat, 0) * -0.9px)) scale(calc(1 + var(--beat, 0) * 0.2));
+}
+/* Lifted by a strong bass, and back down with a thump */
+.bunny-foot {
+  transform-origin: 26px 81.5px;
+  transform: rotate(calc(max(0, var(--beat, 0) - 0.45) * 44deg));
+}
+.bunny-eyes {
+  transform-origin: 50% 50%;
+  animation: cat-blink 6.1s linear -2s infinite;
+}
+.bunny-second .bunny-eyes {
+  animation-duration: 4.7s;
+}
+.party-pet[data-mood="purring"] .bunny-eyes {
+  opacity: 0;
+}
+/* They duck while the music builds, and jump when it drops */
+.bunny {
+  transition: transform 260ms ease-out;
+}
+.party-pets[data-phase="up"] .bunny {
+  transform: scale(1.04, 0.88);
+  transition: transform 3s ease-in;
+}
+@keyframes bunny-binky {
+  0%, 100% { transform: none; }
+  14% { transform: scale(1.07, 0.84); }
+  44% { transform: translateY(-19px) rotate(-11deg) scale(0.95, 1.07); }
+  60% { transform: translateY(-13px) rotate(8deg); }
+  80% { transform: scale(1.06, 0.88); }
+}
+.party-pet[data-mood="purring"] .bunny {
+  animation: bunny-binky 720ms ease-in-out 2;
+}
+.party-pets[data-phase="drop"] .bunny {
+  animation: bunny-binky 720ms ease-in-out;
+}
+.party-pets .bunny.bunny-second {
+  animation-delay: 130ms;
+}
+.bunny-breath {
+  animation: cat-breath 5.2s ease-in-out 36;
+}
+.bunny-sleepy-head {
+  animation: cat-head-breath 5.2s ease-in-out 36;
+}
+/* She breathes for a few minutes, then sleeps too deeply to see. Endless motion would keep a paused phone warm. */
 @keyframes cat-breath {
   50% { transform: scale(1.012, 1.05); }
 }
@@ -348,40 +513,21 @@
   30%, 60% { opacity: 0.8; }
   100% { opacity: 0; transform: translate3d(9px, -16px, 0) scale(1.1); }
 }
-.party-cat svg {
-  transform-origin: 50% 84%;
+.party-pet svg {
+  transform-origin: 50% 100%;
 }
-.party-cat:is([data-mood="napping"], [data-mood="dreaming"]) svg {
+.party-pet:is([data-mood="napping"], [data-mood="dreaming"]) svg {
   animation: cat-curls-up 420ms ease-out;
 }
-/* There it sits a little higher, because its tail hangs down. Now it can lie on the bar. */
-@media (max-width: 767px) {
-  .party-cat:is([data-mood="napping"], [data-mood="dreaming"]) svg {
-    position: relative;
-    top: 9px;
-  }
-}
-.party-cat[data-mood="waking"] svg {
+.party-pet[data-mood="waking"] svg {
   animation: cat-stretch 1400ms ease-in-out;
 }
 .cat-breath {
-  transform-origin: 42px 77px;
+  transform-origin: 50px 82px;
   animation: cat-breath 4.6s ease-in-out 40;
-}
-/* Otherwise its head can't be told from its back */
-.cat-sleepy-head .cat-fur {
-  stroke: color-mix(in oklch, var(--fur) 72%, var(--background));
-  stroke-width: 1.2;
 }
 .cat-sleepy-head {
   animation: cat-head-breath 4.6s ease-in-out 40;
-}
-.cat-tail-around {
-  stroke: color-mix(in oklch, var(--fur) 88%, var(--background));
-  animation: none;
-}
-.cat-asleep {
-  stroke-width: 1.8;
 }
 .party-zzz {
   position: absolute;
@@ -409,14 +555,19 @@
 
 .party-purr {
   position: absolute;
-  left: 50%;
-  top: -20px;
+  left: 44%;
+  top: -24px;
   font-size: 0.8rem;
   font-style: italic;
   font-weight: 600;
   white-space: nowrap;
   color: var(--foreground);
   animation: purr-floats 3s ease-out both;
+}
+/* Over Quinn, or Chunky's ears jump into it */
+.party-pet[data-pet="bunnies"][data-mood="purring"] .party-purr {
+  left: 72%;
+  top: -14px;
 }
 
 /* ---- Dust ---- */
@@ -439,6 +590,95 @@
   opacity: 0;
   pointer-events: none;
   animation: dust-blows 2.4s ease-in;
+}
+
+/* ---- Snow on the cover ---- */
+
+.party-cover-snow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* Like the cover, which gets smaller while the music is paused */
+  transition: scale 300ms ease-out;
+}
+/* The cover hides all but what sticks out above it */
+.party-cover-snow.snow-behind {
+  z-index: -1;
+}
+.party-cover-snow svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  fill: #f4f8ff;
+}
+:root:not(.dark) .party-cover-snow svg {
+  fill: #fff;
+  stroke: rgb(110 140 185 / 0.45);
+  stroke-width: 0.8px;
+}
+:root:not(.dark) .party-cover-snow .snow-lip {
+  stroke: none;
+}
+.party-cover-snow .snow-slides {
+  animation: snow-slides 1150ms cubic-bezier(0.55, 0.05, 0.85, 0.5) both;
+}
+@keyframes snow-slides {
+  60% { opacity: 1; }
+  to { opacity: 0; transform: translateY(var(--fall)); }
+}
+
+/* ---- A quiet line about the song ---- */
+
+.party-note, .stage-title .party-note {
+  padding-top: 0.3em;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--foreground);
+  opacity: 0.6;
+  animation: note-shows 1.6s ease-out;
+}
+@keyframes note-shows { from { opacity: 0; } }
+
+/* ---- Luna at the pads ---- */
+
+.luna-pads {
+  position: absolute;
+  left: 51%;
+  bottom: 100%;
+  width: 58px;
+  height: 32px;
+  pointer-events: none;
+}
+/* She comes up from behind the pads */
+.luna-pads-edge {
+  overflow: hidden;
+  height: 100%;
+}
+.luna-pads-edge svg {
+  transform: translateY(105%);
+  transition: transform 520ms ease-in;
+}
+.luna-pads[data-here] .luna-pads-edge svg {
+  transform: translateY(calc(var(--beat, 0) * 2px));
+  transition: transform 160ms ease-out;
+}
+.luna-pads-paw {
+  position: absolute;
+  z-index: 1;
+  left: 50px;
+  top: 100%;
+  width: 15px;
+  height: 18px;
+  opacity: 0;
+  transform: translateY(-14px) scaleY(0.3);
+  transform-origin: 50% 0;
+  transition: transform 260ms ease-in, opacity 120ms linear 160ms;
+}
+.luna-pads[data-here] .luna-pads-paw {
+  opacity: 1;
+  transform: translateY(-3px) scaleY(calc(0.8 + var(--beat, 0) * 0.42));
+  transition: transform 90ms ease-out;
 }
 
 /* ---- Milestones ---- */
@@ -487,13 +727,133 @@
   animation: milestone-shine 1800ms ease-in-out 500ms;
 }
 
-/* Without motion there's no weather, and the cat just sits there */
+/* ---- The shelf in Settings ---- */
+
+.surprise-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 1.25rem 0.75rem;
+  margin-top: 0.75rem;
+}
+.surprise-shelf > li, .surprise-shelf button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  text-align: left;
+  text-wrap: pretty;
+}
+.surprise-shelf button {
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+.surprise-shelf button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+}
+.shelf-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 0.375rem;
+  border-radius: 0.75rem;
+  background: var(--scene, var(--muted));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.shelf-picture > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.shelf-empty {
+  background: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.shelf-empty path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--foreground) 26%, transparent);
+  stroke-width: 1.4;
+}
+/* Pets sit on the edge, and hold still */
+.shelf-picture:is([data-of="luna"], [data-of="bunnies"]) {
+  background: color-mix(in oklab, var(--primary) 14%, var(--muted));
+}
+.shelf-picture:is([data-of="luna"], [data-of="bunnies"]) > svg {
+  top: auto;
+  height: 84%;
+  transition: transform 260ms ease-out;
+}
+.shelf-picture * {
+  animation: none !important;
+}
+.surprise-shelf button:hover .shelf-picture > svg {
+  transform: translateY(-3px);
+}
+.surprise-shelf button:is(:hover, :focus-visible) .cat-pupils {
+  transform: none;
+}
+.shelf-picture[data-of="snow"] { --scene: linear-gradient(#1b2947, #40608f); }
+.shelf-picture[data-of="rain"] { --scene: linear-gradient(#1c2735, #3f556f); }
+.shelf-picture[data-of="newyear"] { --scene: radial-gradient(#2a2433, #0d0b12); }
+.shelf-picture[data-of="star"] { --scene: linear-gradient(#0a0f26, #2f2857); }
+.shelf-picture[data-of="disco"] { --scene: radial-gradient(#3a2f5c, #14111f); }
+.shelf-picture[data-of="award"] { --scene: radial-gradient(#3a3128, #171310); }
+.shelf-picture[data-of="note"] { --scene: linear-gradient(135deg, #28407c, #7a4390); }
+.shelf-picture[data-of="groove"] { --scene: linear-gradient(135deg, #4a3a30, #251d19); }
+.shelf-picture[data-of="smile"] { --scene: #14171a; }
+.shelf-picture[data-of="side-b"] { --scene: linear-gradient(#51616b, #2e3940); }
+.shelf-picture[data-of="party"] { --scene: linear-gradient(120deg, #e0607e, #d98a3d 22%, #a9ab3f 40%, #3fae86 58%, #4a8fd6 76%, #a06ad6); }
+.shelf-picture[data-of="milestone"] { --scene: radial-gradient(120% 130% at 0% 0%, color-mix(in oklch, var(--primary) 30%, var(--popover)), var(--popover) 75%); }
+.shelf-picture b {
+  color: var(--primary);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.shelf-picture canvas {
+  position: absolute;
+  top: 20%;
+  height: 60%;
+  aspect-ratio: 1;
+}
+.shelf-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 82%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.45);
+}
+.shelf-disc::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 1.5px, rgb(60 38 0 / 0.22) 1.5px 2.5px);
+}
+.shelf-disc i {
+  position: relative;
+  width: 40%;
+  height: 40%;
+  border: 1px solid rgb(0 0 0 / 0.6);
+  border-radius: 50%;
+  background: radial-gradient(#14110e 9%, #b2433c 11%);
+}
+
+/* Without motion there's no weather, and the pets just sit there */
 :root:is([data-motion="minimal"], [data-reduce-motion="true"]) {
-  .party-weather, .party-star {
+  .party-weather, .party-star, .party-burst {
     display: none;
   }
-  .party-wash, .party-tint, .logo-tap, .party-cat, .party-cat *, .party-dust, .party-milestone, .party-milestone-fill::after {
+  .party-wash, .party-tint, .logo-tap, .party-pet, .party-pets *, .party-count, .party-count span, .party-dust, .party-note, .party-milestone, .party-milestone-fill::after {
     animation: none !important;
+  }
+  .party-pets .bunny {
+    transform: none;
   }
   .party-purr {
     transform: translateX(-50%);

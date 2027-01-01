@@ -16,7 +16,7 @@ use std::time::Duration;
 /// Large Home Assistant setups list thousands of things.
 const MAX_BYTES: usize = 16 << 20;
 
-/// The same one as the updater, see musicbrainz.rs
+/// The same one as the updater, so the app needs only one. Marked deprecated for lacking post-quantum keys.
 #[allow(deprecated)]
 fn provider() -> CryptoProvider {
     rustls::crypto::ring::default_provider()
