@@ -70,7 +70,7 @@ function setUp(titles: string) {
   main.play();
   let playing = true;
   const levels = new Map<unknown, number>();
-  const rack = { setLevel: (audio: unknown, level: number) => levels.set(audio === first.audio ? "left" : "right", level), setTone: () => {}, context: {} } as unknown as SoundRack;
+  const rack = { setLevel: (audio: unknown, level: number) => levels.set(audio === first.audio ? "left" : "right", level), setTone: () => {}, setLouder: () => {}, context: {} } as unknown as SoundRack;
   let view: DecksView | null = null;
   const decks = new TwoDecks({
     rack: () => rack,

@@ -67,6 +67,8 @@ export interface PadHost {
   bpm: () => number | null;
   rate: () => number;
   playing: () => boolean;
+  /** Pieces of the song will play soon, so they should sound like it. */
+  prepare?: () => void;
 }
 
 export interface PadOptions {
@@ -159,6 +161,7 @@ export class PadBoard {
     this.earlier.set(keyOf(pieces.cut), pieces);
     for (const key of this.earlier.keys()) if (this.earlier.size > MOST_CUTS) this.earlier.delete(key);
     this.put(pieces);
+    host.prepare?.();
     return pieces.cut;
   }
 
@@ -204,6 +207,15 @@ export class PadBoard {
     const { positionMs } = this;
     this.now.sound.stop(atMs === undefined || !this.host.playing() ? 0 : Math.max(0, atMs - positionMs) / 1000 / this.host.rate());
     this.onMove({ at: atMs ?? positionMs, up: pad });
+  }
+
+  /** Whether there are pieces to play. */
+  get ready(): boolean {
+    return this.pieces !== null;
+  }
+
+  setVolume(volume: number) {
+    this.now?.sound.setVolume(volume);
   }
 
   /** Right away, because a sound never ends while the speakers rest. */

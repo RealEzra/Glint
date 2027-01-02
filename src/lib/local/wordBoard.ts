@@ -66,6 +66,8 @@ export class WordBoard {
   private timer: number | undefined;
   private restTimer: number | undefined;
   private turn = 0;
+  /** Whether someone opened it for this song. */
+  ready = false;
   /** Which piece is heard, or null once it's over. */
   onChange: (piece: number | null) => void = () => {};
 
@@ -77,6 +79,8 @@ export class WordBoard {
   /** Reads the song ahead, so the first word comes right away. */
   async open(): Promise<"too-long" | "ready" | null> {
     const song = await this.song.read();
+    this.ready = true;
+    this.host.prepare?.();
     return typeof song === "object" ? song && "ready" : song;
   }
 
@@ -127,6 +131,10 @@ export class WordBoard {
     return true;
   }
 
+  setVolume(volume: number) {
+    this.now?.setVolume(volume);
+  }
+
   stop() {
     this.turn++;
     this.now?.stop();
@@ -142,6 +150,7 @@ export class WordBoard {
   /** Lets go of everything in memory. */
   forget() {
     this.stop();
+    this.ready = false;
     this.song.forget();
   }
 }

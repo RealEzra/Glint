@@ -7,8 +7,11 @@ const tracker = new BeatTracker();
 /** The playing song's estimated BPM, once there's a steady beat. */
 export const useEstimatedBpm = create<{ bpm: number | null }>(() => ({ bpm: null }));
 
+/** What was heard before the speed changed, as it would be at the normal speed. Until the new beat is clear. */
+let known: number | null = null;
+
 function publish() {
-  const { bpm } = tracker;
+  const bpm = tracker.bpm ?? (known && Math.round(known * usePlayerStore.getState().speed));
   if (bpm !== useEstimatedBpm.getState().bpm) useEstimatedBpm.setState({ bpm });
 }
 
@@ -23,10 +26,15 @@ export function currentBeat(): Beat | null {
 }
 
 export function stopHearing() {
+  known = null;
   tracker.reset();
   publish();
 }
 
 usePlayerStore.subscribe(({ track, speed }, { track: before, speed: speedBefore }) => {
-  if (track?.title !== before?.title || track?.artist !== before?.artist || speed !== speedBefore) stopHearing();
+  if (track?.title !== before?.title || track?.artist !== before?.artist) return stopHearing();
+  if (speed === speedBefore) return;
+  if (tracker.bpm) known = tracker.bpm / speedBefore;
+  tracker.reset();
+  publish();
 });

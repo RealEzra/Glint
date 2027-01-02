@@ -134,6 +134,7 @@ export class TwoDecks {
     if (this.on || !host.rack()) return;
     host.settle();
     this.on = true;
+    host.rack()?.setLouder("decks", true);
     const plate = (deck: Deck): Plate => ({
       deck, sound: new SongSound({ rack: host.rack, deck: () => deck }), studied: null, looks: 0, study: null, grid: null, gridAt: 0, tone: { bass: 0, treble: 0 },
     });
@@ -153,6 +154,7 @@ export class TwoDecks {
     if (!this.on || !this.plates) return;
     if (!stops && this.otherPlays && this.levelOf(otherSide(this.mainSide)) > this.levelOf(this.mainSide)) this.handOver();
     this.on = false;
+    this.host.rack()?.setLouder("decks", false);
     this.glide = null;
     this.stopOther();
     this.host.other().close();

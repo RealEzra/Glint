@@ -92,3 +92,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     );
   }
 }
+
+/** For what has no place of its own on the page: when it fails, it goes away and comes back once by itself. */
+export const Alone = ({ children }: { children: ReactNode }) => <ErrorBoundary retries fallback={null}>{children}</ErrorBoundary>;

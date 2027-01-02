@@ -124,6 +124,7 @@ export class LocalPlayer implements LocalPlayerApi {
     rate: () => this.rate,
     playing: () => this.wantsPlay,
     effects: () => this.effects,
+    prepare: () => this.applyRate(),
   };
   /** Pieces of the song to play by hand. */
   readonly pads = new PadBoard(this.host);
@@ -453,6 +454,8 @@ export class LocalPlayer implements LocalPlayerApi {
     this.deck.fade = speed === null ? 1 : Math.min(1, Math.max(0, speed * 4));
     this.applyRate();
     this.applyVolume();
+    // It was pushed past its end, where it would begin again
+    if (speed === null && this.wantsPlay && this.deck.audio.ended) return this.advance(true);
     if (speed === null && this.wantsPlay) this.deck.play();
     if (speed === null || performance.now() - this.emittedAt > SPEED_NEWS_MS) this.emit();
   }
@@ -480,6 +483,9 @@ export class LocalPlayer implements LocalPlayerApi {
       audio.defaultPlaybackRate = rate;
       audio.playbackRate = rate;
     }
+    // Pieces of the song would get deeper when it's slower. Songs only do that when someone wants it.
+    const keeps = !this.effects.pitchFollowsSpeed && (this.pads.ready || this.words.ready);
+    this.rack?.setPadPitch(keeps ? -12 * Math.log2(this.rate) : 0);
   }
 
   private moveTape(to: 0 | 1) {
@@ -539,6 +545,10 @@ export class LocalPlayer implements LocalPlayerApi {
       audio.volume = evenedVolume(this.volume, this.sound.evenVolume, gain) * fade * this.sleepFade.level * this.rise * Math.min(1, this.tape * 4);
     }
     this.run?.setLoudness(this.loudness);
+    // Pieces that go around can play for a long time
+    const { volume } = this.deck.audio;
+    this.pads.setVolume(volume);
+    this.words.setVolume(volume);
   }
 
   /** The volume of sounds that aren't part of a song. */
@@ -606,6 +616,7 @@ export class LocalPlayer implements LocalPlayerApi {
     this.settle();
     this.endBuild(false);
     this.pads.stop();
+    this.words.stop();
     this.deck.pause();
     this.rack?.rest();
   }

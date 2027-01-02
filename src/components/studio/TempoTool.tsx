@@ -17,6 +17,13 @@ export function TempoTool() {
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const calm = useReducedMotion();
   const [taps, setTaps] = useState<number[]>([]);
+  // Another song has another tempo
+  const song = usePlayerStore((s) => s.track?.id);
+  const [tappedFor, setTappedFor] = useState(song);
+  if (song !== tappedFor) {
+    setTappedFor(song);
+    setTaps([]);
+  }
   const tapped = tapTempo(taps);
   const bpm = tapped ?? heard ?? (inFile && inFile * speed);
   const from = tapped ? "From your taps" : heard ? "Heard in the music" : inFile ? "From the song's file" : taps.length ? "Keep tapping…" : listening ? "Listening for a beat" : "Tap along with the music";

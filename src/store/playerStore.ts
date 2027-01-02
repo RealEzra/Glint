@@ -512,6 +512,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
 
   /** Counts everything that was picked to play, so a slow answer can't take over from what was picked after it. */
   let picks = 0;
+  /** Which of those is the queue from last time, while it's on its way. */
+  let resuming = 0;
 
   /** Its Undo would take back something else, or nothing. */
   const forgetQueueMessage = () => useMessageStore.getState().dismiss(QUEUE_MESSAGE);
@@ -790,6 +792,33 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       case "cycle_repeat":
         return s.cycleRepeat();
     }
+  };
+
+  /** Opens the queue from last time, unless something else is wanted by then. */
+  const resumeQueue = async (stillWanted: () => boolean) => {
+    const saved = await loadQueue();
+    if (!saved) return;
+    await Promise.all([libraryLoaded(), useServerStore.getState().init()]);
+    const finder = new TrackFinder(everyTrack(useLibraryStore.getState()), useServerStore.getState().server?.key);
+    // Files opened without the library have to be opened again before they may play
+    const others = saved.songs.filter((t) => !finder.find(t) && !isServerPath(t.path)).map((t) => t.path);
+    const opened = others.length > 0 ? await invoke<LocalTrack[]>("load_local_media", { paths: others }).catch(() => []) : [];
+    const byPath = new Map(opened.map((t) => [t.path, t]));
+    const queue = updateSnapshot(saved, (song) => {
+      const track = finder.find(song);
+      return track ? (track.missing ? null : track) : byPath.get(song.path) ?? null;
+    });
+    // Something else was picked while the library loaded
+    if (!stillWanted()) return;
+    if (!queue) {
+      set({ actionError: "The songs from your last queue can't be found right now." });
+      return;
+    }
+    const samePlace = queue.songs[queue.current].title === saved.songs[saved.current].title;
+    const positionMs = samePlace ? readPosition(saved.songs[saved.current].path) : 0;
+    const player = await takeOver();
+    if (player instanceof LocalPlayer) player.restore(queue, positionMs);
+    syncMediaOwner();
   };
 
   /** Connects the main and mini windows. Returns a cleanup function. */
@@ -1363,6 +1392,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       if (controlLocal({ action: "toggle_play" })) return;
       // With nothing else to play, carry on where the last queue stopped
       if (!get().track && get().savedQueue) return get().resumeSavedQueue();
+      // Pressed twice, it would go to another app
+      if (resuming) return;
       const nextPlaying = !get().isPlaying;
       // Without a song nothing is sure to start, so the button waits until something does
       if (get().track) set({ isPlaying: nextPlaying, progressUpdatedAt: Date.now() });
@@ -1662,27 +1693,13 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
         androidPlayer().resumeSaved();
         return;
       }
-      const saved = await loadQueue();
-      if (!saved) return;
-      await Promise.all([libraryLoaded(), useServerStore.getState().init()]);
-      const finder = new TrackFinder(everyTrack(useLibraryStore.getState()), useServerStore.getState().server?.key);
-      // Files opened without the library have to be opened again before they may play
-      const others = saved.songs.filter((t) => !finder.find(t) && !isServerPath(t.path)).map((t) => t.path);
-      const opened = others.length > 0 ? await invoke<LocalTrack[]>("load_local_media", { paths: others }).catch(() => []) : [];
-      const byPath = new Map(opened.map((t) => [t.path, t]));
-      const queue = updateSnapshot(saved, (song) => {
-        const track = finder.find(song);
-        return track ? (track.missing ? null : track) : byPath.get(song.path) ?? null;
-      });
-      if (!queue) {
-        set({ actionError: "The songs from your last queue can't be found right now." });
-        return;
+      const pick = ++picks;
+      resuming = pick;
+      try {
+        await resumeQueue(() => pick === picks);
+      } finally {
+        if (resuming === pick) resuming = 0;
       }
-      const samePlace = queue.songs[queue.current].title === saved.songs[saved.current].title;
-      const positionMs = samePlace ? readPosition(saved.songs[saved.current].path) : 0;
-      const player = await takeOver();
-      if (player instanceof LocalPlayer) player.restore(queue, positionMs);
-      syncMediaOwner();
     },
 
     forgetSavedQueue: () => {

@@ -40,6 +40,9 @@ class FakeNode {
       if (param instanceof FakeParam) param.value = value as number;
     }
   }
+  addEventListener(_event: string, then: () => void) {
+    this.onended = then;
+  }
   connect(node: FakeNode | FakeParam) {
     this.to.push(node);
     return node;
@@ -52,7 +55,7 @@ class FakeNode {
     this.stopsAt = at;
   }
 }
-const KINDS = ["GainNode", "DelayNode", "BiquadFilterNode", "WaveShaperNode", "StereoPannerNode", "OscillatorNode", "ConvolverNode", "DynamicsCompressorNode", "SourceNode"] as const;
+const KINDS = ["GainNode", "DelayNode", "BiquadFilterNode", "WaveShaperNode", "StereoPannerNode", "OscillatorNode", "ConvolverNode", "DynamicsCompressorNode", "SourceNode", "AudioBufferSourceNode"] as const;
 const kinds = Object.fromEntries(KINDS.map((name) => [name, class extends FakeNode {}])) as Record<(typeof KINDS)[number], typeof FakeNode>;
 const count = (name: (typeof KINDS)[number]) => made.filter((n) => n instanceof kinds[name]).length;
 
@@ -107,6 +110,56 @@ test("effects cost nothing until they're used", () => {
   const intoRoom = made.find((n) => n.to.includes(room))!;
   rack.setEffects(NO_EFFECTS);
   expect(intoRoom.gain.events.at(-1)).toMatchObject({ kind: "set", value: 0 });
+});
+
+test("the sound is only limited while something adds to it", () => {
+  const { rack, context } = makeRack();
+  const limited = () => made.filter((n) => n instanceof kinds.DynamicsCompressorNode).length === 2;
+  /** How much of the sound goes through the limiter in the end. */
+  const part = () => {
+    const limiter = made.filter((n) => n instanceof kinds.DynamicsCompressorNode)[1];
+    return ((limiter.to[0] as FakeNode).to[0] as FakeNode).gain.events.at(-1)!.value;
+  };
+  rack.setEffects({ ...NO_EFFECTS, filter: -0.5, pitch: 2 });
+  expect(limited()).toBe(false);
+  rack.setEffects({ ...NO_EFFECTS, echo: 0.8 });
+  expect([limited(), part()]).toEqual([true, 1]);
+  context.currentTime = 5;
+  rack.setEffects(NO_EFFECTS);
+  expect(part()).toBe(0);
+  rack.setLouder("decks", true);
+  expect(part()).toBe(1);
+  rack.hold("echo-out");
+  rack.setLouder("decks", false);
+  expect(part()).toBe(1);
+  rack.hold(null);
+  expect(part()).toBe(0);
+});
+
+test("a piece that goes around follows the volume until it ends", () => {
+  const { rack, context } = makeRack();
+  const piece = { duration: 2 } as AudioBuffer;
+  const pad = rack.playPad(piece, { volume: 0.8, rate: 1, loops: true, wait: 0.5 });
+  const source = made.find((n) => n instanceof kinds.AudioBufferSourceNode)!;
+  const level = () => (source.to[0] as FakeNode).gain.events.at(-1)!;
+  pad.setVolume(0.6);
+  expect(level()).toMatchObject({ kind: "set", value: 0.6, at: 0.5 });
+  context.currentTime = 3;
+  pad.setVolume(0.1);
+  expect(level().value).toBe(0.1);
+  pad.stop();
+  pad.setVolume(0.9);
+  expect(level().value).toBe(0);
+});
+
+test("pieces of a slower song get their pitch back", () => {
+  const { rack } = makeRack();
+  rack.setPadPitch(0);
+  expect(count("SourceNode")).toBe(0);
+  rack.setPadPitch(-12 * Math.log2(0.7));
+  rack.setPadPitch(-12 * Math.log2(0.75));
+  // One pitch shifter, which has three loops for each of its two delays
+  expect(count("SourceNode")).toBe(6);
 });
 
 test("a new pitch waits until nobody hears the delay that jumps", () => {

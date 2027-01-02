@@ -233,7 +233,8 @@ class LocalQueue<T : Any>(private val random: Random = Random.Default) {
     if (peekNext() == null) return null
     if (upcoming.isEmpty()) {
       upcoming = nextLap.orEmpty().toMutableList()
-      // They're all in this round
+      // They're all in this round. That doesn't mean that anyone heard them in the last one.
+      passed.addAll(0 until unheard)
       unheard = 0
     }
     nextLap = null

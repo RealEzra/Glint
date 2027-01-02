@@ -253,7 +253,8 @@ export class LocalQueue<T> {
     if (this.upcoming.length === 0) {
       if (this.repeat !== "context") return null;
       this.upcoming = this.nextLap ?? this.arrange(this.all);
-      // They're all in this round
+      // They're all in this round. That doesn't mean that anyone heard them in the last one.
+      for (let i = 0; i < this.unheard; i++) this.passed.add(i);
       this.unheard = 0;
     }
     this.changed();

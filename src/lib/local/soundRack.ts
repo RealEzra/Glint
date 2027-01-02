@@ -17,6 +17,9 @@ const EASED = 12;
 const WARM_UP_SECONDS = 0.1;
 /** Where the bass that karaoke keeps ends, in hertz. */
 const KARAOKE_BASS = 180;
+/** The loudest that sound gets while effects add to it, in decibels. */
+const LIMIT = -1.5;
+const LIMIT_RATIO = 20;
 /** In decibels. A filter with this doesn't ring at all. */
 const FLAT_Q = -3;
 
@@ -35,6 +38,8 @@ interface Part {
 export interface PlayingPad {
   /** Now, or in `wait` seconds. */
   stop: (wait?: number) => void;
+  /** The volume can change while it goes around. */
+  setVolume: (volume: number) => void;
   onEnd: (then: () => void) => void;
 }
 
@@ -67,6 +72,8 @@ export class SoundRack {
   /** Only the songs, so something else can play in their place. */
   private songs: GainNode;
   private pad: PlayingPad | null = null;
+  /** Where pieces of a song come in. At another speed they keep their pitch here, as songs do by themselves. */
+  private padsIn: { from: GainNode; dry: GainNode; shifter: PitchShifter | null };
   private decksIn: GainNode;
   private echoIn: GainNode;
   private echoDelay: DelayNode;
@@ -87,6 +94,10 @@ export class SoundRack {
   private echoSend: GainNode;
   private room: GainNode;
   private compressor: { node: DynamicsCompressorNode; makeup: GainNode; dry: GainNode; wet: GainNode };
+  /** Only while something adds to the song, so plain listening stays as it is. */
+  private limiter: Part;
+  /** What adds to the song besides the effects, such as a second record. */
+  private louder = new Set<string>();
   /** The song goes past it until someone walks around. */
   private walk: { from: GainNode; past: GainNode; to: GainNode; sound: WalkSound | null };
   private effects = NO_EFFECTS;
@@ -104,6 +115,8 @@ export class SoundRack {
     this.songs = gain();
     this.decksIn = gain();
     this.songs.connect(this.decksIn);
+    this.padsIn = { from: gain(), dry: gain(), shifter: null };
+    this.padsIn.from.connect(this.padsIn.dry).connect(this.decksIn);
     this.preamp = gain();
     this.bands = EQUALIZER_BANDS.map((frequency) => new BiquadFilterNode(context, { type: "peaking", frequency, Q: EQUALIZER_Q, gain: 0 }));
     let last: AudioNode = this.decksIn.connect(this.preamp);
@@ -204,8 +217,21 @@ export class SoundRack {
     // Compressor
     this.compressor = { node: new DynamicsCompressorNode(context), makeup: gain(), dry: gain(), wet: gain(0) };
     this.output = gain();
-    beforeCompressor.connect(this.compressor.dry).connect(this.output);
-    beforeCompressor.connect(this.compressor.node).connect(this.compressor.makeup).connect(this.compressor.wet).connect(this.output);
+    const beforeLimit = gain();
+    beforeCompressor.connect(this.compressor.dry).connect(beforeLimit);
+    beforeCompressor.connect(this.compressor.node).connect(this.compressor.makeup).connect(this.compressor.wet).connect(beforeLimit);
+    this.limiter = {
+      dry: gain(),
+      wet: gain(0),
+      make: () =>
+        beforeLimit
+          .connect(new DynamicsCompressorNode(context, { threshold: LIMIT, ratio: LIMIT_RATIO, knee: 0, attack: 0.002, release: 0.12 }))
+          // Browsers make everything louder to match, and that would take the room away again
+          .connect(gain(10 ** (-browserMakeup(LIMIT, LIMIT_RATIO) / 20)))
+          .connect(this.limiter.wet)
+          .connect(this.output),
+    };
+    beforeLimit.connect(this.limiter.dry!).connect(this.output);
     this.speakers = gain();
     this.output.connect(this.speakers).connect(context.destination);
   }
@@ -296,8 +322,9 @@ export class SoundRack {
     const at = context.currentTime + wait;
     const source = new AudioBufferSourceNode(context, { buffer: piece, loop: loops, playbackRate: rate });
     const level = new GainNode(context, { gain: 0 });
-    source.connect(level).connect(this.decksIn);
+    source.connect(level).connect(this.padsIn.from);
     level.gain.setValueAtTime(volume, at);
+    let ending = false;
     source.start(at);
     const before = this.pad as (PlayingPad & { endAt: (at: number) => void }) | null;
     before?.endAt(at);
@@ -314,6 +341,7 @@ export class SoundRack {
       songs.gain.setValueAtTime(1, end + PAD_EASE * EASED);
     }
     const endAt = (end: number) => {
+      ending = true;
       level.gain.setTargetAtTime(0, end, PAD_EASE);
       source.stop(end + PAD_EASE * EASED);
     };
@@ -324,6 +352,13 @@ export class SoundRack {
         const end = Math.max(context.currentTime + wait, at);
         endAt(end);
         if (this.pad === pad) songsBack(end);
+      },
+      setVolume: (to: number) => {
+        // Its end is planned already
+        if (ending) return;
+        if (context.currentTime >= at) return this.ease(level.gain, to);
+        level.gain.cancelScheduledValues(context.currentTime);
+        level.gain.setValueAtTime(to, at);
       },
       onEnd: (then: () => void) => source.addEventListener("ended", () => {
         level.disconnect();
@@ -398,6 +433,7 @@ export class SoundRack {
 
   /** Starts a build-up on the song's beat. It lasts until `drop` or `cancel`. */
   buildUp(loudness: number): BuildUp {
+    this.setLouder("build-up", true);
     this.build ??= new BuildUp(this.context, this.decksIn, this.preamp);
     this.build.start(this.beatSeconds, loudness);
     return this.build;
@@ -407,12 +443,32 @@ export class SoundRack {
     void this.context.resume().catch(() => {});
   }
 
+  /** How much higher pieces of a song have to be, in half steps, to sound like the song at its speed. It takes a moment until that's heard. */
+  setPadPitch(halfSteps: number) {
+    this.shift(this.padsIn, this.decksIn, halfSteps);
+  }
+
+  /** Something plays on top of the song, or doesn't anymore. */
+  setLouder(what: string, on: boolean) {
+    if (on === this.louder.has(what)) return;
+    if (on) this.louder.add(what);
+    else this.louder.delete(what);
+    this.limit();
+  }
+
+  private limit() {
+    const { effects: fx, held, louder } = this;
+    const adds = louder.size > 0 || fx.echo > 0 || fx.reverb > 0 || fx.walk !== null || (fx.compressor.on && fx.compressor.makeup > 0) || (held !== null && held !== "tape-stop");
+    this.blend(this.limiter, adds ? 1 : 0);
+  }
+
   setMuted(muted: boolean) {
     this.speakers.gain.value = muted ? 0 : 1;
   }
 
   /** Lets go of the speakers while nothing plays. */
   rest() {
+    this.setLouder("build-up", false);
     void this.context.suspend().catch(() => {});
   }
 
@@ -441,9 +497,8 @@ export class SoundRack {
     this.ease(part.wet.gain, amount, seconds, { at });
   }
 
-  private setPitch(halfSteps: number) {
-    const { pitch } = this;
-    const { from, to, shifter } = pitch;
+  private shift(pitch: { from: GainNode; dry: GainNode; shifter: PitchShifter | null }, to: GainNode, halfSteps: number) {
+    const { from, shifter } = pitch;
     if (halfSteps && shifter) return shifter.set(halfSteps);
     if (halfSteps) {
       const made = (pitch.shifter = new PitchShifter(this.context, halfSteps));
@@ -476,7 +531,7 @@ export class SoundRack {
       this.ease(this.vocals.quieter.frequency, frequency);
     }
     this.blend(this.vocals, fx.lessVocals ? 1 : 0);
-    this.setPitch(fx.pitch);
+    this.shift(this.pitch, this.pitch.to, fx.pitch);
     this.blend(this.radio, fx.radio);
     this.blend(this.warmth, fx.warmth);
     this.blend(this.orbit, fx.orbit * 0.9, 0.2);
@@ -501,6 +556,7 @@ export class SoundRack {
     walk.sound?.set(fx.walk && hearFrom(fx.walk));
 
     this.setCompressor(fx.compressor);
+    this.limit();
   }
 
   private setCompressor({ on, threshold, ratio, knee, attack, release, makeup }: CompressorSettings) {
@@ -514,6 +570,9 @@ export class SoundRack {
     this.blend(this.compressor, on ? 1 : 0);
   }
 }
+
+/** How many decibels browsers add after a compressor without a knee, as the Web Audio standard says. */
+export const browserMakeup = (threshold: number, ratio: number) => -0.6 * (threshold - threshold / ratio);
 
 /**
  * Turns the middle down by `amount`, from 0 to 1, and leaves its bass. The deeper the shelf the wider its slope, so it

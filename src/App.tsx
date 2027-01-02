@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DevHost } from "@/components/dev/DevHost";
 import { Breakable } from "@/components/dev/devScreen";
-import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
+import { Alone, ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { Messages } from "@/components/shared/Messages";
 import { TapeTurn } from "@/components/tape/TapeTurn";
 import { attachQueryCachePersistence, hydrateQueryCache } from "@/lib/cache/queryCachePersistence";
@@ -94,9 +94,9 @@ export default function App() {
           <Breakable part="everything" />
           <Suspense fallback={<Loading mode={mode} />}><Screen /></Suspense>
         </ErrorBoundary>
-        {mode !== "obs" && mode !== "devtools" && <Messages />}
-        <TapeTurn />
-        {mode !== "devtools" && <DevHost main={mode === "main"} />}
+        {mode !== "obs" && mode !== "devtools" && <Alone><Messages /></Alone>}
+        <Alone><TapeTurn /></Alone>
+        {mode !== "devtools" && <Alone><DevHost main={mode === "main"} /></Alone>}
       </TooltipProvider>
     </QueryClientProvider>
   );

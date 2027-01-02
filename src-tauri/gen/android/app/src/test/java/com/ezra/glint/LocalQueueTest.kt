@@ -117,6 +117,16 @@ class LocalQueueTest {
   }
 
   @Test
+  fun aSongNobodyHeardIsntRecentInTheNextRoundEither() {
+    val q = queue()
+    q.repeat = "context"
+    q.load(listOf("a", "b", "c", "d"), 2)
+    repeat(3) { q.next() }
+    assertEquals("b", q.current)
+    assertEquals(listOf("a", "d", "c"), q.recent(6))
+  }
+
+  @Test
   fun songsThatCantBePlayedComeBackInOrder() {
     val q = queue()
     q.load(listOf("a", "b", "c", "d"), 1)

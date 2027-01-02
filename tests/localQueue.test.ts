@@ -357,6 +357,14 @@ describe("saving", () => {
     expect(q.recent(6).join("")).toBe("c");
   });
 
+  test("a song nobody heard isn't recent in the next round either", () => {
+    const q = new LocalQueue<string>();
+    q.repeat = "context";
+    q.load([..."abcd"], 2);
+    for (let i = 0; i < 3; i++) q.next(true);
+    expect([q.current, q.recent(6).join("")]).toEqual(["b", "adc"]);
+  });
+
   test("nothing to save without a current song", () => {
     expect(new LocalQueue<string>().snapshot()).toBeNull();
   });

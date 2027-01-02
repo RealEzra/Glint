@@ -184,6 +184,20 @@ test("a song only counts as heard while it moves", async () => {
   expect(player.isHeard()).toBe(false);
 });
 
+test("letting go of a record that was pushed past its end plays the next song", async () => {
+  player.play([song("a"), song("b")]);
+  await settle();
+  const hand = (speed: number | null) => window.dispatchEvent(new CustomEvent("glint:scratch", { detail: { speed } }));
+  const { audio } = player["deck"];
+  hand(3);
+  Object.assign(audio, { ended: true, currentTime: 200 });
+  audio.dispatchEvent(new Event("ended"));
+  expect(state.current?.title).toBe("a");
+  hand(null);
+  await settle();
+  expect(state.current?.title).toBe("b");
+});
+
 test("a song without a known length plays until it's over", async () => {
   player.play([{ ...song("a"), durationMs: 0 }, song("b")]);
   await settle();
@@ -271,7 +285,7 @@ test("says how fast the song really moves, and takes off the way to the ears", a
   await settle();
   player.seek(50_000);
   const inside = player as unknown as { tape: number; rack: unknown };
-  inside.rack = { delay: 0.2, hold() {}, rest() {}, resume() {} };
+  inside.rack = { delay: 0.2, hold() {}, rest() {}, resume() {}, setPadPitch() {} };
   expect([player.state().positionMs, player.state().speed]).toEqual([49_800, 1]);
   inside.tape = 0.5;
   expect([player.state().positionMs, player.state().speed]).toEqual([49_900, 0.5]);
@@ -289,7 +303,7 @@ test("another next song gets its beat looked for too", async () => {
     findBeats: (picked: unknown) => void;
   };
   player.setSound({ ...DEFAULT_SOUND, transition: "beat" });
-  inside.rack = { listenTo: () => null, context: { sampleRate: 48_000 }, hold: () => {}, rest: () => {}, setTail: () => {}, setBeat: () => {}, resume: () => {}, delay: 0 };
+  inside.rack = { listenTo: () => null, context: { sampleRate: 48_000 }, hold: () => {}, rest: () => {}, setTail: () => {}, setBeat: () => {}, resume: () => {}, setPadPitch: () => {}, delay: 0 };
   let looks = 0;
   inside.spare.readStart = async () => (looks++, null);
   const [a, b, c] = ["a", "b", "c"].map((name) => ({ ...song(name), bpm: 120 }));

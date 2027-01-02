@@ -23,7 +23,7 @@ import { JamHost } from "@/components/jam/JamHost";
 import { Party } from "@/components/party/Party";
 import { movingRainbow } from "@/lib/party/rainbowPainter";
 import { useEstimatedBpm } from "@/lib/audio/beatSync";
-import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
+import { Alone, ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { WhatsNew } from "@/components/shared/ChangelogDialog";
 import { NowPlayingStatus } from "@/components/shared/NowPlayingStatus";
 import { FileDrop } from "@/components/shared/FileDrop";
@@ -64,6 +64,7 @@ import { SEEK_STEP_MS, seekBy } from "@/lib/seekBy";
 import { codeInAddress, lookPrefs, parseLook } from "@/lib/looks";
 import { showsDark, useAppStore } from "@/store/appStore";
 import { setAvailableUpdate, useAvailableUpdate } from "@/store/updateStore";
+import { useMessageStore } from "@/store/messageStore";
 import { Breakable, useDevScreen } from "@/components/dev/devScreen";
 import { canWake } from "@/store/alarmStore";
 import { useExtrasStore } from "@/store/extrasStore";
@@ -595,8 +596,9 @@ export function MainShell() {
         try {
           const version = await invoke<string | null>("check_for_update", { channel });
           if (cancelled) return;
-          if (version) setAvailableUpdate({ version });
-          else checkIn(UPDATE_CHECK_MS);
+          if (version && !useAvailableUpdate.getState().update?.installing) setAvailableUpdate({ version });
+          // Also after one was found, to remind someone who dismissed it
+          checkIn(UPDATE_CHECK_MS);
         } catch {
           // Offline, or the update server is busy
           if (!cancelled) checkIn(UPDATE_RETRY_MS);
@@ -611,14 +613,18 @@ export function MainShell() {
   }, [enableDevUpdates]);
 
   const installAvailableUpdate = async () => {
-    if (availableUpdate) setAvailableUpdate({ ...availableUpdate, installing: true });
+    if (!availableUpdate) return;
+    const { version } = availableUpdate;
+    setAvailableUpdate({ version, installing: true });
     try {
       const channel = enableDevUpdates ? "dev" : "stable";
       const installed = await invoke<boolean>("install_update", { channel });
       if (installed) await relaunch();
       else setAvailableUpdate(null);
-    } catch {
-      setAvailableUpdate(null);
+    } catch (err) {
+      console.warn("Update failed:", err);
+      setAvailableUpdate({ version });
+      useMessageStore.getState().showError(`Version ${version} couldn't be installed. Try again in a few minutes.`);
     }
   };
 
@@ -732,15 +738,16 @@ export function MainShell() {
       <ErrorBoundary resetKey={ambientOpen} onClose={() => setAmbientOpen(false)}>
         <AmbientNowPlaying />
       </ErrorBoundary>
-      <WhatsNew />
-      <OwnBackups />
-      {canWake() && <AlarmHost />}
-      <SearchDialog onShowShortcuts={showShortcuts} />
-      <LookPreviewBar />
-      {isMainWindow() && <FileDrop />}
-      <EffectsHost />
-      <JamHost />
-      <Party />
+      {/* Each on its own, so that none of them can take the music down */}
+      <Alone><WhatsNew /></Alone>
+      <Alone><OwnBackups /></Alone>
+      {canWake() && <Alone><AlarmHost /></Alone>}
+      <Alone><SearchDialog onShowShortcuts={showShortcuts} /></Alone>
+      <Alone><LookPreviewBar /></Alone>
+      {isMainWindow() && <Alone><FileDrop /></Alone>}
+      <Alone><EffectsHost /></Alone>
+      <Alone><JamHost /></Alone>
+      <Alone><Party /></Alone>
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
 
       {(shownSurface === "deskthing" || shownSurface === "mobile" || shownSurface === "obs") && (
