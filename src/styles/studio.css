@@ -1468,6 +1468,12 @@
   background: linear-gradient(color-mix(in oklab, var(--studio-glow, #9e8) 35%, #17171b), color-mix(in oklab, var(--studio-glow, #9e8) 75%, #17171b));
 }
 
+/* The note of an arpeggio that's heard now */
+.studio-piano button[data-step],
+.studio-piano button[data-black][data-step] {
+  background: var(--studio-glow, #9e8);
+}
+
 .studio-piano kbd {
   position: absolute;
   left: 0;

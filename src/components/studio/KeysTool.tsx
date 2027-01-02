@@ -1,7 +1,8 @@
-import { type CSSProperties, type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type PointerEvent, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Infinity as Endless, Keyboard, Magnet, Piano } from "lucide-react";
 import { hasMidi, onMidiNote, useMidiStore } from "@/lib/effects/midiController";
 import { isCovered, isTyping } from "@/lib/playerKeys";
+import { ArpeggioRow, useArpeggio } from "@/components/studio/ArpeggioRow";
 import { Slider } from "@/components/ui/slider";
 import { type Drum, DRUMS, type Voice, VOICES } from "@/lib/studio/instrument";
 import { fits, type MusicKey, nameKey, nearestFit, NOTES, readKey } from "@/lib/studio/musicKey";
@@ -55,6 +56,10 @@ export function KeysTool() {
   now.current = { key, cents: song?.cents ?? 0, keysFit, keysVoice };
   /** Which note each finger, letter or MIDI key plays. */
   const playing = useRef(new Map<string, { shown: number; note: number }>());
+  const piano = useRef<HTMLDivElement | null>(null);
+  const arp = useArpeggio(now, piano);
+  const { hold, end } = arp;
+  const held = () => [...playing.current.values()].map((p) => p.note);
   const show = () => setDown(new Set([...playing.current.values()].map((p) => p.shown)));
 
   const press = useCallback((by: string, shown: number, strength = 0.8) => {
@@ -63,17 +68,17 @@ export function KeysTool() {
     if (before?.shown === shown) return;
     const note = keysFit && key ? nearestFit(key, shown) : shown;
     playing.current.set(by, { shown, note });
-    if (before && ![...playing.current.values()].some((p) => p.note === before.note)) along()?.sound?.stop(before.note);
-    along()?.sound?.play(note, keysVoice, { cents, strength });
+    if (before && !held().includes(before.note)) along()?.sound?.stop(before.note);
+    if (!hold(held(), strength)) along()?.sound?.play(note, keysVoice, { cents, strength });
     show();
-  }, []);
+  }, [hold]);
   const release = useCallback((by: string) => {
     const before = playing.current.get(by);
     if (!before) return;
     playing.current.delete(by);
-    if (![...playing.current.values()].some((p) => p.note === before.note)) along()?.sound?.stop(before.note);
+    if (!hold(held()) && !held().includes(before.note)) along()?.sound?.stop(before.note);
     show();
-  }, []);
+  }, [hold]);
   const releaseAll = useCallback(() => [...playing.current.keys()].forEach(release), [release]);
 
   useEffect(() => {
@@ -124,7 +129,7 @@ export function KeysTool() {
         </div>
       </div>
 
-      <PianoKeys first={first} musicKey={key} down={down} letters={typing} onPress={press} onRelease={release} />
+      <PianoKeys piano={piano} first={first} musicKey={key} down={down} letters={typing} onPress={press} onRelease={release} />
 
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -144,6 +149,7 @@ export function KeysTool() {
           <button type="button" className="studio-key studio-octave" aria-label="Higher octave" title="Higher" disabled={octave === OCTAVES.length - 1} onClick={() => move(1)}><ChevronRight aria-hidden /></button>
         </div>
       </div>
+      <ArpeggioRow stays={arp.stays} onStays={arp.setStays} onEnd={end} />
       <Drums />
       <div className="flex items-center gap-3">
         <span aria-hidden className="studio-engraved">Volume</span>
@@ -154,6 +160,7 @@ export function KeysTool() {
 }
 
 interface PianoKeysProps {
+  piano: RefObject<HTMLDivElement | null>;
   /** The first note, always a C. */
   first: number;
   musicKey: MusicKey | null;
@@ -164,7 +171,7 @@ interface PianoKeysProps {
 }
 
 /** One finger can slide over the keys, and several can play at once. */
-function PianoKeys({ first, musicKey, down, letters, onPress, onRelease }: PianoKeysProps) {
+function PianoKeys({ piano, first, musicKey, down, letters, onPress, onRelease }: PianoKeysProps) {
   const notes = Array.from({ length: SHOWN }, (_, i) => first + i);
   const white = notes.filter((n) => !isBlack(n));
   const noteAt = (e: PointerEvent) => {
@@ -179,6 +186,7 @@ function PianoKeys({ first, musicKey, down, letters, onPress, onRelease }: Piano
   const letGo = (e: PointerEvent) => onRelease(`p${e.pointerId}`);
   return (
     <div
+      ref={piano}
       role="group"
       aria-label={musicKey ? `Piano. The lit keys fit ${nameKey(musicKey)}` : "Piano"}
       className="studio-piano"

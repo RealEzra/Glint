@@ -85,9 +85,19 @@ export class Instrument {
   play(note: number, voice: Voice, { cents = 0, strength = 0.8 } = {}) {
     this.wake();
     this.stop(note);
+    this.start(note, voice, cents, strength, this.context.currentTime);
+  }
+
+  /** A note that ends by itself. `wait` and `length` are in seconds. */
+  pluck(note: number, voice: Voice, { cents = 0, strength = 0.8, wait = 0, length = 0.2 } = {}) {
+    this.wake();
+    const at = this.context.currentTime + Math.max(0, wait);
+    this.end(this.start(note, voice, cents, strength, at), at + length);
+  }
+
+  private start(note: number, voice: Voice, cents: number, strength: number, now: number): Sounding {
     while (this.notes.length >= MOST_NOTES) this.stop(this.notes[0].note);
     const { context } = this;
-    const now = context.currentTime;
     const { attack, decay, holds, release, level } = SHAPES[voice];
     const loud = level * strength;
     const gain = new GainNode(context, { gain: SILENT });
@@ -107,6 +117,7 @@ export class Instrument {
       this.notes = this.notes.filter((n) => n !== sounding);
     };
     this.notes.push(sounding);
+    return sounding;
   }
 
   private makeVoice(voice: Voice, frequency: number, strength: number, to: AudioNode, now: number): OscillatorNode[] {
@@ -147,15 +158,17 @@ export class Instrument {
   }
 
   stop(note: number) {
-    const now = this.context.currentTime;
     for (const sounding of this.notes.filter((n) => n.note === note)) {
       this.notes = this.notes.filter((n) => n !== sounding);
-      const { gain } = sounding.level;
-      gain.cancelAndHoldAtTime?.(now);
-      gain.setTargetAtTime(0, now, sounding.release / 3);
-      for (const source of sounding.sources) source.stop(now + sounding.release * 2.5);
-      sounding.sources[0].onended = () => sounding.level.disconnect();
+      this.end(sounding, this.context.currentTime);
     }
+  }
+
+  private end(sounding: Sounding, at: number) {
+    const { gain } = sounding.level;
+    gain.cancelAndHoldAtTime?.(at);
+    gain.setTargetAtTime(0, at, sounding.release / 3);
+    for (const source of sounding.sources) source.stop(at + sounding.release * 2.5);
   }
 
   stopAll() {

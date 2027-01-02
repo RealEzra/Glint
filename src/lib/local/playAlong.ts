@@ -2,7 +2,8 @@ import { BeatListener } from "@/lib/local/beatListener";
 import { beatMs, type Effects } from "@/lib/local/effects";
 import type { Deck } from "@/lib/local/deck";
 import type { SoundRack } from "@/lib/local/soundRack";
-import { type Drum, DRUMS, Instrument } from "@/lib/studio/instrument";
+import { type ArpBeats, type ArpOrder, arpAt } from "@/lib/studio/arpeggio";
+import { type Drum, DRUMS, Instrument, type Voice } from "@/lib/studio/instrument";
 import { chromaOf, keyFrom, moveKey, type MusicKey } from "@/lib/studio/musicKey";
 
 const LISTEN_MS = 150;
@@ -17,6 +18,27 @@ const SAMPLES = 16384;
 
 const DRUM_LOOK_MS = 25;
 const DRUM_AHEAD_SECONDS = 0.12;
+
+/** A song's position comes in small jumps. Notes that are off by less than this are evened out. */
+const UNEVEN_SECONDS = 0.045;
+/** When to play a note that should come `step` after the one `before`, all in seconds. */
+export function evenOut(due: number, before: number | null, step: number): number {
+  const even = before === null ? due : before + step;
+  return Math.abs(due - even) < UNEVEN_SECONDS ? even + (due - even) * CORRECT : due;
+}
+
+/** Each note of an arpeggio ends a little before the next one. */
+const ARP_PART = 0.85;
+
+export interface Arpeggio {
+  /** From low to high. */
+  notes: number[];
+  order: ArpOrder;
+  beats: ArpBeats;
+  voice: Voice;
+  cents: number;
+  strength: number;
+}
 
 interface AlongHost {
   rack: () => SoundRack | null;
@@ -57,11 +79,14 @@ export class PlayAlong {
   private timers: number[] = [];
   /** Where each drum that goes on was hit last, in seconds of the song. */
   private beating = new Map<Drum, number | null>();
+  private arp: (Arpeggio & { step: number; before: number | null; last: number | null; due: number | null; inSong: boolean }) | null = null;
   /** What the song's own notes say. */
   private heard: MusicKey | null = null;
   onChange: () => void = () => {};
   /** A drum is heard now. */
   onHit: (drum: Drum) => void = () => {};
+  /** A note of the arpeggio is heard now. */
+  onStep: (note: number) => void = () => {};
 
   constructor(host: AlongHost) {
     this.host = host;
@@ -77,11 +102,13 @@ export class PlayAlong {
     this.timers.forEach((timer) => window.clearInterval(timer));
     this.timers = [];
     this.beating.clear();
+    this.arp = null;
     this.deafen();
     this.instrument?.close();
     this.instrument = null;
     this.onChange = () => {};
     this.onHit = () => {};
+    this.onStep = () => {};
   }
 
   get sound(): Instrument | null {
@@ -134,6 +161,56 @@ export class PlayAlong {
     return key && { ...moveKey(key, higherBy(this.host.deck()) + this.host.effects().pitch), heard: !own };
   }
 
+  /** Goes on from note to note until it's null. The first one is heard right away. */
+  setArpeggio(arp: Arpeggio | null) {
+    if (!arp || arp.notes.length === 0) {
+      this.arp = null;
+      return;
+    }
+    if (this.arp) {
+      Object.assign(this.arp, arp);
+      return;
+    }
+    const inSong = this.host.playing();
+    this.arp = { ...arp, step: 0, before: null, last: this.clock(inSong), due: null, inSong };
+    this.step(0);
+  }
+
+  /** In seconds. Without a song, it's the instrument's own. */
+  private clock(inSong: boolean): number {
+    return inSong ? this.host.deck().audio.currentTime : (this.instrument?.context.currentTime ?? 0);
+  }
+
+  private step(wait: number) {
+    const { arp, instrument } = this;
+    if (!arp || !instrument) return;
+    const at = arpAt(arp.order, arp.notes.length, arp.step++, arp.before, Math.random);
+    arp.before = at;
+    const note = arp.notes[at];
+    const length = (beatMs(this.ear?.grid?.bpm ?? this.host.bpm()) / 1000 / this.host.rate()) * arp.beats * ARP_PART;
+    instrument.pluck(note, arp.voice, { cents: arp.cents, strength: arp.strength, wait, length });
+    window.setTimeout(() => this.arp && this.onStep(note), Math.max(0, wait * 1000));
+  }
+
+  private arpeggiate() {
+    const { arp, host, instrument } = this;
+    if (!arp || !instrument) return;
+    const inSong = host.playing();
+    const now = this.clock(inSong);
+    // Another clock, or the song went somewhere else
+    if (inSong !== arp.inSong || (arp.last !== null && Math.abs(now - arp.last) > 3)) arp.last = null;
+    arp.inSong = inSong;
+    const rate = inSong ? host.rate() : 1;
+    const grid = inSong ? this.ear?.grid : null;
+    const step = (beatMs(grid?.bpm ?? host.bpm()) / 1000) * arp.beats;
+    const at = nextHit(now, grid?.beatAt ?? arp.last ?? now, step, arp.last);
+    if ((at - now) / rate > DRUM_AHEAD_SECONDS) return;
+    arp.last = at;
+    const { currentTime } = instrument.context;
+    arp.due = evenOut(currentTime + (at - now) / rate + (inSong ? (host.rack()?.delay ?? 0) - instrument.delay : 0), arp.due, step / rate);
+    this.step(arp.due - currentTime);
+  }
+
   /** Starts a drum right away. It goes on in the song's time until `endBeat`. */
   startBeat(drum: Drum) {
     this.beating.set(drum, this.host.deck().audio.currentTime);
@@ -146,6 +223,7 @@ export class PlayAlong {
   }
 
   private beat() {
+    this.arpeggiate();
     const { host, instrument } = this;
     if (this.beating.size === 0 || !instrument || !host.playing()) return;
     const rate = host.rate();

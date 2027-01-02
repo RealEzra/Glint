@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { followGrid, nextHit } from "../src/lib/local/playAlong";
+import { evenOut, followGrid, nextHit } from "../src/lib/local/playAlong";
 import { chromaOf, fits, keyFrom, moveKey, nameKey, nearestFit, readKey } from "../src/lib/studio/musicKey";
 
 const RATE = 44100;
@@ -80,4 +80,19 @@ test("the beat is followed without jumps", () => {
   expect(followGrid(before, { bpm: 120, beatAt: 5.12 })!.beatAt).toBeCloseTo(5.105);
   expect(followGrid(before, { bpm: 120, beatAt: 5.35 })!.beatAt).toBeCloseTo(5.35);
   expect(followGrid(before, { bpm: 90, beatAt: 5.12 })).toEqual({ bpm: 90, beatAt: 5.12 });
+});
+
+test("fast notes come evenly, and still follow the song", () => {
+  // The song's position is up to 15 ms off, as it is in the browser
+  let before: number | null = null;
+  const gaps: number[] = [];
+  for (let i = 0; i < 60; i++) {
+    const at = evenOut(i * 0.25 + (i % 2 ? 0.015 : -0.015), before, 0.25);
+    if (before !== null && i > 4) gaps.push(at - before);
+    before = at;
+  }
+  for (const gap of gaps) expect(Math.abs(gap - 0.25)).toBeLessThan(0.008);
+  // A jump in the song is a jump
+  expect(evenOut(9, 5, 0.25)).toBe(9);
+  expect(evenOut(3, null, 0.25)).toBe(3);
 });
