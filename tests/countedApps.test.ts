@@ -92,3 +92,10 @@ test("a removed play stays gone while its song plays on, and Undo brings it back
   expect(store.getState().listeningHistory[1].listenedMs).toBe(90_000);
   await settle();
 });
+
+test("a play from a clock that was ahead doesn't make the running one count many times", () => {
+  const p = (playedAt: number, listenedMs = 30_000) => ({ trackId: `t${playedAt}`, name: "n", artist: "a", durationMs: 200_000, listenedMs, playedAt });
+  store.setState({ listeningHistory: [p(1), p(900)], leftOutPlays: [], ignoredApps: [] });
+  for (const ms of [30_000, 45_000, 60_000]) store.getState().recordPlay(p(50, ms));
+  expect(store.getState().listeningHistory.map((x) => [x.playedAt, x.listenedMs])).toEqual([[1, 30_000], [50, 60_000], [900, 30_000]]);
+});
