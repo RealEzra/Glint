@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Languages, Pause, RotateCcw, X } from "lucide-react";
+import { Languages, Pause, RotateCcw, Users, X } from "lucide-react";
 import { TypeBunnies } from "@/components/party/TypeBunnies";
 import { Button } from "@/components/ui/button";
 import { useLyrics } from "@/hooks/useLyrics";
@@ -10,6 +10,7 @@ import { wordsKey } from "@/lib/lyrics/findWords";
 import { lyricsPosition } from "@/lib/lyrics/tapTiming";
 import { canRomanize } from "@/lib/lyrics/romanize";
 import { accuracy, charsBehind, composed, endsWithSong, hasOwnKeyboard, keepBest, mayType, NEW_GAME, originalBehind, passTime, readBests, type TypeBests, typedPart, type TypeGame, type TypeLine, typeLines, typeText } from "@/lib/lyrics/typeAlong";
+import { NO_TALLIES, partsOf, sideOf, SIDES, type Tallies, typeForTwo, winnerOf } from "@/lib/lyrics/typeTwo";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -64,6 +65,10 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
   };
 
   const [game, setGame] = useState<TypeGame>(NEW_GAME);
+  /** Two people on one keyboard, and what each has typed. */
+  const [two, setTwo] = useState(false);
+  const [tallies, setTallies] = useState<Tallies>(NO_TALLIES);
+  const latestTallies = useRef(tallies);
   const [ahead, setAhead] = useState(false);
   const [best, setBest] = useState<{ part: number; isNew: boolean } | null>(null);
   const latest = useRef(game);
@@ -87,21 +92,26 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
     latest.current = next;
     setGame(next);
   }, []);
+  const changeTallies = useCallback((next: Tallies) => {
+    latestTallies.current = next;
+    setTallies(next);
+  }, []);
   const position = () => lyricsPosition(usePlayerStore.getState(), offset.current, Date.now());
 
   const begin = useCallback(() => {
     const player = usePlayerStore.getState();
     change(NEW_GAME);
+    changeTallies(NO_TALLIES);
     setBest(null);
     void player.seek(0);
     if (!player.isPlaying) void player.togglePlay();
     input.current?.focus();
-  }, [change]);
-  // From the start, and again when the lines turn into Latin letters
+  }, [change, changeTallies]);
+  // From the start, and again when the lines turn into Latin letters or someone joins
   const ready = lines.length > 0;
   useEffect(() => {
     if (ready) begin();
-  }, [begin, ready, lines]);
+  }, [begin, ready, lines, two]);
 
   useEffect(() => {
     if (here) {
@@ -143,7 +153,8 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
   }, [lines, over, change, track.id]);
 
   useEffect(() => {
-    if (!over) return;
+    // What two typed together is nobody's best
+    if (!over || two) return;
     const part = typedPart(lines, latest.current);
     const bests = loadBests();
     const song = wordsKey(track);
@@ -197,7 +208,13 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
     };
   }, [over]);
 
-  const type = (text: string) => text && change(typeText(lines, latest.current, text, position()));
+  const type = (text: string) => {
+    if (!text) return;
+    if (!two) return change(typeText(lines, latest.current, text, position()));
+    const next = typeForTwo(lines, latest.current, latestTallies.current, text, position());
+    change(next.game);
+    changeTallies(next.tallies);
+  };
   const read = (field: HTMLInputElement) => {
     const typed = field.value;
     field.value = "";
@@ -217,13 +234,35 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
   const line = lines[game.line];
   const behind = line ? charsBehind(line, game.at) : 0;
   const part = typedPart(lines, game);
+  const parts = partsOf(lines, tallies);
+  const winner = winnerOf(parts, tallies);
+  const side = sideOf(game.line);
   const original = line && Array.from(originals.get(line.timeMs) ?? "");
   const lit = line && original ? originalBehind(original, line, game.at) : 0;
 
   return (
     <div className="relative z-10 flex min-h-0 flex-1 flex-col">
-      <div className="type-along relative mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col justify-center overflow-hidden px-5 sm:px-10">
-        {over ? (
+      <div className="type-along relative mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col justify-center overflow-hidden px-5 sm:px-10" data-side={two && !over ? side : undefined}>
+        {two && !over && line && (
+          <div className="type-sides" role="group" aria-label="Who types now">
+            {SIDES.map((name, i) => <p key={name} data-due={i === side || undefined} data-two={i === 1 || undefined}><b>{name}</b> <span className="tabular-nums">{parts[i]}%</span></p>)}
+          </div>
+        )}
+        {over && two ? (
+          <div role="status">
+            <p className="text-4xl font-bold tracking-tight sm:text-5xl">{winner === null ? "It's a tie!" : `${SIDES[winner]} wins!`}</p>
+            <ul className="type-scores">
+              {SIDES.map((name, i) => (
+                <li key={name} data-two={i === 1 || undefined} data-wins={winner === i || undefined}>
+                  <span className="text-lg font-semibold">{name}</span>
+                  <span className="text-5xl font-bold tabular-nums sm:text-6xl">{parts[i]}%</span>
+                  <span className="text-sm text-foreground/80">{count(tallies[i].done, "whole line")}, {count(tallies[i].wrong, "wrong key")}</span>
+                </li>
+              ))}
+            </ul>
+            {!here && <p className="mt-3 text-sm text-foreground/80">“{track.title}” by {track.artist}</p>}
+          </div>
+        ) : over ? (
           <div role="status" className="type-result">
             <p className="text-6xl font-bold tabular-nums tracking-tight sm:text-7xl">{part}%</p>
             <p className="mt-2 text-xl font-semibold">{verdict(part)}</p>
@@ -245,7 +284,7 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
             </p>
             <TypeBunnies clean={game.clean} hits={game.hits} part={behind / line.chars.length} />
             <span aria-hidden className="type-time"><span ref={bar} /></span>
-            <p aria-hidden className="type-next">{lines[game.line + 1]?.chars.join("") ?? ""}</p>
+            <p aria-hidden className="type-next" data-side={two ? sideOf(game.line + 1) : undefined}>{lines[game.line + 1]?.chars.join("") ?? ""}</p>
             {/* Over the lines, so a click or tap anywhere brings the keyboard back */}
             <input
               ref={input}
@@ -267,7 +306,9 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
 
       <section aria-label="Typing game" className="play-tray mx-auto mb-4 w-[calc(100%-2.5rem)] max-w-[59rem]">
         <div className="flex min-h-9 flex-wrap items-center gap-x-5 gap-y-2 px-1 text-sm">
-          {over ? null : isPlaying ? (
+          {over ? null : isPlaying && two ? (
+            <p className="min-w-0 flex-1 basis-44">{ahead ? `${SIDES[side]}, wait for the singer.` : game.hits === 0 ? "One keyboard, and the lines take turns. Left begins." : `${SIDES[side]} types.`}</p>
+          ) : isPlaying ? (
             <>
               <p className="tabular-nums"><b>{part}%</b> typed</p>
               <p className="tabular-nums"><b>{game.streak}</b> in a row</p>
@@ -277,6 +318,7 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
             <p className="flex items-center gap-2"><Pause className="h-4 w-4" /> Paused. The song has to play for this.</p>
           )}
           <div className="ml-auto flex flex-wrap gap-1.5">
+            {!over && <Button size="sm" variant={two ? "secondary" : "ghost"} aria-pressed={two} title="Two people on one keyboard take turns with the lines" className="rounded-full" onClick={() => setTwo(!two)}><Users /> Two people</Button>}
             {otherScript && !over && <Button size="sm" variant={latin ? "secondary" : "ghost"} aria-pressed={latin} title="Type how the words sound, without another keyboard" className="rounded-full" onClick={changeLetters}><Languages /> Latin letters</Button>}
             {(here || own.current) && <Button ref={againButton} size="sm" variant={over ? "default" : "ghost"} className="rounded-full" onClick={() => void again()}><RotateCcw /> {over ? "Play again" : "Start over"}</Button>}
             <Button size="sm" variant="ghost" className="rounded-full" onClick={onEnd}><X /> Done</Button>
