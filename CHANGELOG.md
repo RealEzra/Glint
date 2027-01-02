@@ -19,6 +19,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **An evening once more:** choose **Play that night again** on **For you** or in **Stats**, with the time of that night and everything that came twice.
 - **Song duel:** in a Jam, two people pick a song for the same theme, such as a song with “night” in its name, and everyone else votes which one plays next.
 - **Your phone is the effects pad:** allow it under **Paired devices**, and play with the filter, the echo, **Build-up** and the eight pads from the couch.
+- **Remix on the Car Thing:** the dial turns the filter, and holding it repeats the last beats for as long as you like.
 - **Lights that know the song:** hold **Build-up** and they draw in, let go and they open up on the drop. Put a hand on the record, and their colors stand still or turn with it. Each light can also have a style of its own.
 - **The alarm wakes your computer:** on Windows, it can sleep at night now. The alarm's window says when your power plan doesn't allow it.
 - **Press play on your headset:** on Android, music goes on where it stopped, also while Glint is closed.

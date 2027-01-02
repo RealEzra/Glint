@@ -132,7 +132,7 @@ On Windows, choose where Glint's own songs play under **Play songs through** in 
 
 ### Wake up with music (desktop)
 
-Open the sleep timer in the player, choose **Wake up with music**, and set a time, days, and songs. The music starts very quietly and reaches the volume you chose after 10 minutes, along with your lights. Glint has to be open, also in the tray, and it can't wake a sleeping computer.
+Open the sleep timer in the player, choose **Wake up with music**, and set a time, days, and songs. The music starts very quietly and reaches the volume you chose after 10 minutes, along with your lights. Glint has to be open, also in the tray. On Windows it wakes a sleeping computer, unless the power plan doesn't allow it, which the alarm's window tells you. On macOS and Linux, keep the computer on.
 
 ### Gapless playback and crossfade
 
