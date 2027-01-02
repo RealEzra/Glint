@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { BunniesSitting } from "@/components/party/Bunnies";
 import { Ball } from "@/components/party/DiscoBall";
+import { MoonFace } from "@/components/party/FullMoon";
 import { LunaPeeking, LunaSitting, LunaSleeping } from "@/components/party/Luna";
 import { METALS } from "@/components/shared/VinylRecord";
 import { usePartyStore } from "@/lib/party/partyStore";
@@ -344,6 +345,7 @@ const PICTURES: Record<Surprise, () => ReactNode> = {
   worn: LovedTape,
   ribbon: Ribboned,
   ears: () => <BunniesSitting />,
+  moon: MoonFace,
   rainbow: RainbowOver,
   halloween: EyesInTheDark,
   birthday: BirthdayCandle,

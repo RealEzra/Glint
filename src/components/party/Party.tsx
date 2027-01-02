@@ -3,6 +3,7 @@ import { AmbientWeather, ShootingStar } from "@/components/party/AmbientWeather"
 import { SongWatch } from "@/components/party/CoverDust";
 import { DiscoBall } from "@/components/party/DiscoBall";
 import { Earphones } from "@/components/party/Earphones";
+import { FullMoon } from "@/components/party/FullMoon";
 import { FullShelf } from "@/components/party/FullShelf";
 import { Halloween } from "@/components/party/Halloween";
 import { HiddenTrack } from "@/components/party/HiddenTrack";
@@ -48,6 +49,7 @@ export function Party() {
           <Rainbow open={ambientOpen} />
           <Halloween open={ambientOpen} />
           <Sunrise open={ambientOpen} />
+          <FullMoon open={ambientOpen} />
           <FullShelf />
           <Earphones />
           <PlayerPets />

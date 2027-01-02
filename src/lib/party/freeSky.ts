@@ -1,6 +1,6 @@
 /** What the sky surprises need to know: how much of the Ambient player's background can be seen beside its cards. */
 
-interface Box {
+export interface Box {
   left: number;
   top: number;
   right: number;

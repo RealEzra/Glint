@@ -200,6 +200,7 @@ const SHOW: Record<Surprise, Show> = {
     party().callPets("everyone");
     return thenSummon("ears", () => party().sendPetsAway());
   },
+  moon: arrives("moon"),
   rainbow: arrives("rainbow"),
   halloween: arrives("halloween"),
   birthday: arrives("birthday"),
