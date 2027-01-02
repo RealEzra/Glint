@@ -340,7 +340,7 @@
 .luna-muzzle { fill: #ad8757; }
 .luna-chin { fill: #efe6d8; }
 .luna-ear { fill: #c08d7c; }
-.luna-iris { fill: #cfc63a; }
+.luna-iris { fill: #c2b548; }
 .pet-black { fill: #15100d; }
 .pet-light { fill: #fff; }
 .luna-nose { fill: #d98a7c; stroke: #1c1511; stroke-width: 0.7; }
@@ -374,7 +374,7 @@
   animation: cat-blink 5.2s linear infinite;
 }
 .cat-pupils {
-  transform: translateX(-1.1px);
+  transform: translateX(-0.6px);
   transition: transform 260ms ease-out;
 }
 /* She looks at whoever points at her */
@@ -420,8 +420,9 @@
 .quinn-edge { stroke: #cbc2b6; stroke-width: 0.7; stroke-linejoin: round; }
 .quinn-cream { fill: #efe0c8; }
 .quinn-foot { fill: #ead8bb; }
-.quinn-patch { fill: #625860; }
-.quinn-iris { fill: #93a9c0; }
+.quinn-patch { fill: #8d828a; }
+.quinn-eye { fill: #231d22; }
+.quinn-iris { fill: #8a9db2; }
 .quinn-nose { fill: #d9a196; }
 .quinn-shade { stroke: #d8d0c5; stroke-width: 1.3; }
 .quinn-line { stroke: #a98a80; stroke-width: 0.9; }

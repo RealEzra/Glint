@@ -68,7 +68,7 @@ function LunaHead({ eyes }: { eyes: ReactNode }) {
       <path className="luna-dark" d="M31.5 14.5Q42 11.5 52.5 14.5L54 19.5 50.5 24.5 50 19.5 47 23 46 27.5 44.5 21.5 42 26 39.5 21.5 38 27.5 37 23 34 19.5 33.5 24.5 30 19.5Z" />
       <path className="luna-crown" d="M36.5 17.5l.8 5.5M47.5 17.5l-.8 5.5M40.3 16.5l.4 4.5M43.7 16.5l-.4 4.5M31 21l-3 3M53 21l3 3" />
       <path className="luna-stripe" d="M26.5 31.5q-3.5 0-5 2M27.5 35q-3 1.5-4.5 4M57.5 31.5q3.5 0 5 2M56.5 35q3 1.5 4.5 4M30 23.5q-3 .5-5.5 3.5M54 23.5q3 .5 5.5 3.5" />
-      <path className="luna-brow" d="M28.5 23.8q4.5-1.5 8.5.8M55.5 23.8q-4.5-1.5-8.5.8" />
+      <path className="luna-brow" d="M28.8 24.3q4-1.7 8 .1M55.2 24.3q-4-1.7-8 .1" />
       <path className="luna-muzzle" d="M42 32.5c2.5 0 3.5 2.5 6.5 4.5 3 2.2 1.5 7-6.5 7s-9.5-4.8-6.5-7c3-2 4-4.5 6.5-4.5Z" />
       <path className="luna-chin" d="M36.4 41.8Q37.2 41.1 38.4 41Q39.8 41 41.2 41Q42.2 41 43.3 41Q44.5 41 45.6 41Q47.1 41.2 47.7 42.4Q47.9 43.7 47.7 44.8Q46.9 44.9 46.3 45.1Q46.3 46.2 45.9 47Q45.2 46.7 44.6 46.6Q44.3 47.7 43.7 48.3Q43 47.8 42.4 47.5Q41.8 48.8 41.4 49.4Q41 48.1 40.6 47.2Q39.6 48.1 38.9 48.4Q38.7 46.9 38.2 45.7Q37.2 46.4 36.8 46.6Q37.1 45.2 37 44Q35.9 44.4 35.5 44.5Q36.1 43.1 36.4 41.8Z" />
       <path className="luna-stripe" d="M37 31.5q1.8 1.5 2 4.5M47 31.5q-1.8 1.5-2 4.5" />
@@ -81,16 +81,21 @@ function LunaHead({ eyes }: { eyes: ReactNode }) {
   );
 }
 
+/** One of her eyes, with the nose to the right of it. The heavy lid is what makes her look like herself. */
+const RIM = "M28.7 29.6Q29.9 26.5 33.2 26.4Q36.6 26.5 37.5 30.6Q36 32.8 33.2 32.8Q30 32.7 28.7 29.6Z";
+const LID = "M28.1 29.3Q29.9 25.7 33.2 25.7Q37 25.8 37.7 30.6Q36.3 28.2 33.3 27.9Q30.3 27.8 28.1 29.3Z";
+const MIRROR = "matrix(-1 0 0 1 84 0)";
+
 /** The other one stays shut. */
 function OneEye() {
   return (
     <>
-      <path className="luna-line luna-shut" d="M28.3 29q4.7 4 9.4.3" />
-      <ellipse className="pet-black" cx="51" cy="29.3" rx="5.3" ry="4.9" />
-      <ellipse className="luna-iris" cx="51" cy="29.6" rx="4.3" ry="4" />
-      <ellipse className="pet-black" cx="51" cy="29.5" rx="1.6" ry="3.4" />
-      <circle className="pet-light" cx="52.2" cy="28.3" r=".8" />
-      <path className="pet-black" d="M56.7 28.3q-3-4-11.2-.4l.6-2.6q6.5-3.3 10.3 1Z" />
+      <path className="luna-line luna-shut" d="M28.8 29.3q4.3 3.6 8.6.3" />
+      <path className="pet-black" d={RIM} transform={MIRROR} />
+      <ellipse className="luna-iris" cx="50.9" cy="29.8" rx="3.3" ry="2.6" />
+      <ellipse className="pet-black" cx="50.9" cy="29.8" rx="1.3" ry="2.4" />
+      <path className="pet-black" d={LID} transform={MIRROR} />
+      <circle className="pet-light" cx="51.8" cy="28.9" r=".65" />
     </>
   );
 }
@@ -99,19 +104,20 @@ function OpenEyes() {
   return (
     <>
       <g className="cat-eyes">
-        <ellipse className="pet-black" cx="33" cy="29.3" rx="5.3" ry="4.9" />
-        <ellipse className="luna-iris" cx="33" cy="29.6" rx="4.3" ry="4" />
-        <ellipse className="pet-black" cx="51" cy="29.3" rx="5.3" ry="4.9" />
-        <ellipse className="luna-iris" cx="51" cy="29.6" rx="4.3" ry="4" />
+        <path className="pet-black" d={RIM} />
+        <path className="pet-black" d={RIM} transform={MIRROR} />
+        <ellipse className="luna-iris" cx="33.1" cy="29.8" rx="3.3" ry="2.6" />
+        <ellipse className="luna-iris" cx="50.9" cy="29.8" rx="3.3" ry="2.6" />
         <g className="cat-pupils">
-          <circle className="pet-black" cx="33" cy="29.5" r="2.9" />
-          <circle className="pet-black" cx="51" cy="29.5" r="2.9" />
-          <circle className="pet-light" cx="34.2" cy="28.3" r=".8" />
-          <circle className="pet-light" cx="52.2" cy="28.3" r=".8" />
+          <circle className="pet-black" cx="33.1" cy="29.6" r="2.1" />
+          <circle className="pet-black" cx="50.9" cy="29.6" r="2.1" />
+          <circle className="pet-light" cx="34" cy="28.9" r=".65" />
+          <circle className="pet-light" cx="51.8" cy="28.9" r=".65" />
         </g>
-        <path className="pet-black" d="M27.3 28.3q3-4 11.2-.4l-.6-2.6q-6.5-3.3-10.3 1ZM56.7 28.3q-3-4-11.2-.4l.6-2.6q6.5-3.3 10.3 1Z" />
+        <path className="pet-black" d={LID} />
+        <path className="pet-black" d={LID} transform={MIRROR} />
       </g>
-      <path className="luna-line luna-shut pet-happy" d="M28.3 31q4.7-5 9.4 0M46.3 31q4.7-5 9.4 0" />
+      <path className="luna-line luna-shut pet-happy" d="M28.8 30.8q4.3-4.4 8.6 0M46.6 30.8q4.3-4.4 8.6 0" />
     </>
   );
 }
