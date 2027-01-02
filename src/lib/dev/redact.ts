@@ -8,7 +8,7 @@ const DEEPEST = 6;
 /** What secrets are called, as a whole word or a part of one: `userToken`, `stream_key`, `apiKey`. */
 const SECRET_WORDS = new Set(["password", "passwd", "pass", "token", "secret", "authorization", "auth", "cookie", "credential", "credentials", "salt", "pin", "username"]);
 /** "key" alone is mostly the name of something, so only these are secret. */
-const SECRET_KEYS = new Set(["api", "stream", "private", "access", "secret", "app", "guest", "pairing"]);
+const SECRET_KEYS = new Set(["api", "stream", "private", "access", "secret", "app", "application", "client", "guest", "pairing"]);
 /** These answer with their key under a plain name. */
 const SECRET_COMMANDS = /^(get_stream_tools|set_stream_tools|reset_stream_key|create_pairing_link|get_pairing|get_jukebox|set_jukebox)$/;
 
@@ -17,7 +17,7 @@ const words = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLo
 export function isSecretName(name: string): boolean {
   const parts = words(name);
   if (parts.some((w) => SECRET_WORDS.has(w) || SECRET_WORDS.has(w.replace(/s$/, "")))) return true;
-  return parts.some((w, i) => w === "key" && SECRET_KEYS.has(parts[i - 1])) || parts.join("") === "apikey" || parts.join("") === "streamkey";
+  return parts.some((w, i) => w === "key" && SECRET_KEYS.has(parts[i - 1])) || /^(api|stream|client|application|access|private)key$|pairingcode$/.test(parts.join(""));
 }
 
 /** Secrets inside text: in addresses, headers and pairing links. */
@@ -26,8 +26,10 @@ export function hideInText(text: string): string {
     .replace(/\b(Bearer|Basic|Token)\s+[\w.~+/=-]{6,}/gi, `$1 ${HIDDEN}`)
     .replace(/(:\/\/)[^\s/@]+@/g, `$1${HIDDEN}@`)
     .replace(/(#(?:pair|guest|key)=)[^\s"'&]+/gi, `$1${HIDDEN}`)
-    .replace(/([?&](?:u|p|t|s|k|key|token|password|apikey|api_key|code|secret)=)[^\s"'&#]+/gi, `$1${HIDDEN}`)
-    .replace(/("?\b(?:password|passwd|token|secret|api[_-]?key|stream[_-]?key|authorization)\b"?\s*[:=]\s*"?)[^\s",}]+/gi, `$1${HIDDEN}`);
+    .replace(/([?&#](?:u|p|t|s|k|key|code|[\w-]*(?:token|password|passwd|secret|auth|api[_-]?key))=)[^\s"'&#]+/gi, `$1${HIDDEN}`)
+    .replace(/("?\b[\w-]*(?:password|passwd|token|secret|(?:api|stream|client|application|access)[_-]?key|pairing[_-]?code|authorization)\b"?\s*[:=]\s*"?)(?!•)[^\s",}]+/gi, `$1${HIDDEN}`)
+    // Lights have theirs in the middle of an address, such as "/api/<user>/lights"
+    .replace(/(\/api\/(?:v\d+\/)?)(?=[\w-]*[\dA-Z])[\w-]{16,}/g, `$1${HIDDEN}`);
 }
 
 const shorten = (text: string) => (text.length > MOST_CHARS ? `${text.slice(0, MOST_CHARS)}… (${text.length - MOST_CHARS} more characters)` : text);
@@ -55,6 +57,9 @@ export function redact(value: unknown, depth = 0, above: readonly unknown[] = []
   if (ArrayBuffer.isView(value)) return `(${value.byteLength} bytes)`;
   if (value instanceof ArrayBuffer) return `(${value.byteLength} bytes)`;
   if (typeof Node !== "undefined" && value instanceof Node) return `<${value.nodeName.toLowerCase()}>`;
+  if (value instanceof URL) return cleanText(value.href);
+  if (value instanceof URLSearchParams) return cleanText(`?${value}`);
+  if (typeof Headers !== "undefined" && value instanceof Headers) return redact(Object.fromEntries(value.entries()), depth, inside);
   if (value instanceof Map || value instanceof Set) return redact([...value], depth, inside);
   if (Array.isArray(value)) {
     const shown = value.slice(0, MOST_ITEMS).map((item) => redact(item, depth + 1, inside));
