@@ -12,6 +12,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Transpose in Keys:** move everything you play up or down by up to 12 half steps. The lit keys still show what fits the song.
 - **A tempo for your loops:** in **Keys**, loops, drums and arpeggios can follow the song or go at a speed of your own. Type it, tap it, or step it up and down. **Click** is a metronome that also counts you in, and a loop can have a set length of 1, 2, 4 or 8 bars.
 - Keys in the Studio works without a song: play, loop and drum on your own, and what needs a song stays hidden until one plays
+- A drum machine in Keys: draw beats step by step on eight drums, with four patterns that can take turns, swing, ready-made beats, and a button that turns the beat into a loop
 
 ### Fixed
 - A new loop in **Keys** no longer skips its first note the first time it repeats.

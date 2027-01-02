@@ -20,7 +20,9 @@ export const DRUMS = [
   { id: "clap", name: "Clap", beats: 2 },
   { id: "hat", name: "Hi-hat", beats: 0.5 },
 ] as const;
-export type Drum = (typeof DRUMS)[number]["id"];
+/** Everything that the drum machine can play. Only the first ones have a pad. */
+export const KIT = [...DRUMS, { id: "open", name: "Open hat" }, { id: "tom", name: "Tom" }, { id: "rim", name: "Rim" }, { id: "cowbell", name: "Cowbell" }] as const;
+export type Drum = (typeof KIT)[number]["id"];
 
 /** More at once would only be mud. */
 const MOST_NOTES = 20;
@@ -72,6 +74,8 @@ export class Instrument {
   private beat = 0.5;
   /** The pitch wheel, in cents. Only for keys that are played, and not for loops. */
   private bend: ConstantSourceNode;
+  /** Open hats that still sound. A closed one ends them, like on a real drum kit. */
+  private open: { level: GainNode; at: number }[] = [];
   private stopTuning: (() => void) | null = null;
 
   constructor() {
@@ -244,19 +248,20 @@ export class Instrument {
     this.wake();
     const { context } = this;
     const at = context.currentTime + Math.max(0, wait);
-    const fade = (loud: number, seconds: number, start = at) => {
+    const fade = (loud: number, seconds: number, start = at, to: AudioNode = this.out) => {
       const gain = new GainNode(context, { gain: 0 });
       gain.gain.setValueAtTime(loud * strength, start);
       gain.gain.exponentialRampToValueAtTime(SILENT, start + seconds);
-      gain.connect(this.out);
+      gain.connect(to);
       return gain;
     };
-    const hiss = (type: BiquadFilterType, frequency: number, Q: number, loud: number, seconds: number, start = at) => {
+    const hiss = (type: BiquadFilterType, frequency: number, Q: number, loud: number, seconds: number, start = at, to?: AudioNode) => {
       const source = new AudioBufferSourceNode(context, { buffer: this.noise });
-      const gain = fade(loud, seconds, start);
+      const gain = fade(loud, seconds, start, to);
       source.connect(new BiquadFilterNode(context, { type, frequency, Q })).connect(gain);
       source.start(start, Math.random() * 0.5, seconds);
       source.onended = () => gain.disconnect();
+      return source;
     };
     const thump = (from: number, to: number, loud: number, seconds: number) => {
       const source = new OscillatorNode(context, { frequency: from });
@@ -267,6 +272,16 @@ export class Instrument {
       source.start(at);
       source.stop(at + seconds);
       source.onended = () => gain.disconnect();
+    };
+    const ring = (type: OscillatorType, tones: [frequency: number, loud: number][], seconds: number) => {
+      for (const [frequency, loud] of tones) {
+        const source = new OscillatorNode(context, { type, frequency });
+        const gain = fade(loud, seconds);
+        source.connect(gain);
+        source.start(at);
+        source.stop(at + seconds);
+        source.onended = () => gain.disconnect();
+      }
     };
     switch (drum) {
       case "kick":
@@ -280,7 +295,28 @@ export class Instrument {
         for (const late of [0, 0.011, 0.023]) hiss("bandpass", 1500, 1.3, 0.75, late < 0.02 ? 0.02 : 0.17, at + late);
         break;
       case "hat":
+        for (const { level, at: began } of this.open) if (began < at) level.gain.setTargetAtTime(0, at, 0.004);
         hiss("highpass", 7500, 0.8, 0.32, 0.055);
+        break;
+      case "open": {
+        const level = new GainNode(context);
+        level.connect(this.out);
+        const sounding = { level, at };
+        this.open.push(sounding);
+        hiss("highpass", 7000, 0.8, 0.3, 0.42, at, level).addEventListener("ended", () => {
+          level.disconnect();
+          this.open = this.open.filter((o) => o !== sounding);
+        });
+        break;
+      }
+      case "tom":
+        thump(190, 92, 0.85, 0.4);
+        break;
+      case "rim":
+        ring("triangle", [[1720, 0.5], [455, 0.4]], 0.035);
+        break;
+      case "cowbell":
+        ring("square", [[562, 0.16], [845, 0.16]], 0.26);
     }
   }
 

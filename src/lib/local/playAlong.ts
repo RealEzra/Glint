@@ -5,6 +5,7 @@ import type { SoundRack } from "@/lib/local/soundRack";
 import { type ArpBeats, type ArpOrder, arpAt } from "@/lib/studio/arpeggio";
 import { type Drum, DRUMS, Instrument, type Voice } from "@/lib/studio/instrument";
 import { BEATS_PER_BAR, BeatClock, type LoopEvent, LoopStation } from "@/lib/studio/loopStation";
+import { asLoop, DEFAULT_MACHINE, hitsBetween, type Machine, placeAt } from "@/lib/studio/drumMachine";
 import { chromaOf, keyFrom, moveKey, type MusicKey } from "@/lib/studio/musicKey";
 
 const LISTEN_MS = 150;
@@ -106,6 +107,12 @@ export class PlayAlong {
   readonly loops = new LoopStation();
   private counter = new BeatClock();
   private counted = 0;
+  /** What the drum machine plays. It can change at any time. */
+  machine: Machine = DEFAULT_MACHINE;
+  /** While the drum machine runs: at which beat it began, and up to where it was played. */
+  private runs: { start: number; done: number } | null = null;
+  /** The drum machine started or stopped. */
+  onMachine: () => void = () => {};
   onChange: () => void = () => {};
   /** A drum is heard now. */
   onHit: (drum: Drum) => void = () => {};
@@ -161,12 +168,14 @@ export class PlayAlong {
     this.unhear();
     this.beating.clear();
     this.arp = null;
+    this.stopMachine();
     this.loops.rest();
     this.instrument?.close();
     this.instrument = null;
     this.onChange = () => {};
     this.onHit = () => {};
     this.onStep = () => {};
+    this.onMachine = () => {};
   }
 
   get sound(): Instrument | null {
@@ -279,15 +288,77 @@ export class PlayAlong {
     else this.counter.tick(instrument, currentTime, beat / rate, null, gone);
   }
 
+  /** Nothing has a beat yet that something new would have to fit. */
+  private get quiet(): boolean {
+    return !this.inSong && this.loops.idle && this.beating.size === 0 && !this.arp && !this.runs;
+  }
+
   /** Without the song, the first thing that's played makes the beat. */
   private begin(by = 1) {
     this.count();
-    if (!this.inSong && this.loops.idle && this.beating.size === 0 && !this.arp && !this.click) this.counter.align(by);
+    if (this.quiet && !this.click) this.counter.align(by);
+  }
+
+  get machineRuns(): boolean {
+    return this.runs !== null;
+  }
+
+  /** Right away, or on the next bar line when something else plays. */
+  startMachine() {
+    if (this.runs || !this.instrument) return;
+    this.instrument.wake();
+    this.begin(BEATS_PER_BAR);
+    const start = this.nextBar;
+    this.runs = { start, done: start };
+    this.runMachine();
+    this.onMachine();
+  }
+
+  stopMachine() {
+    if (!this.runs) return;
+    this.runs = null;
+    this.onMachine();
+  }
+
+  private get nextBar(): number {
+    return Math.ceil(this.beats / BEATS_PER_BAR - 1e-6) * BEATS_PER_BAR;
+  }
+
+  /** Where the drum machine is, or null while it doesn't run or waits for the bar. */
+  get machinePlace(): ReturnType<typeof placeAt> | null {
+    return this.runs && this.beats >= this.runs.start ? placeAt(this.machine, this.runs.start, this.beats) : null;
+  }
+
+  /** Goes on as a loop instead, without a gap. Says which loop it is, or null when none is empty. */
+  machineToLoop(): number | null {
+    if (!this.runs) this.begin(BEATS_PER_BAR);
+    const { start, done } = this.runs ?? { start: this.nextBar, done: this.nextBar };
+    const { beats, events } = asLoop(this.machine);
+    const loop = this.loops.put(start, beats, events, done);
+    if (loop !== null) this.stopMachine();
+    return loop;
+  }
+
+  private runMachine() {
+    const { runs, instrument, tempo: { beat, rate } } = this;
+    if (!runs || !instrument) return;
+    const seconds = beat / rate;
+    const until = this.beats + (DRUM_AHEAD_SECONDS * 2) / seconds;
+    const from = Math.max(this.beats, runs.done);
+    if (from >= until) return;
+    for (const { drum, strength, at } of hitsBetween(this.machine, runs.start, from, until)) this.sayHit(drum, (at - this.beats) * seconds + this.late, strength);
+    runs.done = until;
+  }
+
+  /** It isn't for loops, since it already repeats. */
+  private sayHit(drum: Drum, wait: number, strength?: number) {
+    this.instrument?.hit(drum, wait, strength);
+    window.setTimeout(() => this.instrument && this.onHit(drum), Math.max(0, wait * 1000));
   }
 
   /** What's next for a loop. */
   pressLoop(i: number) {
-    if (this.loops.countIn && this.loops.loops[i].state === "empty" && !this.inSong && this.loops.idle && this.beating.size === 0 && !this.arp) {
+    if (this.loops.countIn && this.loops.loops[i].state === "empty" && this.quiet) {
       // Nothing else is heard, so the count can start right away
       this.count();
       this.counter.align(BEATS_PER_BAR);
@@ -310,9 +381,9 @@ export class PlayAlong {
     }
     this.loops.run(this.beats, until, ({ sound, length }: LoopEvent, beats) => {
       const wait = beats * seconds + this.late;
-      if ("drum" in sound) instrument.hit(sound.drum, wait);
-      else instrument.pluck(sound.note, sound.voice, { cents: sound.cents, strength: sound.strength, wait, length: length * seconds });
-      window.setTimeout(() => this.instrument && ("drum" in sound ? this.onHit(sound.drum) : this.onStep(sound.note)), Math.max(0, wait * 1000));
+      if ("drum" in sound) return this.sayHit(sound.drum, wait, sound.strength);
+      instrument.pluck(sound.note, sound.voice, { cents: sound.cents, strength: sound.strength, wait, length: length * seconds });
+      window.setTimeout(() => this.instrument && this.onStep(sound.note), Math.max(0, wait * 1000));
     });
   }
 
@@ -385,6 +456,7 @@ export class PlayAlong {
   private beat() {
     this.instrument?.setBeat(this.tempo.beat / this.tempo.rate);
     this.runLoops();
+    this.runMachine();
     this.arpeggiate();
     const { inSong, instrument } = this;
     if (this.beating.size === 0 || !instrument) return;

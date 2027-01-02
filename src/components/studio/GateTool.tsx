@@ -1,7 +1,8 @@
-import { type KeyboardEvent, type PointerEvent, useEffect, useRef } from "react";
+import { type KeyboardEvent, useRef } from "react";
 import { ArrowRight, Power } from "lucide-react";
 import { Knob } from "@/components/studio/Knob";
 import { useFrames } from "@/components/studio/Screen";
+import { useDrawing } from "@/components/studio/useDrawing";
 import { type Gate, GATE_STEPS, GATES, STEPS_PER_BEAT } from "@/lib/local/gate";
 import { useStudioStore } from "@/lib/studio/studioStore";
 import { useEffectsStore } from "@/store/effectsStore";
@@ -16,8 +17,6 @@ export function GateTool() {
   const gate = playing ?? saved;
   const on = playing !== null;
   const strip = useRef<HTMLDivElement>(null);
-  /** What a drag draws: lit or dark. */
-  const drawing = useRef<boolean | null>(null);
 
   const change = (patch: Partial<Gate>, start = true) => {
     const next = { ...gate, ...patch };
@@ -28,11 +27,7 @@ export function GateTool() {
     if (gate.steps[step] === lit && gate.mode === "steps" && on) return;
     change({ mode: "steps", steps: gate.steps.map((s, i) => (i === step ? lit : s)) });
   };
-  const follow = (e: PointerEvent) => {
-    if (drawing.current === null) return;
-    const step = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-step]");
-    if (step && strip.current?.contains(step)) draw(Number(step.dataset.step), drawing.current);
-  };
+  const { begin, follow } = useDrawing<boolean>(strip, (step, lit) => draw(Number(step.dataset.step), lit));
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, step: number) => {
     const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!by) return;
@@ -53,15 +48,6 @@ export function GateTool() {
     }
     return on;
   });
-  useEffect(() => {
-    const stop = () => (drawing.current = null);
-    window.addEventListener("pointerup", stop);
-    window.addEventListener("pointercancel", stop);
-    return () => {
-      window.removeEventListener("pointerup", stop);
-      window.removeEventListener("pointercancel", stop);
-    };
-  }, []);
 
   return (
     <div className="flex h-full flex-col gap-3">
@@ -76,13 +62,7 @@ export function GateTool() {
               aria-pressed={gate.steps[i]}
               aria-label={`Step ${i + 1}`}
               tabIndex={i === 0 ? 0 : -1}
-              onPointerDown={(e) => {
-                if (e.button !== 0) return;
-                // So a finger can go on to the next ones
-                e.currentTarget.releasePointerCapture(e.pointerId);
-                drawing.current = gate.mode === "pump" ? true : !gate.steps[i];
-                draw(i, drawing.current);
-              }}
+              onPointerDown={(e) => begin(e, gate.mode === "pump" ? true : !gate.steps[i])}
               onClick={(e) => e.detail === 0 && draw(i, !gate.steps[i])}
               onKeyDown={(e) => onKeyDown(e, i)}
             />

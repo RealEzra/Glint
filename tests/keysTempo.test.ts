@@ -23,7 +23,7 @@ async function make(): Promise<PlayAlong> {
   const say = (what: string, wait = 0) => heard.push({ at: Math.round((time + wait - 100) * 1000) / 1000, what });
   Object.assign(along, {
     instrument: {
-      delay: 0, context: { get currentTime() { return time; } }, setBeat: () => {},
+      delay: 0, context: { get currentTime() { return time; } }, setBeat: () => {}, wake: () => {},
       play: () => say("key"), stop: () => {}, pluck: (note: number, _: string, { wait }: { wait: number }) => say(`n${note}`, wait),
       hit: (drum: string, wait: number) => say(drum, wait), block: (which: number, wait: number) => say(which ? "CLICK" : "click", wait),
     },
@@ -62,6 +62,34 @@ test("plays without any song, and loops go on when one starts and ends", async (
   go(along, 2);
   expect(along.loops.loops[0].state).toBe("playing");
   even(times("kick"), 0.5);
+});
+
+test("the drum machine is even, and goes on as a loop without a gap or a double hit", async () => {
+  const along = await make();
+  along.ownBpm = 120;
+  along.machine = { ...along.machine, patterns: along.machine.patterns.map((p) => ({ ...p, hat: p.hat.map(() => 0 as const), open: p.hat.map(() => 0 as const), clap: p.hat.map(() => 0 as const) })) };
+  go(along, 0.33);
+  along.startMachine();
+  expect(along.machineRuns).toBe(true);
+  go(along, 3.1);
+  expect(times("kick")[0]).toBeCloseTo(0.325, 2);
+  expect(along.machineToLoop()).toBe(0);
+  expect(along.machineRuns).toBe(false);
+  go(along, 4);
+  expect(times("kick").length).toBeGreaterThanOrEqual(14);
+  even(times("kick"), 0.5);
+});
+
+test("the drum machine waits for the bar when something else plays", async () => {
+  const along = await make();
+  along.ownBpm = 60;
+  along.startBeat("hat");
+  go(along, 1.5);
+  along.startMachine();
+  expect(along.machinePlace).toBeNull();
+  go(along, 4);
+  expect(times("kick")[0]).toBeCloseTo(4, 2);
+  expect(along.machinePlace).toMatchObject({ pattern: 0, step: 5 });
 });
 
 test("drums go on without a song, from the first hit", async () => {

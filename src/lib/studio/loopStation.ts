@@ -13,13 +13,15 @@ const TIDY = 0.25;
 const MOST_EVENTS = 400;
 const SHORTEST = 0.1;
 
-export type LoopSound = { drum: Drum } | { note: number; voice: Voice; cents: number; strength: number };
+export type LoopSound = { drum: Drum; strength?: number } | { note: number; voice: Voice; cents: number; strength: number };
 export interface LoopEvent {
   sound: LoopSound;
   /** In beats from the loop's start. */
   at: number;
   /** How long a note is held. */
   length: number;
+  /** It's where it should be, and isn't tidied up. */
+  exact?: boolean;
 }
 /** How long a loop can be made before it's recorded, in bars. */
 export const LOOP_BARS = [1, 2, 4, 8] as const;
@@ -45,7 +47,7 @@ export const loopBeats = (played: number): number => Math.min(MOST_BARS, Math.ma
 /** What a loop plays between two moments, and when. */
 export function eventsBetween({ start, beats, events }: Loop, from: number, to: number, tidy: boolean): { event: LoopEvent; at: number }[] {
   return events.flatMap((event) => {
-    const at = start + (tidy ? Math.round(event.at / TIDY) * TIDY : event.at);
+    const at = start + (tidy && !event.exact ? Math.round(event.at / TIDY) * TIDY : event.at);
     const found: { event: LoopEvent; at: number }[] = [];
     for (let k = Math.ceil((from - at) / beats - 1e-9); at + k * beats < to - 1e-9; k++) found.push({ event, at: at + k * beats });
     return found;
@@ -118,6 +120,15 @@ export class LoopStation {
       case "muted":
         return this.set(i, { ...loop, state: "playing" });
     }
+  }
+
+  /** Fills the first empty loop, which plays from `from` on. Says which one it was, or null when none is empty. */
+  put(start: number, beats: number, events: LoopEvent[], from: number): number | null {
+    const i = this.loops.findIndex((l) => l.state === "empty");
+    if (i < 0) return null;
+    this.done[i] = from;
+    this.set(i, { state: "playing", start, beats, events });
+    return i;
   }
 
   private end(i: number, now: number, beats: number) {

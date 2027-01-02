@@ -1,5 +1,5 @@
 import { type CSSProperties, type PointerEvent, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Infinity as Endless, Keyboard, Magnet, Piano } from "lucide-react";
+import { ChevronLeft, ChevronRight, Grid3x3, Infinity as Endless, Keyboard, Magnet, Piano } from "lucide-react";
 import { useSongPlays } from "@/components/studio/useSongPlays";
 import { useKeysMidi } from "@/components/studio/useKeysMidi";
 import { MidiCheck } from "@/components/studio/MidiCheck";
@@ -8,6 +8,7 @@ import { isCovered, isTyping } from "@/lib/playerKeys";
 import { KnockAnswer } from "@/components/party/KnockAnswer";
 import { ArpeggioRow, useArpeggio } from "@/components/studio/ArpeggioRow";
 import { KeysTempo } from "@/components/studio/KeysTempo";
+import { DrumMachine, useMachine } from "@/components/studio/DrumMachine";
 import { LoopsRow } from "@/components/studio/LoopsRow";
 import { OwnSoundPanel } from "@/components/studio/OwnSoundPanel";
 import { Slider } from "@/components/ui/slider";
@@ -30,7 +31,8 @@ const along = () => usePlayerStore.getState().along();
 const ALL_KEYS: MusicKey[] = [false, true].flatMap((minor) => Array.from({ length: 12 }, (_, root) => ({ root, minor })));
 
 export function KeysTool() {
-  const { keysVoice, keysOwn, keysOctave, keysTranspose, keysLevel, keysFit, change } = useStudioStore();
+  const { keysVoice, keysOwn, keysOctave, keysTranspose, keysLevel, keysFit, keysDrumsOpen, change } = useStudioStore();
+  useMachine();
   const songId = usePlayerStore((s) => s.track?.id);
   const inFile = usePlayerStore((s) => (s.track ? s.localPlaying()?.key : undefined));
   const volume = usePlayerStore((s) => s.volumePercent);
@@ -185,7 +187,10 @@ export function KeysTool() {
         </div>
       </div>
       <ArpeggioRow stays={arp.stays} onStays={arp.setStays} onEnd={end} />
-      <Drums />
+      <div className="studio-drums-all">
+        <Drums />
+        {keysDrumsOpen && <DrumMachine />}
+      </div>
       <LoopsRow />
       <KeysTempo />
       <div className="flex items-center gap-3">
@@ -325,7 +330,7 @@ function MidiButton() {
 
 /** Hold one and it goes on in time with the song. */
 function Drums() {
-  const { drumsStay, change } = useStudioStore();
+  const { drumsStay, keysDrumsOpen, change } = useStudioStore();
   const [going, setGoing] = useState<ReadonlySet<Drum>>(new Set());
   const row = useRef<HTMLDivElement | null>(null);
 
@@ -396,6 +401,9 @@ function Drums() {
         }}
       >
         <Endless aria-hidden /> Keep going
+      </button>
+      <button type="button" className="studio-key studio-drums-stay" aria-pressed={keysDrumsOpen} aria-expanded={keysDrumsOpen} title="Draw a beat, step by step" onClick={() => change({ keysDrumsOpen: !keysDrumsOpen })}>
+        <Grid3x3 aria-hidden /> Drum machine
       </button>
       <KnockAnswer door="drums" />
     </div>
