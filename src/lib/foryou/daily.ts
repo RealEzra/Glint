@@ -108,6 +108,9 @@ export const currentStreak = ({ streak, wonDay }: DailyRecord, today: number) =>
 
 const lostOn = ({ today }: DailyRecord) => (today && isDone(today) && !isSolved(today) ? today.day : 0);
 
+/** Who comes to sit on the card, by how many days in a row were solved. */
+export const dailyGuests = (streak: number): ("luna" | "bunnies")[] => (streak >= 30 ? ["luna", "bunnies"] : streak >= 7 ? ["luna"] : []);
+
 /** Puts two records together, such as the one here and the one from a backup. Streaks that meet become one. */
 export function mergeDaily(ours: DailyRecord, theirs: DailyRecord): DailyRecord {
   const [older, newer] = ours.wonDay < theirs.wonDay ? [ours, theirs] : [theirs, ours];

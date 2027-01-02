@@ -827,3 +827,40 @@ button.fy-game-card:focus-visible {
 :root:is([data-reduce-motion="true"], [data-motion="minimal"]) .evening-song {
   transition: none;
 }
+
+/* Who comes to sit on the song of the day after enough days in a row */
+.fy-daily-box {
+  position: relative;
+}
+.fy-guests {
+  position: absolute;
+  right: 7.5rem;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  pointer-events: none;
+}
+.fy-guests button {
+  cursor: pointer;
+  border-radius: 12px;
+  pointer-events: auto;
+  animation: cat-arrives 520ms ease-out;
+}
+.fy-guests button:focus-visible {
+  outline: 2px solid #fff;
+}
+.fy-guests svg {
+  overflow: visible;
+}
+@media (max-width: 639px) {
+  .fy-guests {
+    right: 1.25rem;
+  }
+  /* Below the words, since there's no room beside them */
+  .fy-daily-box:has(.fy-guests) .fy-daily {
+    padding-bottom: 4.75rem;
+  }
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .fy-guests button {
+  animation: none;
+}

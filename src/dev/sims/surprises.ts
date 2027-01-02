@@ -172,6 +172,12 @@ const SHOW: Record<Surprise, Show> = {
     hurrySunrise();
     return back;
   },
+  streak: () => {
+    app().setAmbientOpen(false);
+    app().navigate({ type: "foryou" });
+    // Once more sends them away
+    return thenSummon("streak", () => void summon("streak"));
+  },
   party: () => {
     app().setAmbientOpen(false);
     return lend({ partyMode: true });
