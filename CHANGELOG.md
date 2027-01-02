@@ -10,6 +10,19 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Conduct:** a new tool in the **Studio**. Hold and wave up and down, or tap the Space key at your own pace, and the song follows. Large moves are loud, small ones quiet. Let go, and it eases back to normal. If you changed your Studio before, find it under **Add a tool**.
 - **Loops:** four of them, in the Studio's **Keys**. Press one and play the keys or drums: it starts with your first note, ends on the bar and repeats in time. Put more on top, and pause the song: your loops go on without it.
 - **Arpeggio:** in the Studio's **Keys**, hold one key and Glint plays a chord that fits the song, note by note and on the beat. Hold several to play those, or choose **Keep going** to have your hands free.
+- **Sing it back:** under **More** on the Karaoke page. Each part plays with its singer, and then it's your turn without them. See all the words, only their first letters, or sing by heart.
+- **Two people type along:** share one keyboard, take turns line by line, and see who typed more of the song.
+- **Follow a word:** click a word in the lyrics, and another song from your library that sings it goes on from there. Keep going, and a walk through your music grows.
+- **Draw the evening:** on **For you**, draw how lively it should be from now until bedtime, and your songs follow the line. It stays in **Up next**, where you can draw on it while it plays.
+- **Your hour of radio:** on **For you**, a show made from your own listening: what you played a year ago, what you forgot and what you never heard. The player says why each song is on.
+- **Steer Smart DJ while it plays:** **Calmer**, **Livelier** and **More like this** in **Up next** change the rest of the mix from the next song on.
+- **An evening once more:** choose **Play that night again** on **For you** or in **Stats**, with the time of that night and everything that came twice.
+- **Song duel:** in a Jam, two people pick a song for the same theme, such as a song with “night” in its name, and everyone else votes which one plays next.
+- **Your phone is the effects pad:** allow it under **Paired devices**, and play with the filter, the echo, **Build-up** and the eight pads from the couch.
+- **Lights that know the song:** hold **Build-up** and they draw in, let go and they open up on the drop. Put a hand on the record, and their colors stand still or turn with it. Each light can also have a style of its own.
+- **The alarm wakes your computer:** on Windows, it can sleep at night now. The alarm's window says when your power plan doesn't allow it.
+- **Press play on your headset:** on Android, music goes on where it stopped, also while Glint is closed.
+- **New small surprises:** more than a dozen, in the Studio, on mixtapes, in a Jam, on the Music map and deep in the night. The shelf in Settings has hints, and once it's full, it plays along with your music.
 - **Keep your sentences:** save what you lined up in **Play the lyrics** with the song, or choose **Put on a pad** and throw it into the music from the Studio's remix pads. The words you picked also wait for you when the next song starts.
 - **Rewind:** hold it in **Effects**, or the 7 key, and the song runs backwards like a record under your hand. Let go, and it goes on from there.
 - **Take out the bass, the voice or the treble:** tap one in **Effects** to keep it out, or hold it for a moment and give it back on the beat. The 8, 9 and 0 keys do the same, and so can a MIDI controller.
@@ -22,10 +35,32 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Mixtapes:** a tape you begin is kept as a draft until you save it, and its whole label can be read on its card.
 - **Type along:** letters count right away on phone keyboards too.
 - **Two decks:** the mix goes on when you leave the page, and a button in the player takes you back. In a song's menu, choose **Put on the other deck**.
+- **Music map:** click anywhere, and Glint draws a way there from the song that's playing. It works with a finger too, and what you drew can become a mixtape or a playlist.
+- **Song of the day:** it has a small card on Home. When it's solved, you see the last seven days and can play each song.
+- **Search:** **Ctrl+K** finds Song of the day, the games, the Music map, Crate digging, mixtapes and Type along, and opens them right away. Searching by a line also answers “what was that song?” for songs you heard in another app.
+- **Stats:** “Gorillaz feat. Stevie Nicks” counts as Gorillaz, in the year in review and the week card too, and an album with guests or a compilation is one album again.
+- **Type along:** works in Latin letters for songs in Japanese, Korean, Chinese, Russian and Greek. Letters such as ß, ø and ł can be typed as ss, o and l.
+- **Finish the lyric:** works with Japanese, Chinese and Thai songs, and both lyric games find many more songs, also on the TV.
+- **Pass the aux:** shows whose turn is next, and reminds you to pick a song when it's you.
+- **Backups** also hold your best results, the streak of Song of the day, found surprises, the alarm and the equalizer of each headphone.
+- **Crate digging:** a swipe moves one record, and a right click leaves it in.
+- **Car Thing:** its buttons react right away, and it runs smoother.
+- **Ambient player:** long song titles can be read on phones.
+- **Keys** of songs can also be read the way Traktor writes them, such as 4d.
+- With minimal animations, the play button and the seek bar hold still.
 - Music pauses and starts softly, without a click.
 
 ### Fixed
 - **Alarm:** the bells also ring when the music gets stuck, such as when the speakers are gone.
+- **Jam:** when you lose your connection for a while, your songs and stars are still yours when you come back. When two people skip at the same moment, only one song is skipped, and turns go on from the right place when someone leaves.
+- **Pass the aux:** the stars you gave stay when you go to another page and back.
+- **Car Thing:** pause no longer starts paused music.
+- **Lights:** a light that sends a broken answer no longer stays on “Connecting”, and Settings shows when a WLED light lost its power or got another address.
+- Your music goes on by itself after a quiz, Song of the day and Crate digging.
+- Hearts, stars and playlists are saved without holding up the window.
+- A video of your moments isn't lost when you click beside its window.
+- **Stream overlays:** their previews fit on small screens.
+- **Spotify Soloist:** your key no longer shows in its log, and the command to start it yourself works in PowerShell.
 - A song with a damaged spot no longer starts over or leaves the queue, and songs without a known length aren't skipped.
 - **Two decks:** going back and forth between two songs no longer adds them to the queue again and again.
 - **Type along:** what you type after the last line no longer presses Glint's shortcuts, and your result stays when songs blend.

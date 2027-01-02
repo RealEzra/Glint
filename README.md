@@ -18,16 +18,16 @@ Glint is a media player for your own music and everything else you listen to. Pl
 ## Features
 
 - **Ambient player:** 10 design themes, 6 layouts, and colors that shift smoothly with the album art. The **Stage** layout fills the window with the cover and large lyrics, and the cover moves with the beat. Covers can spin as vinyl, with a tonearm you drag to scrub.
-- **Karaoke and synced lyrics:** animated lyrics from [LRCLIB](https://lrclib.net), with timing adjustment for tracks that are slightly off. Your own `.lrc` files work too, and you can swap, edit, or retime the lyrics of any song. Sing along with quieter vocals in your own key, practice a verse, play a typing game, or turn lines into a lyric card or a short video.
+- **Karaoke and synced lyrics:** animated lyrics from [LRCLIB](https://lrclib.net), with timing adjustment for tracks that are slightly off. Your own `.lrc` files work too, and you can swap, edit, or retime the lyrics of any song. Sing along with quieter vocals in your own key, practice a verse, sing it back line by line, catch missing words, play a typing game alone or with someone, or turn lines into a lyric card or a short video.
 - **Music library:** browse, search, and play your own music on desktop and Android, with favorites, star ratings, playlists, smart playlists that fill themselves, a queue, shuffle, and repeat. Plays MP3, M4A, FLAC, OGG, Opus, and WAV files.
 - **A seek bar that knows the song:** it shows your bookmarks, favorite moments, and the part you repeat, and the lyrics at the place you point at once you've opened them.
 - **Mini widget:** a see-through player that floats over your other windows, as a thin bar, a card, or a large view with lyrics. It snaps to screen edges, and mouse clicks can pass through it.
 - **Visualizers:** 9 built-in effects driven by your system audio and its beat, plus a studio for building your own from 13 kinds of layers, each with its own colors, movement, and reactions to the music. Share them as files.
-- **Glint Jam:** listen to the same song as your friends at the same time, with a shared queue, votes to skip, and reactions. Pass the aux, and score each other's songs.
+- **Glint Jam:** listen to the same song as your friends at the same time, with a shared queue, votes to skip, and reactions. Pass the aux, score each other's songs, or let two songs duel.
 - **Party Jukebox:** show a code on your TV, and guests who scan it can add songs from your library, but do nothing else.
-- **Effects (desktop only):** a filter, echo, reverb, moods such as slowed + reverb and nightcore, quieter vocals for karaoke, and a practice mode, for songs that Glint plays itself.
-- **Studio:** VU meters, loudness, a spectrum, an oscilloscope, a tape deck, and other tools you can arrange.
-- **For you:** mixes that flow from song to song, memories, a weekly recap, your favorite moments of songs (also as a video), mixtapes with two sides, a map of your music, albums you never played, a song of the day, and quizzes about your own music.
+- **Effects (desktop only):** a filter, echo, reverb, moods such as slowed + reverb and nightcore, quieter vocals for karaoke, rewind, and a practice mode, for songs that Glint plays itself. A paired phone can be the effects pad.
+- **Studio:** VU meters, loudness, a spectrum, an oscilloscope, a tape deck, and other tools you can arrange. Play along on keys and drums with an arpeggio and loops, conduct the song, shuffle its bars, draw a rhythm into it, remix it on pads, or mix two songs on **Two decks**.
+- **For you:** mixes that flow from song to song, memories, a weekly recap, your favorite moments of songs (also as a video), mixtapes with two sides, a map of your music, albums you never played, an evening you draw as a line, an hour of radio from your own listening, a song of the day, and quizzes about your own music.
 - **Listening stats:** play counts, trends, top tracks, and top artists, all stored on your device. Turn any year into cards you can save or share as pictures. You can add your Spotify streaming history, and leave out apps that shouldn't count.
 - **Credits:** who wrote, played and produced a song, from your music files. If you allow it, credits can also come from [credits.fm](https://credits.fm). Turn that on in **Settings > General**.
 - **Stats for nerds:** audio quality, BPM, and key from your music files, and a frame rate counter for the visualizers. If you allow it, BPM and key can also come from [ReccoBeats](https://reccobeats.com). Without a BPM from either, Glint estimates one from the sound while visualizers listen to it. Turn it on in **Settings > General**.
@@ -37,7 +37,7 @@ Glint is a media player for your own music and everything else you listen to. Pl
 - **OBS overlays:** transparent now-playing and lyrics widgets in 8 layouts and 8 themes.
 - **Stream tools:** song commands and requests for your chat through Streamer.bot and similar tools, and a list of the songs you played.
 - **Other screens:** open Glint from a TV, phone, or tablet on your network, or run it on a Spotify Car Thing through DeskThing. Choose music from your library on a TV or the Car Thing too, or play **Guess the song** on the TV with phones to answer.
-- **Lights (desktop only):** PC lights, LED strips, and smart bulbs that follow the music.
+- **Lights (desktop only):** PC lights, LED strips, and smart bulbs that follow the music, each with its own style if you like.
 - **Music servers (desktop only):** play music from Downtify, Navidrome, and other Subsonic servers.
 - **Looks:** save how Glint looks and share it with a link or file.
 - **Spotify Soloist (optional, desktop only):** adds an Up Next queue you can edit, shuffle, repeat, and pinned playlists and albums.
