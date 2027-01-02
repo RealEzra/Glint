@@ -78,7 +78,7 @@ test("the dev tools unlock everything, and give back what was really found", asy
   // Twice doesn't take the unlocked ones for real ones
   unlockAll();
   expect(useAppStore.getState().partyFound).toBe(true);
-  expect(isShelfFull([...usePartyStore.getState().found, "party"], false)).toBe(true);
+  expect(isShelfFull([...usePartyStore.getState().found, "party"], { onPhone: false, still: false })).toBe(true);
   // The celebration comes, and has to come again once it's earned
   saved.set("glint_full_shelf_v1", "1");
   meet("dust");

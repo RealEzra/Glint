@@ -3,6 +3,7 @@ import { InBackdrop } from "@/components/party/InBackdrop";
 import { Met } from "@/components/party/Met";
 import { useReducedMotion } from "@/lib/motion";
 import { bringsRainbow } from "@/lib/party/eggs";
+import { isSkyHidden } from "@/lib/party/freeSky";
 import { useSummon } from "@/lib/party/summon";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -23,11 +24,16 @@ export function Rainbow({ open }: { open: boolean }) {
   }, [id, title]);
   useSummon("rainbow", () => setOver(id ?? null));
   if (!open || calm || reduced || !id || over !== id) return null;
+  return <Arch key={id} onGone={() => setOver(null)} />;
+}
+
+function Arch({ onGone }: { onGone: () => void }) {
+  const [front] = useState(isSkyHidden);
   return (
-    <InBackdrop>
-      <div aria-hidden className="party-over">
+    <InBackdrop front={front}>
+      <div aria-hidden data-front={front} className="party-over">
         <Met id="rainbow" />
-        <div className="party-rainbow" onAnimationEnd={() => setOver(null)} />
+        <div className="party-rainbow" onAnimationEnd={onGone} />
       </div>
     </InBackdrop>
   );

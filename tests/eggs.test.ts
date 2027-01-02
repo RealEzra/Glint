@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ListeningRecord } from "../src/lib/history/types";
 import { AT_45, birthdayText, bringsRainbow, isHalloween, isSilence, justEnded, LULLABY, LULLABY_BEAT_MS, madeItToMorning, otherSpeed, yearsToday } from "../src/lib/party/eggs";
+import { freeSky } from "../src/lib/party/freeSky";
 import { canFind, isShelfFull, SHELF } from "../src/lib/party/shelf";
 import { petNext } from "../src/lib/party/surprises";
 
@@ -81,11 +82,30 @@ test("only a night without a long break makes it to morning", () => {
 
 test("the shelf is full without what phones can't have", () => {
   const all = SHELF.map((s) => s.id);
-  expect(isShelfFull(all, false)).toBe(true);
-  expect(isShelfFull(all.filter((id) => id !== "speed" && id !== "smile"), true)).toBe(true);
-  expect(isShelfFull(all.filter((id) => id !== "speed"), false)).toBe(false);
-  expect(isShelfFull(all.filter((id) => id !== "rain"), true)).toBe(false);
-  expect(canFind("speed", false)).toBe(true);
+  const computer = { onPhone: false, still: false };
+  const phone = { onPhone: true, still: false };
+  expect(isShelfFull(all, computer)).toBe(true);
+  expect(isShelfFull(all.filter((id) => id !== "speed" && id !== "smile"), phone)).toBe(true);
+  expect(isShelfFull(all.filter((id) => id !== "speed"), computer)).toBe(false);
+  expect(isShelfFull(all.filter((id) => id !== "rain"), phone)).toBe(false);
+  expect(canFind("speed", computer)).toBe(true);
+});
+
+test("the shelf is full without what needs motion, for people who want less of it", () => {
+  const still = { onPhone: false, still: true };
+  const calm = SHELF.map((s) => s.id).filter((id) => canFind(id, still));
+  expect(calm).not.toContain("rainbow");
+  expect(calm).toContain("newyear");
+  expect(isShelfFull(calm, still)).toBe(true);
+  expect(isShelfFull(calm, { onPhone: false, still: false })).toBe(false);
+});
+
+test("how much of the sky the cards leave free", () => {
+  expect(freeSky([], 1000, 800)).toBe(1);
+  expect(freeSky([{ left: 0, top: 0, right: 500, bottom: 800 }], 1000, 800)).toBe(0.5);
+  // Two cards over each other only hide it once
+  expect(freeSky([{ left: 0, top: 0, right: 500, bottom: 800 }, { left: 0, top: 0, right: 500, bottom: 400 }], 1000, 800)).toBe(0.5);
+  expect(freeSky([{ left: 32, top: 97, right: 868, bottom: 571 }], 900, 640)).toBeLessThan(1 / 3);
 });
 
 test("pets nap while someone focuses, also with music, and get up for the break", () => {

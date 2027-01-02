@@ -111,6 +111,10 @@
   overflow: hidden;
   pointer-events: none;
 }
+/* Where the cards cover nearly everything, in front of them */
+.party-over[data-front="true"] {
+  z-index: 30;
+}
 .party-weather {
   animation: motion-fade-in 2s ease-out;
 }

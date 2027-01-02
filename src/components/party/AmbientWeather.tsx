@@ -7,6 +7,7 @@ import { calendarNow } from "@/lib/clock";
 import { useSummon } from "@/lib/party/summon";
 import { startCalmLoop } from "@/lib/calmLoop";
 import { useReducedMotion } from "@/lib/motion";
+import { isSkyHidden } from "@/lib/party/freeSky";
 import { STAR_PATH } from "@/lib/party/star";
 import { starFalls, type Weather, weatherFor } from "@/lib/party/surprises";
 import { isAndroidRuntime, isDemoMode, isHandheld, isTauriRuntime } from "@/lib/runtime";
@@ -194,8 +195,8 @@ export function ShootingStar({ open }: { open: boolean }) {
   const reduced = useReducedMotion();
   const calm = useAppStore((s) => s.animationPreset === "minimal");
   const falls = open && !reduced && !calm;
-  const [star, setStar] = useState<{ id: number; style: CSSProperties } | null>(null);
-  const fall = () => setStar({ id: Date.now(), style: { left: `${between(35, 80)}%`, top: `${between(4, 22)}%` } });
+  const [star, setStar] = useState<{ id: number; front: boolean; style: CSSProperties } | null>(null);
+  const fall = () => setStar({ id: Date.now(), front: isSkyHidden(), style: { left: `${between(35, 80)}%`, top: `${between(4, 22)}%` } });
   useSummon("star", fall);
   useEffect(() => {
     if (!falls) return setStar(null);
@@ -206,8 +207,8 @@ export function ShootingStar({ open }: { open: boolean }) {
   }, [falls]);
   if (!star) return null;
   return (
-    <InBackdrop>
-      <div aria-hidden className="party-over">
+    <InBackdrop front={star.front}>
+      <div aria-hidden data-front={star.front} className="party-over">
         <Met id="star" />
         <span key={star.id} className="party-star" style={star.style} onAnimationEnd={() => setStar(null)} />
       </div>
