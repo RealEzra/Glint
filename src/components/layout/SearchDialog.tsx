@@ -1,7 +1,7 @@
 import { type ReactNode, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   AlarmClock, BarChart3, Bug, Copy, Disc3, ExternalLink, FolderPlus, GraduationCap, Heart, Home, Images, Keyboard, Library, ListEnd, ListMusic, ListPlus, ListStart, type LucideIcon, Maximize2, Mic2, Moon, Pause,
-  PencilLine, PictureInPicture2, Play, Repeat, ScrollText, Search, Server, Settings, Share2, Shuffle, SkipBack, SkipForward, StickyNote, Sun, Timer, Tv, Volume2, VolumeX, Wand2, SlidersVertical, Sparkles, Users, CalendarDays, CalendarHeart, CassetteTape, Cat, Map as MapIcon, MessageSquareQuote, PartyPopper, PawPrint, Rabbit, Trophy,
+  PencilLine, PictureInPicture2, Play, Repeat, ScrollText, Search, Server, Settings, Share2, Shuffle, SkipBack, SkipForward, StickyNote, Sun, Timer, Tv, Volume2, VolumeX, Wand2, SlidersVertical, Sparkles, Users, CalendarDays, CalendarHeart, CassetteTape, Cat, Map as MapIcon, MessageSquareQuote, TextCursorInput, PartyPopper, PawPrint, Rabbit, Trophy,
 } from "lucide-react";
 import { useDevPanel } from "@/components/dev/devPanelStore";
 import { devEnabled } from "@/lib/dev/devState";
@@ -202,6 +202,7 @@ function useCommands(onShowShortcuts: () => void): { pages: Item[]; actions: Ite
       ...when(isMainWindow(), { id: "duplicates", name: "Duplicate songs", words: "duplicates copies twice double same hidden hide clean up library", art: icon(Copy), run: () => goLibrary({ kind: "duplicates" }), moves: true }),
       ...when(canPlayLocal() && hasSongs, ...games),
       ...when(hasTrack, { id: "type", name: "Type along", words: "typing game keyboard lyrics words sing", art: icon(Keyboard), run: () => (go({ type: "lyrics" }), open("type")), moves: true }),
+      ...when(hasTrack, { id: "catch", name: "Catch the word", words: "game missing word lyrics gap singer karaoke", art: icon(TextCursorInput), run: () => (go({ type: "lyrics" }), open("catch")), moves: true }),
       { id: "year", name: "Year in review", words: "wrapped recap top songs this year", art: icon(Sparkles), run: () => (go({ type: "stats" }), open("year")), moves: true },
       ...when(!android, { id: "widget", name: "Open the mini widget", words: "small window floating", art: icon(PictureInPicture2), run: () => app.setMiniMode(true), moves: true }),
       ...when(hasTrack, { id: "mute", name: muted ? "Unmute" : "Mute", words: "volume sound off silent", art: icon(muted ? VolumeX : Volume2), run: () => player.toggleMute() }),

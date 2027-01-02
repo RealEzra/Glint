@@ -223,7 +223,7 @@ export function backupContents({ notes, songLyrics, pinned, plays, playlists, mo
     [sentences.length, "sentence"],
     [tapes.length, "mixtape"],
     [pinned.length, "pinned Spotify link"],
-    [Object.keys(own?.typing ?? {}).length + Object.keys(own?.quiz ?? {}).length, "best result"],
+    [Object.keys(own?.typing ?? {}).length + Object.keys(own?.caught ?? {}).length + Object.keys(own?.quiz ?? {}).length, "best result"],
     [own?.found.length ?? 0, "found surprise"],
     [plays.length, "play"],
   ];

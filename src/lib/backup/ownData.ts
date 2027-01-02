@@ -14,6 +14,8 @@ import { readStudio, type StudioSettings } from "@/lib/studio/tools";
 export interface OwnData {
   /** Best results of Type along, by song. */
   typing: TypeBests;
+  /** The same for Catch the word. */
+  caught: TypeBests;
   quiz: QuizBests;
   /** Songs to ask again. */
   missed: Missed[];
@@ -38,6 +40,7 @@ export function readOwnData(saved: unknown): OwnData {
   const alarm = typeof from.alarm === "object" && from.alarm ? readAlarm(from.alarm) : null;
   return {
     typing: readBests(from.typing),
+    caught: readBests(from.caught),
     quiz: readQuizBests(from.quiz),
     missed: readMissed(from.missed),
     daily: readDaily(from.daily),
@@ -52,7 +55,7 @@ export function readOwnData(saved: unknown): OwnData {
   };
 }
 
-const KEYS = { typing: "glint_typing_v1", quiz: "glint_foryou_v1", daily: "glint_daily_v1", alarm: "glint_alarm_v1", studio: "glint_studio_v1", midi: "glint_midi_v1", outputs: "glint_outputs_v1", ignored: "glint_ignored_apps_v1" } as const;
+const KEYS = { typing: "glint_typing_v1", caught: "glint_catch_v1", quiz: "glint_foryou_v1", daily: "glint_daily_v1", alarm: "glint_alarm_v1", studio: "glint_studio_v1", midi: "glint_midi_v1", outputs: "glint_outputs_v1", ignored: "glint_ignored_apps_v1" } as const;
 
 function saved(key: string): unknown {
   try {
@@ -66,7 +69,7 @@ const part = (key: string, name: string) => (saved(key) as Record<string, unknow
 /** What's saved on this device. Not what the stores show, since the dev tools can make up a day or its surprises. */
 export const collectOwnData = ({ found, reached }: Pick<OwnData, "found" | "reached">): OwnData => ({
   ...readOwnData({
-    typing: saved(KEYS.typing), quiz: part(KEYS.quiz, "best"), missed: part(KEYS.quiz, "missed"), daily: saved(KEYS.daily), alarm: saved(KEYS.alarm), studio: saved(KEYS.studio),
+    typing: saved(KEYS.typing), caught: saved(KEYS.caught), quiz: part(KEYS.quiz, "best"), missed: part(KEYS.quiz, "missed"), daily: saved(KEYS.daily), alarm: saved(KEYS.alarm), studio: saved(KEYS.studio),
     midi: part(KEYS.midi, "map"), equalizers: part(KEYS.outputs, "equalizers"), ignoredApps: saved(KEYS.ignored),
   }),
   found,
@@ -74,8 +77,9 @@ export const collectOwnData = ({ found, reached }: Pick<OwnData, "found" | "reac
 });
 
 /** Keeps the better one of each result. Whoever shows them has to look again. */
-export function restoreResults({ typing, quiz, missed, daily, alarm }: OwnData) {
+export function restoreResults({ typing, caught, quiz, missed, daily, alarm }: OwnData) {
   if (Object.keys(typing).length > 0) keep(KEYS.typing, JSON.stringify(mergeBests(readBests(saved(KEYS.typing)), typing)));
+  if (Object.keys(caught).length > 0) keep(KEYS.caught, JSON.stringify(mergeBests(readBests(saved(KEYS.caught)), caught)));
   if (Object.keys(quiz).length + missed.length > 0) {
     const ours = saved(KEYS.quiz);
     keep(KEYS.quiz, JSON.stringify({ ...(ours as object | null), best: mergeQuizBests(readQuizBests(part(KEYS.quiz, "best")), quiz), missed: mergeMissed(readMissed(part(KEYS.quiz, "missed")), missed) }));

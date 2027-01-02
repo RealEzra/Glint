@@ -116,7 +116,7 @@ export function typeText(lines: readonly TypeLine[], game: TypeGame, text: strin
 export const composed = (given: string, now: string): string => (now.startsWith(given) ? now.slice(given.length) : "");
 
 /** Whether the next song only took over because this one was nearly through, such as when songs blend. */
-export const endsWithSong = (lines: readonly TypeLine[], atMs: number, durationMs: number): boolean =>
+export const endsWithSong = (lines: readonly { timeMs: number }[], atMs: number, durationMs: number): boolean =>
   lines.length > 0 && (atMs >= lines[lines.length - 1].timeMs || (durationMs > 0 && atMs >= durationMs - BLEND_MS));
 
 /** Leaves the lines behind that the singer is through with. */

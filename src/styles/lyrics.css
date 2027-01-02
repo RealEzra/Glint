@@ -292,6 +292,147 @@
   animation: none;
 }
 
+/* ---- Catch the word: a line with a gap, and three words for it ---- */
+
+.catch-line {
+  color: var(--foreground);
+}
+/* As wide for a short word as for a long one, so it gives nothing away */
+.catch-gap {
+  display: inline-block;
+  min-width: 2.6em;
+  border-radius: 0.2em;
+  background: color-mix(in oklab, var(--foreground) 12%, transparent);
+  box-shadow: inset 0 -0.07em 0 color-mix(in oklab, var(--foreground) 45%, transparent);
+  text-align: center;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+.catch-gap:not([data-found])::after {
+  content: "\200b";
+}
+/* The singer waits */
+.catch-gap[data-quiet] {
+  background: color-mix(in oklab, var(--primary) 30%, transparent);
+  box-shadow: inset 0 -0.07em 0 var(--primary);
+}
+.catch-gap[data-found] {
+  min-width: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--primary);
+  animation: catch-pop 260ms var(--ease-spring);
+}
+.catch-last {
+  margin-bottom: 0.75rem;
+}
+.catch-last > b {
+  text-decoration: underline;
+  text-decoration-color: var(--destructive);
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.16em;
+}
+.catch-last > b[data-found] {
+  text-decoration: none;
+  color: var(--primary);
+}
+.type-time[data-found] {
+  opacity: 0.35;
+}
+.catch-words {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.625rem;
+  padding-bottom: 0.25rem;
+}
+.catch-words > button {
+  display: flex;
+  min-width: 0;
+  min-height: 4rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 16%, transparent);
+  border-radius: calc(var(--radius) * 1.4);
+  background: color-mix(in oklab, var(--popover) 80%, transparent);
+  font-size: clamp(1.05rem, 2.2vw, 1.5rem);
+  font-weight: 650;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  transition: background-color 100ms ease, border-color 100ms ease, opacity 150ms ease, transform 100ms ease;
+}
+.catch-words > button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.catch-words kbd {
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  opacity: 0.6;
+}
+@media (hover: none) {
+  .catch-words kbd {
+    display: none;
+  }
+}
+.catch-words > button:hover:enabled {
+  border-color: var(--primary);
+}
+.catch-words > button:active:enabled {
+  transform: scale(0.97);
+}
+.catch-words > button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.catch-words > button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.catch-words > button[data-wrong] {
+  text-decoration: line-through;
+  animation: catch-no 260ms ease-out;
+}
+.catch-words > button[data-right] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  opacity: 1;
+}
+@media (max-width: 479px) {
+  .catch-words {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .catch-words > button {
+    min-height: 3.5rem;
+  }
+}
+@keyframes catch-pop {
+  from {
+    transform: scale(0.8);
+  }
+}
+@keyframes catch-no {
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .catch-gap,
+  .catch-words > button {
+    animation: none !important;
+  }
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) :is(.catch-gap, .catch-words > button) {
+  animation: none;
+}
+
 /* ---- From word to word through the library ---- */
 
 .walk-lyrics > p {

@@ -49,6 +49,7 @@ const fill = () => {
   put("glint_alarm_v1", { on: true, at: 400, days: [1, 2], music: "favorites", shuffle: true, volume: 30, lights: false, nextAt: 5_000 });
   put("glint_ignored_apps_v1", ["Browser"]);
   put("glint_sentences_v1", sentences);
+  put("glint_catch_v1", { "a|b": 70 });
 };
 
 test("best results, streaks, surprises and the alarm come back after Glint was installed again", async () => {
@@ -58,12 +59,13 @@ test("best results, streaks, surprises and the alarm come back after Glint was i
   saved.clear();
   glint = await start();
   const backup = glint.parseBackup(raw, "0.9.0");
-  expect(glint.backupContents(backup)).toEqual(["1 sentence", "3 best results", "2 found surprises"]);
+  expect(glint.backupContents(backup)).toEqual(["1 sentence", "4 best results", "2 found surprises"]);
   await glint.restoreBackup(backup, true);
   expect(read("glint_typing_v1")).toEqual({ "a|b": 90, "c|d": 40 });
   expect(glint.forYou.getState().best.sound?.points).toBe(50);
   expect(glint.forYou.getState().missed).toEqual([{ mode: "sound", song: "a|b", at: 5 }]);
   expect(glint.daily.getState()).toMatchObject({ streak: 9, best: 12, wonDay: 100 });
+  expect(read("glint_catch_v1")).toEqual({ "a|b": 70 });
   expect(read("glint_sentences_v1")).toEqual(sentences);
   expect(glint.usePartyStore.getState().found).toEqual(["birthday", "silence"]);
   expect(glint.usePartyStore.getState().reached).toBe(1000);
