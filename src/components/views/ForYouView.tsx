@@ -2,12 +2,14 @@ import { FolderPlus, History, Loader2, Sparkles } from "lucide-react";
 import { AnswerCard } from "@/components/foryou/AnswerWithSong";
 import { CratesCard } from "@/components/foryou/Crates";
 import { DailySong } from "@/components/foryou/DailySong";
+import { DrawEveningCard } from "@/components/foryou/DrawEvening";
 import { Evenings } from "@/components/foryou/Evenings";
 import { Memories } from "@/components/foryou/Memories";
 import { Moments } from "@/components/foryou/Moments";
 import { MusicMapCard } from "@/components/foryou/MusicMap";
 import { QuizCard } from "@/components/foryou/QuizCard";
 import { WeekRecapCard } from "@/components/foryou/Recap";
+import { RadioHour } from "@/components/foryou/RadioHour";
 import { SmartDj } from "@/components/foryou/SmartDj";
 import { tintStyle } from "@/components/foryou/tint";
 import { Mixtapes } from "@/components/tape/Mixtapes";
@@ -55,6 +57,7 @@ export function ForYouView() {
         <WeekRecapCard />
       </div>
       {hasSongs && <DailySong tracks={tracks} />}
+      {hasSongs && hasHistory && <RadioHour />}
       {hasHistory ? <><Memories /><Evenings /></> : (
         <div className="fy-empty">
           <History aria-hidden className="h-7 w-7 shrink-0 text-primary" />
@@ -68,7 +71,7 @@ export function ForYouView() {
       {hasSongs && (
         <section aria-labelledby="fy-explore" className="space-y-3">
           <h2 id="fy-explore" className="px-1 text-lg font-semibold tracking-tight">Explore your library</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><MusicMapCard /><CratesCard tracks={tracks} /><AnswerCard /></div>
+          <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4"><MusicMapCard /><DrawEveningCard songs={tracks.length} /><CratesCard tracks={tracks} /><AnswerCard /></div>
         </section>
       )}
       {(hasSongs || hasTapes) && <Mixtapes />}

@@ -25,6 +25,8 @@ export const SHELF = [
   { id: "birthday", name: "A candle", met: "Each year on the day you began", hint: "Glint remembers the day of your first song." },
   { id: "speed", name: "Wrong speed", met: "Push the label of a record", hint: "Records come in 33 and 45. Try the middle of one." },
   { id: "morning", name: "Sunrise", met: "For nights without sleep", hint: "Keep listening from before midnight until it gets light." },
+  { id: "streak", name: "A warm spot", met: "On the song of the day, after seven in a row", hint: "There's one song to guess each day. Don't miss one for a whole week." },
+  { id: "typing", name: "Two who type along", met: "After twenty lines without a wrong key", hint: "Type along with a song, and get every single key right for a long while." },
   { id: "party", name: "Party mode", met: "Has its own switch above", hint: "What's a night of dancing called? Tell search." },
 ] as const satisfies readonly { id: string; name: string; met: string; hint: string }[];
 

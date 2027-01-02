@@ -44,9 +44,13 @@ export interface TypeGame {
   /** How many of those in a row. */
   streak: number;
   bestStreak: number;
+  /** Whether a wrong key was hit in this line. */
+  slipped: boolean;
+  /** Whole lines in a row without any wrong key. */
+  clean: number;
 }
 
-export const NEW_GAME: TypeGame = { line: 0, at: 0, skipped: false, hits: 0, wrong: 0, done: 0, streak: 0, bestStreak: 0 };
+export const NEW_GAME: TypeGame = { line: 0, at: 0, skipped: false, hits: 0, wrong: 0, done: 0, streak: 0, bestStreak: 0, slipped: false, clean: 0 };
 
 /** Letters that aren't on other keyboards, as people type them there. Accents are gone by then. */
 const OTHER_LETTERS: Record<string, string> = { ß: "ss", ø: "o", æ: "ae", œ: "oe", ł: "l", đ: "d", ð: "d", ħ: "h", ŧ: "t", ı: "i", þ: "th" };
@@ -84,7 +88,7 @@ export const mayType = (lines: readonly TypeLine[], { line }: TypeGame, atMs: nu
 
 function nextLine(game: TypeGame, whole: boolean): TypeGame {
   const streak = whole ? game.streak + 1 : 0;
-  return { ...game, line: game.line + 1, at: 0, skipped: false, done: game.done + (whole ? 1 : 0), streak, bestStreak: Math.max(game.bestStreak, streak) };
+  return { ...game, line: game.line + 1, at: 0, skipped: false, done: game.done + (whole ? 1 : 0), streak, bestStreak: Math.max(game.bestStreak, streak), slipped: false, clean: whole && !game.slipped ? game.clean + 1 : 0 };
 }
 
 /** What was typed since the last time. A wrong letter doesn't count as typed, and a space gives up on the word. */
@@ -101,9 +105,9 @@ export function typeText(lines: readonly TypeLine[], game: TypeGame, text: strin
       if (!inWord || letters[letters.length - 1].word === 0) continue;
       let at = now.at;
       while (letters[at]?.word === due.word) at++;
-      now = { ...now, at, skipped: true };
+      now = { ...now, at, skipped: true, clean: 0 };
     } else if (key === due.key) now = { ...now, at: now.at + 1, hits: now.hits + 1 };
-    else now = { ...now, wrong: now.wrong + 1 };
+    else now = { ...now, wrong: now.wrong + 1, slipped: true, clean: 0 };
     if (now.at >= letters.length) now = nextLine(now, !now.skipped);
   }
   return now;
@@ -137,6 +141,32 @@ export const accuracy = ({ hits, wrong }: TypeGame): number => (hits + wrong > 0
 
 /** How many of a line's characters are behind. The ones that needn't be typed go with the letter before them. */
 export const charsBehind = ({ chars, letters }: TypeLine, at: number): number => letters[at]?.char ?? chars.length;
+
+/**
+ * How many characters of the original line are behind when its Latin letters are typed up to `at`. Word by word where
+ * both have the same words, and otherwise by how much of the line is done.
+ */
+export function originalBehind(original: readonly string[], { letters }: TypeLine, at: number): number {
+  if (at >= letters.length) return original.length;
+  const words: [from: number, to: number][] = [];
+  original.forEach((c, i) => {
+    if (/\s/.test(c)) return;
+    const last = words[words.length - 1];
+    if (last && last[1] === i) last[1] = i + 1;
+    else words.push([i, i + 1]);
+  });
+  if (words.length < 2 || words.length !== letters[letters.length - 1].word + 1) return Math.floor((original.length * at) / letters.length);
+  const { word } = letters[at];
+  const first = letters.findIndex((l) => l.word === word);
+  const size = letters.filter((l) => l.word === word).length;
+  const [from, to] = words[word];
+  return from + Math.floor(((to - from) * (at - first)) / size);
+}
+
+/** The languages written in letters that Latin ones can stand in for. */
+const OTHER_SCRIPTS = /^(ja|ko|zh|ru|uk|be|bg|sr|mk|kk|ky|mn|el)\b/i;
+/** Whoever has Glint or the computer in such a language likely has the keyboard for it too. */
+export const hasOwnKeyboard = (languages: readonly string[]) => languages.some((l) => OTHER_SCRIPTS.test(l));
 
 export type TypeBests = Record<string, number>;
 

@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pause, RotateCcw, X } from "lucide-react";
+import { Languages, Pause, RotateCcw, X } from "lucide-react";
+import { TypeBunnies } from "@/components/party/TypeBunnies";
 import { Button } from "@/components/ui/button";
 import { useLyrics } from "@/hooks/useLyrics";
 import { useRomanized } from "@/hooks/useRomanized";
@@ -7,7 +8,8 @@ import { count } from "@/lib/history/yearReview";
 import { keep } from "@/lib/keep";
 import { wordsKey } from "@/lib/lyrics/findWords";
 import { lyricsPosition } from "@/lib/lyrics/tapTiming";
-import { accuracy, charsBehind, composed, endsWithSong, keepBest, mayType, NEW_GAME, passTime, readBests, type TypeBests, typedPart, type TypeGame, typeLines, typeText } from "@/lib/lyrics/typeAlong";
+import { canRomanize } from "@/lib/lyrics/romanize";
+import { accuracy, charsBehind, composed, endsWithSong, hasOwnKeyboard, keepBest, mayType, NEW_GAME, originalBehind, passTime, readBests, type TypeBests, typedPart, type TypeGame, type TypeLine, typeLines, typeText } from "@/lib/lyrics/typeAlong";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -17,6 +19,8 @@ const LOOK_MS = 100;
 /** The last line ends with the song, often in the middle of a word. Until the typing stops for this long, keys do nothing. */
 const CALM_MS = 1000;
 const BESTS_KEY = "glint_typing_v1";
+const LATIN_KEY = "glint_typing_latin";
+const NO_LINES: TypeLine[] = [];
 
 function loadBests(): TypeBests {
   try {
@@ -43,10 +47,21 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const offsetMs = useAppStore((s) => s.lyricsOffsetMs);
   const { data } = useLyrics(track);
-  // In Latin letters when that's how they're shown
-  const { lyrics } = useRomanized(data);
   const { durationMs } = track;
-  const lines = useMemo(() => typeLines(lyrics?.syncedLines ?? [], durationMs), [lyrics, durationMs]);
+  // Songs in Japanese, Russian and so on can be typed in Latin letters, with the line itself above them
+  const otherScript = useMemo(() => Boolean(data?.syncedLines.some((l) => canRomanize(l.text))), [data]);
+  const shownLatin = useAppStore((s) => s.romanizedLyrics !== "off");
+  const [latin, setLatin] = useState(() => {
+    const saved = localStorage.getItem(LATIN_KEY);
+    return saved ? saved === "1" : shownLatin || !hasOwnKeyboard(navigator.languages ?? []);
+  });
+  const { lyrics, waits } = useRomanized(data, latin ? "instead" : "off");
+  const lines = useMemo(() => (waits ? NO_LINES : typeLines(lyrics?.syncedLines ?? [], durationMs)), [lyrics, waits, durationMs]);
+  const originals = useMemo(() => new Map(latin && otherScript ? data?.syncedLines.map((l) => [l.timeMs, l.text]) : []), [latin, otherScript, data]);
+  const changeLetters = () => {
+    keep(LATIN_KEY, latin ? "0" : "1");
+    setLatin(!latin);
+  };
 
   const [game, setGame] = useState<TypeGame>(NEW_GAME);
   const [ahead, setAhead] = useState(false);
@@ -83,7 +98,10 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
     input.current?.focus();
   }, [change]);
   // From the start, and again when the lines turn into Latin letters
-  useEffect(begin, [begin, lines]);
+  const ready = lines.length > 0;
+  useEffect(() => {
+    if (ready) begin();
+  }, [begin, ready, lines]);
 
   useEffect(() => {
     if (here) {
@@ -199,6 +217,8 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
   const line = lines[game.line];
   const behind = line ? charsBehind(line, game.at) : 0;
   const part = typedPart(lines, game);
+  const original = line && Array.from(originals.get(line.timeMs) ?? "");
+  const lit = line && original ? originalBehind(original, line, game.at) : 0;
 
   return (
     <div className="relative z-10 flex min-h-0 flex-1 flex-col">
@@ -213,13 +233,17 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
             </p>
             {best && <p className="mt-1 text-sm text-foreground/80">{best.isNew ? "That's your best for this song." : `Your best for this song is ${best.part}%.`}</p>}
           </div>
-        ) : line && (
+        ) : waits ? <p role="status" className="text-lg font-medium text-foreground/80">Writing the lyrics in Latin letters</p> : line && (
           <>
+            {original && original.length > 0 && original.join("") !== line.chars.join("") && (
+              <p className="type-original" data-ahead={ahead || undefined}><span>{original.slice(0, lit).join("")}</span>{original.slice(lit).join("")}</p>
+            )}
             <p className="type-line" data-ahead={ahead || undefined} key={game.line}>
               <span className="type-behind">{line.chars.slice(0, behind).join("")}</span>
               <span className="type-due" key={game.wrong} data-wrong={game.wrong > 0 || undefined}>{line.chars[behind]}</span>
               <span>{line.chars.slice(behind + 1).join("")}</span>
             </p>
+            <TypeBunnies clean={game.clean} hits={game.hits} part={behind / line.chars.length} />
             <span aria-hidden className="type-time"><span ref={bar} /></span>
             <p aria-hidden className="type-next">{lines[game.line + 1]?.chars.join("") ?? ""}</p>
             {/* Over the lines, so a click or tap anywhere brings the keyboard back */}
@@ -252,7 +276,8 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
           ) : (
             <p className="flex items-center gap-2"><Pause className="h-4 w-4" /> Paused. The song has to play for this.</p>
           )}
-          <div className="ml-auto flex gap-1.5">
+          <div className="ml-auto flex flex-wrap gap-1.5">
+            {otherScript && !over && <Button size="sm" variant={latin ? "secondary" : "ghost"} aria-pressed={latin} title="Type how the words sound, without another keyboard" className="rounded-full" onClick={changeLetters}><Languages /> Latin letters</Button>}
             {(here || own.current) && <Button ref={againButton} size="sm" variant={over ? "default" : "ghost"} className="rounded-full" onClick={() => void again()}><RotateCcw /> {over ? "Play again" : "Start over"}</Button>}
             <Button size="sm" variant="ghost" className="rounded-full" onClick={onEnd}><X /> Done</Button>
           </div>

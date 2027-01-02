@@ -1,4 +1,5 @@
 import { Flame, Leaf, Loader2, Repeat2 } from "lucide-react";
+import { EveningNow } from "@/components/foryou/EveningCurve";
 import { Button } from "@/components/ui/button";
 import type { Steer } from "@/lib/foryou/smartDj";
 import { cn } from "@/lib/utils";
@@ -9,11 +10,11 @@ const WAYS: { how: Steer; label: string; title: string; Icon: typeof Flame }[] =
   { how: "same", label: "Like this", title: "More songs like the one that's playing", Icon: Repeat2 },
   { how: "livelier", label: "Livelier", title: "Livelier songs from the next one on", Icon: Flame },
 ];
-const DONE: Record<Steer, string> = { calmer: "Calmer now", same: "More like this", livelier: "Livelier now" };
+const DONE: Record<Steer | "drawn", string> = { drawn: "Changed", calmer: "Calmer now", same: "More like this", livelier: "Livelier now" };
 
 /** Changes the mood of a Smart DJ mix while it plays. Shows nothing when none is playing. */
 export function SteerDj({ small = false, className }: { small?: boolean; className?: string }) {
-  const { steerable, steering, steered, steer } = useDjStore();
+  const { steerable, steering, steered, steer, evening } = useDjStore();
   if (!steerable) return null;
   const buttons = WAYS.filter(({ how }) => !small || how !== "same").map(({ how, label, title, Icon }) =>
     small ? (
@@ -25,6 +26,7 @@ export function SteerDj({ small = false, className }: { small?: boolean; classNa
     )
   );
   if (small) return <div role="group" aria-label="Mood of the mix" className={cn("flex items-center", className)}>{buttons}</div>;
+  if (evening) return <EveningNow className={className} />;
   return (
     <div className={cn("space-y-1.5", className)}>
       <div role="group" aria-label="Mood of the mix" className="flex gap-1.5">{buttons}</div>

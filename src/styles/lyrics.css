@@ -235,6 +235,22 @@
 .type-line[data-ahead] {
   opacity: 0.6;
 }
+/* The line as it's sung, above the same one in Latin letters */
+.type-original {
+  margin-bottom: 0.5em;
+  font-size: clamp(1.25rem, min(3vw, 6vh), 2.25rem);
+  font-weight: 600;
+  line-height: 1.3;
+  color: color-mix(in oklab, var(--foreground) 55%, transparent);
+  overflow-wrap: break-word;
+  transition: opacity 200ms ease;
+}
+.type-original > span {
+  color: var(--primary);
+}
+.type-original[data-ahead] {
+  opacity: 0.6;
+}
 .type-behind {
   color: var(--foreground);
 }
@@ -490,4 +506,146 @@
 }
 .walk-song[data-now] {
   background: color-mix(in oklab, var(--primary) 22%, transparent);
+}
+
+/* ---- Sing it back ---- */
+
+.sing-turn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1.125rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+.sing-turn svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.sing-back[data-turn="sing"] .sing-turn {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.sing-line {
+  margin-block: 0.3em;
+  font-size: clamp(1.6rem, min(3.6vw, 7vh), 3rem);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  color: color-mix(in oklab, var(--foreground) 58%, transparent);
+  overflow-wrap: break-word;
+}
+.sing-lines[data-many] .sing-line {
+  font-size: clamp(1.3rem, min(3vw, 5.2vh), 2.5rem);
+}
+/* The whole line answers a tap, and not only its letters */
+.sing-hidden {
+  width: 100%;
+  border-radius: 0.3em;
+  text-align: left;
+  cursor: pointer;
+}
+.sing-hidden:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 0.1em;
+}
+.sing-blank {
+  position: relative;
+  min-width: 0.5em;
+}
+/* What's hidden still shows how long it is, and when it's sung */
+.sing-blank::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.04em -0.04em;
+  height: 0.07em;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--primary) calc(var(--word-p, 0) * 100%), color-mix(in oklab, var(--foreground) 38%, transparent));
+}
+.sing-parts {
+  display: flex;
+  gap: 3px;
+}
+.sing-parts > button {
+  position: relative;
+  min-width: 0;
+  height: 0.9rem;
+  flex-basis: 0;
+  cursor: pointer;
+}
+.sing-parts > button::after {
+  content: "";
+  position: absolute;
+  inset: 0.3rem 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 18%, transparent);
+  transition: background-color 200ms ease;
+}
+.sing-parts > button:hover::after {
+  background: color-mix(in oklab, var(--foreground) 40%, transparent);
+}
+.sing-parts > button[data-sung]::after {
+  background: color-mix(in oklab, var(--primary) 55%, transparent);
+}
+.sing-parts > button[aria-current]::after {
+  inset-block: 0.2rem;
+  background: var(--foreground);
+}
+
+/* Two bunnies between the line and its time. They need room, and take it only while they're here. */
+.type-bunnies {
+  position: relative;
+  height: 0;
+  transition: height 300ms var(--ease-out);
+  pointer-events: none;
+}
+.type-bunnies:not([data-phase="away"]) {
+  height: 3.75rem;
+  margin-bottom: -1.25rem;
+}
+.type-bunnies > span {
+  position: absolute;
+  bottom: 0;
+  width: 4.5rem;
+  transition: left 200ms ease-out;
+}
+.type-bunnies svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.type-bunnies span span {
+  display: block;
+  transform-origin: 50% 100%;
+}
+.type-bunnies [data-hop="0"] {
+  animation: type-hop-a 260ms ease-out;
+}
+.type-bunnies [data-hop="1"] {
+  animation: type-hop-b 260ms ease-out;
+}
+.type-bunnies[data-phase="leaves"] > span {
+  animation: type-bunnies-leave 700ms ease-in forwards;
+}
+/* Twice the same, so the next key can begin it again */
+@keyframes type-hop-a {
+  40% { transform: translateY(-38%) rotate(-5deg); }
+}
+@keyframes type-hop-b {
+  40% { transform: translateY(-38%) rotate(-5deg); }
+}
+@keyframes type-bunnies-leave {
+  25% { transform: translate(18%, -35%); }
+  50% { transform: translate(40%, 0); }
+  75% { opacity: 1; transform: translate(70%, -35%); }
+  100% { opacity: 0; transform: translate(110%, 0); }
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .type-bunnies :is(span, [data-hop]) {
+  animation: none;
+  transition: none;
 }

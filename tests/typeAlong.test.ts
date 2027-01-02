@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { accuracy, charsBehind, composed, endsWithSong, keepBest, mayType, NEW_GAME, passTime, readBests, typedPart, typeLines, typeText } from "@/lib/lyrics/typeAlong";
+import { accuracy, charsBehind, composed, endsWithSong, hasOwnKeyboard, keepBest, mayType, NEW_GAME, originalBehind, passTime, readBests, typedPart, typeLines, typeText } from "@/lib/lyrics/typeAlong";
 
 const lines = typeLines([
   { timeMs: 1000, text: "Don’t stop, café!" },
@@ -20,6 +20,17 @@ describe("typing along", () => {
     const game = typeText(lines, NEW_GAME, "dxon", 1000);
     expect(game).toMatchObject({ at: 3, hits: 3, wrong: 1 });
     expect(accuracy(game)).toBe(75);
+  });
+
+  test("lines without any wrong key are counted until the first mistake", () => {
+    const first = typeText(lines, NEW_GAME, "dont stop cafe", 1000);
+    expect(first.clean).toBe(1);
+    const slip = typeText(lines, first, "x", 6000);
+    expect(slip).toMatchObject({ clean: 0, streak: 1 });
+    // The line with the mistake doesn't count either, although it's whole
+    expect(typeText(lines, slip, "turn the dial up", 6000)).toMatchObject({ clean: 0, streak: 2 });
+    expect(typeText(lines, first, "turn the dial up", 6000).clean).toBe(2);
+    expect(passTime(lines, first, 12_000).clean).toBe(0);
   });
 
   test("a space gives up on a word, and the line isn't whole then", () => {
@@ -91,4 +102,25 @@ test("letters that other keyboards don't have can be typed the usual way, or as 
   for (const [line, typed] of [["Große Straße", "grosse strasse"], ["smørrebrød æble", "smorrebrod aeble"], ["Łódź", "lodz"], ["ışık Þú", "isik thu"]]) {
     for (const way of [typed, line]) expect(typeText(at(line), NEW_GAME, way, 100)).toMatchObject({ done: 1, wrong: 0 });
   }
+});
+
+describe("the original above its Latin letters", () => {
+  const behind = (original: string, latin: string, at: number) => Array.from(original).slice(0, originalBehind(Array.from(original), typeLines([{ timeMs: 0, text: latin }], 5000)[0], at)).join("");
+
+  test("goes word by word where the words are the same", () => {
+    expect(behind("Я иду домой", "Ya idu domoy", 2)).toBe("Я ");
+    expect(behind("Я иду домой", "Ya idu domoy", 3)).toBe("Я и");
+    expect(behind("Я иду домой", "Ya idu domoy", 10)).toBe("Я иду домой");
+  });
+
+  test("and by how much is typed where there are no spaces", () => {
+    expect(behind("夜に駆ける", "yoru ni kakeru", 0)).toBe("");
+    expect(behind("夜に駆ける", "yoru ni kakeru", 6)).toBe("夜に");
+    expect(behind("夜に駆ける", "yoru ni kakeru", 12)).toBe("夜に駆ける");
+  });
+
+  test("people with such a language keep their own keyboard at first", () => {
+    expect(hasOwnKeyboard(["en-US", "ja"])).toBe(true);
+    expect(hasOwnKeyboard(["en-US", "de-DE"])).toBe(false);
+  });
 });

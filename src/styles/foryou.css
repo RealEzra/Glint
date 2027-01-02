@@ -668,3 +668,199 @@ button.fy-game-card:focus-visible {
     line-height: 1.25;
   }
 }
+
+/* The hour of radio: a list of what's on, which comes in from top to bottom */
+.radio-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem;
+  border-radius: 0.75rem;
+  animation: radio-in 320ms var(--ease-out) backwards;
+  animation-delay: calc(var(--row) * 45ms);
+}
+.radio-row[data-state="now"] {
+  background: color-mix(in oklab, var(--primary) 12%, transparent);
+}
+.radio-row[data-state="over"] {
+  opacity: 0.6;
+}
+.radio-time {
+  width: 4.25rem;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+.radio-row[data-state="now"] .radio-time {
+  color: var(--primary);
+}
+@media (max-width: 480px) {
+  .radio-time {
+    width: 3.1rem;
+    font-size: 0.6875rem;
+  }
+}
+@keyframes radio-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .radio-row {
+  animation: none;
+}
+
+/* An evening as a line, from calm blue at the bottom to warm colors at the top */
+.evening {
+  --line: #fff;
+  --mark: #fff;
+}
+.evening-field {
+  position: relative;
+  height: clamp(11rem, 34dvh, 18rem);
+  overflow: hidden;
+  border-radius: 1rem;
+  background: linear-gradient(to top, hsl(226 70% 24%), hsl(265 52% 32%) 45%, hsl(330 58% 42%) 78%, hsl(18 78% 50%));
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.evening-field svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.evening-fill {
+  fill: rgb(255 255 255 / 0.13);
+}
+.evening-line {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.evening-line[data-over] {
+  stroke: rgb(255 255 255 / 0.35);
+}
+.evening-hour {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: rgb(255 255 255 / 0.14);
+}
+.evening-song,
+.evening-point,
+.evening-now {
+  position: absolute;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+}
+.evening-song {
+  width: 7px;
+  height: 7px;
+  background: rgb(255 255 255 / 0.75);
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.25);
+  transition: top 350ms var(--ease-out), left 350ms var(--ease-out);
+}
+.evening-point {
+  width: 22px;
+  height: 22px;
+}
+.evening-point:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -2px;
+}
+.evening-now {
+  width: 14px;
+  height: 14px;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgb(255 255 255 / 0.3), 0 1px 6px rgb(0 0 0 / 0.5);
+}
+.evening-name {
+  position: absolute;
+  left: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgb(255 255 255 / 0.85);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+}
+.evening-times {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  padding-top: 0.375rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+.evening-tick {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.evening-small .evening-field {
+  height: 5.5rem;
+  border-radius: 0.75rem;
+}
+.evening-small .evening-song {
+  width: 5px;
+  height: 5px;
+}
+.evening-small .evening-name {
+  left: 0.5rem;
+  font-size: 0.625rem;
+}
+.evening-small .evening-times {
+  font-size: 0.6875rem;
+}
+.fy-card .evening-until {
+  width: auto;
+  padding: 0.35rem 0.6rem;
+  color-scheme: dark;
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .evening-song {
+  transition: none;
+}
+
+/* Who comes to sit on the song of the day after enough days in a row */
+.fy-daily-box {
+  position: relative;
+}
+.fy-guests {
+  position: absolute;
+  right: 7.5rem;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  pointer-events: none;
+}
+.fy-guests button {
+  cursor: pointer;
+  border-radius: 12px;
+  pointer-events: auto;
+  animation: cat-arrives 520ms ease-out;
+}
+.fy-guests button:focus-visible {
+  outline: 2px solid #fff;
+}
+.fy-guests svg {
+  overflow: visible;
+}
+@media (max-width: 639px) {
+  .fy-guests {
+    right: 1.25rem;
+  }
+  /* Below the words, since there's no room beside them */
+  .fy-daily-box:has(.fy-guests) .fy-daily {
+    padding-bottom: 4.75rem;
+  }
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .fy-guests button {
+  animation: none;
+}

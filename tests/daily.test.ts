@@ -112,3 +112,8 @@ test("a library of singles has no albums that could all be played", () => {
   expect(ownsAlbums([0, 1, 2].map((i) => track(i, { album: "Whole", albumArtist: "A" })))).toBe(true);
   expect(ownsAlbums([0, 1, 2].map((i) => track(i, { album: "Whole", albumArtist: "A", missing: true })))).toBe(false);
 });
+
+test("Luna comes after a week in a row, and the bunnies after a month, never one alone", async () => {
+  const { dailyGuests } = await import("../src/lib/foryou/daily");
+  expect([0, 6, 7, 29, 30, 400].map((days) => dailyGuests(days).join("+"))).toEqual(["", "", "luna", "luna", "luna+bunnies", "luna+bunnies"]);
+});

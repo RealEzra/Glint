@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarHeart, Check, Copy, Flame, Loader2, Play, SkipForward, Volume2, X } from "lucide-react";
+import { DailyPets } from "@/components/party/DailyPets";
 import { SuggestBox } from "@/components/foryou/SuggestBox";
 import { tintStyle, useTint, useTrackCover } from "@/components/foryou/tint";
 import { LocalCover } from "@/components/library/LocalCover";
@@ -230,6 +231,7 @@ export function DailySong({ tracks }: { tracks: LocalTrack[] }) {
   if (!enough) return null;
   return (
     <>
+      <div className="fy-daily-box">
       <button type="button" onClick={begin} disabled={over && !saved} className="fy-card fy-game-card fy-daily" style={tintStyle(null, "rose")}>
         <CalendarHeart aria-hidden className="fy-game-icon" />
         <span className="relative flex min-w-0 flex-1 flex-col gap-3 text-left">
@@ -243,6 +245,8 @@ export function DailySong({ tracks }: { tracks: LocalTrack[] }) {
           </span>
         </span>
       </button>
+      <DailyPets streak={streak} solved={daily !== null && isSolved(daily)} />
+      </div>
       {dialog}
     </>
   );

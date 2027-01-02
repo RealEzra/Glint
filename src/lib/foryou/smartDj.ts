@@ -1,3 +1,4 @@
+import { type Curve, bendRest, curveAt } from "@/lib/foryou/evening";
 import { seeded } from "@/lib/foryou/random";
 import { keyToCamelot, splitGenres } from "@/lib/history/statsRange";
 import { filedArtist, normalizeText } from "@/lib/local/libraryIndex";
@@ -148,7 +149,11 @@ export function rankEnergy(songs: DjSong[]): DjSong[] {
 
 export interface DjRequest {
   arc: Arc;
-  minutes: DjMinutes;
+  minutes: number | null;
+  /** A drawn line instead of the arc. */
+  curve?: Curve;
+  /** The minute where planning begins, when the songs before don't tell. */
+  at?: number;
   /** The first song. */
   first?: DjSong;
   /** Songs by this artist come up again and again. */
@@ -170,6 +175,7 @@ const inRange = (energy: number) => Math.min(1, Math.max(0, energy));
 
 /** The request from here on, when someone wants another mood than the one they hear. `minute` is how far the mix is. */
 export function steerRequest(request: DjRequest, playing: DjSong, minute: number, how: Steer): DjRequest {
+  if (request.curve && request.minutes) return { ...request, curve: bendRest(request.curve, minute / request.minutes, how === "same" ? null : how === "livelier" ? STEER_STEP : -STEER_STEP, playing.energy) };
   if (how === "same") return { ...request, arc: "steady", lift: 0, first: playing, genres: playing.genres, genreWanted: false, artist: undefined };
   const curve = arcTarget(request.arc, minute, request.minutes, request.first?.energy ?? null);
   const aim = inRange(curve + (request.lift ?? 0));
@@ -185,7 +191,7 @@ export const ENDLESS_BATCH = 20;
 const ENDLESS_MINUTES = 60;
 
 /** The energy to aim for after some minutes. */
-export function arcTarget(arc: Arc, minute: number, minutes: DjMinutes, start: number | null): number {
+export function arcTarget(arc: Arc, minute: number, minutes: number | null, start: number | null): number {
   const total = minutes ?? ENDLESS_MINUTES;
   const part = Math.min(1, minute / total);
   const wanted = {
@@ -226,7 +232,7 @@ const artistGap = (artists: number) => Math.min(6, Math.floor((artists - 1) / 2)
  * `before` are songs that already played or are waiting, for an endless queue that goes on.
  */
 export function planQueue(songs: DjSong[], request: DjRequest, before: DjSong[] = []): DjSong[] {
-  const { arc, minutes, first, artist, genres = [], genreWanted, now, lift = 0 } = request;
+  const { arc, minutes, curve, first, artist, genres = [], genreWanted, now, lift = 0 } = request;
   const random = seeded(request.seed + before.length);
   const pool = songs.filter(suits);
   const gap = artistGap(new Set(pool.map((s) => s.artist)).size);
@@ -240,7 +246,7 @@ export function planQueue(songs: DjSong[], request: DjRequest, before: DjSong[] 
   const heard = new Set(before.map((s) => s.name));
   const used = pool.map((s) => heard.has(s.name));
   const plan: DjSong[] = [];
-  let minute = planMinutes(before);
+  let minute = request.at ?? planMinutes(before);
   const enough = () => (minutes === null ? plan.length >= ENDLESS_BATCH : minute >= minutes);
   const add = (song: DjSong) => {
     plan.push(song);
@@ -257,7 +263,7 @@ export function planQueue(songs: DjSong[], request: DjRequest, before: DjSong[] 
     if (gap === 0) recent.clear();
     // The artist that was asked for may come back sooner
     if (artist && gap > 1 && !all.slice(-2).some((s) => s.artist === artist)) recent.delete(artist);
-    const target = inRange(arcTarget(arc, minute, minutes, start) + lift);
+    const target = curve && minutes ? curveAt(curve, minute / minutes) : inRange(arcTarget(arc, minute, minutes, start) + lift);
 
     let best = -1;
     let bestScore = Infinity;

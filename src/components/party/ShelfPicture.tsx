@@ -203,6 +203,30 @@ function Rider() {
   );
 }
 
+function WarmSpot() {
+  return (
+    <>
+      <Scene>
+        <rect x="8" y="26" width="80" height="44" rx="9" fill="#7a2f4d" />
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => <rect key={i} x={15 + i * 9.6} y="33" width="7" height="3.5" rx="1.7" fill="#fff" opacity={i < 6 ? 0.85 : 0.95} />)}
+        <path d="M48 4c5 6 9 9 9 14.500a9 9 0 0 1-18 0c0-3.500 2-5.500 3.500-8 .8 2 1.800 3 3 3.500C45 10.500 45.500 7 48 4Z" fill="#f0a04b" />
+      </Scene>
+      <LunaSleeping />
+    </>
+  );
+}
+
+function TypingBunnies() {
+  return (
+    <>
+      <Scene>
+        {[0, 1, 2].map((row) => <g key={row} fill="#fff" opacity={0.22 + row * 0.08}>{[0, 1, 2, 3, 4, 5, 6].map((i) => <rect key={i} x={6 + i * 12 + row * 2.5} y={34 + row * 12} width="10" height="10" rx="2.5" />)}</g>)}
+      </Scene>
+      <BunniesSitting />
+    </>
+  );
+}
+
 function RainbowOver() {
   return (
     <Scene>
@@ -279,6 +303,8 @@ const PICTURES: Record<Surprise, () => ReactNode> = {
   birthday: BirthdayCandle,
   speed: FortyFive,
   morning: Morning,
+  streak: WarmSpot,
+  typing: TypingBunnies,
   party: () => null,
 };
 
