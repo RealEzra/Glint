@@ -438,3 +438,15 @@ test("two people who skip at the same moment skip one song", () => {
   expect(read({ type: "vote", on: true, id: 3 })).toEqual({ type: "vote", on: true, id: 3 });
   for (const wrong of [{ type: "skip", id: "3" }, { type: "vote", on: true, id: -1 }]) expect(read(wrong)).toBeNull();
 });
+
+test("turns go on from the same place when the one whose song plays leaves", () => {
+  const { ids: [a, b, c, d], say, add, titles } = open("A", "B", "C", "D");
+  add(c, "c1");
+  for (const [id, title] of [[a, "a1"], [b, "b1"], [d, "d1"]] as const) add(id, title);
+  say(a, { type: "settings", change: { turns: true } });
+  expect(titles()).toEqual(["d1", "a1", "b1"]);
+  say(c, { type: "leave" });
+  expect(titles()).toEqual(["d1", "a1", "b1"]);
+  say(d, { type: "leave" });
+  expect(titles()).toEqual(["a1", "b1", "d1"]);
+});

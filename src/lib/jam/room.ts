@@ -90,9 +90,12 @@ const tokenOf = (known: string | { token: string }) => (typeof known === "string
 
 const newToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-/** One song from each person in turn, starting after the one whose song played last. Songs of people who left come at the end. */
+/**
+ * One song from each person in turn, starting after the one whose song played last. Songs of people who left come at the end.
+ * `members` go up, so the place of someone who left is known too.
+ */
 export function takeTurns(queue: JamEntry[], members: number[], lastBy: number | null): JamEntry[] {
-  const start = lastBy === null ? 0 : members.indexOf(lastBy) + 1;
+  const start = lastBy === null ? 0 : Math.max(0, members.findIndex((id) => id > lastBy));
   const order = [...members.slice(start), ...members.slice(0, start)];
   const waiting = order.map((id) => queue.filter((song) => song.by === id));
   const turns: JamEntry[] = [];
