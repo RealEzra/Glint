@@ -56,7 +56,7 @@ export function useArpeggio(now: RefObject<Playing>, piano: RefObject<HTMLElemen
     const player = along();
     if (!player) return;
     player.onStep = (note) => {
-      const key = piano.current?.querySelector<HTMLElement>(`[data-note="${note}"]`);
+      const key = piano.current?.querySelector<HTMLElement>(`[data-note="${note - useStudioStore.getState().keysTranspose}"]`);
       if (!key) return;
       key.dataset.step = "";
       window.setTimeout(() => delete key.dataset.step, LIT_MS);

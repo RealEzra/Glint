@@ -11,9 +11,9 @@ import { OwnSoundPanel } from "@/components/studio/OwnSoundPanel";
 import { Slider } from "@/components/ui/slider";
 import { knocked } from "@/lib/party/knock";
 import { type Drum, DRUMS, type Voice, VOICES } from "@/lib/studio/instrument";
-import { fits, type MusicKey, nameKey, nearestFit, NOTES, readKey } from "@/lib/studio/musicKey";
+import { fits, type MusicKey, nameKey, NOTES, playedNote, readKey, wrap12 } from "@/lib/studio/musicKey";
 import { useStudioStore } from "@/lib/studio/studioStore";
-import { OCTAVES } from "@/lib/studio/tools";
+import { MOST_TRANSPOSE, OCTAVES } from "@/lib/studio/tools";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -28,7 +28,7 @@ const along = () => usePlayerStore.getState().along();
 const ALL_KEYS: MusicKey[] = [false, true].flatMap((minor) => Array.from({ length: 12 }, (_, root) => ({ root, minor })));
 
 export function KeysTool() {
-  const { keysVoice, keysOwn, keysOctave, keysLevel, keysFit, change } = useStudioStore();
+  const { keysVoice, keysOwn, keysOctave, keysTranspose, keysLevel, keysFit, change } = useStudioStore();
   const songId = usePlayerStore((s) => s.track?.id);
   const inFile = usePlayerStore((s) => (s.track ? s.localPlaying()?.key : undefined));
   const volume = usePlayerStore((s) => s.volumePercent);
@@ -74,7 +74,7 @@ export function KeysTool() {
     const { key, cents, keysFit, keysVoice } = now.current;
     const before = playing.current.get(by);
     if (before?.shown === shown) return;
-    const note = keysFit && key ? nearestFit(key, shown) : shown;
+    const note = playedNote(shown, useStudioStore.getState().keysTranspose, keysFit ? key : null);
     playing.current.set(by, { shown, note });
     if (before && !held().includes(before.note)) along()?.stop(before.note);
     if (!hold(held(), strength)) along()?.play(note, keysVoice, cents, strength);
@@ -118,6 +118,12 @@ export function KeysTool() {
     releaseAll();
     change({ keysOctave: next });
   }, [releaseAll]);
+  const transpose = (to: number) => {
+    if (Math.abs(to) > MOST_TRANSPOSE) return;
+    releaseAll();
+    change({ keysTranspose: to });
+  };
+  const moved = keysTranspose === 0 ? "0" : `${keysTranspose > 0 ? "+" : "−"}${Math.abs(keysTranspose)}`;
   useLetters(typing, first, press, release, releaseAll, move, () => setTyping(false));
 
   return (
@@ -150,7 +156,7 @@ export function KeysTool() {
 
       {keysVoice === "own" && <OwnSoundPanel />}
 
-      <PianoKeys piano={piano} first={first} musicKey={key} down={down} letters={typing} onPress={press} onRelease={release} />
+      <PianoKeys piano={piano} first={first} transpose={keysTranspose} musicKey={key} down={down} letters={typing} onPress={press} onRelease={release} />
 
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -164,7 +170,12 @@ export function KeysTool() {
         </button>
         <button type="button" className="studio-key" aria-pressed={keysFit} title="Every key plays a note that fits the song" onClick={() => change({ keysFit: !keysFit })}><Magnet aria-hidden /> Always fits</button>
         <MidiButton />
-        <div className="ml-auto flex items-center gap-1.5">
+        <div role="group" aria-label="Transpose" className="ml-auto flex items-center gap-1.5">
+          <button type="button" className="studio-key studio-octave" aria-label="A half step lower" title="A half step lower" disabled={keysTranspose === -MOST_TRANSPOSE} onClick={() => transpose(keysTranspose - 1)}><ChevronLeft aria-hidden /></button>
+          <button type="button" className="studio-engraved studio-transpose" title="Keys sound this many half steps higher or lower. Press for 0" aria-label={`Transpose: ${moved} half steps. Press for 0`} onClick={() => transpose(0)}>Transpose <span>{moved}</span></button>
+          <button type="button" className="studio-key studio-octave" aria-label="A half step higher" title="A half step higher" disabled={keysTranspose === MOST_TRANSPOSE} onClick={() => transpose(keysTranspose + 1)}><ChevronRight aria-hidden /></button>
+        </div>
+        <div className="flex items-center gap-1.5">
           <button type="button" className="studio-key studio-octave" aria-label="Lower octave" title="Lower" disabled={octave === 0} onClick={() => move(-1)}><ChevronLeft aria-hidden /></button>
           <span className="studio-engraved" aria-live="polite">Octave {keysOctave}</span>
           <button type="button" className="studio-key studio-octave" aria-label="Higher octave" title="Higher" disabled={octave === OCTAVES.length - 1} onClick={() => move(1)}><ChevronRight aria-hidden /></button>
@@ -185,6 +196,7 @@ interface PianoKeysProps {
   piano: RefObject<HTMLDivElement | null>;
   /** The first note, always a C. */
   first: number;
+  transpose: number;
   musicKey: MusicKey | null;
   down: ReadonlySet<number>;
   letters: boolean;
@@ -193,7 +205,7 @@ interface PianoKeysProps {
 }
 
 /** One finger can slide over the keys, and several can play at once. */
-function PianoKeys({ piano, first, musicKey, down, letters, onPress, onRelease }: PianoKeysProps) {
+function PianoKeys({ piano, first, transpose, musicKey, down, letters, onPress, onRelease }: PianoKeysProps) {
   const notes = Array.from({ length: SHOWN }, (_, i) => first + i);
   const white = notes.filter((n) => !isBlack(n));
   const noteAt = (e: PointerEvent) => {
@@ -234,8 +246,8 @@ function PianoKeys({ piano, first, musicKey, down, letters, onPress, onRelease }
             data-note={note}
             data-black={black || undefined}
             data-down={down.has(note) || undefined}
-            data-fits={(musicKey && fits(musicKey, note)) || undefined}
-            data-home={(musicKey && note % 12 === musicKey.root) || undefined}
+            data-fits={(musicKey && fits(musicKey, note + transpose)) || undefined}
+            data-home={(musicKey && wrap12(note + transpose) === musicKey.root) || undefined}
             aria-label={nameNote(note)}
             // For screen readers, which click without a pointer
             onClick={(e) => {

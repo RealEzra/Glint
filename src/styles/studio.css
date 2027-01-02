@@ -1510,6 +1510,24 @@
   padding: 0;
 }
 
+.studio-transpose {
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.studio-transpose:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* As wide with two digits, so the arrows stay under the finger */
+.studio-transpose span {
+  display: inline-block;
+  min-width: 2.25em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .studio-drums {
   position: relative;
   display: flex;

@@ -9,6 +9,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **MIDI check:** once a controller is connected, its name in the Studio's **Keys** opens a check that shows how long keys take to reach Glint. On Windows you can also let Glint read the controller directly there, which may help when keys sound late.
 - **Map MIDI in Your sound:** press **Map MIDI** in the Studio's **Keys**, click any knob, and move the one on your controller that should turn it. Pads can switch sounds, waves and the filter. A knob takes over once it's been turned to the value on the screen, so nothing jumps.
 - **Pitch wheel and sustain pedal:** both now work on a MIDI keyboard in **Keys**, with every sound.
+- **Transpose in Keys:** move everything you play up or down by up to 12 half steps. The lit keys still show what fits the song.
 
 ## 0.11.0 - 2027-01-02
 

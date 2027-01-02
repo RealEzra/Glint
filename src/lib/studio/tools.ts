@@ -66,6 +66,8 @@ export interface StudioSettings {
   keysKept: KeptSound[];
   /** The octave of the first key. 4 has the C in the middle. */
   keysOctave: (typeof OCTAVES)[number];
+  /** Keys sound this many half steps higher. */
+  keysTranspose: number;
   /** From 0 to 1. */
   keysLevel: number;
   /** Keys that don't fit the song play the nearest one that does. */
@@ -79,9 +81,10 @@ export interface StudioSettings {
   gate: Gate;
 }
 
+export const MOST_TRANSPOSE = 12;
 export const OCTAVES = [2, 3, 4, 5, 6] as const;
 
-export const DEFAULT_STUDIO: StudioSettings = { rack: DEFAULT_RACK, tapeLook: "deck", vuReference: -10, sweepMs: 25, scopeView: "wave", tubes: false, padBeats: 1, padsRepeat: false, padsBackwards: false, padsOnBeat: true, keysVoice: "piano", keysOwn: USUAL_SOUND, keysKept: [], keysOctave: 4, keysLevel: 0.7, keysFit: false, keysArp: null, keysArpBeats: 0.5, drumsStay: false, gate: DEFAULT_GATE };
+export const DEFAULT_STUDIO: StudioSettings = { rack: DEFAULT_RACK, tapeLook: "deck", vuReference: -10, sweepMs: 25, scopeView: "wave", tubes: false, padBeats: 1, padsRepeat: false, padsBackwards: false, padsOnBeat: true, keysVoice: "piano", keysOwn: USUAL_SOUND, keysKept: [], keysOctave: 4, keysTranspose: 0, keysLevel: 0.7, keysFit: false, keysArp: null, keysArpBeats: 0.5, drumsStay: false, gate: DEFAULT_GATE };
 
 const oneOf = <T,>(options: readonly T[], saved: unknown, usual: T): T => (options.includes(saved as T) ? (saved as T) : usual);
 
@@ -108,6 +111,7 @@ export function readStudio(saved: string | null): StudioSettings {
     keysOwn: readSound(raw.keysOwn),
     keysKept: readKept(raw.keysKept),
     keysOctave: oneOf(OCTAVES, raw.keysOctave, DEFAULT_STUDIO.keysOctave),
+    keysTranspose: Number.isInteger(raw.keysTranspose) && Math.abs(raw.keysTranspose as number) <= MOST_TRANSPOSE ? (raw.keysTranspose as number) : 0,
     keysLevel: typeof raw.keysLevel === "number" && raw.keysLevel >= 0 && raw.keysLevel <= 1 ? raw.keysLevel : DEFAULT_STUDIO.keysLevel,
     keysFit: raw.keysFit === true,
     keysArp: oneOf([null, ...ARP_ORDERS.map((o) => o.id)], raw.keysArp, null),

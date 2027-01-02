@@ -27,6 +27,12 @@ export function readKey(text: string | null | undefined): MusicKey | null {
 const MAJOR_STEPS = [0, 2, 4, 5, 7, 9, 11];
 const MINOR_STEPS = [0, 2, 3, 5, 7, 8, 10];
 
+/** What a key plays when everything is moved by `transpose` half steps, and with `key` always something that fits. */
+export function playedNote(shown: number, transpose: number, key: MusicKey | null): number {
+  const note = Math.min(127, Math.max(0, shown + transpose));
+  return key ? nearestFit(key, note) : note;
+}
+
 /** Whether a note belongs to a key. Notes are MIDI numbers, so 60 is the C in the middle. */
 export const fits = ({ root, minor }: MusicKey, note: number) => (minor ? MINOR_STEPS : MAJOR_STEPS).includes(wrap12(note - root));
 
