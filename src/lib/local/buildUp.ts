@@ -3,7 +3,7 @@ export const BUILD_BEATS = 8;
 /** Letting go before that only takes everything back. */
 export const SHORTEST_BEATS = 1;
 
-/** From then on, the last beat repeats, in shorter and shorter pieces. */
+/** From then on, the last beat repeats, in shorter and shorter pieces. A shorter build-up has the same end and begins later. */
 const REPEATS = [
   { from: 2, beats: 1 },
   { from: 4, beats: 1 / 2 },
@@ -29,15 +29,17 @@ export interface BuildDetail {
   ms: number;
 }
 
-/** The controls after this many beats. They get there in ramps of the same shape. */
-export function tensionAt(beats: number): { highPass: number; level: number; hiss: number; repeat: number } {
-  const up = Math.max(0, Math.min(1, beats / BUILD_BEATS));
+const repeatsFor = (length: number) => REPEATS.map(({ from, beats }) => ({ from: from - BUILD_BEATS + length, beats })).filter(({ from }) => from >= 1);
+
+/** The controls after this many beats, when it takes `length` of them to the top. They get there in ramps of the same shape. */
+export function tensionAt(beats: number, length = BUILD_BEATS): { highPass: number; level: number; hiss: number; repeat: number } {
+  const up = Math.max(0, Math.min(1, beats / length));
   return {
     highPass: LOWEST_HIGH_PASS * (TOP_HIGH_PASS / LOWEST_HIGH_PASS) ** up,
     level: 1 - 0.2 * up,
     hiss: FAINTEST * (HISS / FAINTEST) ** up,
     // How much of a beat repeats, 0 for nothing
-    repeat: REPEATS.filter(({ from }) => beats >= from).pop()?.beats ?? 0,
+    repeat: repeatsFor(length).filter(({ from }) => beats >= from).pop()?.beats ?? 0,
   };
 }
 
@@ -64,6 +66,7 @@ export class BuildUp {
   private playing: AudioScheduledSourceNode[] = [];
   private startedAt = 0;
   private beat = 0.5;
+  private length = BUILD_BEATS;
   private loudness = 1;
 
   /** Goes between two connected nodes and stays there. Until it starts, the sound goes through unchanged. */
@@ -96,16 +99,18 @@ export class BuildUp {
     this.hissTone.connect(this.hiss).connect(this.level);
   }
 
-  /** `beat` is in seconds, and `loudness` is how loud the song is, from 0 to 1. */
-  start(beat: number, loudness: number) {
+  /** `beat` is in seconds, and `loudness` is how loud the song is, from 0 to 1. It starts in `wait` seconds, and takes `length` beats to the top. */
+  start(beat: number, loudness: number, { wait = 0, length = BUILD_BEATS } = {}) {
     this.silence();
-    const at = this.context.currentTime + 0.01;
+    const at = this.context.currentTime + Math.max(0.01, wait);
+    this.length = length;
     this.startedAt = at;
     this.beat = beat;
     this.loudness = loudness;
-    const from = tensionAt(0);
-    const top = tensionAt(BUILD_BEATS);
-    const topAt = at + BUILD_BEATS * beat;
+    const from = tensionAt(0, length);
+    const top = tensionAt(length, length);
+    const topAt = at + length * beat;
+    const repeats = repeatsFor(length);
     this.begin(at);
     fade(this.plain.gain, 1, 0, at);
     fade(this.filtered.gain, 0, 1, at);
@@ -121,8 +126,8 @@ export class BuildUp {
     this.hissTone.frequency.exponentialRampToValueAtTime(6500, topAt);
     this.play(new AudioBufferSourceNode(this.context, { buffer: this.noise, loop: true }), this.hissTone, at);
 
-    this.delay.delayTime.setValueAtTime(this.loopSeconds(REPEATS[0].beats), at);
-    REPEATS.forEach(({ from: after, beats }, i) => {
+    this.delay.delayTime.setValueAtTime(this.loopSeconds(repeats[0].beats), at);
+    repeats.forEach(({ from: after, beats }, i) => {
       const then = at + after * beat;
       const { gain } = this.loopOut;
       if (i === 0) {
@@ -183,7 +188,7 @@ export class BuildUp {
   private hold() {
     const { currentTime: now } = this.context;
     const { beats } = this;
-    const { highPass, level, hiss, repeat } = tensionAt(beats);
+    const { highPass, level, hiss, repeat } = tensionAt(beats, this.length);
     const set = (param: AudioParam, value: number) => {
       param.cancelScheduledValues(now);
       param.setValueAtTime(value, now);
@@ -191,7 +196,7 @@ export class BuildUp {
     for (const { frequency } of this.filters) set(frequency, highPass);
     set(this.level.gain, level);
     set(this.hiss.gain, hiss * this.loudness);
-    set(this.hissTone.frequency, 900 * (6500 / 900) ** Math.min(1, beats / BUILD_BEATS));
+    set(this.hissTone.frequency, 900 * (6500 / 900) ** Math.min(1, beats / this.length));
     const looping = repeat > 0 ? 1 : 0;
     set(this.plain.gain, 0);
     set(this.filtered.gain, 1);

@@ -1,10 +1,10 @@
 import { keep } from "@/lib/keep";
 import { BeatListener, findFirstBeat } from "@/lib/local/beatListener";
-import { type Grid, matchTempo, secondsToBeat, waitForBeat } from "@/lib/local/beatMatch";
+import { type Grid, matchTempo, waitForBeat } from "@/lib/local/beatMatch";
 import { loadLocalCover } from "@/lib/local/covers";
 import { Deck } from "@/lib/local/deck";
 import { LocalQueue, type LocalRepeat } from "@/lib/local/localQueue";
-import { BUILD_BEATS, BUILD_EVENT, type BuildDetail, type BuildUp, dropWait, SHORTEST_BEATS } from "@/lib/local/buildUp";
+import { BuildHand } from "@/lib/local/buildHand";
 import { beatMs, changesSound, type Effects, type HoldEffect, NO_EFFECTS } from "@/lib/local/effects";
 import { PlayAlong } from "@/lib/local/playAlong";
 import { TwoDecks } from "@/lib/local/twoDecks";
@@ -15,6 +15,7 @@ import { evenedVolume } from "@/lib/local/replayGain";
 import { DEFAULT_SOUND, type SoundSettings } from "@/lib/local/sound";
 import { StepGate } from "@/lib/local/stepGate";
 import { RecordHand } from "@/lib/local/recordHand";
+import { SongSound } from "@/lib/local/songSound";
 import { SoundRack } from "@/lib/local/soundRack";
 import { FadeOut } from "@/lib/local/sleepFade";
 import { SoftSwitch } from "@/lib/local/softSwitch";
@@ -108,8 +109,6 @@ export class LocalPlayer implements LocalPlayerApi {
   private picked: Picked | null = null;
   private lastStyle: PlayedStyle | null = null;
   private listener: BeatListener | null = null;
-  /** A build-up that someone holds, or whose drop is about to come. */
-  private build: { up: BuildUp; ear: BeatListener; beat: number; dropTimer?: number } | null = null;
   /** Until then, the echo keeps the last song's beat. */
   private echoTimer: number | undefined;
   private emittedAt = 0;
@@ -148,8 +147,17 @@ export class LocalPlayer implements LocalPlayerApi {
   /** An instrument that knows the song's key and beat. */
   readonly along = new PlayAlong(this.host);
   readonly gate = new StepGate(this.host);
+  /** The whole song, for hands that do something to it. */
+  private songNow = new SongSound(this.host);
   /** On the record that plays, to scratch it or to turn it back. */
-  private hand = new RecordHand({ rack: this.host.rack, deck: () => this.deck, onSound: () => this.soundUnderHand(), onSilence: (reason) => this.cantTurnBack(reason) });
+  private hand = new RecordHand({ rack: this.host.rack, deck: () => this.deck, onSound: () => this.soundUnderHand(), onSilence: (reason) => this.cantTurnBack(reason) }, this.songNow);
+  /** On the build-up. It also knows the song ahead. */
+  readonly builds = new BuildHand({
+    rack: this.host.rack, deck: this.host.deck, bpm: this.host.bpm, rate: this.host.rate, playing: this.host.playing,
+    delay: () => this.rack?.delay ?? 0, loudness: () => this.loudness, song: this.songNow,
+    onRead: () => this.hand.forgetLater(), onNotice: (message) => this.callbacks.onNotice(message),
+  });
+  private readsAhead = false;
   private rewinding = false;
   /** Two records to mix by hand. While they're open, songs don't follow each other by themselves. */
   readonly decks = new TwoDecks({
@@ -266,7 +274,7 @@ export class LocalPlayer implements LocalPlayerApi {
     window.clearInterval(this.tapeTimer);
     this.tape = 1;
     this.scratching = false;
-    this.endBuild(false);
+    this.builds.cancel();
     this.pads.forget();
     this.words.forget();
     this.bars.forget();
@@ -461,47 +469,17 @@ export class LocalPlayer implements LocalPlayerApi {
   hold(effect: HoldEffect | null) {
     if (effect && effect !== "tape-stop") this.needRack();
     this.rack?.hold(effect);
-    if (effect === "build-up") this.startBuild();
-    // Another effect took over, or it was let go
-    else if (this.build && this.build.dropTimer === undefined) this.endBuild(effect === null);
+    if (effect === "build-up") this.builds.press();
+    else this.builds.release(effect === null);
     if (effect === "rewind") return this.startRewind();
     this.endRewind();
     this.moveTape(effect === "tape-stop" ? 0 : 1);
   }
 
-  private startBuild() {
-    if (!this.rack || !this.wantsPlay) return;
-    this.endBuild(false);
-    this.build = { up: this.rack.buildUp(this.loudness), ear: new BeatListener(this.rack, this.deck), beat: beatMs(this.bpm) / this.rate / 1000 };
-    tellBuild("up", this.build.beat * BUILD_BEATS * 1000);
-  }
-
-  /** The drop comes with the song's next beat, or with one counted from the start when the song's beat isn't clear. */
-  private endBuild(drop: boolean) {
-    const { build, bpm, rate } = this;
-    if (!build) return;
-    const { up, ear, beat, dropTimer } = build;
-    window.clearTimeout(dropTimer);
-    ear.stop();
-    if (!drop || up.beats < SHORTEST_BEATS) {
-      this.build = null;
-      up.cancel();
-      tellBuild("off", 0);
-      return;
-    }
-    const beatAt = bpm && ear.deck === this.deck ? ear.beatAt(bpm) : null;
-    const next = bpm && beatAt !== null ? secondsToBeat({ bpm, beatAt, rate }, this.deck.audio.currentTime) : (1 - (up.beats % 1)) * beat;
-    const wait = dropWait(next, beat);
-    up.drop(wait);
-    build.dropTimer = window.setTimeout(() => {
-      this.build = null;
-      tellBuild("drop", beat * 1000);
-    }, (wait + (this.rack?.delay ?? 0)) * 1000);
-  }
-
   setBpm(bpm: number | null) {
     this.bpm = bpm;
     this.applyBeat();
+    if (this.readsAhead) void this.builds.lookAhead();
   }
 
   private applyBeat() {
@@ -542,9 +520,11 @@ export class LocalPlayer implements LocalPlayerApi {
     this.applyVolume();
   }
 
-  /** Reads the song ahead of time, while there's a button to turn it back. */
-  expectRewind(expected: boolean) {
+  /** Reads the song ahead of time, while there are buttons that need it. */
+  readAhead(expected: boolean) {
+    this.readsAhead = expected;
     this.hand.expect(expected);
+    if (expected) void this.builds.lookAhead();
   }
 
   /** The record runs backwards until it's let go. */
@@ -739,7 +719,7 @@ export class LocalPlayer implements LocalPlayerApi {
 
   private pauseAudio() {
     this.settle();
-    this.endBuild(false);
+    this.builds.cancel();
     this.pads.stop();
     this.words.stop();
     this.deck.pause();
@@ -993,8 +973,4 @@ export class LocalPlayer implements LocalPlayerApi {
 
 function announce({ style, ms, startsAt }: TransitionPlan, phase: TransitionDetail["phase"]) {
   window.dispatchEvent(new CustomEvent<TransitionDetail>(TRANSITION_EVENT, { detail: { style, ms, startsAt, phase } }));
-}
-
-function tellBuild(phase: BuildDetail["phase"], ms: number) {
-  window.dispatchEvent(new CustomEvent<BuildDetail>(BUILD_EVENT, { detail: { phase, ms } }));
 }

@@ -516,10 +516,10 @@ export class SoundRack {
   }
 
   /** Starts a build-up on the song's beat. It lasts until `drop` or `cancel`. */
-  buildUp(loudness: number): BuildUp {
+  buildUp(loudness: number, { beat = this.beatSeconds, ...how }: { beat?: number; wait?: number; length?: number } = {}): BuildUp {
     this.setLouder("build-up", true);
     this.build ??= new BuildUp(this.context, this.decksIn, this.preamp);
-    this.build.start(this.beatSeconds, loudness);
+    this.build.start(beat, loudness, how);
     return this.build;
   }
 

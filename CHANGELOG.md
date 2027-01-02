@@ -34,6 +34,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Real scratching:** turn the record by hand and hear the song itself, forwards and backwards. On the Ambient player's records and on **Two decks**.
 
 ### Improved
+- **Build-up:** much easier to time. **Effects** shows the song ahead with its beats and drops. Tap **Build-up**, and it lands on the next drop by itself, or click where it should land. Hold it as before, and letting go lands on the start of a bar.
 - **Mixtapes:** a tape you begin is kept as a draft until you save it, and its whole label can be read on its card.
 - **Type along:** letters count right away on phone keyboards too.
 - **Two decks:** the mix goes on when you leave the page, and a button in the player takes you back. In a song's menu, choose **Put on the other deck**.

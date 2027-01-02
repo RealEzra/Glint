@@ -7,6 +7,7 @@ import { AndroidPlayer, canPlayOnAndroid } from "@/lib/local/androidPlayer";
 import { loadLocalCover } from "@/lib/local/covers";
 import { LocalPlayer } from "@/lib/local/localPlayer";
 import type { BarDealer } from "@/lib/local/barDealer";
+import type { BuildHand } from "@/lib/local/buildHand";
 import type { PadBoard } from "@/lib/local/padBoard";
 import type { PlayAlong } from "@/lib/local/playAlong";
 import type { TwoDecks } from "@/lib/local/twoDecks";
@@ -359,8 +360,10 @@ interface PlayerStore {
   setLocalRise: (level: number) => void;
   localHeard: () => boolean;
   holdEffect: (effect: HoldEffect | null) => void;
-  /** Someone may turn the song back soon, so it's read already. */
-  expectRewind: (expected: boolean) => void;
+  /** Someone may turn the song back or build it up soon, so it's read already. */
+  readAhead: (expected: boolean) => void;
+  /** The build-up, and what's known about the song ahead. Null while something else plays. */
+  builds: () => BuildHand | null;
   setLocalBpm: (bpm: number | null) => void;
   /** Where Glint's own music goes through, for meters. Null when there are no effects. */
   soundRack: () => SoundRack | null;
@@ -1780,7 +1783,8 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     },
     localHeard: () => get().localActive && localPlayer?.isHeard?.() === true,
     holdEffect: (effect) => localPlayer?.hold?.(effect),
-    expectRewind: (expected) => localPlayer?.expectRewind?.(expected),
+    readAhead: (expected) => localPlayer?.readAhead?.(expected),
+    builds: () => (get().localActive && localPlayer?.builds) || null,
     setLocalBpm: (bpm) => localPlayer?.setBpm?.(bpm),
     soundRack: () => (get().localActive && localPlayer?.soundRack?.()) || null,
     pads: () => (get().localActive && localPlayer?.pads) || null,

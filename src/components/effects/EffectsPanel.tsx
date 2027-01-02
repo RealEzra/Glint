@@ -4,6 +4,7 @@ import { CutButtons } from "@/components/effects/CutButtons";
 import { EffectsPad } from "@/components/effects/EffectsPad";
 import { FilterKnob } from "@/components/effects/FilterKnob";
 import { HoldButtons } from "@/components/effects/HoldButtons";
+import { LookAhead } from "@/components/effects/LookAhead";
 import { MidiOptions } from "@/components/effects/MidiOptions";
 import { Pitch, Speed } from "@/components/effects/Practice";
 import { QuieterVocals } from "@/components/effects/Vocals";
@@ -47,6 +48,7 @@ export function EffectsPanel({ open, onClose, placement }: EffectsPanelProps) {
               <Filter />
               <Pad />
             </div>
+            <LookAhead visible={open && !walking} />
             <section aria-labelledby="fx-hold-title">
               <h3 id="fx-hold-title" className="fx-heading">Hold <span>or keep 1 to 7 pressed</span></h3>
               <HoldButtons visible={open} />

@@ -24,9 +24,9 @@ export class RecordHand {
   private timer: number | undefined;
   private expected = false;
 
-  constructor(host: HandHost) {
+  constructor(host: HandHost, song = new SongSound(host)) {
     this.host = host;
-    this.song = new SongSound(host);
+    this.song = song;
   }
 
   /** The song is heard under the hand. */
@@ -50,7 +50,8 @@ export class RecordHand {
     } else if (!this.held) this.forgetLater();
   }
 
-  private forgetLater() {
+  /** The song goes out of memory after a while, unless someone needs it again. */
+  forgetLater() {
     window.clearTimeout(this.timer);
     if (!this.expected) this.timer = window.setTimeout(() => this.song.forget(), KEEP_MS);
   }

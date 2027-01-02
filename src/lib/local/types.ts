@@ -1,6 +1,7 @@
 import type { LocalRepeat } from "@/lib/local/localQueue";
 import type { Effects, HoldEffect } from "@/lib/local/effects";
 import type { BarDealer } from "@/lib/local/barDealer";
+import type { BuildHand } from "@/lib/local/buildHand";
 import type { PadBoard } from "@/lib/local/padBoard";
 import type { PlayAlong } from "@/lib/local/playAlong";
 import type { StepGate } from "@/lib/local/stepGate";
@@ -95,8 +96,10 @@ export interface LocalPlayerApi {
   /** Effects only work on desktop, where Glint's own page plays the music. */
   setEffects?(effects: Effects): void;
   hold?(effect: HoldEffect | null): void;
-  /** Someone may turn the song back soon, so it's read already. */
-  expectRewind?(expected: boolean): void;
+  /** Someone may turn the song back or build it up soon, so it's read already. */
+  readAhead?(expected: boolean): void;
+  /** The build-up, and what's known about the song ahead. */
+  readonly builds?: BuildHand;
   /** The song's tempo, for effects that follow the beat. */
   setBpm?(bpm: number | null): void;
   soundRack?(): SoundRack | null;

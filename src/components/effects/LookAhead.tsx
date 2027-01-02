@@ -1,0 +1,224 @@
+import { type KeyboardEvent, type PointerEvent, type RefObject, useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { create } from "zustand";
+import type { BuildHand } from "@/lib/local/buildHand";
+import { beatFrom, beginsBar, type Road } from "@/lib/local/road";
+import { formatDuration } from "@/lib/utils";
+import { usePlayerStore } from "@/store/playerStore";
+
+/** What's shown, in beats: a little of what was, and what comes. */
+const BEHIND = 4;
+const AHEAD = 32;
+/** The same without a clear beat, in seconds. */
+const SECONDS_BEHIND = 2;
+const SECONDS_AHEAD = 16;
+const COLUMN = 3;
+
+/** Strips on screen, so there aren't two of them at once. */
+const useStrips = create<{ shown: number }>(() => ({ shown: 0 }));
+
+const buildsNow = () => usePlayerStore.getState().builds();
+/** Follows what the build-up is about to do, without a render for every beat. */
+export function useBuilds<T extends string | number | boolean | null>(read: (builds: BuildHand | null) => T): T {
+  const song = usePlayerStore((s) => (s.localActive ? s.track?.id : null));
+  // Another song can come from another player
+  const subscribe = useCallback((listener: () => void) => buildsNow()?.subscribe(listener) ?? (() => {}), [song]);
+  return useSyncExternalStore(subscribe, () => read(buildsNow()));
+}
+
+const count = (beats: number) => `${beats} ${beats === 1 ? "beat" : "beats"}`;
+
+/** What the strip says in words. */
+function says(builds: BuildHand | null): string {
+  if (!builds || builds.sight === "none") return "";
+  if (builds.sight === "reading") return "Looking ahead…";
+  if (builds.sight === "no-beat") return "No clear beat in this song";
+  const road = builds.road!;
+  const now = beatFrom(road, builds.place);
+  const { landing } = builds;
+  if (landing) return `${landing.sure ? "Lands" : "Let go to land"} in ${count(Math.max(0, beatFrom(road, landing.at - 0.01) - now))}`;
+  const drop = road.drops.find((beat) => beat > now);
+  return drop === undefined ? "" : drop - now > AHEAD * 2 ? `Next drop at ${formatDuration(road.beats[drop] * 1000)}` : `Drop in ${count(drop - now)}`;
+}
+
+function paint(ctx: CanvasRenderingContext2D, width: number, height: number, builds: BuildHand, road: Road) {
+  ctx.clearRect(0, 0, width, height);
+  const { place, landing } = builds;
+  const { from, span } = windowOf(road, place);
+  const x = (at: number) => ((at - from) / span) * width;
+  const style = getComputedStyle(ctx.canvas);
+  const [ink, accent] = [style.color, style.getPropertyValue("--primary")];
+  const ground = height - 5;
+  const draw = (color: string, alpha: number) => {
+    ctx.fillStyle = color;
+    ctx.globalAlpha = alpha;
+  };
+
+  if (landing) {
+    // The tension that's about to rise
+    const [a, b] = [x(Math.max(from, landing.from)), x(landing.at)];
+    draw(accent, landing.sure ? 0.32 : 0.18);
+    ctx.beginPath();
+    ctx.moveTo(a, ground);
+    ctx.lineTo(b, 0);
+    ctx.lineTo(b, ground);
+    ctx.fill();
+  }
+
+  // Columns keep their place in the song, or they'd flicker while it moves
+  const each = (span * COLUMN) / width;
+  for (let i = Math.floor(from / each); i * each < from + span; i++) {
+    const [first, last] = [Math.max(0, Math.floor((i * each) / road.step)), Math.ceil(((i + 1) * each) / road.step)];
+    let [tall, deep] = [0, 0];
+    for (let h = first; h < last && h < road.shape.length; h++) {
+      tall = Math.max(tall, road.shape[h]);
+      deep = Math.max(deep, road.low[h]);
+    }
+    const over = (i + 0.5) * each < place;
+    const left = x(i * each);
+    draw(ink, over ? 0.16 : 0.34);
+    ctx.fillRect(left, ground - tall * (ground - 9), COLUMN - 1, tall * (ground - 9));
+    draw(ink, over ? 0.2 : 0.62);
+    ctx.fillRect(left, ground - deep * (ground - 9) * 0.55, COLUMN - 1, deep * (ground - 9) * 0.55);
+  }
+
+  for (let beat = beatFrom(road, from); beat < road.beats.length && road.beats[beat] <= from + span; beat++) {
+    const bar = beginsBar(road, beat);
+    draw(ink, bar ? 0.7 : 0.3);
+    ctx.fillRect(x(road.beats[beat]) - 0.5, height - (bar ? 5 : 3), 1, bar ? 5 : 3);
+  }
+  for (const beat of road.drops) {
+    const at = x(road.beats[beat]);
+    if (at < -8 || at > width + 8) continue;
+    draw(accent, road.beats[beat] < place ? 0.35 : 1);
+    ctx.fillRect(at - 1, 0, 2, ground);
+    ctx.beginPath();
+    ctx.moveTo(at - 6, 0);
+    ctx.lineTo(at + 6, 0);
+    ctx.lineTo(at, 8);
+    ctx.fill();
+  }
+  if (landing) {
+    draw(accent, 1);
+    ctx.fillRect(x(landing.at) - 1.5, 0, 3, height);
+  }
+  draw(ink, 1);
+  ctx.fillRect(x(place) - 1, 0, 2, height);
+  ctx.globalAlpha = 1;
+}
+
+/** Which part of the song is shown. */
+function windowOf({ beats }: Road, place: number): { from: number; span: number } {
+  if (beats.length < 2) return { from: place - SECONDS_BEHIND, span: SECONDS_BEHIND + SECONDS_AHEAD };
+  const beat = (beats[beats.length - 1] - beats[0]) / (beats.length - 1);
+  return { from: place - BEHIND * beat, span: (BEHIND + AHEAD) * beat };
+}
+
+function Strip({ moves, words }: { moves: boolean; words: RefObject<HTMLOutputElement | null> }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (!moves) return;
+    const el = canvas.current!;
+    const look = () => {
+      const ctx = el.getContext("2d");
+      const builds = buildsNow();
+      const text = says(builds);
+      if (words.current && words.current.textContent !== text) words.current.textContent = text;
+      if (!ctx || !el.clientWidth) return;
+      ctx.setTransform(el.width / el.clientWidth, 0, 0, el.height / el.clientHeight, 0, 0);
+      if (builds?.road) paint(ctx, el.clientWidth, el.clientHeight, builds, builds.road);
+      else ctx.clearRect(0, 0, el.clientWidth, el.clientHeight);
+    };
+    const fit = () => {
+      const sharp = Math.min(2, window.devicePixelRatio || 1);
+      el.width = Math.max(1, Math.round(el.clientWidth * sharp));
+      el.height = Math.max(1, Math.round(el.clientHeight * sharp));
+      look();
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    let request = 0;
+    const tick = () => {
+      look();
+      request = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(request);
+    };
+  }, [moves, words]);
+  return (
+    <span className="fx-ahead">
+      <canvas ref={canvas} aria-hidden />
+    </span>
+  );
+}
+
+/** The song ahead, with its bars and drops. A click says where the build-up should land. */
+export function LookAhead({ visible }: { visible: boolean }) {
+  const words = useRef<HTMLOutputElement>(null);
+  const sight = useBuilds((b) => b?.sight ?? "none");
+  const aimedAt = useBuilds((b) => (b?.aimed ? b.landing?.at ?? null : null));
+  useEffect(() => {
+    if (!visible) return;
+    useStrips.setState(({ shown }) => ({ shown: shown + 1 }));
+    return () => useStrips.setState(({ shown }) => ({ shown: shown - 1 }));
+  }, [visible]);
+  const point = (e: PointerEvent<HTMLElement>) => {
+    const builds = buildsNow();
+    if (e.button !== 0 || !builds?.road) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const { from, span } = windowOf(builds.road, builds.place);
+    builds.aimAt(from + ((e.clientX - box.left) / box.width) * span);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    const builds = buildsNow();
+    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (!builds || (!by && e.key !== "Delete" && e.key !== "Backspace")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!by) return builds.cancel();
+    builds.aimFurther(by as 1 | -1);
+  };
+  return (
+    <section aria-labelledby="fx-ahead-title">
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <h3 id="fx-ahead-title" className="fx-heading">What's coming</h3>
+        <output ref={words} aria-live="off" className="fx-readout tabular-nums" />
+      </div>
+      <div
+        role="slider"
+        tabIndex={sight === "ready" ? 0 : -1}
+        aria-label="Where the build-up lands"
+        aria-disabled={sight !== "ready"}
+        aria-valuemin={0}
+        aria-valuemax={Math.round(Math.max(1, aimedAt ?? 0))}
+        aria-valuenow={Math.round(aimedAt ?? 0)}
+        aria-valuetext={aimedAt === null ? "Nothing planned" : `At ${formatDuration(aimedAt * 1000)}`}
+        className="fx-ahead-slider"
+        onPointerDown={point}
+        onKeyDown={onKey}
+      >
+        <Strip moves={visible} words={words} />
+      </div>
+      <p className="mt-1.5 text-xs text-muted-foreground">
+        {aimedAt !== null ? "Tap Build-up again to call it off." : sight === "ready" ? "Tap Build-up to land on the next drop, or click where it should land." : "Tap Build-up, and it lands by itself."}
+      </p>
+    </section>
+  );
+}
+
+/** While something builds up and the effects aren't open, the song ahead is shown above the player. */
+export function LookAheadAnywhere() {
+  const active = useBuilds((b) => Boolean(b?.landing));
+  const shown = useStrips((s) => s.shown > 0);
+  const words = useRef<HTMLOutputElement>(null);
+  if (!active || shown) return null;
+  return (
+    <div aria-hidden className="fx-ahead-float">
+      <p className="mb-1.5 flex justify-between gap-3 px-1 text-xs font-semibold">Build-up <output ref={words} aria-live="off" className="tabular-nums text-muted-foreground" /></p>
+      <Strip moves words={words} />
+    </div>
+  );
+}

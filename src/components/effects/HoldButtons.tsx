@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useEffect, useRef } from "react";
 import { ChevronsUp, DoorClosed, Repeat2, type LucideIcon, Rewind, TrendingDown, Undo2, Waves } from "lucide-react";
+import { useBuilds } from "@/components/effects/LookAhead";
 import { useBuildPhase } from "@/hooks/useBuildPhase";
 import { HOLD_EFFECTS, type HoldEffect } from "@/lib/local/effects";
 import { useEffectsStore } from "@/store/effectsStore";
@@ -13,9 +14,9 @@ export function HoldButtons({ visible }: { visible: boolean }) {
   const song = usePlayerStore((s) => s.track?.id);
   useEffect(() => {
     if (!visible || !song) return;
-    const { expectRewind } = usePlayerStore.getState();
-    expectRewind(true);
-    return () => expectRewind(false);
+    const { readAhead } = usePlayerStore.getState();
+    readAhead(true);
+    return () => readAhead(false);
   }, [visible, song]);
   return (
     <div role="group" aria-label="Effects while you hold" className="fx-holds">
@@ -25,7 +26,9 @@ export function HoldButtons({ visible }: { visible: boolean }) {
 }
 
 function HoldButton({ id, label, number }: { id: keyof typeof ICONS; label: string; number: number }) {
-  const on = useEffectsStore((s) => s.held === id);
+  const held = useEffectsStore((s) => s.held === id);
+  const aimed = useBuilds((b) => id === "build-up" && b?.aimed === true);
+  const on = held || aimed;
   const down = useRef(false);
   const press = () => {
     if (down.current) return;
@@ -57,7 +60,7 @@ function HoldButton({ id, label, number }: { id: keyof typeof ICONS; label: stri
       type="button"
       aria-pressed={on}
       aria-keyshortcuts={String(number)}
-      title={`Hold for ${label.toLowerCase()}. You can also hold ${number} on your keyboard.`}
+      title={id === "build-up" ? `Tap, and it lands on the next drop. Or hold, and let go for the drop. ${number} on your keyboard does the same.` : `Hold for ${label.toLowerCase()}. You can also hold ${number} on your keyboard.`}
       className="fx-hold"
       onPointerDown={(e) => {
         if (e.button !== 0) return;
