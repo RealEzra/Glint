@@ -2,7 +2,7 @@
 
 What's new in each version of Glint. The app shows this file too, so write it for the people who use Glint.
 
-## Unreleased
+## 0.12.0 - 2027-01-02
 
 ### New
 - **A folder in a Jam:** drop a folder or files on Glint during a Jam, or choose them under **Add songs**, and they go into the queue. Glint shows you the names first. Friends hear the songs they have in their own library, also when the files have no tags. No files are sent.
