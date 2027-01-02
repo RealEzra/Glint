@@ -108,6 +108,8 @@ struct Device {
     name: String,
     on: bool,
     brightness: f32,
+    /// Its own style. None follows the one for all lights.
+    mode: Option<Mode>,
     parts: Vec<Part>,
     /// The parts to use. None means all, or none yet for hubs.
     used: Option<Vec<String>>,
@@ -203,6 +205,8 @@ struct DeviceChanges {
     id: String,
     on: bool,
     brightness: f32,
+    #[serde(default)]
+    mode: Option<Mode>,
     used: Option<Vec<String>>,
 }
 
@@ -295,7 +299,7 @@ impl Lights {
             .iter()
             .map(|d| {
                 json!({
-                    "id": d.id, "kind": d.kind, "address": d.address, "name": d.name, "on": d.on, "brightness": d.brightness,
+                    "id": d.id, "kind": d.kind, "address": d.address, "name": d.name, "on": d.on, "brightness": d.brightness, "mode": d.mode,
                     "parts": d.parts, "used": d.used, "status": status.get(&d.id).cloned().unwrap_or_default(),
                 })
             })
@@ -398,7 +402,7 @@ impl Lights {
             settings.brightness = level(changes.brightness);
             for change in changes.devices {
                 if let Some(device) = settings.devices.iter_mut().find(|d| d.id == change.id) {
-                    (device.on, device.brightness, device.used) = (change.on, level(change.brightness), change.used);
+                    (device.on, device.brightness, device.mode, device.used) = (change.on, level(change.brightness), change.mode, change.used);
                 }
             }
         })
@@ -549,7 +553,7 @@ mod tests {
     }
 
     fn save(lights: &Lights, enabled: bool, id: &str, used: Option<Vec<String>>) -> Value {
-        let device = DeviceChanges { id: id.into(), on: true, brightness: 1.0, used };
+        let device = DeviceChanges { id: id.into(), on: true, brightness: 1.0, mode: Some(Mode::Spectrum), used };
         lights.apply(Changes { enabled, mode: Mode::Calm, idle: Idle::Normal, brightness: 9.0, devices: vec![device] }).unwrap()
     }
 
@@ -575,6 +579,7 @@ mod tests {
         save(&lights, false, "1", None);
         let again = lights.add(Kind::Hass, address, "good".into(), None).unwrap();
         assert_eq!((again["devices"].as_array().unwrap().len(), &again["enabled"]), (1, &json!(false)));
+        assert_eq!((&view["devices"][0]["mode"], &again["devices"][0]["mode"]), (&json!(null), &json!("spectrum")));
 
         // From a playing song to a chosen bulb, and back to how it was
         let _ = lights.engine.send(Msg::Song { colors: None, playing: true, gentle: false });

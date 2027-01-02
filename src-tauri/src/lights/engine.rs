@@ -370,7 +370,7 @@ impl Engine {
             let Some(out) = &mut slot.out else { continue };
             let strips = out.strips();
             let count = strips.iter().sum();
-            scene.mode = if out.is_slow() { Mode::Calm } else { self.settings.mode };
+            scene.mode = if out.is_slow() { Mode::Calm } else { device.mode.unwrap_or(self.settings.mode) };
             let target = match test {
                 Some(t) if out.is_slow() => vec![TEST_COLORS[(t > SLOW_TEST / 2) as usize]; count],
                 Some(t) => {
@@ -777,6 +777,28 @@ mod tests {
         let paused = Msg::Song { colors: Some([[0.0, 0.0, 1.0]; 3]), playing: false, gentle: false };
         let stopped = run(false, vec![up(), (8000, paused)]);
         assert!(stopped[9400 / 33] > 0.7, "{stopped:?}");
+    }
+
+    #[test]
+    fn each_device_can_have_a_style_of_its_own() {
+        let bright = |id, mode| Device { brightness: 1.0, mode, ..device(id, "x") };
+        let settings = Settings { enabled: true, brightness: 1.0, devices: vec![bright("shared", None), bright("own", Some(Mode::Spectrum))], ..Default::default() };
+        let start = Instant::now();
+        let mut engine = Engine::new(settings, open, SharedStatus::default(), channel().0, |_| {});
+        (engine.start, engine.last) = (start, start);
+        engine.take(song(true), start);
+        let logs = ["shared", "own"].map(|id| {
+            let shown = Log::default();
+            engine.slots.entry(id.into()).or_default().out = Some(Box::new(Fake(shown.clone())));
+            shown
+        });
+        // Only bass
+        crate::lights::show::hear(&[1.0, 1.0, 0.0, 0.0]);
+        for ms in (0..800).step_by(33) {
+            engine.tick(start + Duration::from_millis(ms));
+        }
+        let [shared, own] = logs.map(|log| log.lock().unwrap().last().unwrap().1.clone().unwrap());
+        assert!(total(&own[..1]) > 1.2 * total(&shared[..1]) && total(&own[1..]) < 0.2 * total(&shared[1..]), "{shared:?} {own:?}");
     }
 
     #[test]

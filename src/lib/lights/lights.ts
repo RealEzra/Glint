@@ -22,6 +22,8 @@ export interface LightDevice {
   name: string;
   on: boolean;
   brightness: number;
+  /** Its own style. Null follows the one for all lights. */
+  mode: LightMode | null;
   parts: LightPart[];
   /** Null until someone chooses: all parts of a device, but none of a hub. */
   used: string[] | null;

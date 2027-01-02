@@ -25,6 +25,9 @@ const MODES: { id: LightMode; label: string; desc: string }[] = [
   { id: "spectrum", label: "Spectrum", desc: "Bass to treble along each strip or zone." },
 ];
 
+/** For one device. */
+const OWN_MODES: { id: LightMode | "shared"; label: string }[] = [{ id: "shared", label: "Shared" }, ...MODES];
+
 const IDLE: { id: LightIdle; label: string }[] = [
   { id: "normal", label: "Back to normal" },
   { id: "dim", label: "Dim colors" },
@@ -178,7 +181,7 @@ function Setup() {
         <SettingRow stacked id="setting-lights-mode" label="Style" desc={MODES.find((m) => m.id === mode)?.desc}>
           <Segmented label="Style" options={MODES} value={mode} onChange={(m) => change({ mode: m })} />
         </SettingRow>
-        {mode !== "calm" && <SoundHint reducedMotion={reducedMotion} />}
+        {[mode, ...devices.map((d) => d.mode)].some((m) => m && m !== "calm") && <SoundHint reducedMotion={reducedMotion} />}
         <SliderRow id="setting-lights-brightness" label="Brightness" value={lights.brightness} shown={`${Math.round(lights.brightness * 100)}%`} min={0.05} max={1} step={0.05} onChange={(brightness) => change({ brightness })} />
         <SettingRow stacked id="setting-lights-idle" label="While music is paused">
           <Segmented label="While music is paused" options={IDLE} value={lights.idle} onChange={(idle) => change({ idle })} />
@@ -315,6 +318,11 @@ function DeviceRow({ device, known, enabled, onTurnOn, onChange, beforeAction, o
         </div>
       </div>
       <SliderRow label="Brightness limit" value={device.brightness} shown={`${Math.round(device.brightness * 100)}%`} min={0.05} max={1} step={0.05} onChange={(brightness) => onChange({ brightness })} />
+      {!hub && (device.mode !== null || known.filter((d) => !isHub(d.kind)).length > 1) && (
+        <SettingRow stacked label="Style" desc={MODES.find((m) => m.id === device.mode)?.desc ?? "The one you chose for all lights."}>
+          <Segmented label={`Style of ${device.name}`} options={OWN_MODES} value={device.mode ?? "shared"} onChange={(m) => onChange({ mode: m === "shared" ? null : m })} />
+        </SettingRow>
+      )}
       {hub && (
         <p className="text-xs text-muted-foreground">
           Bulbs always use the calm style and change every few seconds, because the network between smart bulbs is slow. Bulbs that are off stay off.
