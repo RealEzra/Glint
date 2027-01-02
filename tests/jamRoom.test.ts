@@ -412,3 +412,29 @@ test("people that an older server remembered by their token alone get in as some
   woken.handle(again, { type: "leave" }, T);
   expect(woken.join({ type: "join", version: 1, name: "B", token: tokens[1] }, T)).toBe(again);
 });
+
+test("two people who skip at the same moment skip one song", () => {
+  const { ids: [a, b, c], say, add, state } = open("A", "B", "C");
+  say(a, { type: "settings", change: { everyoneControls: true } });
+  for (const title of ["One", "Two", "Three", "Four"]) add(a, title);
+  const first = state().now!.song.id;
+  say(a, { type: "skip", id: first });
+  say(b, { type: "skip", id: first }, T + 40);
+  expect(state().now?.song.title).toBe("Two");
+  // A late vote is for the song that's over
+  say(c, { type: "vote", on: true, id: first });
+  expect(state().votes).toEqual([]);
+  say(c, { type: "vote", on: true, id: state().now!.song.id });
+  expect(state().votes).toEqual([c]);
+  // Glint up to 0.9.0 doesn't name the song
+  say(b, { type: "skip" });
+  expect(state().now?.song.title).toBe("Three");
+  say(b, { type: "vote", on: true });
+  expect(state().votes).toEqual([b]);
+
+  const read = (value: unknown) => readClientMessage(JSON.stringify(value));
+  expect(read({ type: "skip", id: 3 })).toEqual({ type: "skip", id: 3 });
+  expect(read({ type: "skip" })).toEqual({ type: "skip" });
+  expect(read({ type: "vote", on: true, id: 3 })).toEqual({ type: "vote", on: true, id: 3 });
+  for (const wrong of [{ type: "skip", id: "3" }, { type: "vote", on: true, id: -1 }]) expect(read(wrong)).toBeNull();
+});

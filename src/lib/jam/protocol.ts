@@ -115,8 +115,9 @@ export type ClientMessage =
   | { type: "playNow"; id: number }
   | { type: "playing"; on: boolean }
   | { type: "seek"; positionMs: number }
-  | { type: "skip" }
-  | { type: "vote"; on: boolean }
+  /** With the song it's meant for, so two people can't skip two songs at once. Glint up to 0.9.0 doesn't send the ID. */
+  | { type: "skip"; id?: number }
+  | { type: "vote"; on: boolean; id?: number }
   | { type: "has"; id: number; has: HasSong }
   | { type: "react"; reaction: Reaction }
   | { type: "score"; id: number; stars: number }
@@ -253,9 +254,10 @@ export function readClientMessage(data: unknown): ClientMessage | null {
       return typeof token === "string" && /^[a-f0-9]{32}$/.test(token) ? { type, version, name, token } : null;
     }
     case "leave":
-    case "skip":
     case "end":
       return { type };
+    case "skip":
+      return id === undefined ? { type } : isWhole(id) ? { type, id } : null;
     case "clock":
       return typeof from.sent === "number" && Number.isFinite(from.sent) ? { type, sent: from.sent } : null;
     case "add": {
@@ -269,8 +271,10 @@ export function readClientMessage(data: unknown): ClientMessage | null {
     case "move":
       return isWhole(id) && isWhole(from.to) ? { type, id, to: from.to } : null;
     case "playing":
-    case "vote":
       return typeof from.on === "boolean" ? { type, on: from.on } : null;
+    case "vote":
+      if (typeof from.on !== "boolean" || (id !== undefined && !isWhole(id))) return null;
+      return id === undefined ? { type, on: from.on } : { type, on: from.on, id };
     case "seek":
       return isTime(from.positionMs) ? { type, positionMs: from.positionMs } : null;
     case "has":

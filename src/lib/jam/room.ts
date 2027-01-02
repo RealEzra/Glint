@@ -263,9 +263,12 @@ export class JamRoom {
         s.now = { ...s.now, positionMs: Math.min(message.positionMs, s.now.song.durationMs), at: now };
         return this.touch("now");
       case "skip":
-        return controls ? this.next(now) : refuse("not-allowed");
+        if (!controls) return refuse("not-allowed");
+        // That song was just skipped by someone else, or is over
+        if (message.id !== undefined && s.now?.song.id !== message.id) return;
+        return this.next(now);
       case "vote":
-        if (!s.now) return;
+        if (!s.now || (message.id !== undefined && s.now.song.id !== message.id)) return;
         s.votes = [...s.votes.filter((v) => v !== id), ...(message.on ? [id] : [])];
         this.touch("votes");
         return this.countVotes(now);
