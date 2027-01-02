@@ -1030,6 +1030,7 @@
 .shelf-picture[data-of="crate"] > svg:nth-child(2) { inset: 2% auto auto 30%; width: 46%; height: auto; }
 .shelf-picture[data-of="constellation"] { --scene: linear-gradient(#0c1030, #2a2450); }
 .shelf-picture[data-of="worn"] { --scene: linear-gradient(135deg, #7a5a45, #3a2a22); }
+.shelf-picture[data-of="ribbon"] { --scene: linear-gradient(135deg, #5b6d8f, #2c3550); }
 .shelf-picture[data-of="rainbow"] { --scene: linear-gradient(#4b6f9c, #a9c3d8); }
 .shelf-picture[data-of="halloween"] { --scene: #060408; }
 .shelf-picture[data-of="birthday"] { --scene: radial-gradient(#6a4526, #1c130d); }

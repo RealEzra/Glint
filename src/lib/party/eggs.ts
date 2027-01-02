@@ -72,8 +72,12 @@ export const isHalloween = (now: Date) =>
 export function yearsToday(history: readonly ListeningRecord[], now: Date): number {
   let first = Infinity;
   for (const play of history) if (play.importId === undefined && play.playedAt < first) first = play.playedAt;
-  if (!Number.isFinite(first)) return 0;
-  const began = new Date(first);
+  return Number.isFinite(first) ? yearsSince(first, now) : 0;
+}
+
+/** How many years ago something happened on this day, or 0 on every other day. */
+export function yearsSince(then: number, now: Date): number {
+  const began = new Date(then);
   // February 29 becomes March 1 in years that don't have it
   const day = new Date(now.getFullYear(), began.getMonth(), began.getDate());
   return day.getMonth() === now.getMonth() && day.getDate() === now.getDate() ? Math.max(0, now.getFullYear() - began.getFullYear()) : 0;

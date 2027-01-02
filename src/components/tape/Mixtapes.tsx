@@ -3,12 +3,17 @@ import { CassetteTape, Circle, FileUp, MoreHorizontal, Pencil, Play, Plus, Refre
 import { useTrackFinder } from "@/components/library/useLibrary";
 import { SwitchRow } from "@/components/settings/controls";
 import { Cassette } from "@/components/tape/Cassette";
+import { Ribbon } from "@/components/tape/Ribbon";
 import { TapeEditor } from "@/components/tape/TapeEditor";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useToday } from "@/hooks/useToday";
+import { calendarNow } from "@/lib/clock";
 import { canPlayLocal, isAndroidRuntime } from "@/lib/runtime";
 import { saveFile } from "@/lib/saveFile";
 import { type Mixtape, newTape, readTapeFile, SIDE_NAMES, tapeFile, tapeSongs } from "@/lib/tape/mixtape";
+import { occasionOf } from "@/lib/tape/occasion";
+import { useAppStore } from "@/store/appStore";
 import { useMessageStore } from "@/store/messageStore";
 import { useTapeStore } from "@/store/tapeStore";
 import { useAskedWindow } from "@/store/windowStore";
@@ -53,7 +58,8 @@ function DraftCard({ tape, onEdit }: { tape: Mixtape; onEdit: () => void }) {
   );
 }
 
-function TapeCard({ tape, onEdit }: { tape: Mixtape; onEdit: () => void }) {
+/** `occasion` is what's special about it today. */
+function TapeCard({ tape, occasion, onEdit }: { tape: Mixtape; occasion: string | null; onEdit: () => void }) {
   const finder = useTrackFinder();
   const deck = useTapeStore((s) => (s.deck?.id === tape.id ? s.deck : null));
   const hasDraft = useTapeStore((s) => s.drafts.some((t) => t.id === tape.id));
@@ -77,9 +83,13 @@ function TapeCard({ tape, onEdit }: { tape: Mixtape; onEdit: () => void }) {
   };
   return (
     <li className="flex min-w-0 flex-col gap-3 rounded-3xl border bg-card/50 p-4">
-      <Cassette tape={tape} side={deck?.side ?? 0} className="mx-auto w-full max-w-60" />
+      <div className="relative mx-auto w-full max-w-60">
+        <Cassette tape={tape} side={deck?.side ?? 0} />
+        {occasion && <Ribbon />}
+      </div>
       <div className="min-w-0 flex-1 text-center">
         <h3 className="break-words text-sm font-semibold">{tape.label || "Untitled"}</h3>
+        {occasion && <p className="text-xs font-medium text-primary">{occasion}</p>}
         {tape.note && <p className="line-clamp-2 text-sm italic">“{tape.note}”</p>}
         <p className="text-xs text-muted-foreground">{songs.length} {songs.length === 1 ? "song" : "songs"}{here < songs.length && `, ${here} in your library`}</p>
         {hasDraft && <p className="text-xs text-primary">Has changes that aren't saved yet</p>}
@@ -112,6 +122,12 @@ export function Mixtapes() {
   const auto = useTapeStore((s) => s.auto);
   const drafts = useTapeStore((s) => s.drafts);
   const begun = drafts.filter((d) => !tapes.some((t) => t.id === d.id));
+  const surprises = useAppStore((s) => s.surprises);
+  const today = useToday();
+  // Once a year, a tape that's for someone lies on top of the others
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sorted = useMemo(() => tapes.map((tape) => ({ tape, occasion: surprises ? occasionOf(tape, calendarNow()) : null })), [tapes, surprises, today]);
+  const cardOf = ({ tape, occasion }: (typeof sorted)[number]) => <TapeCard key={tape.id} tape={tape} occasion={occasion} onEdit={() => setEditing(drafts.find((d) => d.id === tape.id) ?? tape)} />;
   const [editing, setEditing] = useState<Mixtape | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const make = () => setEditing(newTape(Date.now(), crypto.randomUUID()));
@@ -165,8 +181,9 @@ export function Mixtapes() {
       ) : (
         <>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {sorted.filter((t) => t.occasion).map(cardOf)}
             {begun.map((tape) => <DraftCard key={tape.id} tape={tape} onEdit={() => setEditing(tape)} />)}
-            {tapes.map((tape) => <TapeCard key={tape.id} tape={tape} onEdit={() => setEditing(drafts.find((d) => d.id === tape.id) ?? tape)} />)}
+            {sorted.filter((t) => !t.occasion).map(cardOf)}
           </ul>
           <div className="max-w-md px-1"><SwitchRow label="Turn over by itself" desc="Side B starts on its own, without anyone turning the tape." checked={auto} onChange={useTapeStore.getState().setAuto} /></div>
         </>

@@ -249,6 +249,24 @@ function LovedTape() {
   );
 }
 
+function Ribboned() {
+  return (
+    <Scene>
+      <rect x="13" y="10" width="70" height="46" rx="4" fill="#26262c" stroke="#fff" strokeOpacity="0.2" />
+      <rect x="18" y="14.5" width="60" height="26" rx="2" fill="#f6f0e2" />
+      <text x="48" y="23.5" textAnchor="middle" fontSize="8" fontStyle="italic" fontWeight="700" fill="#3a3630">For …</text>
+      <rect x="31" y="27.5" width="34" height="10" rx="5" fill="#17171b" />
+      {[38, 58].map((x) => <circle key={x} cx={x} cy="32.5" r="2.8" fill="none" stroke="#ece6d6" strokeWidth="1.5" strokeDasharray="1.5 1.43" />)}
+      <rect x="12.5" y="44" width="71" height="5.5" fill="#d5566b" />
+      <g transform="translate(66 46.5)">
+        <path d="M-1 1q-3 9-10 14l5 0 2 4q6-8 5-18zM1 1q3 8 9 13l-5 0-1 4q-6-8-5-17z" fill="#9c2a3f" />
+        <path d="M0 0C-4-8-13-10-15-6s0 9 4 10S-3 2 0 0ZM0 0C4-8 13-10 15-6s0 9-4 10S3 2 0 0Z" fill="#e8667a" stroke="#8f2338" strokeWidth="0.6" />
+        <rect x="-2.6" y="-3.2" width="5.2" height="6.4" rx="2" fill="#c8485e" />
+      </g>
+    </Scene>
+  );
+}
+
 function RainbowOver() {
   return (
     <Scene>
@@ -324,6 +342,7 @@ const PICTURES: Record<Surprise, () => ReactNode> = {
   earphones: () => <BunniesSitting earphones />,
   constellation: Constellation,
   worn: LovedTape,
+  ribbon: Ribboned,
   rainbow: RainbowOver,
   halloween: EyesInTheDark,
   birthday: BirthdayCandle,

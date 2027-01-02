@@ -191,6 +191,10 @@ const SHOW: Record<Surprise, Show> = {
     });
   },
   worn: madeUpTape({ label: "Summer in the car", heard: 90 }),
+  ribbon: () => {
+    const now = new Date();
+    return madeUpTape({ label: "For someone special", createdAt: new Date(now.getFullYear() - 1, now.getMonth(), now.getDate(), 12).getTime(), sides: [[{ path: "made up", title: "A song", artist: "Someone", album: "", durationMs: 200_000 }], []] })();
+  },
   rainbow: arrives("rainbow"),
   halloween: arrives("halloween"),
   birthday: arrives("birthday"),
