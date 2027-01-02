@@ -510,6 +510,19 @@ test("a phone keeps running during a Jam, but not for hours without music", asyn
   }
 });
 
+test("the stars someone gave are still there after they looked at another page", async () => {
+  const guest = friend("Ben");
+  jam().send({ type: "settings", change: { aux: true } });
+  guest.add("One");
+  await plays("One");
+  const { id } = jam().now!.song;
+  jam().score(4);
+  expect(jam().given).toEqual({ song: id, stars: 4 });
+  await until("the score", () => jam().aux!.scored.includes(jam().you!));
+  jam().leave();
+  expect(jam().given).toBeNull();
+});
+
 // The last one, since the player store keeps Android's player from here on
 test("Repeat is off for the Jam's songs, also on Android, which answers late", async () => {
   const guest = friend("Ben");
@@ -552,17 +565,4 @@ test("Repeat is off for the Jam's songs, also on Android, which answers late", a
   } finally {
     delete page.__GLINT_ANDROID__;
   }
-});
-
-test("the stars someone gave are still there after they looked at another page", async () => {
-  const guest = friend("Ben");
-  jam().send({ type: "settings", change: { aux: true } });
-  guest.add("One");
-  await plays("One");
-  const { id } = jam().now!.song;
-  jam().score(4);
-  expect(jam().given).toEqual({ song: id, stars: 4 });
-  await until("the score", () => jam().aux!.scored.includes(jam().you!));
-  jam().leave();
-  expect(jam().given).toBeNull();
 });
