@@ -33,6 +33,8 @@ export interface QuizSources {
   songLyrics: SongLyricsMap;
   /** Lyrics from LRCLIB that were shown before, by `lyricsKey`. Nothing new is asked for. */
   seenLyrics: Map<string, LyricsResult>;
+  /** Words that are kept for search, which knows more songs than were shown lately. */
+  knownWords: (t: LocalTrack) => readonly string[] | null;
   /** The song that's on now, which would be too easy. */
   playing: { title: string; artist: string } | null;
 }
@@ -44,13 +46,13 @@ const AT_ONCE = 6;
 const MAX_READ = 400;
 const MAX_WAIT_MS = 12_000;
 
-async function lyricsOf(track: LocalTrack, { songLyrics, seenLyrics }: QuizSources): Promise<string | null> {
+async function lyricsOf(track: LocalTrack, { songLyrics, seenLyrics, knownWords }: QuizSources): Promise<string | null> {
   const words = (l: LyricsResult | null | undefined) =>
     !l || l.instrumental ? null : l.syncedLines.length > 0 ? l.syncedLines.map((line) => line.text).join("\n") : l.plainLyrics;
   const chosen = findSong(songLyrics, track)?.lyrics;
   if (chosen) return words(readChosen(chosen));
   if (isDemoMode()) return words(getDemoLibraryLyrics(track.title, track.artist));
-  const seen = words(seenLyrics.get(lyricsKey(track.title, track.artist)));
+  const seen = words(seenLyrics.get(lyricsKey(track.title, track.artist))) ?? knownWords(track)?.join("\n") ?? null;
   if (seen || !canReadSongFiles()) return seen;
   return words(readLocalLyrics(await readSongLyrics(track.path)));
 }
@@ -86,7 +88,7 @@ export async function prepareRounds(
   const needsWords = mode === "lyrics" || mode === "finish";
   if (needsWords) {
     // Ones that surely have lyrics don't need their file read
-    const sure = (t: LocalTrack) => Boolean(findSong(sources.songLyrics, t)?.lyrics) || sources.seenLyrics.has(lyricsKey(t.title, t.artist));
+    const sure = (t: LocalTrack) => Boolean(findSong(sources.songLyrics, t)?.lyrics) || sources.seenLyrics.has(lyricsKey(t.title, t.artist)) || sources.knownWords(t) !== null;
     candidates = [...candidates.filter(sure), ...candidates.filter((t) => !sure(t))];
   }
 

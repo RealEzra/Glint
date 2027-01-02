@@ -12,6 +12,7 @@ import { SnippetPlayer, type SnippetState } from "@/lib/foryou/snippetPlayer";
 import { countPlays } from "@/lib/local/smartPlaylists";
 import type { LocalTrack } from "@/lib/local/types";
 import type { LyricsResult } from "@/lib/lyrics/lrclib";
+import { linesOf, loadWords } from "@/lib/lyrics/wordStore";
 import { useExtrasStore } from "@/store/extrasStore";
 import { useForYouStore } from "@/store/forYouStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -289,19 +290,20 @@ function Game({ mode, tracks, onAgain, onClose }: { mode: QuizMode; tracks: Loca
       }
     }
     const counts = countPlays(useExtrasStore.getState().listeningHistory, start.finder);
-    void prepareRounds(
+    void loadWords().then(() => prepareRounds(
       mode,
       {
         tracks: start.tracks,
         plays: (t) => counts.get(t.path)?.plays ?? 0,
         songLyrics: useSongLyricsStore.getState().songs,
         seenLyrics,
+        knownWords: linesOf,
         playing: usePlayerStore.getState().track,
       },
       Math.random,
       (n) => !gone && setFound(n),
       () => gone
-    ).then((ready) => !gone && setRounds(ready));
+    )).then((ready) => !gone && setRounds(ready));
     return () => {
       gone = true;
     };

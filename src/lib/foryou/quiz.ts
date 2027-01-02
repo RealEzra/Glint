@@ -157,12 +157,19 @@ export function suggest<T extends { search: string }>(answers: T[], typed: strin
 /** The same line counts once, however it's written. */
 const lineKey = (line: string) => words(line);
 
+/** Three words, or about as much in a language that writes them without spaces. */
+function saysEnough(line: string): boolean {
+  const plain = words(line);
+  const spaceless = plain.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/gu)?.length ?? 0;
+  return plain.split(" ").length > 2 || spaceless >= 5;
+}
+
 /** Lines before the one that's asked for. */
 const LINES_BEFORE = 3;
 
 /** Some lines of a song and the one that follows, with other lines of its own as wrong answers. Short songs have fewer than three of those. Null when it repeats itself too much. */
 export function pickFinish(lyrics: string, random: () => number): { lines: string[]; next: string; wrong: string[] } | null {
-  const lines = lyrics.split("\n").map((l) => l.trim()).filter((l) => words(l).split(" ").length > 2 && !/^[[(].*[\])]$/.test(l));
+  const lines = lyrics.split("\n").map((l) => l.trim()).filter((l) => saysEnough(l) && !/^[[(].*[\])]$/.test(l));
   const starts = shuffled(Array.from({ length: Math.max(0, lines.length - LINES_BEFORE) }, (_, i) => i), random);
   for (const at of starts) {
     const shown = lines.slice(at, at + LINES_BEFORE);
