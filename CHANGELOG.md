@@ -25,6 +25,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 
 ### Improved
 - Zoom the graph of what's coming with the buttons, the mouse wheel, two fingers, or + and -, and choose whether build-ups and drops snap to bars or beats
+- The Jam's Discord option says whether Discord really shows the Join button
 
 ### Fixed
 - A new loop in **Keys** no longer skips its first note the first time it repeats.

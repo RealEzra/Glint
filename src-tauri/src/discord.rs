@@ -98,22 +98,32 @@ impl<S: Read + Write> Discord<S> {
         Ok(discord)
     }
 
-    /// False when Discord doesn't accept this song. The connection still works then.
-    fn show(&mut self, song: &Song) -> io::Result<bool> {
+    /// Says what Discord did with this song. The connection still works when it was refused.
+    fn show(&mut self, song: &Song) -> io::Result<u8> {
         self.nonce += 1;
         let nonce = self.nonce.to_string();
-        let args = json!({ "pid": std::process::id(), "activity": activity(song) });
+        let activity = activity(song);
+        let wants_button = song.jam_url.is_some();
+        let args = json!({ "pid": std::process::id(), "activity": activity });
         self.write(FRAME, &json!({ "cmd": "SET_ACTIVITY", "nonce": nonce, "args": args }))?;
         loop {
             let answer = self.read()?;
             if answer["nonce"] != nonce.as_str() {
                 continue;
             }
-            let refused = answer["evt"] == "ERROR";
-            if refused {
+            if answer["evt"] == "ERROR" {
                 crate::problems::warn("Discord status", answer["data"]["message"].as_str().unwrap_or("not accepted"));
+                return Ok(REFUSED);
             }
-            return Ok(!refused);
+            if !wants_button {
+                return Ok(SHOWN);
+            }
+            // The answer repeats what Discord made of it
+            let kept = answer["data"]["buttons"].as_array().is_some_and(|buttons| !buttons.is_empty());
+            if !kept {
+                crate::problems::warn("Discord status", "Discord left out the button to join the Jam");
+            }
+            return Ok(if kept { WITH_BUTTON } else { WITHOUT_BUTTON });
         }
     }
 
@@ -214,6 +224,10 @@ const IDLE: u8 = 0;
 const SHOWN: u8 = 1;
 const MISSING: u8 = 2;
 const REFUSED: u8 = 3;
+/// The song is there, and so is the button for the Jam.
+const WITH_BUTTON: u8 = 4;
+/// There should be a button, but Discord dropped it.
+const WITHOUT_BUTTON: u8 = 5;
 static STATE: AtomicU8 = AtomicU8::new(IDLE);
 
 /// Runs on its own thread, because Discord can take a while to answer.
@@ -253,11 +267,7 @@ fn run<S: Read + Write>(songs: Receiver<Option<Song>>, connect: impl Fn() -> io:
             discord = Some(open);
             Some(shown)
         });
-        report(match shown {
-            Some(true) => SHOWN,
-            Some(false) => REFUSED,
-            None => MISSING,
-        });
+        report(shown.unwrap_or(MISSING));
     }
 }
 
@@ -282,6 +292,8 @@ pub fn get_discord_state() -> &'static str {
         SHOWN => "shown",
         MISSING => "missing",
         REFUSED => "refused",
+        WITH_BUTTON => "with-button",
+        WITHOUT_BUTTON => "without-button",
         _ => "idle",
     }
 }
@@ -404,13 +416,30 @@ mod tests {
             (CLOSE, json!({ "message": "bye" })),
         ]))
         .unwrap();
-        assert!(discord.show(&song()).unwrap());
-        assert!(!discord.show(&song()).unwrap());
+        assert_eq!(discord.show(&song()).unwrap(), SHOWN);
+        assert_eq!(discord.show(&song()).unwrap(), REFUSED);
         assert!(discord.show(&song()).is_err());
         let frames = sent(&discord.stream);
         assert_eq!(frames[0], (HANDSHAKE, json!({ "v": 1, "client_id": CLIENT_ID })));
         assert_eq!(frames[1].1["args"]["activity"]["details"], "Song");
         assert_eq!(frames[2], (PONG, json!({ "n": 7 })));
+    }
+
+    #[test]
+    fn says_whether_discord_kept_the_button() {
+        let link = "https://glintmedia.app/jam/ABCD-2345";
+        let mut discord = Discord::open(fake(&[
+            (FRAME, json!({ "evt": "READY" })),
+            (FRAME, json!({ "nonce": "1", "evt": null, "data": { "name": "Glint", "buttons": ["Join my Jam"], "metadata": { "button_urls": [link] } } })),
+            (FRAME, json!({ "nonce": "2", "evt": null, "data": { "name": "Glint" } })),
+        ]))
+        .unwrap();
+        let with = Song { jam_url: Some(link.into()), ..song() };
+        assert_eq!(discord.show(&with).unwrap(), WITH_BUTTON);
+        assert_eq!(discord.show(&with).unwrap(), WITHOUT_BUTTON);
+        let sent = &sent(&discord.stream)[1].1["args"]["activity"];
+        assert_eq!(sent["type"], 2);
+        assert_eq!(sent["buttons"], json!([{ "label": "Join my Jam", "url": link }]));
     }
 
     #[test]

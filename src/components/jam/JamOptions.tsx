@@ -2,11 +2,22 @@ import { ShareServer } from "@/components/jam/JamServer";
 import { SwitchRow } from "@/components/settings/controls";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { type DiscordState, useDiscordState } from "@/hooks/useDiscordState";
 import type { JamSettings } from "@/lib/jam/protocol";
 import { isMainWindow } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
 import { isDj, isHost, useJamStore } from "@/store/jamStore";
 import { canUseServer } from "@/store/serverStore";
+
+/** Whether the button is really there. Nobody sees their own, so without this it looks broken. */
+const BUTTON: Record<DiscordState, string> = {
+  "with-button": "Discord has the button. Friends find it when they open your profile on a computer. You can't see your own.",
+  "without-button": "Discord shows your song, but left out the button. Send your friends the link instead.",
+  shown: "Sending the button to Discord…",
+  missing: "Discord isn't open on this computer. Glint keeps looking for it.",
+  refused: "Discord didn't accept this song. Glint tries again with the next one.",
+  idle: "The button shows once a song plays.",
+};
 
 /** Anyone in the Jam can put it on their own profile, since anyone can share the link too. */
 function DiscordOption() {
@@ -15,6 +26,7 @@ function DiscordOption() {
   const on = useJamStore((s) => s.onDiscord);
   const locked = useJamStore((s) => s.settings.locked);
   const setOn = useJamStore((s) => s.setOnDiscord);
+  const state = useDiscordState(discordOn && on && !locked);
   if (!discordOn) {
     return (
       <div className="flex items-center justify-between gap-4">
@@ -27,16 +39,15 @@ function DiscordOption() {
     );
   }
   return (
-    <SwitchRow
-      label="Show a Join button on Discord"
-      desc={
-        on && locked
-          ? "Hidden while the Jam is locked."
-          : "Anyone who can see your profile can then join this Jam. It shows while a song plays, but Discord doesn't show you your own button."
-      }
-      checked={on}
-      onChange={setOn}
-    />
+    <div className="space-y-1.5">
+      <SwitchRow
+        label="Show a Join button on Discord"
+        desc={on && locked ? "Hidden while the Jam is locked." : "Anyone who can see your profile can then join this Jam."}
+        checked={on}
+        onChange={setOn}
+      />
+      {on && !locked && <p role="status" className="text-xs">{BUTTON[state]}</p>}
+    </div>
   );
 }
 
