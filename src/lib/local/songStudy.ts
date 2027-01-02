@@ -1,4 +1,4 @@
-import { findBeat, findTempo, type Onset } from "@/lib/local/beatMatch";
+import { exactTempo, findBeat, findTempo, nearTempo, type Onset } from "@/lib/local/beatMatch";
 import type { LocalTrack } from "@/lib/local/types";
 
 const HOP_SECONDS = 0.01;
@@ -8,6 +8,8 @@ export const PICTURE_BARS = 160;
 const AROUND_SECONDS = 6;
 /** The tempo is listened for at these places, because some parts have no drums. */
 const PLACES = [0.2, 0.35, 0.5, 0.65, 0.8];
+/** Beats are looked for this far apart to make the tempo exact. */
+const LOOK_SECONDS = 4;
 /** Other work gets a turn after this much of a song. */
 const CHUNK = Math.round(20 / HOP_SECONDS);
 
@@ -56,6 +58,20 @@ export async function studySong(sound: Sound, track: Pick<LocalTrack, "bpm">, wa
     return Array.from({ length: Math.max(0, end - start) }, (_, i) => ({ at: (start + i + 0.5) * HOP_SECONDS, strength: Math.max(0, loud[start + i] - loud[start + i - 1]) }));
   };
   await wait();
-  const bpm = track.bpm && track.bpm >= 40 && track.bpm <= 250 ? track.bpm : findTempo(PLACES.map((place) => around(place * loud.length * HOP_SECONDS)));
+  const seconds = loud.length * HOP_SECONDS;
+  const parts = PLACES.map((place) => around(place * seconds));
+  // What the file says is only a hint
+  const about = track.bpm && track.bpm >= 40 && track.bpm <= 250 ? nearTempo(parts, track.bpm) : findTempo(parts);
+  await wait();
+  let bpm = about;
+  if (about !== null) {
+    const looks: (number | null)[] = [];
+    for (let at = LOOK_SECONDS; at < seconds; at += LOOK_SECONDS) {
+      const near = findBeat(around(at), about);
+      looks.push(near === null ? null : near + Math.round((at - near) * (about / 60)) * (60 / about));
+      if (looks.length % 12 === 0) await wait();
+    }
+    bpm = exactTempo(looks, about);
+  }
   return { bars: bars.map((bar) => Math.round((bar / top) * 100) / 100), bpm, beatNear: (at) => (bpm === null ? null : findBeat(around(at), bpm)) };
 }

@@ -98,6 +98,60 @@ export function findTempo(parts: Onset[][]): number | null {
   return best.clear < MIN_CLEAR ? null : best.bpm;
 }
 
+/** A tempo in a file is often rounded, or from another master of the song. This much to both sides is looked at. */
+const HINT_OFF = 0.015;
+const HINT_STEPS = 30;
+
+/** The tempo close to `hint` that fits best. The hint itself when nothing is clear. */
+export function nearTempo(parts: Onset[][], hint: number): number {
+  const all = parts.filter((part) => part.length > 0).map(capped);
+  const clearAt = (bpm: number) => all.reduce((sum, part) => sum + foldBeats(part, bpm).clear, 0) / Math.max(1, all.length);
+  let best = { bpm: hint, clear: clearAt(hint) };
+  if (best.clear === 0) return hint;
+  for (let i = -HINT_STEPS; i <= HINT_STEPS; i++) {
+    const bpm = hint * (1 + (i / HINT_STEPS) * HINT_OFF);
+    const clear = clearAt(bpm);
+    if (clear > best.clear) best = { bpm, clear };
+  }
+  return best.clear < MIN_CLEAR ? hint : best.bpm;
+}
+
+/** So many pairs of beats have to agree, and by this much of a beat, before the tempo is measured over them. */
+const LEAST_PAIRS = 3;
+const AGREE = 0.08;
+/** Further off than this, nobody knows how many beats are in between. */
+const MOST_UNSURE = 0.25;
+
+/**
+ * Makes a tempo exact by counting the beats between places far apart. `beats` are beats found at even distances, or null
+ * where none was clear. It goes from near places to far ones, and stops where they don't agree, such as with a live drummer.
+ */
+export function exactTempo(beats: (number | null)[], bpm: number): number {
+  let period = 60 / bpm;
+  for (let apart = 1; apart < beats.length; apart *= 2) {
+    const off: number[] = [];
+    let counted = 0;
+    for (let i = 0; i + apart < beats.length; i++) {
+      const [from, to] = [beats[i], beats[i + apart]];
+      if (from === null || to === null) continue;
+      const count = (to - from) / period;
+      off.push(count - Math.round(count));
+      counted += Math.round(count);
+    }
+    if (off.length < LEAST_PAIRS) continue;
+    const middle = median(off);
+    if (Math.abs(middle) > MOST_UNSURE || median(off.map((v) => Math.abs(v - middle))) > AGREE) break;
+    period *= 1 + middle / (counted / off.length);
+  }
+  return 60 / period;
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const half = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
+}
+
 /** A song's beats. `beatAt` is one of them, in seconds of the song, and `rate` is how fast it plays. */
 export interface Grid {
   bpm: number;

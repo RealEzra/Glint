@@ -12,6 +12,11 @@ const PLACES = [0.5, 0.35, 0.65, 0.2, 0.8];
 const MOST_OFF = 0.2;
 /** How much of being off is followed from bar to bar, because each look is only a guess. */
 const FOLLOWS = 0.5;
+/** So many looks in a row that agree, by this much of a beat, know better than the count so far. */
+const SURE_LOOKS = 3;
+const AGREE = 0.1;
+/** Around half a beat off is the off-beat, which can be louder than the beat for a while. */
+const OFF_BEAT = 0.4;
 /** Other work gets a turn after this many bars. */
 const CHUNK = 12;
 
@@ -32,10 +37,29 @@ export async function findBars({ bpm, beatNear }: Pick<SongStudy, "bpm" | "beatN
   let looks = 0;
   const walk = async (by: 1 | -1) => {
     const lines: number[] = [];
+    /** Looks in a row that were elsewhere, and the last line that was right. */
+    let elsewhere: number[] = [];
+    let right = -1;
     for (let at = first + by * bar; at >= -0.01 && at <= seconds + 0.01; at += by * bar) {
       const near = closest(at);
-      if (near !== null && Math.abs(near - at) < beat * MOST_OFF) at += (near - at) * FOLLOWS;
+      const off = near === null ? null : near - at;
+      if (off !== null && Math.abs(off) < beat * MOST_OFF) {
+        at += off * FOLLOWS;
+        elsewhere = [];
+        right = lines.length;
+      } else if (off !== null) {
+        const same = Math.abs(off) < beat * OFF_BEAT && elsewhere.every((other) => Math.abs(other - off) < beat * AGREE);
+        elsewhere = same ? [...elsewhere, off] : [];
+      }
       lines.push(at);
+      if (elsewhere.length >= SURE_LOOKS) {
+        // It went wrong little by little since the last line that was right, which is usually a part without drums
+        const [move, since] = [elsewhere[elsewhere.length - 1], lines.length - elsewhere.length];
+        for (let i = right + 1; i < lines.length; i++) lines[i] += move * Math.min(1, (i - right) / Math.max(1, since - right));
+        at += move;
+        elsewhere = [];
+        right = lines.length - 1;
+      }
       if (++looks % CHUNK === 0) await wait();
     }
     return lines;

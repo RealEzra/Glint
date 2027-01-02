@@ -26,6 +26,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 ### Fixed
 - A new loop in **Keys** no longer skips its first note the first time it repeats.
 - On Windows, Glint no longer stays black after it froze. Its leftover processes now end with it, a page that crashed loads again, and opening a frozen Glint a second time restarts it.
+- Drops and build-ups land on the beat again after quiet parts, also when the tempo in a song's file is rounded
 
 ## 0.11.0 - 2027-01-02
 
