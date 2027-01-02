@@ -367,6 +367,8 @@ interface PlayerStore {
   words: () => WordBoard | null;
   /** Two records to mix by hand. Null while something else plays. */
   decks: () => TwoDecks | null;
+  /** Which step of the bar the step gate is at. Null while it's off. */
+  gateStep: () => number | null;
   /** Lets meters see Glint's own music without listening to the whole computer. False when that isn't possible. */
   openSoundRack: () => boolean;
   /** Adds songs to the queue, or plays them when nothing local is loaded and then returns false. */
@@ -1775,6 +1777,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     along: () => (get().localActive && localPlayer?.along) || null,
     words: () => (get().localActive && localPlayer?.words) || null,
     decks: () => (get().localActive && localPlayer?.decks) || null,
+    gateStep: () => (get().localActive ? localPlayer?.gate?.step ?? null : null),
     openSoundRack: () => {
       if (get().localActive) localPlayer?.openRack?.();
       return get().soundRack() !== null;

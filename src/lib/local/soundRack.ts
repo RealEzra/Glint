@@ -93,6 +93,8 @@ export class SoundRack {
   private noTreble: Part;
   /** `quieter` turns down everything but the bass. */
   private vocals: Part & { quieter: BiquadFilterNode };
+  /** Opens and closes the song, see `StepGate`. */
+  readonly gate: GainNode;
   private pitch: { from: GainNode; dry: GainNode; to: GainNode; shifter: PitchShifter | null };
   private radio: Part;
   private warmth: Part;
@@ -178,7 +180,8 @@ export class SoundRack {
     this.filterLevel = gain();
     this.lowPass = new BiquadFilterNode(context, { type: "lowpass", frequency: OPEN_LOW_PASS, Q: FLAT_Q });
     this.highPass = new BiquadFilterNode(context, { type: "highpass", frequency: OPEN_HIGH_PASS, Q: FLAT_Q });
-    last = afterLoop.connect(this.filterLevel).connect(this.lowPass).connect(this.highPass);
+    this.gate = gain();
+    last = afterLoop.connect(this.filterLevel).connect(this.lowPass).connect(this.highPass).connect(this.gate);
 
     // Old radio, then warmth
     const beforeRadio = last;
@@ -426,6 +429,11 @@ export class SoundRack {
     const { outputLatency, baseLatency, state } = this.context;
     if (state !== "running") return 0;
     return Math.min(1, outputLatency || baseLatency || 0) + (this.pitch.shifter?.delay ?? 0);
+  }
+
+  /** How much later another pitch makes the song, in seconds. */
+  get pitchDelay(): number {
+    return this.pitch.shifter?.delay ?? 0;
   }
 
   /** How much quieter the compressor makes the sound right now, in decibels. 0 or less. */

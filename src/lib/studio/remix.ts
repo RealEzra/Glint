@@ -1,4 +1,5 @@
 import { type Effects, HOLD_EFFECTS, type HoldEffect, NO_EFFECTS } from "@/lib/local/effects";
+import { readGate } from "@/lib/local/gate";
 import { PAD_BEATS, type PadBeats, PADS, type PadWords } from "@/lib/local/padBoard";
 import { readWords } from "@/lib/lyrics/sentences";
 import { readWalk } from "@/lib/local/walk";
@@ -222,6 +223,9 @@ function readEffects(saved: Record<string, unknown>): Partial<RemixEffects> {
     const value = saved[key];
     if (typeof value === "boolean") fx[key] = value;
   }
+  if (saved.gate === null) fx.gate = null;
+  const gate = readGate(saved.gate);
+  if (gate) fx.gate = gate;
   if (saved.walk === null) fx.walk = null;
   const walk = readWalk(saved.walk);
   if (walk) fx.walk = walk;

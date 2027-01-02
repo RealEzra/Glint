@@ -165,11 +165,13 @@ function Amounts() {
 function AlsoOn() {
   const compressor = useEffectsStore((s) => s.effects.compressor);
   const { setEffects } = useEffectsStore.getState();
-  if (!compressor.on) return null;
+  const gate = useEffectsStore((s) => s.effects.gate !== null);
+  if (!compressor.on && !gate) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
       Also on:
-      <OffChip label="Compressor" onClick={() => setEffects({ compressor: { ...compressor, on: false } })} />
+      {compressor.on && <OffChip label="Compressor" onClick={() => setEffects({ compressor: { ...compressor, on: false } })} />}
+      {gate && <OffChip label="Step gate" onClick={() => setEffects({ gate: null })} />}
     </div>
   );
 }

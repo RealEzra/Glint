@@ -1,3 +1,4 @@
+import { DEFAULT_GATE, type Gate, readGate } from "@/lib/local/gate";
 import { PAD_BEATS, type PadBeats } from "@/lib/local/padBoard";
 import { type Voice, VOICES } from "@/lib/studio/instrument";
 
@@ -15,7 +16,7 @@ export interface StudioTool {
   width: number;
 }
 
-export type ToolId = "vu" | "loudness" | "spectrum" | "compressor" | "remix" | "keys" | "tape" | "scope" | "stereo" | "tempo" | "spectrogram";
+export type ToolId = "vu" | "loudness" | "spectrum" | "compressor" | "remix" | "keys" | "gate" | "tape" | "scope" | "stereo" | "tempo" | "spectrogram";
 
 export const TOOLS: readonly StudioTool[] = [
   { id: "vu", name: "VU meters", desc: "Two needles that swing with the music", needs: "samples", width: 460 },
@@ -24,6 +25,7 @@ export const TOOLS: readonly StudioTool[] = [
   { id: "compressor", name: "Compressor", desc: "Evens out loud and quiet parts", needs: "local", width: 640 },
   { id: "remix", name: "Remix", desc: "Play pieces of the song yourself", needs: "local", width: 420 },
   { id: "keys", name: "Keys", desc: "Play along on a piano and drums", needs: "local", width: 560 },
+  { id: "gate", name: "Step gate", desc: "Draw a rhythm into the song", needs: "local", width: 460 },
   { id: "tape", name: "Tape deck", desc: "A cassette that winds as the song plays", width: 400 },
   { id: "stereo", name: "Stereo", desc: "How wide the sound is", needs: "samples", width: 260 },
   { id: "tempo", name: "Tempo", desc: "A metronome that follows the song or your taps", width: 260 },
@@ -63,11 +65,13 @@ export interface StudioSettings {
   keysFit: boolean;
   /** Drums go on until they're pressed again. */
   drumsStay: boolean;
+  /** The last rhythm of the step gate. */
+  gate: Gate;
 }
 
 export const OCTAVES = [2, 3, 4, 5, 6] as const;
 
-export const DEFAULT_STUDIO: StudioSettings = { rack: DEFAULT_RACK, tapeLook: "deck", vuReference: -10, sweepMs: 25, scopeView: "wave", tubes: false, padBeats: 1, padsRepeat: false, padsBackwards: false, padsOnBeat: true, keysVoice: "piano", keysOctave: 4, keysLevel: 0.7, keysFit: false, drumsStay: false };
+export const DEFAULT_STUDIO: StudioSettings = { rack: DEFAULT_RACK, tapeLook: "deck", vuReference: -10, sweepMs: 25, scopeView: "wave", tubes: false, padBeats: 1, padsRepeat: false, padsBackwards: false, padsOnBeat: true, keysVoice: "piano", keysOctave: 4, keysLevel: 0.7, keysFit: false, drumsStay: false, gate: DEFAULT_GATE };
 
 const oneOf = <T,>(options: readonly T[], saved: unknown, usual: T): T => (options.includes(saved as T) ? (saved as T) : usual);
 
@@ -95,6 +99,7 @@ export function readStudio(saved: string | null): StudioSettings {
     keysLevel: typeof raw.keysLevel === "number" && raw.keysLevel >= 0 && raw.keysLevel <= 1 ? raw.keysLevel : DEFAULT_STUDIO.keysLevel,
     keysFit: raw.keysFit === true,
     drumsStay: raw.drumsStay === true,
+    gate: readGate(raw.gate) ?? DEFAULT_GATE,
   };
 }
 

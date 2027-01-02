@@ -1,3 +1,4 @@
+import type { Gate } from "@/lib/local/gate";
 import type { Walk } from "@/lib/local/walk";
 
 /** Effects for songs that Glint plays itself. Everything is off at 0. */
@@ -26,6 +27,8 @@ export interface Effects {
   cutBass: boolean;
   cutVoice: boolean;
   cutTreble: boolean;
+  /** Opens and closes the song in a rhythm. */
+  gate: Gate | null;
   /** Hears the song from somewhere on a map. */
   walk: Walk | null;
   compressor: CompressorSettings;
@@ -47,7 +50,7 @@ export interface CompressorSettings {
 export const DEFAULT_COMPRESSOR: CompressorSettings = { on: false, threshold: -24, ratio: 4, knee: 12, attack: 0.01, release: 0.2, makeup: 0 };
 
 export const NO_EFFECTS: Effects = {
-  filter: 0, resonance: 0.2, pitch: 0, pitchFollowsSpeed: false, tempo: 1, reverb: 0, echo: 0, warmth: 0, orbit: 0, radio: 0, lessVocals: 0, cutBass: false, cutVoice: false, cutTreble: false, walk: null,
+  filter: 0, resonance: 0.2, pitch: 0, pitchFollowsSpeed: false, tempo: 1, reverb: 0, echo: 0, warmth: 0, orbit: 0, radio: 0, lessVocals: 0, cutBass: false, cutVoice: false, cutTreble: false, gate: null, walk: null,
   compressor: DEFAULT_COMPRESSOR,
 };
 
@@ -121,8 +124,8 @@ export function compressedDb(db: number, { threshold, ratio, knee }: Pick<Compre
 
 /** Whether anything here changes the sound. */
 export function changesSound(effects: Effects): boolean {
-  const { filter, pitch, reverb, echo, warmth, orbit, radio, lessVocals, walk, compressor, cutBass, cutVoice, cutTreble } = effects;
-  return Math.abs(filter) >= 0.02 || [pitch, reverb, echo, warmth, orbit, radio, lessVocals, cutBass, cutVoice, cutTreble].some(Boolean) || walk !== null || compressor.on;
+  const { filter, pitch, reverb, echo, warmth, orbit, radio, lessVocals, walk, gate, compressor, cutBass, cutVoice, cutTreble } = effects;
+  return Math.abs(filter) >= 0.02 || [pitch, reverb, echo, warmth, orbit, radio, lessVocals, cutBass, cutVoice, cutTreble].some(Boolean) || walk !== null || gate !== null || compressor.on;
 }
 
 /** Whether any effect is on, including speed. */

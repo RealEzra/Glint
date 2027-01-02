@@ -12,6 +12,7 @@ import { WordBoard } from "@/lib/local/wordBoard";
 import { PadBoard } from "@/lib/local/padBoard";
 import { evenedVolume } from "@/lib/local/replayGain";
 import { DEFAULT_SOUND, type SoundSettings } from "@/lib/local/sound";
+import { StepGate } from "@/lib/local/stepGate";
 import { RecordHand } from "@/lib/local/recordHand";
 import { SoundRack } from "@/lib/local/soundRack";
 import { FadeOut } from "@/lib/local/sleepFade";
@@ -139,6 +140,7 @@ export class LocalPlayer implements LocalPlayerApi {
   readonly words = new WordBoard(this.host);
   /** An instrument that knows the song's key and beat. */
   readonly along = new PlayAlong(this.host);
+  readonly gate = new StepGate(this.host);
   /** On the record that plays, to scratch it or to turn it back. */
   private hand = new RecordHand({ rack: this.host.rack, deck: () => this.deck, onSound: () => this.soundUnderHand() });
   private rewinding = false;
@@ -421,6 +423,7 @@ export class LocalPlayer implements LocalPlayerApi {
     this.effects = effects;
     if (changesSound(effects)) this.needRack();
     this.rack?.setEffects(effects);
+    this.gate.set(effects.gate);
     this.applyRate();
     this.applyBeat();
     this.watchEnd();
