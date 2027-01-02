@@ -1,4 +1,5 @@
 import { playThrough } from "@/lib/local/outlets";
+import { brightness, pianoNote, tunePiano } from "@/lib/studio/grandPiano";
 import { type OwnSound, USUAL_SOUND } from "@/lib/studio/ownSound";
 import { OwnSynth } from "@/lib/studio/ownSynth";
 
@@ -38,7 +39,8 @@ interface Shape {
 }
 
 const SHAPES: Record<MadeVoice, Shape> = {
-  piano: { attack: 0.003, decay: 2.2, holds: 0, release: 0.18, level: 0.5 },
+  // How it begins and fades is in the note itself
+  piano: { attack: 0.001, decay: 0.1, holds: 1, release: 0.3, level: 0.9 },
   organ: { attack: 0.012, decay: 0.1, holds: 0.9, release: 0.06, level: 0.24 },
   synth: { attack: 0.012, decay: 0.4, holds: 0.6, release: 0.2, level: 0.24 },
   bells: { attack: 0.002, decay: 3, holds: 0, release: 0.9, level: 0.32 },
@@ -49,7 +51,7 @@ interface Sounding {
   voice: Voice;
   level: GainNode;
   release: number;
-  sources: OscillatorNode[];
+  sources: AudioScheduledSourceNode[];
 }
 
 /**
@@ -68,6 +70,7 @@ export class Instrument {
   /** Made for the first note that needs it. */
   private own: OwnSynth | null = null;
   private beat = 0.5;
+  private stopTuning: (() => void) | null = null;
 
   constructor() {
     const { context } = this;
@@ -90,6 +93,11 @@ export class Instrument {
     this.ownSound = sound;
     this.own?.set(sound);
     for (const n of this.notes) if (n.voice === "own") n.release = sound.release;
+  }
+
+  /** Gets a voice ready that takes a moment, so its first notes come at once. */
+  prepare(voice: Voice) {
+    if (voice === "piano") this.stopTuning ??= tunePiano(this.context);
   }
 
   /** How long a beat of the song is, in seconds, for echoes and wobbles in time with it. */
@@ -138,7 +146,7 @@ export class Instrument {
     gain.gain.exponentialRampToValueAtTime(loud, now + attack);
     gain.gain.setTargetAtTime(loud * holds, now + attack, decay / 3);
     gain.connect(this.out);
-    const sources = this.makeVoice(voice, hertz(note, cents), strength, gain, now);
+    const sources = voice === "piano" ? [this.makePiano(note, cents, strength, gain)] : this.makeVoice(voice, hertz(note, cents), gain, now);
     for (const source of sources) {
       source.start(now);
       // Nothing is left of it by then
@@ -156,14 +164,22 @@ export class Instrument {
     return sounding;
   }
 
-  private makeVoice(voice: MadeVoice, frequency: number, strength: number, to: AudioNode, now: number): OscillatorNode[] {
+  private makePiano(note: number, cents: number, strength: number, to: AudioNode): AudioScheduledSourceNode {
+    const { context } = this;
+    const { buffer, from } = pianoNote(context, note);
+    const source = new AudioBufferSourceNode(context, { buffer, playbackRate: hertz(note, cents) / hertz(from) });
+    source.connect(new BiquadFilterNode(context, { type: "lowpass", frequency: brightness(note, strength), Q: -3 })).connect(to);
+    return source;
+  }
+
+  private makeVoice(voice: Exclude<MadeVoice, "piano">, frequency: number, to: AudioNode, now: number): AudioScheduledSourceNode[] {
     const { context } = this;
     const tone = (times: number, gain: number, type: OscillatorType = "sine", detune = 0) => {
       const source = new OscillatorNode(context, { type, frequency: frequency * times, detune });
       source.connect(new GainNode(context, { gain })).connect(to);
       return source;
     };
-    /** One tone that bends another one, which is how electric pianos and bells were made. */
+    /** One tone that bends another one, which is how electric bells were made. */
     const bent = (times: number, depth: number, fades: number, level: number) => {
       const carrier = new OscillatorNode(context, { frequency });
       const bender = new OscillatorNode(context, { frequency: frequency * times });
@@ -174,8 +190,6 @@ export class Instrument {
       return [carrier, bender];
     };
     switch (voice) {
-      case "piano":
-        return [...bent(1, 0.7 + strength * 1.1, 0.35, 0.85), ...bent(7, 0.25 * strength, 0.05, 0.25)];
       case "bells":
         return [...bent(3.5, 2.4, 0.7, 0.75), tone(2, 0.18)];
       case "organ":
@@ -275,6 +289,7 @@ export class Instrument {
   }
 
   close() {
+    this.stopTuning?.();
     this.stopAll();
     this.unplug();
     void this.context.close();

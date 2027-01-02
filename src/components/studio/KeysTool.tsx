@@ -51,6 +51,7 @@ export function KeysTool() {
   // As loud as the song, or a little less
   useEffect(() => along()?.sound?.setVolume(keysLevel * (volume / 100) * 1.3), [keysLevel, volume]);
   useEffect(() => along()?.sound?.setOwn(keysOwn), [keysOwn]);
+  useEffect(() => along()?.sound?.prepare(keysVoice), [keysVoice]);
 
   const fromFile = useMemo(() => readKey(inFile), [inFile]);
   // A key that someone picks is the one they hear, so nothing is moved
@@ -107,7 +108,7 @@ export function KeysTool() {
   useLetters(typing, first, press, release, releaseAll, move, () => setTyping(false));
 
   return (
-    <div className="flex h-full flex-col gap-3">
+    <div className="studio-keys flex h-full flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <label className="flex min-w-0 items-center gap-2 text-xs">
           <span className="studio-engraved">Key</span>
