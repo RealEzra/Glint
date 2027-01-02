@@ -7,6 +7,8 @@ export const DAILY_STEPS = [1, 2, 4, 7, 11, 16];
 const DAY_MS = 86_400_000;
 /** Songs from the last weeks don't come again. */
 const REMEMBERED = 30;
+/** How many days the look back has. */
+export const LATELY = 7;
 /** With this many plays, a song should be possible to know. */
 const KNOWN_PLAYS = 3;
 const ENOUGH_KNOWN = 20;
@@ -22,8 +24,17 @@ export interface Daily {
   tries: DailyTry[];
 }
 
+/** How an earlier day went. */
+export interface PastDay {
+  day: number;
+  path: string;
+  solved: boolean;
+}
+
 export interface DailyRecord {
   today: Daily | null;
+  /** The last days that were played, oldest first and without today. */
+  lately: PastDay[];
   streak: number;
   best: number;
   /** The last day it was solved. */
@@ -32,7 +43,7 @@ export interface DailyRecord {
   past: string[];
 }
 
-export const NO_RECORD: DailyRecord = { today: null, streak: 0, best: 0, wonDay: 0, past: [] };
+export const NO_RECORD: DailyRecord = { today: null, lately: [], streak: 0, best: 0, wonDay: 0, past: [] };
 
 const nameOf = (t: Pick<LocalTrack, "title" | "artist">) => normalizeText(`${t.title}|${t.artist}`);
 
@@ -66,7 +77,17 @@ export const isDone = (daily: Daily) => isSolved(daily) || daily.tries.length >=
 /** Begins a new day with its song. */
 export function startDaily(record: DailyRecord, day: number, track: LocalTrack): DailyRecord {
   if (record.today?.day === day) return record;
-  return { ...record, today: { day, path: track.path, tries: [] }, past: [...record.past, nameOf(track)].slice(-REMEMBERED) };
+  const { today } = record;
+  const lately = today && today.tries.length > 0 ? [...record.lately, { day: today.day, path: today.path, solved: isSolved(today) }].slice(-LATELY) : record.lately;
+  return { ...record, lately, today: { day, path: track.path, tries: [] }, past: [...record.past, nameOf(track)].slice(-REMEMBERED) };
+}
+
+/** What a screen reader says after a try, or nothing before the first one and after the end. */
+export function triesText(daily: Daily, hears: boolean): string {
+  const last = daily.tries[daily.tries.length - 1];
+  if (!last || isDone(daily)) return "";
+  const step = DAILY_STEPS[daily.tries.length];
+  return `${last.kind === "wrong" ? "Not it" : "Skipped"}. Try ${daily.tries.length + 1} of ${DAILY_STEPS.length}${hears ? `, ${step} seconds` : ""}.`;
 }
 
 /** Adds a try. Solving it counts for the streak, and running out of tries ends it. */
@@ -103,6 +124,9 @@ export function readDaily(saved: unknown): DailyRecord {
     t?.kind === "skip" || t?.kind === "right" ? [{ kind: t.kind }] : t?.kind === "wrong" ? [{ kind: "wrong", label: String(t.label ?? "") }] : []) : [];
   return {
     today: now && typeof now.path === "string" && whole(now.day) > 0 ? { day: whole(now.day), path: now.path, tries: tries.slice(0, DAILY_STEPS.length) } : null,
+    lately: Array.isArray(from.lately)
+      ? from.lately.flatMap((d: Record<string, unknown> | null): PastDay[] => (d && typeof d.path === "string" && whole(d.day) > 0 ? [{ day: whole(d.day), path: d.path, solved: d.solved === true }] : [])).slice(-LATELY)
+      : [],
     streak: whole(from.streak),
     best: whole(from.best),
     wonDay: whole(from.wonDay),

@@ -25,10 +25,10 @@ export const reloadDaily = () => useDailyStore.setState(load());
 /** The song of the day, and how it went so far. */
 export const useDailyStore = create<DailyStore>((set, get) => {
   const save = (next: DailyRecord) => {
-    const { today, streak, best, wonDay, past } = next;
-    set({ today, streak, best, wonDay, past });
+    const { today, lately, streak, best, wonDay, past } = next;
+    set({ today, lately, streak, best, wonDay, past });
     // On a day that the dev tools made up, nothing counts
-    if (!isCalendarMoved()) keep(KEY, JSON.stringify({ today, streak, best, wonDay, past }));
+    if (!isCalendarMoved()) keep(KEY, JSON.stringify({ today, lately, streak, best, wonDay, past }));
   };
   return {
     ...load(),

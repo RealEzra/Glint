@@ -16,7 +16,7 @@ const GAMES: { mode: QuizMode; title: string; desc: string; icon: LucideIcon; ti
   { mode: "plays", title: "Which did you play more?", desc: "How well do you know yourself?", icon: BarChart3, tint: "violet" },
 ];
 
-/** Guess the song, with songs from the library. */
+/** Games with songs from the library. */
 export function QuizCard({ tracks }: { tracks: LocalTrack[] }) {
   const best = useForYouStore((s) => s.best);
   const [mode, setMode] = useState<QuizMode | null>(null);
@@ -25,14 +25,14 @@ export function QuizCard({ tracks }: { tracks: LocalTrack[] }) {
 
   return (
     <section aria-labelledby="fy-quiz" className="space-y-3">
-      <h2 id="fy-quiz" className="px-1 text-lg font-semibold tracking-tight">Guess the song</h2>
+      <h2 id="fy-quiz" className="px-1 text-lg font-semibold tracking-tight">Games</h2>
       {tracks.length < MIN_SONGS ? (
         <div className="fy-empty">
           <Volume2 aria-hidden className="h-7 w-7 shrink-0 text-primary" />
-          <p className="text-sm text-muted-foreground">This game plays with your own songs. Add at least {MIN_SONGS} to your library to try it.</p>
+          <p className="text-sm text-muted-foreground">These games play with your own songs. Add at least {MIN_SONGS} to your library to try them.</p>
         </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="fy-games">
           {games.map(({ mode: id, title, desc, icon: Icon, tint }) => (
             <li key={id} className="min-w-0">
               <button type="button" onClick={() => setMode(id)} className="fy-card fy-game-card" style={tintStyle(null, tint)}>

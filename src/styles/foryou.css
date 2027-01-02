@@ -254,6 +254,16 @@ button.fy-game-card:focus-visible {
   padding: 1.25rem;
   cursor: pointer;
 }
+.fy-games {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+@media (min-width: 1024px) {
+  .fy-games {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .fy-game-icon {
   position: absolute;
   top: -0.75rem;
@@ -389,6 +399,41 @@ button.fy-game-card:focus-visible {
 
 .fy-daily {
   min-height: 0;
+}
+.fy-home-daily {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.9rem 1.1rem;
+}
+.fy-past-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 0.6rem;
+  cursor: pointer;
+}
+.fy-past-mark {
+  position: absolute;
+  right: -0.3rem;
+  bottom: -0.3rem;
+  display: grid;
+  width: 1.1rem;
+  height: 1.1rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #ff8a7a;
+  color: #17151f;
+}
+.fy-past-mark[data-solved="true"] {
+  background: #7ef0a4;
+}
+.fy-past-mark svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  stroke-width: 3;
 }
 
 .fy-try {
@@ -593,5 +638,21 @@ button.fy-game-card:focus-visible {
   }
   .fy-sky-do > * {
     flex: 1 1 auto;
+  }
+}
+/* Two beside each other on phones, without the empty part above the words */
+@media (max-width: 639px) {
+  .fy-games .fy-game-card {
+    min-height: 7.25rem;
+    height: 100%;
+    padding: 0.9rem;
+  }
+  .fy-games .fy-game-icon {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+  .fy-games .text-lg {
+    font-size: 1rem;
+    line-height: 1.25;
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { bestPart, unplayedAlbums } from "../src/lib/foryou/crates";
-import { addTry, currentStreak, DAILY_STEPS, type DailyRecord, dailyText, isDone, NO_RECORD, pickDaily, readDaily, startDaily } from "../src/lib/foryou/daily";
+import { addTry, currentStreak, DAILY_STEPS, type DailyRecord, dailyText, isDone, LATELY, NO_RECORD, pickDaily, readDaily, startDaily, triesText } from "../src/lib/foryou/daily";
 import type { LocalTrack } from "../src/lib/local/types";
 
 const track = (n: number, more: Partial<LocalTrack> = {}): LocalTrack => ({ path: `/${n}.mp3`, title: `Song ${n}`, artist: `Artist ${n}`, album: `Album ${n}`, durationMs: 200_000, ...more });
@@ -50,7 +50,31 @@ describe("the song of the day", () => {
   test("damaged data starts over", () => {
     expect(readDaily("x")).toEqual(NO_RECORD);
     expect(readDaily({ today: { day: 5, path: "/a", tries: [{ kind: "wrong", label: "B" }, null, { kind: "no" }] }, streak: -3, past: [1, "a"] }))
-      .toEqual({ today: { day: 5, path: "/a", tries: [{ kind: "wrong", label: "B" }] }, streak: 0, best: 0, wonDay: 0, past: ["a"] });
+      .toEqual({ today: { day: 5, path: "/a", tries: [{ kind: "wrong", label: "B" }] }, lately: [], streak: 0, best: 0, wonDay: 0, past: ["a"] });
+  });
+
+  test("the last seven days that were played are remembered, and how they went", () => {
+    let record = startDaily(solve(NO_RECORD, 10), 11, track(11));
+    expect(record.lately).toEqual([{ day: 10, path: "/10.mp3", solved: true }]);
+    record = addTry(record, { kind: "skip" });
+    // Opened and not played doesn't count as missed
+    record = startDaily(startDaily(record, 12, track(12)), 13, track(13));
+    expect(record.lately.map((d) => [d.day, d.solved])).toEqual([[10, true], [11, false]]);
+    for (let day = 13; day < 30; day++) record = solve(record, day);
+    expect(record.lately).toHaveLength(LATELY);
+    expect(record.lately[LATELY - 1].day).toBe(28);
+    expect(readDaily(JSON.parse(JSON.stringify(record)))).toEqual(record);
+    expect(readDaily({ lately: [null, { day: 4 }, { day: 5, path: "/a" }] }).lately).toEqual([{ day: 5, path: "/a", solved: false }]);
+  });
+
+  test("a screen reader hears how it's going", () => {
+    let record = startDaily(NO_RECORD, 5, track(1));
+    expect(triesText(record.today!, true)).toBe("");
+    record = addTry(record, { kind: "wrong", label: "Other" });
+    expect(triesText(record.today!, true)).toBe("Not it. Try 2 of 6, 2 seconds.");
+    record = addTry(record, { kind: "skip" });
+    expect(triesText(record.today!, false)).toBe("Skipped. Try 3 of 6.");
+    expect(triesText(addTry(record, { kind: "right" }).today!, true)).toBe("");
   });
 });
 
