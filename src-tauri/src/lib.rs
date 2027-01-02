@@ -76,6 +76,8 @@ mod translate;
 mod tv;
 #[cfg(desktop)]
 mod widget;
+#[cfg(target_os = "windows")]
+mod webview_guard;
 
 use audio::VisualizerController;
 use media::NativeMediaState;
@@ -173,6 +175,8 @@ struct SharedSoloist(Arc<SoloistManager>);
 /// Soloist would keep running without Glint and hold on to its port. Tauri doesn't drop its state, so this stops it.
 #[cfg(desktop)]
 fn before_quit(app: &AppHandle) {
+    #[cfg(target_os = "windows")]
+    webview_guard::let_go();
     if let Some(soloist) = app.try_state::<SharedSoloist>() {
         soloist.0.stop();
     }
@@ -609,6 +613,8 @@ pub fn run() {
         } else {
             builder.plugin(tauri_plugin_single_instance::init(|app, args, folder| {
                 widget::show_main(app);
+                #[cfg(target_os = "windows")]
+                webview_guard::check(app);
                 tape_music::open(app, args.into_iter().skip(1), std::path::Path::new(&folder));
             }))
         };
@@ -789,6 +795,8 @@ pub fn run() {
                 problems::start(app.handle());
                 devtools::start(app.handle());
                 start_color::apply(app.handle());
+                #[cfg(target_os = "windows")]
+                webview_guard::start(app.handle());
                 app_links::start(app.handle());
                 tape_music::open(app.handle(), std::env::args_os().skip(1).filter_map(|a| a.into_string().ok()), &std::env::current_dir().unwrap_or_default());
                 let paired_devices = devtools::data_dir(app.handle())?.join("paired-devices.json");
