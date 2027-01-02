@@ -53,7 +53,7 @@ export function JamRoom() {
           {/* On phones the code comes first until somebody has joined */}
           {alone && <div className="lg:hidden"><Invite /></div>}
           <JamNow onAdd={openPicker} />
-          <JamAux />
+          <JamAux onPick={openPicker} />
           <JamQueue onAdd={openPicker} />
         </div>
         <div className="grid min-w-0 gap-4">

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { type ClientMessage, cleanText, type JamEntry, type JamState, MAX_MEMBERS, MAX_NAME, newCode, positionAt, readClientMessage, readCode, readSong, showCode } from "../src/lib/jam/protocol";
 import { EMPTY_MS, HOST_AWAY_MS, JamRoom, KEEP_PLACE_MS, MAX_AGE_MS, takeTurns, votesNeeded } from "../src/lib/jam/room";
+import { whoIsNext } from "../src/lib/jam/turns";
 
 const T = 1_000_000;
 const song = (title: string, durationMs = 200_000) => ({ title, artist: "Someone", album: "", durationMs });
@@ -449,4 +450,28 @@ test("turns go on from the same place when the one whose song plays leaves", () 
   expect(titles()).toEqual(["d1", "a1", "b1"]);
   say(d, { type: "leave" });
   expect(titles()).toEqual(["a1", "b1", "d1"]);
+});
+
+test("who is next with the aux, and whether they have picked", () => {
+  const { room, ids: [a, b, c], say, add, state } = open("A", "B", "C");
+  say(a, { type: "settings", change: { aux: true } });
+  add(a, "a1");
+  const next = () => {
+    const { members, queue, now } = state();
+    const found = whoIsNext(members, queue, now!.song.by);
+    return found && [found.member.id, found.ready];
+  };
+  expect(next()).toEqual([b, false]);
+  add(c, "c1");
+  expect(next()).toEqual([b, false]);
+  add(b, "b1");
+  expect(next()).toEqual([b, true]);
+  say(a, { type: "skip" });
+  say(a, { type: "skip" });
+  // Around to the first one
+  expect([state().now?.song.by, next()]).toEqual([c, [a, false]]);
+  room.gone(a, T);
+  expect(next()).toEqual([b, false]);
+  say(b, { type: "leave" });
+  expect(next()).toBeNull();
 });
