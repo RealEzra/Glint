@@ -1,4 +1,4 @@
-import { type Effects, HOLD_EFFECTS, type HoldEffect } from "@/lib/local/effects";
+import { type CutId, CUTS, type Effects, HOLD_EFFECTS, type HoldEffect } from "@/lib/local/effects";
 
 /** The knobs on a MIDI controller can turn these. */
 export const MIDI_KNOBS = [
@@ -10,7 +10,7 @@ export const MIDI_KNOBS = [
 ] as const satisfies { id: keyof Effects; label: string }[];
 
 export type MidiKnob = (typeof MIDI_KNOBS)[number]["id"];
-export type MidiTarget = MidiKnob | HoldEffect;
+export type MidiTarget = MidiKnob | HoldEffect | CutId;
 
 /** One knob, pad or key on the hardware. */
 export interface MidiSource {
@@ -28,7 +28,7 @@ export interface MidiMessage extends MidiSource {
   value: number;
 }
 
-const TARGETS: MidiTarget[] = [...MIDI_KNOBS.map((k) => k.id), ...HOLD_EFFECTS.map((e) => e.id)];
+const TARGETS: MidiTarget[] = [...MIDI_KNOBS.map((k) => k.id), ...HOLD_EFFECTS.map((e) => e.id), ...CUTS.map((c) => c.id)];
 const isKnob = (target: MidiTarget): target is MidiKnob => MIDI_KNOBS.some((k) => k.id === target);
 const same = (a: MidiSource | undefined, b: MidiSource) => a?.type === b.type && a.channel === b.channel && a.number === b.number;
 
@@ -60,14 +60,18 @@ export function learnMidi(map: MidiMap, target: MidiTarget, message: MidiMessage
   return { ...rest, [target]: source };
 }
 
-export type MidiAction = { knob: MidiKnob; value: number } | { hold: HoldEffect; on: boolean };
+export type MidiAction = { knob: MidiKnob; value: number } | { hold: HoldEffect; on: boolean } | { cut: CutId; on: boolean };
+
+const isCut = (target: MidiTarget): target is CutId => CUTS.some((c) => c.id === target);
 
 /** What a message does, or null when nothing listens to it. */
 export function midiAction(map: MidiMap, message: MidiMessage): MidiAction | null {
   const target = TARGETS.find((id) => same(map[id], message));
   if (!target) return null;
   const { type, value } = message;
-  if (!isKnob(target)) return { hold: target, on: type === "note" ? value > 0 : value >= 64 };
+  const on = type === "note" ? value > 0 : value >= 64;
+  if (isCut(target)) return { cut: target, on };
+  if (!isKnob(target)) return { hold: target, on };
   return { knob: target, value: target === "filter" ? filterValue(value) : Math.round((value / 127) * 100) / 100 };
 }
 

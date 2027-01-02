@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 import { BuildGlow } from "@/components/effects/BuildGlow";
 import { useEffectsWork } from "@/lib/effects/available";
-import { climbSpeed, holdKey, loopedBack, msUntilLoop } from "@/lib/effects/controls";
+import { climbSpeed, cutKey, holdKey, loopedBack, msUntilLoop } from "@/lib/effects/controls";
+import { pressCut, releaseCut } from "@/lib/effects/cuts";
 import { restoreLayout, stopKaraoke } from "@/lib/effects/karaoke";
 import { reconnectMidi } from "@/lib/effects/midiController";
 import { useEffectPrefs } from "@/lib/effects/prefs";
-import type { HoldEffect } from "@/lib/local/effects";
 import { isCovered, isKeyTaken } from "@/lib/playerKeys";
 import { useAppStore } from "@/store/appStore";
 import { useEffectsStore } from "@/store/effectsStore";
@@ -36,27 +36,37 @@ export function EffectsHost() {
   return works ? <BuildGlow /> : null;
 }
 
-/** Holding 1 to 6 holds an effect. */
+/** Holding 1 to 7 holds an effect, and 8 to 0 take out a part of the song. */
 function listenToKeys() {
-  const down = new Map<string, HoldEffect>();
+  const down = new Map<string, () => void>();
   const onDown = (e: KeyboardEvent) => {
     if (e.repeat || isKeyTaken(e) || isCovered() || useAppStore.getState().miniMode) return;
     const effect = holdKey(e);
-    if (!effect) return;
+    const cut = cutKey(e);
+    if (!effect && !cut) return;
     e.preventDefault();
-    down.set(e.code, effect);
-    useEffectsStore.getState().press(effect);
+    if (effect) {
+      down.set(e.code, () => useEffectsStore.getState().release(effect));
+      useEffectsStore.getState().press(effect);
+    } else if (cut) {
+      down.set(e.code, () => releaseCut(cut));
+      pressCut(cut);
+    }
   };
   const onUp = (e: KeyboardEvent) => {
-    const effect = down.get(e.code);
-    if (!effect) return;
+    down.get(e.code)?.();
     down.delete(e.code);
-    useEffectsStore.getState().release(effect);
   };
+  const onBlur = () => {
+    down.forEach((letGo) => letGo());
+    down.clear();
+  };
+  window.addEventListener("blur", onBlur);
   window.addEventListener("keydown", onDown);
   // Before anything on the page can stop it
   window.addEventListener("keyup", onUp, true);
   return () => {
+    window.removeEventListener("blur", onBlur);
     window.removeEventListener("keydown", onDown);
     window.removeEventListener("keyup", onUp, true);
   };

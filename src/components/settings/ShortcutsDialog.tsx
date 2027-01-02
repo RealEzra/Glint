@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { HOLD_EFFECTS } from "@/lib/local/effects";
+import { CUTS, HOLD_EFFECTS } from "@/lib/local/effects";
 import { keyLabel, playerKeys, WIDGET_KEYS } from "@/lib/playerKeys";
 import { isDemoMode, isMac, isMainWindow } from "@/lib/runtime";
 import { SHORTCUT_ACTIONS, shortcutLabel } from "@/lib/shortcuts";
@@ -23,6 +23,7 @@ export function ShortcutsDialog({ webPlayer = false, onClose }: { webPlayer?: bo
         <div tabIndex={0} role="region" aria-label="Shortcuts" className="-mx-2 space-y-6 overflow-y-auto px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <Keys title="In Glint" keys={playerKeys(webPlayer).map((k) => [k.name, keyLabel(k, isMac())])} />
           {hasEffects && <Keys title="Effects" note="Hold the key while your own music plays." keys={HOLD_EFFECTS.map(({ label }, i) => [label, String(i + 1)])} />}
+          {hasEffects && <Keys title="Take out" note="Tap to keep it out, or hold." keys={CUTS.map(({ label, key }) => [label, key])} />}
           {desktop && (
             <Keys
               title="In any app"

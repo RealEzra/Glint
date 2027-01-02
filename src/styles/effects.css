@@ -317,9 +317,18 @@ section > .fx-heading:first-child {
 }
 .fx-holds {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
   padding-bottom: 3px;
+}
+.fx-cuts {
+  grid-template-columns: repeat(3, 1fr);
+}
+.fx-cuts .fx-hold {
+  height: 48px;
+}
+.fx-cuts .fx-hold-name {
+  font-size: 0.8125rem;
 }
 .fx-hold {
   position: relative;
@@ -363,8 +372,8 @@ section > .fx-heading:first-child {
 }
 .fx-hold-name {
   max-width: 100%;
-  padding-inline: 3px;
-  font-size: 0.6875rem;
+  padding-inline: 2px;
+  font-size: 0.65rem;
   font-weight: 500;
   line-height: 1.15;
 }

@@ -40,6 +40,8 @@ export class Deck {
   gain: ReplayGain | null = null;
   /** Part of the volume while songs blend, from 0 to 1. */
   fade = 1;
+  /** How loud it would be without `fade`. */
+  level = 1;
   /** Part of the speed while songs blend. 1 is the normal speed. */
   rate = 1;
   /** The pitch follows the speed, like on a record. */

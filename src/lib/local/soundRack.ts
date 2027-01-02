@@ -17,6 +17,12 @@ const EASED = 12;
 const WARM_UP_SECONDS = 0.1;
 /** Where the bass that karaoke keeps ends, in hertz. */
 const KARAOKE_BASS = 180;
+/** Where the bass and the treble begin that can be taken out, in hertz. Each goes through two filters, so they end quickly. */
+const CUT_BASS = 180;
+const CUT_TREBLE = 3500;
+const CUT_SECONDS = 0.015;
+/** The Q of two filters in a row that fall off together without a bump, in decibels. */
+const PAIR_Q = [-5.3, 2.3];
 /** The loudest that sound gets while effects add to it, in decibels. */
 const LIMIT = -1.5;
 const LIMIT_RATIO = 20;
@@ -83,6 +89,8 @@ export class SoundRack {
   private filterLevel: GainNode;
   private lowPass: BiquadFilterNode;
   private highPass: BiquadFilterNode;
+  private noBass: Part;
+  private noTreble: Part;
   /** `quieter` turns down everything but the bass. */
   private vocals: Part & { quieter: BiquadFilterNode };
   private pitch: { from: GainNode; dry: GainNode; to: GainNode; shifter: PitchShifter | null };
@@ -121,6 +129,21 @@ export class SoundRack {
     this.bands = EQUALIZER_BANDS.map((frequency) => new BiquadFilterNode(context, { type: "peaking", frequency, Q: EQUALIZER_Q, gain: 0 }));
     let last: AudioNode = this.decksIn.connect(this.preamp);
     for (const band of this.bands) last = last.connect(band);
+
+    // Bass and treble to take out
+    const without = (type: BiquadFilterType, frequency: number): Part => {
+      const before = last;
+      const after = gain();
+      const part: Part = {
+        dry: gain(),
+        wet: gain(0),
+        make: () => PAIR_Q.reduce<AudioNode>((from, Q) => from.connect(new BiquadFilterNode(context, { type, frequency, Q })), before).connect(part.wet).connect(after),
+      };
+      last = before.connect(part.dry!).connect(after);
+      return part;
+    };
+    this.noBass = without("highpass", CUT_BASS);
+    this.noTreble = without("lowpass", CUT_TREBLE);
 
     // Vocals: the middle is what both sides share. It's taken away, and comes back with only its bass at full volume.
     const beforeSide = last;
@@ -256,6 +279,11 @@ export class SoundRack {
 
   strip(audio: HTMLAudioElement): DeckStrip | undefined {
     return this.strips.get(audio);
+  }
+
+  /** Where something can play in a deck's place, with its volume and tone. */
+  into(audio: HTMLAudioElement): AudioNode | undefined {
+    return this.tones.get(audio)?.bass ?? this.volumes.get(audio);
   }
 
   /** How loud a deck is when two are mixed by hand, from 0 to 1. */
@@ -458,7 +486,7 @@ export class SoundRack {
 
   private limit() {
     const { effects: fx, held, louder } = this;
-    const adds = louder.size > 0 || fx.echo > 0 || fx.reverb > 0 || fx.walk !== null || (fx.compressor.on && fx.compressor.makeup > 0) || (held !== null && held !== "tape-stop");
+    const adds = louder.size > 0 || fx.echo > 0 || fx.reverb > 0 || fx.walk !== null || (fx.compressor.on && fx.compressor.makeup > 0) || (held !== null && held !== "tape-stop" && held !== "rewind");
     this.blend(this.limiter, adds ? 1 : 0);
   }
 
@@ -525,12 +553,15 @@ export class SoundRack {
     this.ease(this.highPass.Q, highQ);
     this.ease(this.filterLevel.gain, 10 ** (ringLevel(lowQ, highQ) / 20));
 
-    if (fx.lessVocals) {
-      const { gain, frequency } = karaokeShelf(fx.lessVocals);
+    this.blend(this.noBass, fx.cutBass ? 1 : 0, CUT_SECONDS);
+    this.blend(this.noTreble, fx.cutTreble ? 1 : 0, CUT_SECONDS);
+    const lessVocals = fx.cutVoice ? 1 : fx.lessVocals;
+    if (lessVocals) {
+      const { gain, frequency } = karaokeShelf(lessVocals);
       this.ease(this.vocals.quieter.gain, gain);
       this.ease(this.vocals.quieter.frequency, frequency);
     }
-    this.blend(this.vocals, fx.lessVocals ? 1 : 0);
+    this.blend(this.vocals, lessVocals ? 1 : 0);
     this.shift(this.pitch, this.pitch.to, fx.pitch);
     this.blend(this.radio, fx.radio);
     this.blend(this.warmth, fx.warmth);

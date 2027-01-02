@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
-import { climbSpeed, filterText, holdKey, lastSeconds, loopedBack, msUntilLoop, snapFilter, stepFilter } from "../src/lib/effects/controls";
+import { climbSpeed, cutKey, filterText, holdKey, lastSeconds, loopedBack, msUntilLoop, snapFilter, stepFilter } from "../src/lib/effects/controls";
 import { filterQ, ringLevel } from "../src/lib/local/effects";
+import { pressCut, releaseCut } from "../src/lib/effects/cuts";
+import { useEffectsStore } from "../src/store/effectsStore";
 import { learnMidi, type MidiMap, midiAction, midiLabel, readMidi, readMidiMap } from "../src/lib/effects/midi";
 
 test("the filter is easy to turn off", () => {
@@ -43,7 +45,8 @@ test("number keys hold effects, wherever a keyboard has its numbers", () => {
   expect(key("Numpad3", "PageDown")).toBeNull();
   expect(key("Digit1", "!", true)).toBeNull();
   expect(key("Digit6", "6")).toBe("build-up");
-  expect(key("Digit7", "7")).toBeNull();
+  expect(key("Digit7", "7")).toBe("rewind");
+  expect(key("Digit8", "8")).toBeNull();
   expect(key("KeyA", "a")).toBeNull();
 });
 
@@ -93,4 +96,29 @@ test("a damaged MIDI map keeps only what works", () => {
   expect(readMidiMap("x")).toEqual({});
   const good = { type: "cc", channel: 0, number: 5 };
   expect(readMidiMap({ filter: good, echo: { type: "note", channel: 0, number: 5 }, reverb: { ...good, number: 200 }, stutter: null, other: good })).toEqual({ filter: good } as MidiMap);
+});
+
+test("a part of the song goes out with a tap, or for as long as its key is down", () => {
+  const key = (code: string, shiftKey = false) => cutKey({ code, key: "", shiftKey });
+  expect([key("Digit8"), key("Digit9"), key("Digit0"), key("Digit1"), key("Digit8", true), key("Numpad8")]).toEqual(["cutBass", "cutVoice", "cutTreble", null, null, null]);
+  const real = performance.now;
+  let now = 1000;
+  performance.now = () => now;
+  const out = () => useEffectsStore.getState().effects.cutBass;
+  const hold = (ms: number) => {
+    pressCut("cutBass");
+    const during = out();
+    now += ms;
+    releaseCut("cutBass");
+    return [during, out()];
+  };
+  try {
+    expect(hold(900)).toEqual([true, false]);
+    expect(hold(100)).toEqual([true, true]);
+    // It's out, so holding brings it back for a moment
+    expect(hold(900)).toEqual([false, true]);
+    expect(hold(100)).toEqual([false, false]);
+  } finally {
+    performance.now = real;
+  }
 });

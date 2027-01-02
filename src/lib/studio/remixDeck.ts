@@ -62,6 +62,7 @@ export function recordRemix() {
   const { effects, held } = useEffectsStore.getState();
   const recording = new RemixRecording(board.positionMs, { effects, held, cut: board.cutNow });
 
+  board.remixing = true;
   board.onMove = (move) => recording.add(move);
   const offEffects = useEffectsStore.subscribe((now, before) => {
     if (now.effects !== before.effects) recording.setEffects(board.positionMs, now.effects);
@@ -79,6 +80,7 @@ export function recordRemix() {
 
   end = (leaving) => {
     end = null;
+    board.remixing = false;
     board.onMove = () => {};
     offEffects();
     offSong();
@@ -133,6 +135,7 @@ export async function playRemix(remix: Remix) {
       board.stop();
       releaseAll();
       setEffects(before);
+      board.remixing = false;
     }
     useRemixDeck.setState({ mode: "idle", id: null });
   };
@@ -172,6 +175,7 @@ export async function playRemix(remix: Remix) {
 
   useRemixDeck.setState({ mode: "playing" });
   releaseAll();
+  board.remixing = true;
   const start = Math.max(0, remix.fromMs - LEAD_MS);
   void usePlayerStore.getState().seek(start);
   land(start);

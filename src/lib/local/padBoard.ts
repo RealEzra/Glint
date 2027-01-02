@@ -120,6 +120,8 @@ export class PadBoard {
   private restTimer: number | undefined;
   /** Goes up with each new cut, so a slow one doesn't replace a newer one. */
   private turn = 0;
+  /** What's done to the song is being written down, or done again. The song has to keep its time for that. */
+  remixing = false;
   /** Which pad is heard. */
   onChange: (pad: number | null) => void = () => {};
   /** Other pieces are on the pads now. */

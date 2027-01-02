@@ -22,6 +22,10 @@ export interface Effects {
   radio: number;
   /** Takes away what's in the middle of the stereo sound, which is mostly the singer. */
   lessVocals: number;
+  /** Takes out one part of the song completely. */
+  cutBass: boolean;
+  cutVoice: boolean;
+  cutTreble: boolean;
   /** Hears the song from somewhere on a map. */
   walk: Walk | null;
   compressor: CompressorSettings;
@@ -43,9 +47,17 @@ export interface CompressorSettings {
 export const DEFAULT_COMPRESSOR: CompressorSettings = { on: false, threshold: -24, ratio: 4, knee: 12, attack: 0.01, release: 0.2, makeup: 0 };
 
 export const NO_EFFECTS: Effects = {
-  filter: 0, resonance: 0.2, pitch: 0, pitchFollowsSpeed: false, tempo: 1, reverb: 0, echo: 0, warmth: 0, orbit: 0, radio: 0, lessVocals: 0, walk: null,
+  filter: 0, resonance: 0.2, pitch: 0, pitchFollowsSpeed: false, tempo: 1, reverb: 0, echo: 0, warmth: 0, orbit: 0, radio: 0, lessVocals: 0, cutBass: false, cutVoice: false, cutTreble: false, walk: null,
   compressor: DEFAULT_COMPRESSOR,
 };
+
+/** Keys 8 to 0. Tap one to keep it out, or hold it to take it out for a moment. */
+export const CUTS = [
+  { id: "cutBass", label: "Bass", key: "8" },
+  { id: "cutVoice", label: "Voice", key: "9" },
+  { id: "cutTreble", label: "Treble", key: "0" },
+] as const satisfies { id: keyof Effects; label: string; key: string }[];
+export type CutId = (typeof CUTS)[number]["id"];
 
 export const HOLD_EFFECTS = [
   { id: "underwater", label: "Underwater" },
@@ -54,6 +66,7 @@ export const HOLD_EFFECTS = [
   { id: "stutter", label: "Stutter" },
   { id: "tape-stop", label: "Tape stop" },
   { id: "build-up", label: "Build-up" },
+  { id: "rewind", label: "Rewind" },
 ] as const;
 
 /** An effect that only lasts while a button is held. */
@@ -108,8 +121,8 @@ export function compressedDb(db: number, { threshold, ratio, knee }: Pick<Compre
 
 /** Whether anything here changes the sound. */
 export function changesSound(effects: Effects): boolean {
-  const { filter, pitch, reverb, echo, warmth, orbit, radio, lessVocals, walk, compressor } = effects;
-  return Math.abs(filter) >= 0.02 || [pitch, reverb, echo, warmth, orbit, radio, lessVocals].some(Boolean) || walk !== null || compressor.on;
+  const { filter, pitch, reverb, echo, warmth, orbit, radio, lessVocals, walk, compressor, cutBass, cutVoice, cutTreble } = effects;
+  return Math.abs(filter) >= 0.02 || [pitch, reverb, echo, warmth, orbit, radio, lessVocals, cutBass, cutVoice, cutTreble].some(Boolean) || walk !== null || compressor.on;
 }
 
 /** Whether any effect is on, including speed. */

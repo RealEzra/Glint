@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { effectsWork } from "@/lib/effects/available";
+import { pressCut, releaseCut } from "@/lib/effects/cuts";
 import { learnMidi, type MidiKnob, type MidiMap, midiAction, type MidiTarget, readMidi, readMidiMap } from "@/lib/effects/midi";
 import { useEffectsStore } from "@/store/effectsStore";
 
@@ -77,7 +78,8 @@ export const useMidiStore = create<MidiStore>((set, get) => {
     if ("knob" in action) {
       waiting[action.knob] = action.value;
       timer ||= window.setTimeout(turnKnobs, KNOB_MS);
-    } else if (action.on) useEffectsStore.getState().press(action.hold);
+    } else if ("cut" in action) (action.on ? pressCut : releaseCut)(action.cut);
+    else if (action.on) useEffectsStore.getState().press(action.hold);
     else useEffectsStore.getState().release(action.hold);
   };
   /** Listens to everything that's plugged in, also later on. */

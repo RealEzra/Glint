@@ -6,6 +6,9 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 
 ### New
 - **Keep your sentences:** save what you lined up in **Play the lyrics** with the song, or choose **Put on a pad** and throw it into the music from the Studio's remix pads. The words you picked also wait for you when the next song starts.
+- **Rewind:** hold it in **Effects**, or the 7 key, and the song runs backwards like a record under your hand. Let go, and it goes on from there.
+- **Take out the bass, the voice or the treble:** tap one in **Effects** to keep it out, or hold it for a moment and give it back on the beat. The 8, 9 and 0 keys do the same, and so can a MIDI controller.
+- **Real scratching:** turn the record by hand and hear the song itself, forwards and backwards. On the Ambient player's records and on **Two decks**.
 
 ### Improved
 - **Mixtapes:** a tape you begin is kept as a draft until you save it, and its whole label can be read on its card.

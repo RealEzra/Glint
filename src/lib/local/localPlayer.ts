@@ -12,10 +12,11 @@ import { WordBoard } from "@/lib/local/wordBoard";
 import { PadBoard } from "@/lib/local/padBoard";
 import { evenedVolume } from "@/lib/local/replayGain";
 import { DEFAULT_SOUND, type SoundSettings } from "@/lib/local/sound";
+import { RecordHand } from "@/lib/local/recordHand";
 import { SoundRack } from "@/lib/local/soundRack";
 import { FadeOut } from "@/lib/local/sleepFade";
 import { SoftSwitch } from "@/lib/local/softSwitch";
-import { SCRATCH_EVENT, type ScratchDetail } from "@/lib/local/scratch";
+import { QUIET_NEEDLE, SCRATCH_EVENT, type ScratchDetail, setNeedle } from "@/lib/local/scratch";
 import { pickStyle } from "@/lib/local/transitionPick";
 import { gaplessPlan, makePlan, type TransitionPlan } from "@/lib/local/transitionPlans";
 import { TransitionRun } from "@/lib/local/transitionRun";
@@ -46,6 +47,8 @@ const SKIP_READY_MS = 3000;
 const LISTEN_MS = 14_000;
 /** An echo rings on for a while after the next song took over. */
 const ECHO_REST_MS = 1500;
+/** From playing to running backwards. */
+const TURN_BACK_SECONDS = 0.45;
 /** This close to its end, a song could be over before it's paused. */
 const SOFT_END_MS = 500;
 const WAITING_MS = 200;
@@ -136,6 +139,9 @@ export class LocalPlayer implements LocalPlayerApi {
   readonly words = new WordBoard(this.host);
   /** An instrument that knows the song's key and beat. */
   readonly along = new PlayAlong(this.host);
+  /** On the record that plays, to scratch it or to turn it back. */
+  private hand = new RecordHand({ rack: this.host.rack, deck: () => this.deck, onSound: () => this.soundUnderHand() });
+  private rewinding = false;
   /** Two records to mix by hand. While they're open, songs don't follow each other by themselves. */
   readonly decks = new TwoDecks({
     rack: this.host.rack,
@@ -166,7 +172,7 @@ export class LocalPlayer implements LocalPlayerApi {
         this.emit();
       },
       // A hand on the record can also push it past its end
-      onEnd: (deck) => deck === this.deck && !this.scratching && !this.decks.ended() && this.advance(true),
+      onEnd: (deck) => deck === this.deck && !this.scratching && !this.turnsBack && !this.decks.ended() && this.advance(true),
       onFail: (deck) => deck === this.deck && this.skipBroken(),
     });
     this.deck = makeDeck();
@@ -187,11 +193,20 @@ export class LocalPlayer implements LocalPlayerApi {
       repeat,
       canUndo,
       isPlaying: Boolean(current) && this.wantsPlay,
-      positionMs: Math.max(0, Math.floor(this.deck.positionMs - this.delayMs)),
+      positionMs: Math.max(0, Math.floor(this.placeMs - this.delayMs)),
       durationMs: this.deck.track ? this.deck.durationMs : current?.durationMs ?? 0,
       volume: Math.round(this.volume * 100),
       speed: this.speedNow,
     };
+  }
+
+  /** The song runs backwards, and will go on from wherever it gets. */
+  private get turnsBack(): boolean {
+    return this.rewinding && this.hand.heard && !this.pads.remixing;
+  }
+
+  private get placeMs(): number {
+    return this.turnsBack ? (this.hand.position ?? 0) * 1000 : this.deck.positionMs;
   }
 
   /** How far the song is ahead of what can be heard. */
@@ -201,7 +216,7 @@ export class LocalPlayer implements LocalPlayerApi {
 
   /** How fast the song moves right now. While the next song waits for its start, that's as good as not at all. */
   private get speedNow(): number {
-    if (this.run && !this.run.started) return MIN_RATE;
+    if ((this.run && !this.run.started) || this.turnsBack) return MIN_RATE;
     return Math.max(MIN_RATE, Math.min(4, this.rate * this.tape * this.deck.rate));
   }
 
@@ -419,6 +434,8 @@ export class LocalPlayer implements LocalPlayerApi {
     if (effect === "build-up") this.startBuild();
     // Another effect took over, or it was let go
     else if (this.build && this.build.dropTimer === undefined) this.endBuild(effect === null);
+    if (effect === "rewind") return this.startRewind();
+    this.endRewind();
     this.moveTape(effect === "tape-stop" ? 0 : 1);
   }
 
@@ -464,18 +481,63 @@ export class LocalPlayer implements LocalPlayerApi {
 
   /** `speed` is how fast the record is pushed, 1 is how fast it turns by itself. Null lets go of it. */
   private scratch(speed: number | null) {
-    if (speed !== null && !this.scratching) this.settle();
+    if (speed !== null && !this.scratching) {
+      this.endRewind();
+      this.settle();
+      // Nothing of it is heard while the song is paused
+      if (this.wantsPlay) this.needRack();
+    }
     this.scratching = speed !== null;
+    if (speed === null) this.hand.release();
+    else if (this.wantsPlay && this.rack) this.hand.turn(speed * this.rate);
     this.deck.bends = this.scratching;
     this.deck.rate = speed === null ? 1 : Math.max(MIN_RATE, speed);
-    // Browsers can't play backwards, so then there's only the sound of the needle
-    this.deck.fade = speed === null ? 1 : Math.min(1, Math.max(0, speed * 4));
+    // Until the song can be heard backwards, there's only the sound of the needle
+    this.deck.fade = speed === null ? 1 : this.hand.heard ? 0 : Math.min(1, Math.max(0, speed * 4));
+    setNeedle(this.hand.heard ? QUIET_NEEDLE : 1);
     this.applyRate();
     this.applyVolume();
     // It was pushed past its end, where it would begin again
     if (speed === null && this.wantsPlay && this.deck.audio.ended) return this.advance(true);
     if (speed === null && this.wantsPlay) this.deck.play();
     if (speed === null || performance.now() - this.emittedAt > SPEED_NEWS_MS) this.emit();
+  }
+
+  private soundUnderHand() {
+    this.deck.fade = 0;
+    if (this.rewinding) {
+      this.hand.turn(-this.rate, TURN_BACK_SECONDS);
+      this.moveTape(1);
+    }
+    this.applyVolume();
+  }
+
+  /** The record slows down, and then runs backwards until it's let go. */
+  private startRewind() {
+    if (!this.rack || !this.wantsPlay || this.scratching || this.rewinding) return;
+    this.settle();
+    this.rewinding = true;
+    this.hand.turn(this.rate);
+    // It only takes a moment to read the song, and the hand is on the record already
+    if (!this.hand.heard) this.moveTape(0);
+  }
+
+  private endRewind() {
+    if (!this.rewinding) return;
+    this.rewinding = false;
+    const { heard } = this.hand;
+    const at = this.hand.release();
+    // A remix counts on the song's places, so there it's as if nothing had happened
+    if (heard && at !== null && !this.pads.remixing) {
+      this.deck.seek(at);
+      // It may have been over in the meantime, which nobody heard
+      if (this.wantsPlay) this.deck.play();
+    }
+    this.deck.fade = 1;
+    this.watchEnd();
+    this.applyVolume();
+    this.moveTape(1);
+    this.emit();
   }
 
   /** Where the sound goes through, for meters. Null until something needs it. */
@@ -559,9 +621,11 @@ export class LocalPlayer implements LocalPlayerApi {
   }
 
   private applyVolume() {
-    for (const { audio, gain, fade } of [this.deck, this.spare]) {
-      audio.volume = evenedVolume(this.volume, this.sound.evenVolume, gain) * fade * this.sleepFade.level * this.rise * this.soft.level * Math.min(1, this.tape * 4);
+    for (const deck of [this.deck, this.spare]) {
+      deck.level = evenedVolume(this.volume, this.sound.evenVolume, deck.gain) * this.sleepFade.level * this.rise * this.soft.level * Math.min(1, this.tape * 4);
+      deck.audio.volume = deck.level * deck.fade;
     }
+    this.hand.setVolume(this.deck.level);
     this.run?.setLoudness(this.loudness);
     // Pieces that go around can play for a long time
     const { volume } = this.deck.audio;
@@ -637,6 +701,7 @@ export class LocalPlayer implements LocalPlayerApi {
     this.words.stop();
     this.deck.pause();
     this.soft.stop();
+    this.endRewind();
     this.rack?.rest();
   }
 
@@ -656,7 +721,7 @@ export class LocalPlayer implements LocalPlayerApi {
   private watchEnd() {
     window.clearTimeout(this.startTimer);
     const { track } = this.deck;
-    if (!this.wantsPlay || !track || track !== this.queue.current || this.run || this.decks.on) return;
+    if (!this.wantsPlay || !track || track !== this.queue.current || this.run || this.decks.on || this.rewinding) return;
     const { crossfade } = this.sound;
     // Without a known length, the song says itself when it's over
     if (this.deck.durationMs <= 0) return;
@@ -735,6 +800,7 @@ export class LocalPlayer implements LocalPlayerApi {
   }
 
   private stopListening() {
+    this.endRewind();
     this.listener?.stop();
     this.listener = null;
   }

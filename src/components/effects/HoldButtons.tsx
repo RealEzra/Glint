@@ -1,11 +1,11 @@
 import { type KeyboardEvent, useEffect, useRef } from "react";
-import { ChevronsUp, DoorClosed, Repeat2, type LucideIcon, TrendingDown, Undo2, Waves } from "lucide-react";
+import { ChevronsUp, DoorClosed, Repeat2, type LucideIcon, Rewind, TrendingDown, Undo2, Waves } from "lucide-react";
 import { useBuildPhase } from "@/hooks/useBuildPhase";
 import { HOLD_EFFECTS, type HoldEffect } from "@/lib/local/effects";
 import { useEffectsStore } from "@/store/effectsStore";
 
 const ICONS: Record<HoldEffect, LucideIcon> = {
-  underwater: Waves, "next-room": DoorClosed, "echo-out": Undo2, stutter: Repeat2, "tape-stop": TrendingDown, "build-up": ChevronsUp,
+  underwater: Waves, "next-room": DoorClosed, "echo-out": Undo2, stutter: Repeat2, "tape-stop": TrendingDown, "build-up": ChevronsUp, rewind: Rewind,
 };
 
 export function HoldButtons() {

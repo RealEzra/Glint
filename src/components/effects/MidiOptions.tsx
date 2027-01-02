@@ -3,7 +3,7 @@ import { KeyboardMusic, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MIDI_KNOBS, midiLabel, type MidiTarget } from "@/lib/effects/midi";
 import { useMidiStore } from "@/lib/effects/midiController";
-import { HOLD_EFFECTS } from "@/lib/local/effects";
+import { CUTS, HOLD_EFFECTS } from "@/lib/local/effects";
 
 /** For knobs and pads on real hardware. Only shown where the browser can talk to it. */
 export function MidiOptions({ visible }: { visible: boolean }) {
@@ -45,7 +45,7 @@ export function MidiOptions({ visible }: { visible: boolean }) {
             : "Now press a key, pad or button."}
       </p>
       <div className="fx-midi">
-        {[...MIDI_KNOBS, ...HOLD_EFFECTS].map(({ id, label }) => <MidiRow key={id} id={id} label={label} />)}
+        {[...MIDI_KNOBS, ...HOLD_EFFECTS, ...CUTS.map(({ id, label }) => ({ id, label: `No ${label.toLowerCase()}` }))].map(({ id, label }) => <MidiRow key={id} id={id} label={label} />)}
       </div>
     </section>
   );

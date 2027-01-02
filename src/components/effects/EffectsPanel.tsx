@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic2, RotateCcw, SlidersVertical, X } from "lucide-react";
+import { CutButtons } from "@/components/effects/CutButtons";
 import { EffectsPad } from "@/components/effects/EffectsPad";
 import { FilterKnob } from "@/components/effects/FilterKnob";
 import { HoldButtons } from "@/components/effects/HoldButtons";
@@ -47,8 +48,12 @@ export function EffectsPanel({ open, onClose, placement }: EffectsPanelProps) {
               <Pad />
             </div>
             <section aria-labelledby="fx-hold-title">
-              <h3 id="fx-hold-title" className="fx-heading">Hold <span>or keep 1 to 6 pressed</span></h3>
+              <h3 id="fx-hold-title" className="fx-heading">Hold <span>or keep 1 to 7 pressed</span></h3>
               <HoldButtons />
+            </section>
+            <section aria-labelledby="fx-cut-title">
+              <h3 id="fx-cut-title" className="fx-heading">Take out <span>tap, or hold for a moment</span></h3>
+              <CutButtons />
             </section>
             <WalkButton onClick={() => setWalking(true)} />
             <Moods />

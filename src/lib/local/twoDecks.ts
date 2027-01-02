@@ -1,6 +1,8 @@
 import { type Grid, beatsLate, matchTempo, nudge } from "@/lib/local/beatMatch";
 import type { Deck } from "@/lib/local/deck";
 import { followGrid } from "@/lib/local/playAlong";
+import { RecordHand } from "@/lib/local/recordHand";
+import { QUIET_NEEDLE, setNeedle } from "@/lib/local/scratch";
 import { SongSound } from "@/lib/local/songSound";
 import { type SongStudy, studySong } from "@/lib/local/songStudy";
 import type { SoundRack } from "@/lib/local/soundRack";
@@ -87,6 +89,7 @@ interface DecksHost {
 interface Plate {
   deck: Deck;
   sound: SongSound;
+  hand: RecordHand;
   /** The song that `study` is about. */
   studied: LocalTrack | null;
   /** Counts the readings, to tell an old one from the newest. */
@@ -145,7 +148,12 @@ export class TwoDecks {
     this.on = true;
     host.rack()?.setLouder("decks", true);
     const plate = (deck: Deck): Plate => ({
-      deck, sound: new SongSound({ rack: host.rack, deck: () => deck }), studied: null, looks: 0, study: null, grid: null, gridAt: 0, tone: { bass: 0, treble: 0 },
+      deck, sound: new SongSound({ rack: host.rack, deck: () => deck }),
+      hand: new RecordHand({ rack: host.rack, deck: () => deck, onSound: () => {
+        deck.fade = 0;
+        host.apply();
+      } }),
+      studied: null, looks: 0, study: null, grid: null, gridAt: 0, tone: { bass: 0, treble: 0 },
     });
     // It may still be open from a moment ago, with a song on its way back to its own speed
     this.plates ??= { left: plate(host.main()), right: plate(host.other()) };
@@ -185,8 +193,9 @@ export class TwoDecks {
     this.stopOther();
     this.host.other().close();
     for (const side of SIDES) {
-      const { deck, sound, tone } = this.plates[side];
+      const { deck, sound, hand, tone } = this.plates[side];
       sound.forget();
+      hand.forget();
       // A song that wasn't read to its end is read again next time
       if (!this.plates[side].study) this.plates[side].studied = null;
       tone.bass = tone.treble = 0;
@@ -278,11 +287,15 @@ export class TwoDecks {
 
   /** `speed` is how fast a hand moves the record, or null once it's let go. */
   scratch(side: Side, speed: number | null) {
-    const deck = this.plates?.[side].deck;
-    if (!deck) return;
+    const plate = this.plates?.[side];
+    if (!plate) return;
+    const { deck, hand } = plate;
+    if (speed === null) hand.release();
+    else if (side === this.mainSide ? this.host.playing() : this.otherPlays) hand.turn(speed * this.host.rate());
+    setNeedle(hand.heard ? QUIET_NEEDLE : 1);
     deck.bends = speed !== null;
     deck.rate = speed === null ? 1 : Math.max(0.0625, speed);
-    deck.fade = speed === null ? 1 : Math.min(1, Math.max(0, speed * 4));
+    deck.fade = speed === null ? 1 : hand.heard ? 0 : Math.min(1, Math.max(0, speed * 4));
     this.host.apply();
     if (speed === null && this.synced) this.align();
   }

@@ -1,4 +1,4 @@
-import { filterCutoffs, HOLD_EFFECTS, type HoldEffect } from "@/lib/local/effects";
+import { type CutId, CUTS, filterCutoffs, HOLD_EFFECTS, type HoldEffect } from "@/lib/local/effects";
 
 /** This close to the middle, the filter is off. */
 const SNAP = 0.06;
@@ -35,6 +35,12 @@ export function holdKey({ code, key, shiftKey }: Pressed): HoldEffect | null {
   // Without Num Lock, those keys move around the page
   if (!at || shiftKey || (code.startsWith("Numpad") && !/^\d$/.test(key))) return null;
   return HOLD_EFFECTS[Number(at[1]) - 1]?.id ?? null;
+}
+
+/** Which part of the song a number key takes out. */
+export function cutKey({ code, shiftKey }: Pressed): CutId | null {
+  const at = /^Digit(\d)$/.exec(code)?.[1];
+  return (!shiftKey && CUTS.find((cut) => cut.key === at)?.id) || null;
 }
 
 /** A–B loops have to be a bit longer than this. */

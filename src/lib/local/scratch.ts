@@ -19,6 +19,8 @@ export const scratchedTo = (fromMs: number, degrees: number, durationMs: number)
   Math.max(0, Math.min(durationMs, fromMs + (degrees / DEGREES_PER_SECOND) * 1000));
 
 const REST_MS = 600;
+/** For `setNeedle`, while the song itself is heard under the hand. */
+export const QUIET_NEEDLE = 0.12;
 
 /** The needle rubbing in the groove: noise that gets higher and louder the faster the record moves. */
 class ScratchSound {
@@ -64,12 +66,16 @@ export function scratch(speed: number | null, loudness: number) {
   scratchSound(speed, loudness);
 }
 
+let needle = 1;
+/** How loud the needle itself is, from 0 to 1. Less when the song can be heard under the hand. */
+export const setNeedle = (level: number) => void (needle = level);
+
 /** Only the sound of the needle. */
 export function scratchSound(speed: number | null, loudness: number) {
   try {
     // It can also be paused with a hand on the record
     if (speed === null || loudness <= 0) return sound?.end();
-    (sound ??= new ScratchSound()).move(speed, loudness);
+    (sound ??= new ScratchSound()).move(speed, loudness * needle);
   } catch {
     // Without Web Audio it's silent
   }
