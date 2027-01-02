@@ -56,6 +56,8 @@ export interface GlintDeskThingState extends Playback {
   idleIndicator: IdleIndicator;
   showOnScreenControls: boolean;
   animationPreset: AnimationPreset;
+  /** Small surprises are on in Glint. */
+  surprises: boolean;
 }
 
 function extractEntityName(entity: any): string {
@@ -298,6 +300,7 @@ const state: GlintDeskThingState = {
   idleIndicator: "ellipsis",
   showOnScreenControls: false,
   animationPreset: "expressive",
+  surprises: false,
 };
 
 // Both are followed on their own, and `state` has the one that the Car Thing shows
@@ -444,6 +447,7 @@ async function askDesktop() {
   const before = showsDesktop();
   if (answer) {
     desktop.read(answer, askedAt, Date.now());
+    state.surprises = desktop.surprises;
     lyricsVersion = answer.lyricsVersion;
   } else {
     desktop.missed();

@@ -33,6 +33,16 @@ test("the Car Thing changes the volume, shuffle and repeat of Glint on the compu
   expect(state).toMatchObject({ volume: 50, shuffle: false, repeat: "off" });
 });
 
+test("the Car Thing only has surprises when the computer does", () => {
+  const { desktop } = start();
+  desktop.read(playing(), 0, 0);
+  expect(desktop.surprises).toBe(false);
+  desktop.read(playing({ surprises: true }), 100, 100);
+  expect(desktop.surprises).toBe(true);
+  desktop.read(playing({ surprises: false }), 200, 200);
+  expect(desktop.surprises).toBe(false);
+});
+
 test("pause never starts the music, and play never stops it", () => {
   const { state, desktop } = start();
   desktop.read(playing({}, { isPlaying: false }), 0, 0);
