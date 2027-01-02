@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { invoke, listen } from "@/lib/ipc";
 import type { RemoteRequest } from "@/lib/companion/protocol";
+import { cutForPhones, phoneHands } from "@/lib/effects/phoneHands";
 import { NotFound, SharedLibrary } from "@/lib/companion/sharedLibrary";
 import { loadLocalCover } from "@/lib/local/covers";
 import { isMainWindow } from "@/lib/runtime";
@@ -44,6 +45,10 @@ export async function answer(library: SharedLibrary, request: RemoteRequest): Pr
     case "answerRequest":
       await answerPhoneRequest(request.id, request.accept);
       return {};
+    case "effects":
+      return phoneHands(request.from, request.hands);
+    case "cutPads":
+      return cutForPhones();
     case "quiz":
       return answerQuiz(request);
     case "quizCover":

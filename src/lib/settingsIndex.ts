@@ -161,7 +161,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { label: "Party Jukebox QR", desc: "Guests scan it to add songs from your library", keywords: "tv code guests request songs", tab: "deskthing", id: "setting-tv-jukebox-qr", only: "desktop" },
   { label: "Open on another display", desc: "Fill a connected TV or monitor", keywords: "tv second monitor hdmi projector", tab: "deskthing", id: "setting-tv-display", only: "desktop" },
   { label: "Local server", desc: "Whether other devices can connect", keywords: "port 4190 running taken phone tablet connect connection network", tab: "deskthing", id: "setting-local-server", only: "desktop" },
-  { label: "Paired devices", desc: "Remove access, or let a phone approve requests", keywords: "pair code pairing phone tablet remove forget security password access permission approve requests lights remote", tab: "deskthing", id: "setting-paired-devices", only: "desktop" },
+  { label: "Paired devices", desc: "Remove access, or let a phone approve requests", keywords: "pair code pairing phone tablet remove forget security password access permission approve requests lights remote effects pad remix", tab: "deskthing", id: "setting-paired-devices", only: "desktop" },
   { label: "Allow all devices without pairing", desc: "Skip codes on your network", keywords: "pair code turn off security password network", tab: "deskthing", id: "setting-allow-all-devices", only: "desktop" },
   { label: "OBS on another computer", desc: "A link that pairs a second PC", keywords: "stream overlay pair link second pc", tab: "obs", id: "setting-obs-other-computer", only: "desktop" },
   { label: "Car Thing", desc: "Set Glint up through DeskThing", keywords: "deskthing screen", tab: "deskthing", only: "desktop" },

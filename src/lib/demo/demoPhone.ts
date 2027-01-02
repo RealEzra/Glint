@@ -1,8 +1,8 @@
 /** The phone in the demo asks the same page for the library, without a network in between. */
 import { answer, openLibrary } from "@/hooks/useSharedLibrary";
 import { answerPhoneRequest, phoneRequests } from "@/lib/stream/phoneRequests";
-import type { HostAction, HostState } from "@/lib/companion/hostRemote";
-import type { RemoteRequest } from "@/lib/companion/protocol";
+import type { HostAction, HostState, PadAction } from "@/lib/companion/hostRemote";
+import type { PadAnswer, RemoteRequest } from "@/lib/companion/protocol";
 import { friendsPlay } from "@/lib/quiz/madeUpPlayers";
 import { type QuizAction, QuizProblem } from "@/lib/quiz/party";
 import { answerQuiz, type QuizAnswer } from "@/lib/quiz/partyGame";
@@ -22,12 +22,14 @@ export async function answerPhone(request: RemoteRequest): Promise<object> {
   return said.items ? { ...said, items: await Promise.all(said.items.map(withCover)) } : said;
 }
 
-/** The demo's phone may approve requests and change the lights, like one that someone allowed that. */
+/** The demo's phone may approve requests, change the lights and play with the effects, like one that someone allowed that. */
 export async function answerHost(action?: HostAction): Promise<HostState> {
   if (action?.type === "lights") lightsOn = action.on;
   else if (action) await answerPhoneRequest(action.id, action.accept);
-  return { requests: phoneRequests(), lights: { on: lightsOn } };
+  return { requests: phoneRequests(), lights: { on: lightsOn }, effects: true };
 }
+
+export const answerPad = (action: PadAction) => answer(library, action.type === "effects" ? { ...action, from: "demo" } : action) as Promise<PadAnswer>;
 
 let openedAt = 0;
 
