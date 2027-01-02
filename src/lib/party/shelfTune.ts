@@ -55,14 +55,15 @@ export function playShelf(places: readonly number[]) {
   places.forEach((place, i) => window.setTimeout(() => bells === sound.bells && bells.play(noteAt(key, place), "bells", { cents, strength: 0.6 }), i * 150));
 }
 
-export function purrShelf() {
+/** Makes one of the small noises, as loud as the player. */
+export function makeNoise(noise: (context: BaseAudioContext, to: AudioNode) => void = purr) {
   const sound = open();
   if (!sound) return;
   const { context } = sound.bells;
   sound.bells.wake();
   const level = new GainNode(context, { gain: sound.volume });
   level.connect(context.destination);
-  purr(context, level);
+  noise(context, level);
 }
 
 export function closeShelf() {

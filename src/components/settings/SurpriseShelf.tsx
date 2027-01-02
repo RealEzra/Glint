@@ -2,7 +2,7 @@ import { type PointerEvent, useEffect, useState } from "react";
 import { ShelfPicture } from "@/components/party/ShelfPicture";
 import { useHoldsStill } from "@/lib/motion";
 import { usePartyStore } from "@/lib/party/partyStore";
-import { closeShelf, playShelf, purrShelf } from "@/lib/party/shelfTune";
+import { closeShelf, makeNoise, playShelf } from "@/lib/party/shelfTune";
 import { canFind, isShelfFull, shelfOf, type Surprise } from "@/lib/party/shelf";
 import { isAndroidRuntime } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
@@ -42,7 +42,7 @@ export function Shelf({ found, onCall }: { found: readonly Surprise[]; onCall: (
           const play = (from: HTMLElement) => {
             // Until the shelf is full, everything on it makes the same quiet sound
             if (!full) playShelf([0]);
-            else if (id === "luna") purrShelf();
+            else if (id === "luna") makeNoise();
             else playShelf(id === "bunnies" ? [place, place + 2] : [place]);
             if (!limits.still) from.firstElementChild?.animate([{ transform: "none" }, { transform: "translateY(2px) scale(0.97)", offset: 0.2 }, { transform: "none" }], { duration: 320, easing: "ease-out" });
           };
