@@ -37,3 +37,10 @@ name = "JAM_START_LIMIT"
 type = "ratelimit"
 namespace_id = "1003"
 simple = { limit = 5, period = 60 }
+
+# Starting Jams, everyone together. Cloudflare counts this in each of its locations.
+[[unsafe.bindings]]
+name = "JAM_ALL_LIMIT"
+type = "ratelimit"
+namespace_id = "1004"
+simple = { limit = 120, period = 60 }

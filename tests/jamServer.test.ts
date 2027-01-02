@@ -5,7 +5,7 @@ import { type Ending, JamConnection, type JamSocket, retryDelay } from "../src/l
 import { CLOSED, type ClientMessage, JAM_VERSION, type JamState, positionAt, type ServerMessage } from "../src/lib/jam/protocol";
 import { JamRelay, type Peer, type PeerInfo } from "../src/lib/jam/relay";
 import { JamRoom } from "../src/lib/jam/room";
-import { answerJam, type JamEnv } from "../worker/jam";
+import { answerJam, type JamEnv, limitKey } from "../worker/jam";
 
 const CODE = "ABCD2345";
 interface Data {
@@ -306,4 +306,26 @@ test("the Worker answers only Glint, and only for real codes", async () => {
   for (const Origin of ["https://evil.example", "null"]) expect((await ask("/api/jam", { method: "POST", headers: { Origin } })).status).toBe(403);
   expect((await answerJam(new Request("https://glintmedia.app/api/jam", { method: "POST" }), env)).status).toBe(403);
   expect(asked).toHaveLength(2);
+});
+
+test("one home counts as one, and there's a limit for all starts together", async () => {
+  expect(limitKey("1.2.3.4")).toBe("1.2.3.4");
+  expect(limitKey("::ffff:1.2.3.4")).toBe("1.2.3.4");
+  expect(limitKey(null)).toBe("unknown");
+  const home = ["2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:DB8:1:2::1", "2001:0db8:0001:0002:0:0:0:9", "2001:db8:1:2::"].map(limitKey);
+  expect(new Set(home)).toEqual(new Set(["2001:db8:1:2"]));
+  expect(limitKey("2001:db8:1:3::1")).not.toBe(home[0]);
+  expect([limitKey("2001:db8::1"), limitKey("::1")]).toEqual(["2001:db8:0:0", "0:0:0:0"]);
+
+  const keys: string[] = [];
+  let left = 2;
+  const env = {
+    JAM: { idFromName: (name) => name, get: () => ({ fetch: async () => new Response(null, { status: 201 }) }) },
+    JAM_START_LIMIT: { limit: async ({ key }) => (keys.push(key), { success: true }) },
+    JAM_ALL_LIMIT: { limit: async () => ({ success: left-- > 0 }) },
+  } as JamEnv;
+  const start = async (ip: string) =>
+    (await answerJam(new Request("https://glintmedia.app/api/jam", { method: "POST", headers: { Origin: "tauri://localhost", "CF-Connecting-IP": ip } }), env)).status;
+  expect([await start("2001:db8:1:2::1"), await start("2001:db8:1:2::2"), await start("5.6.7.8")]).toEqual([201, 201, 429]);
+  expect(keys).toEqual(["2001:db8:1:2", "2001:db8:1:2", "5.6.7.8"]);
 });

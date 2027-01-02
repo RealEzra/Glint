@@ -1,5 +1,6 @@
 /** A Jam for the web demo and the dev tools. The real room runs right in the page, and made-up friends join it. */
 import type { JamSocket } from "./connection";
+import { fitsTheme } from "./duel";
 import { type ClientMessage, CLOSED, type CloseReason, JAM_VERSION, type JamSong, MAX_MEMBERS, newCode, REACTIONS, type ServerMessage } from "./protocol";
 import { JamRelay, type Peer, type PeerInfo } from "./relay";
 import { JamRoom } from "./room";
@@ -27,6 +28,8 @@ export class DemoJam {
   private playing: number | null = null;
   private readonly scored: number[] = [];
   private aux = false;
+  /** What each friend last saw of a duel. */
+  private readonly duelSeen: (string | undefined)[] = [];
 
   /** The one whose connection this page has. */
   private own: { peer: DemoPeer; socket: JamSocket } | null = null;
@@ -119,7 +122,7 @@ export class DemoJam {
     const friend = new DemoPeer((text) => this.answer(friend, JSON.parse(text) as ServerMessage, place));
     this.peers.push(friend);
     this.friends.push(friend);
-    this.say(friend, { type: "join", version: JAM_VERSION, name });
+    this.say(friend, { type: "join", version: JAM_VERSION, name, duels: true });
     this.later(700 + place * 600, () => this.say(friend, { type: "add", song: this.anySong(), positionMs: 0 }));
     const react = () => {
       this.say(friend, { type: "react", reaction: pick(REACTIONS) });
@@ -145,6 +148,14 @@ export class DemoJam {
       // The room leaves it aside while the aux isn't passed around
       this.later(6000 + Math.random() * 9000, () => this.say(friend, { type: "score", id: song, stars: pick([3, 4, 4, 5]) }));
     }
+    const { duel } = message.state;
+    const me = friend.info.member;
+    if (duel && me !== null && duel.phase !== this.duelSeen[place]) {
+      const mine = duel.by.includes(me);
+      if (duel.phase === "picking" && mine) this.later(3000 + Math.random() * 5000, () => this.say(friend, { type: "duelPick", song: this.anySong(duel.theme) }));
+      if (duel.phase === "voting" && !mine) this.later(2000 + Math.random() * 6000, () => this.say(friend, { type: "duelVote", side: pick([0, 1] as const) }));
+    }
+    if (duel !== undefined) this.duelSeen[place] = duel?.phase;
     if (message.state.settings?.aux) this.aux = true;
     if (message.state.settings?.aux === false) this.aux = false;
     // Everyone has a song ready for their turn
@@ -157,8 +168,10 @@ export class DemoJam {
     if (queue && queue.length === 0 && place === 0 && !this.aux) this.later(2500, () => this.say(friend, { type: "add", song: this.anySong(), positionMs: 0 }));
   }
 
-  private anySong(): JamSong {
-    const { title, artist, album, durationMs } = pick(this.songs);
+  /** One that fits the theme, when there is one. */
+  private anySong(theme?: string): JamSong {
+    const fitting = theme === undefined ? [] : this.songs.filter((song) => fitsTheme(theme, song));
+    const { title, artist, album, durationMs } = pick(fitting.length > 0 ? fitting : this.songs);
     return { title, artist, album, durationMs };
   }
 

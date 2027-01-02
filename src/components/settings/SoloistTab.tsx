@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { MoreOptions } from "@/components/ui/more-options";
 import { isAndroidRuntime, isTauriRuntime, openExternalUrl } from "@/lib/runtime";
 import { soloistStep, type ManagedSoloistStatus } from "@/lib/soloist/setupStep";
+import { startCommand } from "@/lib/soloist/startCommand";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -84,8 +85,13 @@ export function SoloistTab() {
   };
 
   const step = soloistStep(managed, connection === "connected", apiKey.trim() !== "");
-  const program = managed?.binaryPath ? (managed.binaryPath.includes(" ") ? `"${managed.binaryPath}"` : managed.binaryPath) : "soloist";
-  const command = `${program} --device-name "${deviceName || "Glint"}" --api-key "$SOLOIST_API_KEY" --ws ${(wsInput.trim() || DEFAULT_WS).replace(/^wss?:\/\//, "")}`;
+  const windows = /^Win/.test(navigator.platform);
+  const command = startCommand({
+    program: managed?.binaryPath || "soloist",
+    deviceName: deviceName || "Glint",
+    address: (wsInput.trim() || DEFAULT_WS).replace(/^wss?:\/\//, ""),
+    windows,
+  });
   const problem = error || managed?.lastError || (step.tone !== "good" ? connectionError : null);
 
   return (
@@ -165,7 +171,7 @@ export function SoloistTab() {
             </SettingRow>
           </>
         )}
-        <SettingRow stacked label="Start it yourself" desc="Run this in a terminal instead of using the button above.">
+        <SettingRow stacked label="Start it yourself" desc={`Put your key in the variable SOLOIST_API_KEY, then run this in ${windows ? "PowerShell" : "a terminal"} instead of using the button above.`}>
           <div className="flex items-start gap-2 rounded-xl border bg-muted/40 p-3">
             <pre className="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-xs">{command}</pre>
             <Button

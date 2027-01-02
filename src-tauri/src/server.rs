@@ -291,7 +291,8 @@ fn answer_host(stream: &mut TcpStream, server: &Server, method: &str, token: Opt
         let Some(action) = action else {
             return write_error(stream, "400 Bad Request", "Glint doesn't know that request");
         };
-        host_remote::act(may, action, &server.ask, &server.lights)
+        let from = token.and_then(|t| server.pairing.device(t)).unwrap_or_default();
+        host_remote::act(may, &from, action, &server.ask, &server.lights)
     };
     match done {
         Ok(state) => write_response(stream, "200 OK", "application/json", &state.to_string()),
@@ -1523,24 +1524,26 @@ mod tests {
         let server = start("http-host", true);
         let (get, post) = (|headers: &str| server.get("/api/host", headers), |headers: &str, body: &str| server.ask("POST", "/api/host", headers, body));
         let (approve, light) = (r#"{"type":"answer","id":"ab-1","accept":true}"#, r#"{"type":"lights","on":true}"#);
+        let (play, cut) = (r#"{"type":"effects","hands":{"touch":{"x":-40,"y":25},"build":true,"pad":{"pad":7,"tap":12,"down":true}}}"#, r#"{"type":"cutPads"}"#);
         let asked = || std::mem::take(&mut *server.asked.lock().unwrap());
         // Not paired, also not with a guest's code
         let guest = as_guest(&guest_secret(&server));
         for headers in ["", &guest] {
             assert!(get(headers).starts_with("HTTP/1.1 401 ") && post(headers, light).starts_with("HTTP/1.1 401 "));
+            assert!(post(headers, play).starts_with("HTTP/1.1 401 "));
         }
         let link = server.pairing.0.new_link(Instant::now()).unwrap();
         let cookie = cookie_from(&server.pair(serde_json::json!({ "link": link })));
         // Paired, but nobody allowed it
-        assert!(get(&cookie).ends_with(r#"{"lights":null,"ok":true,"requests":null}"#), "{}", get(&cookie));
-        for body in [approve, light] {
+        assert!(get(&cookie).ends_with(r#"{"effects":false,"lights":null,"ok":true,"requests":null}"#), "{}", get(&cookie));
+        for body in [approve, light, play, cut] {
             assert!(post(&cookie, body).starts_with("HTTP/1.1 403 "));
         }
         assert!(asked().is_empty() && !server.lights.load(Ordering::SeqCst));
 
         let id = server.pairing.0.info(Instant::now()).unwrap();
         let id = serde_json::to_value(id).unwrap()["devices"][0]["id"].as_str().unwrap().to_string();
-        let allow = |requests, lights| server.pairing.0.set_may(&id, crate::pairing::May { requests, lights }).unwrap();
+        let allow = |requests, lights| server.pairing.0.set_may(&id, crate::pairing::May { requests, lights, effects: false }).unwrap();
         // One doesn't come with the other
         allow(true, false);
         assert!(post(&cookie, light).starts_with("HTTP/1.1 403 ") && !server.lights.load(Ordering::SeqCst));
@@ -1550,8 +1553,31 @@ mod tests {
         assert_eq!(asked(), [serde_json::json!({ "type": "answerRequest", "id": "ab-1", "accept": true }), serde_json::json!({ "type": "requests" })]);
         allow(false, true);
         assert!(post(&cookie, approve).starts_with("HTTP/1.1 403 "));
-        assert!(post(&cookie, light).ends_with(r#"{"lights":{"on":true},"ok":true,"requests":null}"#));
+        assert!(post(&cookie, light).ends_with(r#"{"effects":false,"lights":{"on":true},"ok":true,"requests":null}"#));
         assert!(server.lights.load(Ordering::SeqCst) && asked().is_empty());
+        for body in [play, cut] {
+            assert!(post(&cookie, body).starts_with("HTTP/1.1 403 "));
+        }
+        // The effects pad doesn't bring the others, and the computer hears which phone it is
+        server.pairing.0.set_may(&id, crate::pairing::May { effects: true, ..Default::default() }).unwrap();
+        for body in [approve, light] {
+            assert!(post(&cookie, body).starts_with("HTTP/1.1 403 "));
+        }
+        assert!(get(&cookie).contains(r#""effects":true"#) && asked().is_empty());
+        assert!(post(&cookie, play).starts_with("HTTP/1.1 200 ") && post(&cookie, cut).starts_with("HTTP/1.1 200 "));
+        let hands = serde_json::json!({ "touch": { "x": -40, "y": 25 }, "build": true, "pad": { "pad": 7, "tap": 12, "down": true } });
+        assert_eq!(asked(), [serde_json::json!({ "type": "effects", "from": id, "hands": hands }), serde_json::json!({ "type": "cutPads" })]);
+        for body in [
+            r#"{"type":"effects","hands":{"touch":{"x":101,"y":0},"build":false,"pad":null}}"#,
+            r#"{"type":"effects","hands":{"touch":{"x":0,"y":-1},"build":false,"pad":null}}"#,
+            r#"{"type":"effects","hands":{"touch":null,"build":false,"pad":{"pad":8,"tap":1,"down":true}}}"#,
+            r#"{"type":"effects","hands":{"touch":null,"build":false,"pad":null,"tempo":4}}"#,
+            r#"{"type":"effects","from":"x","hands":{"touch":null,"build":false,"pad":null}}"#,
+            r#"{"type":"effects"}"#,
+        ] {
+            assert!(post(&cookie, body).starts_with("HTTP/1.1 400 "), "{body}");
+        }
+        assert!(asked().is_empty());
 
         // The usual address for phones doesn't take them, and nothing else gets through here
         for body in [r#"{"type":"requests"}"#, r#"{"type":"answerRequest","id":"ab-1","accept":true}"#] {

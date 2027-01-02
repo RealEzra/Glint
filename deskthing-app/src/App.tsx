@@ -203,6 +203,7 @@ export default function App() {
   const swipeFromTopRef = useRef(false);
 
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
+  const songMsRef = useRef(Infinity);
   const prevTrackIdRef = useRef<string | null>(null);
   const prevPlayingRef = useRef<boolean>(false);
 
@@ -217,12 +218,14 @@ export default function App() {
     const offState = DeskThing.on("glint_state" as any, (msg: any) => {
       const payload = (msg?.payload ?? msg) as Partial<GlintDeskThingState> | undefined;
       if (!payload || typeof payload !== "object") return;
+      // The song with its cover and the lyrics only come along when they changed
+      if (payload.track !== undefined) songMsRef.current = payload.track?.durationMs || Infinity;
       setState((prev) => ({ ...prev, ...payload }));
       const elapsed = payload.isPlaying
         ? Math.max(0, Math.min(1500, Date.now() - (payload.positionUpdatedAt || Date.now())))
         : 0;
       setVisualMs(
-        Math.min(payload.track?.durationMs || Infinity, (payload.positionMs ?? 0) + elapsed)
+        Math.min(songMsRef.current, (payload.positionMs ?? 0) + elapsed)
       );
     });
     const offMusic = DeskThing.on("music" as any, (msg: any) => {

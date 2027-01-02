@@ -98,7 +98,7 @@ export function JamNow({ onAdd }: { onAdd: (() => void) | null }) {
   const votes = useJamStore((s) => s.votes);
   const needed = useJamStore((s) => s.votesNeeded);
   const voted = useJamStore((s) => s.votes.includes(s.you ?? 0));
-  const { send, vote } = useJamStore.getState();
+  const { send, skip, vote } = useJamStore.getState();
 
   if (!now) {
     return (
@@ -128,7 +128,7 @@ export function JamNow({ onAdd }: { onAdd: (() => void) | null }) {
           {controls && (
             <>
               <Button size="sm" onClick={() => send({ type: "playing", on: !playing })}>{playing ? <><Pause /> Pause for everyone</> : <><Play /> Play for everyone</>}</Button>
-              <Button variant="outline" size="sm" onClick={() => send({ type: "skip" })}><SkipForward /> Skip</Button>
+              <Button variant="outline" size="sm" onClick={skip}><SkipForward /> Skip</Button>
             </>
           )}
           {/* With the controls there's no need to ask, but it still shows what the others want */}

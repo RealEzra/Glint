@@ -394,7 +394,7 @@ test("a laptop that was closed for too long comes back into its locked Jam", asy
   room.tick(Date.now() + KEEP_PLACE_MS);
   expect(room.state().members.map((m) => m.name)).toEqual(["Ben"]);
   await until("the Jam again", () => jam().phase === "on");
-  expect(jam().you).not.toBe(you);
+  expect(jam().you).toBe(you);
   // The others see again that they have the song
   await until("the news", () => room.state().members.find((m) => m.id === jam().you)?.has === "yes");
   expect(sounding()).toEqual(["One"]);
@@ -508,6 +508,19 @@ test("a phone keeps running during a Jam, but not for hours without music", asyn
     screen.hidden = false;
     delete page.__GLINT_ANDROID__;
   }
+});
+
+test("the stars someone gave are still there after they looked at another page", async () => {
+  const guest = friend("Ben");
+  jam().send({ type: "settings", change: { aux: true } });
+  guest.add("One");
+  await plays("One");
+  const { id } = jam().now!.song;
+  jam().score(4);
+  expect(jam().given).toEqual({ song: id, stars: 4 });
+  await until("the score", () => jam().aux!.scored.includes(jam().you!));
+  jam().leave();
+  expect(jam().given).toBeNull();
 });
 
 // The last one, since the player store keeps Android's player from here on

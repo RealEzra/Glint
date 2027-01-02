@@ -71,7 +71,7 @@ export interface ShownReaction {
   reaction: Reaction;
 }
 
-const EMPTY: JamState = { members: [], host: null, queue: [], now: null, votes: [], votesNeeded: 1, settings: DEFAULT_SETTINGS, aux: null };
+const EMPTY: JamState = { members: [], host: null, queue: [], now: null, votes: [], votesNeeded: 1, settings: DEFAULT_SETTINGS, aux: null, duel: undefined };
 const NOT_FOLLOWING: FollowState = { songId: null, has: "looking", source: null, following: "jam" };
 
 export type JamPhase = "off" | "joining" | "on" | "reconnecting";
@@ -88,6 +88,10 @@ interface JamStore extends JamState {
   you: number | null;
   follow: FollowState;
   reactions: ShownReaction[];
+  /** What this person gave the song with this ID, while the aux is passed around. */
+  given: { song: number; stars: number } | null;
+  /** What this person voted for in the song duel that ends then. */
+  duelVote: { until: number; side: 0 | 1 } | null;
   /** The person's own Up next from before the Jam, to go back to. */
   before: LocalTrack[] | null;
   /** The Join button on their Discord profile. Off again with each new Jam, because anyone who sees it can join. */
@@ -105,9 +109,14 @@ interface JamStore extends JamState {
   add: (tracks: LocalTrack[]) => void;
   /** The song that plays right now, from whichever app. */
   addPlaying: () => void;
+  /** To the next song, for everyone. */
+  skip: () => void;
   /** Votes, or takes the vote back. */
   vote: () => void;
   react: (reaction: Reaction) => void;
+  /** Gives the song that plays 1 to 5 stars. */
+  score: (stars: number) => void;
+  voteDuel: (side: 0 | 1) => void;
   dropReaction: (id: number) => void;
   rejoin: () => void;
   /** For the dev tools: a Jam that isn't on the server. `starts` brings along the song that plays. */
@@ -116,6 +125,8 @@ interface JamStore extends JamState {
   setOnDiscord: (on: boolean) => void;
   /** Where the Jam's song is right now, in milliseconds. */
   position: () => number;
+  /** How long it is until a moment in the server's time, in milliseconds. */
+  timeLeft: (until: number) => number;
 }
 
 function read(storage: "localStorage" | "sessionStorage", key: string): string {
@@ -146,6 +157,8 @@ export const canAdd = (s: Pick<JamStore, "you" | "host" | "settings">) => isHost
 const MAX_ADD = 10;
 /** Holding an arrow key on the seek bar seeks many times a second. The others only hear where it ends. */
 const SEEK_REST_MS = 200;
+/** A skip that nothing came of in this time can be asked for again. */
+const SKIP_ANSWER_MS = 2000;
 const MAX_REACTIONS = 24;
 /** A phone in a pocket may sleep after this long without music, so a forgotten Jam doesn't empty its battery. */
 const REST_AFTER_MS = 30 * 60_000;
@@ -161,6 +174,8 @@ export const useJamStore = create<JamStore>((set, get) => {
   let starting = false;
   /** Takes this person's place again after they left or fell out, so a locked Jam still lets them in. */
   let place: { code: string; token: string } | null = null;
+  /** The songs that this person just skipped. */
+  let asked: { id: number; at: number }[] = [];
   let seek: { songId: number; positionMs: number; at: number; timer: number } | null = null;
 
   const say = (text: string) => useMessageStore.getState().show(text);
@@ -211,10 +226,10 @@ export const useJamStore = create<JamStore>((set, get) => {
       if (!s.now || s.follow.following === "own") return true;
       // Players go on by themselves at the end of a song, and so does the Jam
       if (s.position() > s.now.song.durationMs - 1500) return false;
-      if (hasControls(s)) send({ type: "skip" });
+      if (hasControls(s)) s.skip();
       else {
         if (!s.votes.includes(s.you ?? 0)) say("You voted to skip this song.");
-        send({ type: "vote", on: true });
+        send({ type: "vote", on: true, id: s.now.song.id });
       }
       return false;
     },
@@ -336,7 +351,7 @@ export const useJamStore = create<JamStore>((set, get) => {
     stopTimers?.();
     stopTimers = null;
     write("sessionStorage", PLACE_KEY, null);
-    set({ ...EMPTY, phase: "off", problem, code: null, lost, you: null, follow: NOT_FOLLOWING, reactions: [], onDiscord: false });
+    set({ ...EMPTY, phase: "off", problem, code: null, lost, you: null, follow: NOT_FOLLOWING, reactions: [], given: null, duelVote: null, onDiscord: false });
   };
 
   /** Says who came and went, but not when this person joins. */
@@ -350,6 +365,12 @@ export const useJamStore = create<JamStore>((set, get) => {
       else if (left.length > 0) say(`${left.map((m) => m.name).join(" and ")} left the Jam`);
     }
     if (after.host !== undefined && after.host === you && before.host !== null && before.host !== you) say("You're the host of this Jam now");
+    const { duel } = after;
+    if (duel && duel.phase !== before.duel?.phase && you !== null) {
+      const mine = duel.by.includes(you);
+      if (duel.phase === "picking" && mine) say("You're in a song duel. Pick your song on the Jam page.");
+      if (duel.phase === "voting" && !mine) say("Both songs of the duel are in. Vote on the Jam page.");
+    }
   };
 
   /** After a song that already played before the Jam, the rest of their own Up next would follow. */
@@ -370,6 +391,7 @@ export const useJamStore = create<JamStore>((set, get) => {
           place = { code, token };
         }
         const again = get().you === you;
+        asked = [];
         set({ ...state, code, you });
         if (!again && starting && usePlayerStore.getState().isPlaying) get().addPlaying();
         starting = false;
@@ -446,6 +468,8 @@ export const useJamStore = create<JamStore>((set, get) => {
     you: null,
     follow: NOT_FOLLOWING,
     reactions: [],
+    given: null,
+    duelVote: null,
     before: null,
     onDiscord: false,
 
@@ -533,8 +557,25 @@ export const useJamStore = create<JamStore>((set, get) => {
       send({ type: "add", song: toShared(track), positionMs });
     },
 
-    vote: () => send({ type: "vote", on: !get().votes.includes(get().you ?? 0) }),
+    skip: () => {
+      const { now, queue } = get();
+      if (!now) return;
+      const t = Date.now();
+      asked = asked.filter((a) => t - a.at < SKIP_ANSWER_MS);
+      // Pressed twice before the server answered, so they mean the song after it
+      const song = [now.song, ...queue].find(({ id }) => !asked.some((a) => a.id === id));
+      if (song && send({ type: "skip", id: song.id })) asked.push({ id: song.id, at: t });
+    },
+    vote: () => send({ type: "vote", on: !get().votes.includes(get().you ?? 0), id: get().now?.song.id }),
     react: (reaction) => send({ type: "react", reaction }),
+    score: (stars) => {
+      const song = get().now?.song.id;
+      if (song !== undefined && send({ type: "score", id: song, stars })) set({ given: { song, stars } });
+    },
+    voteDuel: (side) => {
+      const until = get().duel?.until;
+      if (until !== undefined && send({ type: "duelVote", side })) set({ duelVote: { until, side } });
+    },
     dropReaction: (id) => set((s) => ({ reactions: s.reactions.filter((r) => r.id !== id) })),
     rejoin: () => follower?.rejoin(serverTime()),
 
@@ -548,6 +589,7 @@ export const useJamStore = create<JamStore>((set, get) => {
       const { now } = get();
       return now ? positionAt(now, serverTime()) : 0;
     },
+    timeLeft: (until) => Math.max(0, until - serverTime()),
   };
 });
 

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { type ClientMessage, cleanText, type JamEntry, type JamState, MAX_MEMBERS, MAX_NAME, newCode, positionAt, readClientMessage, readCode, readSong, showCode } from "../src/lib/jam/protocol";
 import { EMPTY_MS, HOST_AWAY_MS, JamRoom, KEEP_PLACE_MS, MAX_AGE_MS, takeTurns, votesNeeded } from "../src/lib/jam/room";
+import { whoIsNext } from "../src/lib/jam/turns";
 
 const T = 1_000_000;
 const song = (title: string, durationMs = 200_000) => ({ title, artist: "Someone", album: "", durationMs });
@@ -199,8 +200,9 @@ test("a lost connection keeps its place for a while, and the host is replaced so
   room.gone(a, T + 60_000);
   room.tick(T + 60_000 + KEEP_PLACE_MS);
   expect(state().members.map((m) => m.id)).toEqual([b]);
-  // Too late, so it's a new place
-  expect(join("A", tokens[0], T + 400_000)).not.toBe(a);
+  // Too late for the place, but it's still the same person
+  expect(join("A", tokens[0], T + 400_000)).toBe(a);
+  expect(state()).toMatchObject({ host: b, members: [{ id: a }, { id: b }] });
 });
 
 test("the next person is the host when the host leaves", () => {
@@ -365,4 +367,111 @@ test("a Jam that was saved before there was an aux goes on, and can still pass i
   woken.handle(a, { type: "settings", change: { aux: true } }, T);
   expect(woken.state().aux).not.toBeNull();
   expect(state().members).toHaveLength(1);
+});
+
+test("someone who was away for long is still the owner of their songs and stars", () => {
+  const { room, ids: [a, b, c], tokens, say, add, state } = open("A", "B", "C");
+  say(a, { type: "settings", change: { aux: true } });
+  add(b, "b1");
+  say(c, { type: "score", id: state().now!.song.id, stars: 4 });
+  say(a, { type: "skip" });
+  add(b, "b2");
+  add(b, "b3");
+  say(c, { type: "score", id: state().now!.song.id, stars: 2 });
+  say(b, { type: "leave" });
+  say(c, { type: "leave" });
+  // The server may have slept meanwhile
+  const woken = JamRoom.restore(JSON.parse(JSON.stringify(room.save())));
+  const back = (name: string, token: string) => woken.join({ type: "join", version: 1, name, token }, T);
+  expect(back("C", tokens[2])).toBe(c);
+  expect(back("B", tokens[1])).toBe(b);
+  expect(woken.state().members.map((m) => m.id)).toEqual([a, b, c]);
+
+  const now = () => woken.state().now!.song;
+  woken.handle(b, { type: "score", id: now().id, stars: 5 }, T);
+  expect(woken.state().aux?.scored).toEqual([c]);
+  // A change of mind, and not a second score or a second song
+  woken.handle(c, { type: "score", id: now().id, stars: 3 }, T);
+  woken.handle(b, { type: "add", song: song("b4"), positionMs: 0 }, T);
+  expect(woken.state().queue.map((s) => s.title)).toEqual(["b4"]);
+  woken.handle(b, { type: "remove", id: woken.state().queue[0].id }, T);
+  expect(woken.state().queue).toEqual([]);
+  woken.handle(a, { type: "skip" }, T);
+  expect(woken.state().aux?.board).toEqual([{ id: b, name: "B", songs: 2, stars: 3.5 }]);
+});
+
+test("people that an older server remembered by their token alone get in as someone new", () => {
+  const { room, ids: [, b], tokens, say } = open("A", "B");
+  say(b, { type: "leave" });
+  const saved = JSON.parse(JSON.stringify(room.save()));
+  saved.known = [tokens[1]];
+  saved.settings.locked = true;
+  const woken = JamRoom.restore(saved);
+  expect(woken.join({ type: "join", version: 1, name: "B", token: tokens[1] }, T)).toBeGreaterThan(b);
+  // From then on they keep it
+  const again = woken.state().members[1].id;
+  woken.handle(again, { type: "leave" }, T);
+  expect(woken.join({ type: "join", version: 1, name: "B", token: tokens[1] }, T)).toBe(again);
+});
+
+test("two people who skip at the same moment skip one song", () => {
+  const { ids: [a, b, c], say, add, state } = open("A", "B", "C");
+  say(a, { type: "settings", change: { everyoneControls: true } });
+  for (const title of ["One", "Two", "Three", "Four"]) add(a, title);
+  const first = state().now!.song.id;
+  say(a, { type: "skip", id: first });
+  say(b, { type: "skip", id: first }, T + 40);
+  expect(state().now?.song.title).toBe("Two");
+  // A late vote is for the song that's over
+  say(c, { type: "vote", on: true, id: first });
+  expect(state().votes).toEqual([]);
+  say(c, { type: "vote", on: true, id: state().now!.song.id });
+  expect(state().votes).toEqual([c]);
+  // Glint up to 0.9.0 doesn't name the song
+  say(b, { type: "skip" });
+  expect(state().now?.song.title).toBe("Three");
+  say(b, { type: "vote", on: true });
+  expect(state().votes).toEqual([b]);
+
+  const read = (value: unknown) => readClientMessage(JSON.stringify(value));
+  expect(read({ type: "skip", id: 3 })).toEqual({ type: "skip", id: 3 });
+  expect(read({ type: "skip" })).toEqual({ type: "skip" });
+  expect(read({ type: "vote", on: true, id: 3 })).toEqual({ type: "vote", on: true, id: 3 });
+  for (const wrong of [{ type: "skip", id: "3" }, { type: "vote", on: true, id: -1 }]) expect(read(wrong)).toBeNull();
+});
+
+test("turns go on from the same place when the one whose song plays leaves", () => {
+  const { ids: [a, b, c, d], say, add, titles } = open("A", "B", "C", "D");
+  add(c, "c1");
+  for (const [id, title] of [[a, "a1"], [b, "b1"], [d, "d1"]] as const) add(id, title);
+  say(a, { type: "settings", change: { turns: true } });
+  expect(titles()).toEqual(["d1", "a1", "b1"]);
+  say(c, { type: "leave" });
+  expect(titles()).toEqual(["d1", "a1", "b1"]);
+  say(d, { type: "leave" });
+  expect(titles()).toEqual(["a1", "b1", "d1"]);
+});
+
+test("who is next with the aux, and whether they have picked", () => {
+  const { room, ids: [a, b, c], say, add, state } = open("A", "B", "C");
+  say(a, { type: "settings", change: { aux: true } });
+  add(a, "a1");
+  const next = () => {
+    const { members, queue, now } = state();
+    const found = whoIsNext(members, queue, now!.song.by);
+    return found && [found.member.id, found.ready];
+  };
+  expect(next()).toEqual([b, false]);
+  add(c, "c1");
+  expect(next()).toEqual([b, false]);
+  add(b, "b1");
+  expect(next()).toEqual([b, true]);
+  say(a, { type: "skip" });
+  say(a, { type: "skip" });
+  // Around to the first one
+  expect([state().now?.song.by, next()]).toEqual([c, [a, false]]);
+  room.gone(a, T);
+  expect(next()).toEqual([b, false]);
+  say(b, { type: "leave" });
+  expect(next()).toBeNull();
 });

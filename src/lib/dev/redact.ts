@@ -26,6 +26,8 @@ export function hideInText(text: string): string {
     .replace(/\b(Bearer|Basic|Token)\s+[\w.~+/=-]{6,}/gi, `$1 ${HIDDEN}`)
     .replace(/(:\/\/)[^\s/@]+@/g, `$1${HIDDEN}@`)
     .replace(/(#(?:pair|guest|key)=)[^\s"'&]+/gi, `$1${HIDDEN}`)
+    .replace(/\bspak_\w+/gi, HIDDEN)
+    .replace(/(--api-key[\s=]+"?)[^\s"]+/gi, `$1${HIDDEN}`)
     .replace(/([?&#](?:u|p|t|s|k|key|code|[\w-]*(?:token|password|passwd|secret|auth|api[_-]?key))=)[^\s"'&#]+/gi, `$1${HIDDEN}`)
     .replace(/("?\b[\w-]*(?:password|passwd|token|secret|(?:api|stream|client|application|access)[_-]?key|pairing[_-]?code|authorization)\b"?\s*[:=]\s*"?)(?!•)[^\s",}]+/gi, `$1${HIDDEN}`)
     // Lights have theirs in the middle of an address, such as "/api/<user>/lights"

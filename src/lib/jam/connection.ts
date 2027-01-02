@@ -102,7 +102,7 @@ export class JamConnection {
     this.heardAt = Date.now();
     socket.onopen = () => {
       const { name } = this.o;
-      socket.send(JSON.stringify({ type: "join", version: JAM_VERSION, name, token: this.token } satisfies ClientMessage));
+      socket.send(JSON.stringify({ type: "join", version: JAM_VERSION, name, token: this.token, duels: true } satisfies ClientMessage));
     };
     socket.onmessage = ({ data }) => {
       if (this.socket !== socket) return;

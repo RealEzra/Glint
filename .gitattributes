@@ -1,0 +1,2 @@
+# Tauri writes these with each build, always with LF. Otherwise git on Windows shows them as changed.
+src-tauri/gen/schemas/*.json text eol=lf linguist-generated

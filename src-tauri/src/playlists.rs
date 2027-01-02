@@ -59,13 +59,15 @@ fn file(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir.join("playlists.json"))
 }
 
-#[tauri::command]
+// Every heart and star is a save that waits for the disk, so these stay off the main thread
+
+#[tauri::command(async)]
 pub fn load_playlists(app: AppHandle, lock: State<'_, PlaylistLock>) -> Result<PlaylistFile, String> {
     let _guard = lock.0.lock().map_err(|e| e.to_string())?;
     storage::read_json(&file(&app)?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_playlists(
     app: AppHandle,
     lock: State<'_, PlaylistLock>,

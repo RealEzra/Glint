@@ -444,7 +444,8 @@ async fn in_background<T: Send + 'static>(work: impl FnOnce() -> Result<T, Strin
     tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
 }
 
-#[tauri::command]
+// Waits while a change is being saved
+#[tauri::command(async)]
 pub fn get_lights(state: State<'_, SharedLights>) -> Value {
     state.view()
 }

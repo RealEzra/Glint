@@ -57,6 +57,13 @@ describe("secrets", () => {
     expect(redact(new Headers({ "Content-Type": "text/plain", Authorization: "x y" }))).toEqual({ "content-type": "text/plain", authorization: "•••" });
   });
 
+  test("Soloist's key is hidden however it's written", () => {
+    for (const text of ["soloist --api-key spak_madeup123 --ws x", "--api-key=madeup123 --ws x", '--api-key "madeup123" --ws x', "error: spak_madeup123 isn't valid"]) {
+      expect(hideInText(text)).not.toContain("madeup");
+      if (text.includes("--ws")) expect(hideInText(text)).toContain("--ws x");
+    }
+  });
+
   test("are hidden in answers that are one themselves", () => {
     expect(redactAnswer("create_pairing_link", "http://x/#pair=a")).toBe("•••");
     expect(redactAnswer("reset_stream_key", { on: true, key: "abc" })).toEqual({ on: true, key: "•••" });

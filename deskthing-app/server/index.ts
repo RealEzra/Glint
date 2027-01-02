@@ -7,6 +7,7 @@ import { findOnlineLyrics } from "../src/onlineLyrics";
 import { pickPrefs, withPrefs } from "./prefs";
 import { type DesktopControl, DesktopPlayer, type DesktopState, type DeskThingTrack, noPlayback, type Playback } from "./desktop";
 import { askLibrary, coverAddress } from "./library";
+import { Outbox } from "./outbox";
 
 export type UiStyle =
   | "classic"
@@ -302,6 +303,7 @@ const state: GlintDeskThingState = {
 // Both are followed on their own, and `state` has the one that the Car Thing shows
 const desktop = new DesktopPlayer(noPlayback());
 const soloist = noPlayback();
+const outbox = new Outbox<GlintDeskThingState>();
 let lyricsVersion: number | undefined;
 
 const soloistIsOpen = () => ws?.readyState === WebSocket.OPEN;
@@ -380,9 +382,9 @@ function pushNativeDeskThingSong() {
 function broadcastState() {
   DeskThing.send({
     type: "glint_state",
-    payload: state,
+    payload: outbox.state(state),
   } as any);
-  pushNativeDeskThingSong();
+  if (outbox.songChanged(state, showsDesktop() ? "glint" : "soloist", Date.now())) pushNativeDeskThingSong();
 }
 
 /** Shows what the player in charge does now. */
@@ -901,6 +903,7 @@ DeskThing.on("glint_cmd" as any, (data: any) => {
   const payload = data?.payload ?? {};
   switch (req) {
     case "sync":
+      outbox.forget();
       broadcastState();
       break;
     case "library":

@@ -6,6 +6,7 @@ use super::limiter::Limiter;
 use super::show::{paint, sound_now, Mode, Scene};
 use super::{give_back, Device, Idle, Output, Rgb, Settings};
 use std::collections::HashMap;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -328,7 +329,9 @@ impl Engine {
                     self.kept.uses(&device.id, true);
                     let (open, saved, device, turn, messages) = (self.open, self.kept.of(device), device.clone(), slot.turn, self.messages.clone());
                     std::thread::spawn(move || {
-                        let opened = open(&device, &saved);
+                        // Without an answer, the light would stay on "connecting" until Glint starts again
+                        let opened = catch_unwind(AssertUnwindSafe(|| open(&device, &saved)))
+                            .unwrap_or_else(|_| Err("Something went wrong with this light. Glint tries it again.".into()));
                         let _ = messages.send(Msg::Opened(device.id, turn, opened));
                     });
                 }
@@ -559,6 +562,28 @@ mod tests {
         pause(4500);
         let paused = sent(());
         assert!(!paused.is_empty() && paused.iter().all(|b| is_back(b)));
+        quit(&messages);
+    }
+
+    #[test]
+    fn a_crash_while_connecting_is_a_problem_and_is_tried_again() {
+        static TRIES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        fn open(device: &Device, _: &Saved) -> Opened {
+            match TRIES.fetch_add(1, std::sync::atomic::Ordering::SeqCst) {
+                0 => panic!("made up by a test"),
+                _ => Ok(Box::new(Fake(log(&device.id)))),
+            }
+        }
+        let settings = Settings { enabled: true, devices: vec![device("crash", "x")], ..Default::default() };
+        let (messages, inbox) = channel();
+        let status = SharedStatus::default();
+        let engine = Engine::new(settings, open, status.clone(), messages.clone(), |_| {});
+        std::thread::spawn(move || engine.run(inbox));
+        messages.send(song(true)).unwrap();
+        pause(500);
+        assert_eq!(status.lock().unwrap()["crash"].state, "problem");
+        pause(1500);
+        assert_eq!(status.lock().unwrap()["crash"].state, "on");
         quit(&messages);
     }
 

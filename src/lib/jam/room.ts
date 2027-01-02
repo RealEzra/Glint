@@ -1,4 +1,5 @@
 /** One Jam: who's in it, what plays and what comes next. It knows nothing about connections, so tests and the demo can use it too. */
+import { PICK_MS, RESULT_MS, samePick, type SavedDuel, showDuel, VOTE_MS, winnersOf } from "./duel";
 import {
   type ClientMessage,
   type CloseReason,
@@ -39,6 +40,7 @@ interface Member {
   token: string;
   goneAt: number | null;
   has: HasSong;
+  duels?: boolean;
 }
 
 /** What's kept while the server sleeps. */
@@ -56,10 +58,11 @@ export interface SavedRoom {
   /** Whose song played last, for taking turns. */
   lastBy: number | null;
   emptySince: number | null;
-  /** Tokens of people who were in the Jam and weren't removed. Jams that began before this existed don't have it. */
-  known?: string[];
+  /** People who were in the Jam and weren't removed. Jams that began before this existed don't have it, or only the tokens. */
+  known?: (string | { token: string; id: number })[];
   /** Only while the aux is passed around. */
   aux?: SavedAux | null;
+  duel?: SavedDuel | null;
 }
 
 interface SavedAux {
@@ -86,11 +89,16 @@ export type Out =
   | { to?: number; message: ServerMessage }
   | { close: number; why: CloseReason };
 
+const tokenOf = (known: string | { token: string }) => (typeof known === "string" ? known : known.token);
+
 const newToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-/** One song from each person in turn, starting after the one whose song played last. Songs of people who left come at the end. */
+/**
+ * One song from each person in turn, starting after the one whose song played last. Songs of people who left come at the end.
+ * `members` go up, so the place of someone who left is known too.
+ */
 export function takeTurns(queue: JamEntry[], members: number[], lastBy: number | null): JamEntry[] {
-  const start = lastBy === null ? 0 : members.indexOf(lastBy) + 1;
+  const start = lastBy === null ? 0 : Math.max(0, members.findIndex((id) => id > lastBy));
   const order = [...members.slice(start), ...members.slice(0, start)];
   const waiting = order.map((id) => queue.filter((song) => song.by === id));
   const turns: JamEntry[] = [];
@@ -145,7 +153,7 @@ export class JamRoom {
   state(): JamState {
     const { members, host, now, votes, settings } = this.s;
     return {
-      members: members.map(({ id, name, goneAt, has }) => ({ id, name, here: goneAt === null, has })),
+      members: members.map(({ id, name, goneAt, has, duels }) => ({ id, name, here: goneAt === null, has, duels: Boolean(duels) })),
       host,
       queue: this.upcoming(),
       now,
@@ -154,6 +162,7 @@ export class JamRoom {
       // A Jam may have begun before the newest settings existed
       settings: { ...DEFAULT_SETTINGS, ...settings },
       aux: this.s.aux ? showAux(this.s.aux) : null,
+      duel: this.s.duel ? showDuel(this.s.duel) : null,
     };
   }
 
@@ -165,14 +174,18 @@ export class JamRoom {
     const { s } = this;
     let member = message.token ? s.members.find((m) => m.token === message.token) : undefined;
     if (!member) {
-      const known = message.token !== undefined && s.known?.includes(message.token) ? message.token : null;
+      const known = message.token === undefined ? undefined : s.known?.find((k) => tokenOf(k) === message.token);
       if (s.settings.locked && !known) return "locked";
       if (s.members.length >= MAX_MEMBERS) return "full";
-      member = { id: s.nextId++, name: this.freeName(message.name), token: known ?? newToken(), goneAt: null, has: "looking" };
-      s.members.push(member);
-      if (known) s.known = s.known?.filter((token) => token !== known);
+      // With the ID they had, so their songs and stars are still theirs
+      const id = typeof known === "object" ? known.id : s.nextId++;
+      member = { id, name: this.freeName(message.name), token: known ? tokenOf(known) : newToken(), goneAt: null, has: "looking" };
+      // In the order of the IDs, which is also the order of turns
+      s.members = [...s.members, member].sort((a, b) => a.id - b.id);
+      if (known) s.known = s.known?.filter((k) => k !== known);
     }
     member.goneAt = null;
+    member.duels = message.duels;
     s.emptySince = null;
     s.host ??= member.id;
     this.touch("members", "host", "votesNeeded", ...(this.inTurn() ? ["queue" as const] : []));
@@ -211,7 +224,7 @@ export class JamRoom {
         return void this.out.push({ message: { type: "reaction", by: id, reaction: message.reaction } });
       case "add": {
         if (s.settings.hostAdds && !isHost) return refuse("not-allowed");
-        const pick = s.settings.aux ? s.queue.findIndex((song) => song.by === id) : -1;
+        const pick = s.settings.aux ? s.queue.findIndex((song) => song.by === id && !song.duel) : -1;
         if (pick >= 0) {
           // One song each, so this is a change of mind
           s.queue = s.queue.map((song, i) => (i === pick ? { ...message.song, id: s.nextId++, by: id, byName: member.name } : song));
@@ -258,9 +271,12 @@ export class JamRoom {
         s.now = { ...s.now, positionMs: Math.min(message.positionMs, s.now.song.durationMs), at: now };
         return this.touch("now");
       case "skip":
-        return controls ? this.next(now) : refuse("not-allowed");
+        if (!controls) return refuse("not-allowed");
+        // That song was just skipped by someone else, or is over
+        if (message.id !== undefined && s.now?.song.id !== message.id) return;
+        return this.next(now);
       case "vote":
-        if (!s.now) return;
+        if (!s.now || (message.id !== undefined && s.now.song.id !== message.id)) return;
         s.votes = [...s.votes.filter((v) => v !== id), ...(message.on ? [id] : [])];
         this.touch("votes");
         return this.countVotes(now);
@@ -275,6 +291,33 @@ export class JamRoom {
         s.aux.given = [...s.aux.given.filter((g) => g.member !== id), { member: id, stars: message.stars }];
         return this.touch("aux");
       }
+      case "duel": {
+        if (!controls) return refuse("not-allowed");
+        const two = message.by.map((who) => this.member(who));
+        if (two[0] === two[1] || !two.every((m) => m?.duels && m.goneAt === null) || (s.duel && s.duel.phase !== "over")) return;
+        s.duel = { theme: message.theme, by: message.by, picks: [null, null], votes: [], phase: "picking", until: now + PICK_MS };
+        return this.touch("duel");
+      }
+      case "duelPick": {
+        const side = s.duel?.by.indexOf(id) ?? -1;
+        if (side < 0 || s.duel?.phase !== "picking") return;
+        s.duel.picks[side] = message.song;
+        if (s.duel.picks.every(Boolean)) Object.assign(s.duel, { phase: "voting", until: now + VOTE_MS });
+        this.touch("duel");
+        return samePick(s.duel.picks) ? this.endDuel(s.duel, now) : this.countDuel(now);
+      }
+      case "duelVote": {
+        const { duel } = s;
+        if (duel?.phase !== "voting" || duel.by.includes(id)) return;
+        duel.votes = [...duel.votes.filter((v) => v.member !== id), { member: id, side: message.side }];
+        this.touch("duel");
+        return this.countDuel(now);
+      }
+      case "duelEnd":
+        if (!controls && !s.duel?.by.includes(id)) return refuse("not-allowed");
+        if (!s.duel || s.duel.phase === "over") return;
+        s.duel = null;
+        return this.touch("duel");
       case "settings": {
         if (!isHost) return refuse("not-allowed");
         s.settings = { ...s.settings, ...message.change };
@@ -313,8 +356,13 @@ export class JamRoom {
     for (const m of s.members.filter((m) => m.goneAt !== null && now >= m.goneAt + KEEP_PLACE_MS)) this.remove(m.id, now);
     this.passHost(now);
     if (s.emptySince !== null && now >= s.emptySince + EMPTY_MS) return this.end();
-    // While the server slept, several songs may have ended
-    for (let endsAt = this.songEnd(); endsAt !== null && endsAt <= now; endsAt = this.songEnd()) this.next(endsAt);
+    // While the server slept, several songs may have ended, and a duel too
+    for (;;) {
+      const [song, duel] = [this.songEnd() ?? Infinity, s.duel?.until ?? Infinity];
+      if (Math.min(song, duel) > now) return;
+      if (duel <= song) this.duelDue(duel);
+      else this.next(song);
+    }
   }
 
   /** When `tick` has something to do next. */
@@ -323,6 +371,7 @@ export class JamRoom {
     const times = [s.createdAt + MAX_AGE_MS];
     if (s.emptySince !== null) times.push(s.emptySince + EMPTY_MS);
     else times.push(this.songEnd() ?? Infinity);
+    if (s.duel) times.push(s.duel.until);
     for (const { id, goneAt } of s.members) {
       if (goneAt === null) continue;
       times.push(goneAt + KEEP_PLACE_MS);
@@ -344,8 +393,43 @@ export class JamRoom {
   }
 
   private upcoming(): JamEntry[] {
-    const { queue, members, now, lastBy } = this.s;
-    return this.inTurn() ? takeTurns(queue, members.map((m) => m.id), now?.song.by ?? lastBy) : queue;
+    const { queue, members } = this.s;
+    if (!this.inTurn()) return queue;
+    // Songs that won a duel aren't part of the turns
+    return [...queue.filter((q) => q.duel), ...takeTurns(queue.filter((q) => !q.duel), members.map((m) => m.id), this.lastTurn())];
+  }
+
+  private lastTurn() {
+    const { now, lastBy } = this.s;
+    return now && !now.song.duel ? now.song.by : lastBy;
+  }
+
+  /** Over as soon as everyone who can vote has. */
+  private countDuel(now: number) {
+    const { duel } = this.s;
+    if (duel?.phase !== "voting") return;
+    const waiting = this.here().some((m) => m.duels && !duel.by.includes(m.id) && !duel.votes.some((v) => v.member === m.id));
+    if (!waiting) this.endDuel(duel, now);
+  }
+
+  private duelDue(now: number) {
+    const { duel } = this.s;
+    // Someone who was alone in picking wins
+    if (duel && duel.phase !== "over" && duel.picks.some(Boolean)) return this.endDuel(duel, now);
+    this.s.duel = null;
+    this.touch("duel");
+  }
+
+  private endDuel(duel: SavedDuel, now: number) {
+    const { s } = this;
+    const songs = (samePick(duel.picks) ? [0 as const] : winnersOf(duel)).map((side): JamEntry => {
+      const by = duel.by[side];
+      return { ...duel.picks[side]!, id: s.nextId++, by, byName: this.member(by)?.name ?? "", duel: true };
+    });
+    s.queue = [...songs, ...s.queue];
+    Object.assign(duel, { phase: "over", until: now + RESULT_MS });
+    this.touch("duel", "queue");
+    if (!s.now) this.next(now);
   }
 
   private touch(...parts: (keyof JamState)[]) {
@@ -372,7 +456,7 @@ export class JamRoom {
     const [song] = this.upcoming();
     if (song) return this.start(song, now, positionMs);
     this.countScores();
-    this.s.lastBy = this.s.now?.song.by ?? this.s.lastBy;
+    this.s.lastBy = this.lastTurn();
     this.s.now = null;
     this.newSong();
   }
@@ -383,7 +467,7 @@ export class JamRoom {
     s.queue = s.queue.filter((q) => q !== song);
     // Someone who starts a Jam with the song they're playing shouldn't hear a gap
     s.now = { song, playing: true, positionMs, at: positionMs > 0 ? now : now + GAP_MS };
-    s.lastBy = song.by;
+    if (!song.duel) s.lastBy = song.by;
     this.newSong();
   }
 
@@ -418,10 +502,14 @@ export class JamRoom {
   private remove(id: number, now: number, mayReturn = true) {
     const { s } = this;
     const token = this.member(id)?.token;
-    if (token && mayReturn) s.known = [...(s.known ?? []), token].slice(-MAX_KNOWN);
+    if (token && mayReturn) s.known = [...(s.known ?? []), { token, id }].slice(-MAX_KNOWN);
     s.members = s.members.filter((m) => m.id !== id);
     s.votes = s.votes.filter((v) => v !== id);
     if (s.host === id) s.host = this.here()[0]?.id ?? null;
+    if (s.duel && s.duel.phase !== "over" && s.duel.by.includes(id)) {
+      s.duel = null;
+      this.touch("duel");
+    }
     this.touch("members", "host", "votes", "queue");
     this.afterLeaving(now);
   }
@@ -429,7 +517,10 @@ export class JamRoom {
   private afterLeaving(now: number) {
     this.touch("votesNeeded");
     if (this.here().length === 0) this.s.emptySince ??= now;
-    else this.countVotes(now);
+    else {
+      this.countVotes(now);
+      this.countDuel(now);
+    }
   }
 
   private passHost(now: number) {

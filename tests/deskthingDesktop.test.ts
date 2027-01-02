@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { pickPrefs, withPrefs } from "../deskthing-app/server/prefs";
 import { DesktopPlayer, type DesktopState, noPlayback, type Playback } from "../deskthing-app/server/desktop";
+import { Outbox } from "../deskthing-app/server/outbox";
 
 const start = () => {
   const state: Playback = {
@@ -30,6 +31,41 @@ test("the Car Thing changes the volume, shuffle and repeat of Glint on the compu
   expect(state).toMatchObject({ volume: 20, shuffle: true, repeat: "off" });
   desktop.read(playing({ volume: 50, shuffle: false, repeat: "off" }), 2500, 2600);
   expect(state).toMatchObject({ volume: 50, shuffle: false, repeat: "off" });
+});
+
+test("pause never starts the music, and play never stops it", () => {
+  const { state, desktop } = start();
+  desktop.read(playing({}, { isPlaying: false }), 0, 0);
+  expect(desktop.control("pause", undefined, 100)).toEqual([]);
+  expect(desktop.control("play", undefined, 100)).toEqual([{ action: "toggle_play" }]);
+  // At once, and an answer from before it doesn't turn the button back
+  expect(state.isPlaying).toBe(true);
+  desktop.read(playing({}, { isPlaying: false }), 50, 400);
+  expect(state).toMatchObject({ isPlaying: true, positionMs: 10_300 });
+  expect(desktop.control("play", undefined, 500)).toEqual([]);
+
+  expect(desktop.control("pause", undefined, 1400)).toEqual([{ action: "toggle_play" }]);
+  expect(state).toMatchObject({ isPlaying: false, positionMs: 11_300 });
+  desktop.read(playing(), 1300, 1500);
+  expect(state).toMatchObject({ isPlaying: false, positionMs: 11_300 });
+  // Later, what Glint says counts again
+  desktop.read(playing({}, { positionMs: 12_000 }), 2600, 2600);
+  expect(state).toMatchObject({ isPlaying: true, positionMs: 12_000 });
+});
+
+test("turning the dial doesn't hold up play and pause, and another song is always shown as it is", () => {
+  const { state, desktop } = start();
+  desktop.read(playing(), 0, 0);
+  desktop.control("set_volume", { volume: 20 }, 1000);
+  desktop.read(playing({}, { isPlaying: false }), 1100, 1100);
+  expect(state.isPlaying).toBe(false);
+  desktop.control("play", undefined, 1200);
+  desktop.read(playing({}, { title: "Other", isPlaying: false, positionMs: 0 }), 1300, 1300);
+  expect(state).toMatchObject({ isPlaying: false, positionMs: 0, track: { title: "Other" } });
+  // With nothing on, Glint decides what to play
+  desktop.read({ media: { active: false } }, 3000, 3000);
+  expect(desktop.control("play", undefined, 3100)).toEqual([{ action: "toggle_play" }]);
+  expect(state.isPlaying).toBe(false);
 });
 
 test("the Car Thing hides shuffle and repeat for players that don't have them", () => {
@@ -120,4 +156,36 @@ test("every look is one of DeskThing's settings", () => {
   const ids = [...prefs.matchAll(/: "(\w+)",/g)].map((m) => m[1]);
   expect(ids).toHaveLength(9);
   for (const id of ids) expect(code).toContain(`id: "${id}"`);
+});
+
+test("the cover and the lyrics go to the Car Thing once, not with every answer", () => {
+  const { state, desktop } = start();
+  const cover = `data:image/jpeg;base64,${"A".repeat(50_000)}`;
+  const lyrics = Array.from({ length: 60 }, (_, i) => ({ timeMs: i * 1000, text: `Line ${i}` }));
+  const outbox = new Outbox<Playback & { lyrics: unknown[] }>();
+  const all = { ...state, lyrics };
+  const send = (now: number, media: DesktopState["media"] = {}) => {
+    desktop.read(playing({}, { coverDataUrl: cover, ...media }), now, now);
+    Object.assign(all, state);
+    return { state: outbox.state(all), song: outbox.songChanged(all, "glint", now) };
+  };
+  const first = send(0);
+  expect(first).toMatchObject({ song: true, state: { track: { coverUrl: cover }, lyrics } });
+  for (let now = 900; now <= 9000; now += 900) {
+    const next = send(now);
+    expect(next.state).toMatchObject({ isPlaying: true, positionMs: 10_000 + now, volume: 80 });
+    expect(JSON.stringify(next.state).length).toBeLessThan(500);
+    expect(next.song).toBe(false);
+  }
+  // A jump and a pause are news for DeskThing's own player
+  expect(send(9900, { positionMs: 40_000 }).song).toBe(true);
+  expect(send(10_800, { positionMs: 40_900, isPlaying: false }).song).toBe(true);
+  const other = send(11_700, { title: "Other", positionMs: 0 });
+  expect(other).toMatchObject({ song: true, state: { track: { title: "Other" } } });
+  expect(other.state).not.toHaveProperty("lyrics");
+  all.lyrics = [];
+  expect(send(12_600, { title: "Other", positionMs: 900 }).state).toHaveProperty("lyrics", []);
+  // A page that just opened needs everything
+  outbox.forget();
+  expect(send(13_500, { title: "Other", positionMs: 1800 })).toMatchObject({ song: true, state: { track: { title: "Other" }, lyrics: [] } });
 });

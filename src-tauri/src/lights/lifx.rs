@@ -204,7 +204,7 @@ fn info(lamp: &mut Lamp) -> Result<Info, String> {
     let (mut state, mut product) = (None, None);
     let found = lamp.ask(&[(GET_COLOR, &[]), (GET_VERSION, &[])], |answer| {
         match answer.kind {
-            COLOR => state = label(answer.body).zip(answer.body[..8].try_into().ok()),
+            COLOR => state = label(answer.body).zip(answer.body.get(..8).and_then(|color| color.try_into().ok())),
             VERSION => product = answer.body.get(4..8).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])),
             _ => {}
         }
@@ -441,6 +441,8 @@ pub mod tests {
         White,
         Strip,
         Tile,
+        /// Leaves most of its answer out.
+        Short,
     }
 
     /// A light on this computer. It loses every third packet.
@@ -473,7 +475,7 @@ pub mod tests {
                         let mut state = [0; 52];
                         state[..8].copy_from_slice(&shows);
                         state[12..16].copy_from_slice(b"Desk");
-                        answer(COLOR, &state);
+                        answer(COLOR, if fake == Fake::Short { &state[..4] } else { &state });
                     }
                     GET_ZONES if fake == Fake::Strip => {
                         for (first, n) in [(0u16, 82u8), (82, 18)] {
@@ -593,6 +595,12 @@ pub mod tests {
         assert_eq!((kelvin([1.0, 0.0, 0.0]), kelvin([0.0, 0.0, 1.0])), (1500, 4000));
         assert_eq!(hsbk([0.0, 1.0, 0.0], None)[..4], [0x55, 0x55, 255, 255]);
         assert_eq!(hsbk([0.0; 3], None)[4..6], [0, 0]);
+    }
+
+    #[test]
+    fn an_answer_that_is_cut_off_is_no_light() {
+        let (at, _seen) = light(Fake::Short);
+        assert_eq!(probe(&at.to_string()).err().as_deref(), Some("Glint can't find a LIFX light at this address."));
     }
 
     #[test]
