@@ -95,6 +95,8 @@ export interface LocalPlayerApi {
   /** Effects only work on desktop, where Glint's own page plays the music. */
   setEffects?(effects: Effects): void;
   hold?(effect: HoldEffect | null): void;
+  /** Someone may turn the song back soon, so it's read already. */
+  expectRewind?(expected: boolean): void;
   /** The song's tempo, for effects that follow the beat. */
   setBpm?(bpm: number | null): void;
   soundRack?(): SoundRack | null;

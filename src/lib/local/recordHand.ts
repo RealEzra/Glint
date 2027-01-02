@@ -11,6 +11,8 @@ interface HandHost {
   deck: () => Deck;
   /** The sound under the hand is there, so the song itself can be silent. */
   onSound: () => void;
+  /** It can't be heard under the hand. */
+  onSilence?: (reason: "too-long" | "unreadable") => void;
 }
 
 /** Someone's hand on a playing record. It takes a moment until the song can be heard under it, so until then it only counts where it is. */
@@ -20,6 +22,7 @@ export class RecordHand {
   private sound: HandSound | null = null;
   private held: { deck: Deck; at: number; speed: number; since: number } | null = null;
   private timer: number | undefined;
+  private expected = false;
 
   constructor(host: HandHost) {
     this.host = host;
@@ -36,6 +39,20 @@ export class RecordHand {
     if (this.sound) return this.sound.position;
     const { held } = this;
     return held && Math.max(0, held.at + ((performance.now() - held.since) / 1000) * held.speed);
+  }
+
+  /** Someone may reach for the record soon, so the song is read already. Otherwise nothing would happen for a moment. */
+  expect(expected: boolean) {
+    this.expected = expected;
+    if (expected) {
+      window.clearTimeout(this.timer);
+      void this.song.read(true);
+    } else if (!this.held) this.forgetLater();
+  }
+
+  private forgetLater() {
+    window.clearTimeout(this.timer);
+    if (!this.expected) this.timer = window.setTimeout(() => this.song.forget(), KEEP_MS);
   }
 
   turn(speed: number, ramp?: number) {
@@ -55,7 +72,8 @@ export class RecordHand {
     const song = await this.song.read();
     const rack = this.host.rack();
     const into = rack?.into(deck.audio);
-    if (!song || song === "too-long" || !rack || !into || this.held?.deck !== deck || this.sound) return;
+    if (this.held?.deck !== deck || this.sound) return;
+    if (!song || song === "too-long" || !rack || !into) return this.host.onSilence?.(song === "too-long" ? song : "unreadable");
     this.sound = new HandSound(rack.context, into, song.sound, this.position!, deck.level);
     this.sound.turn(this.held.speed);
     this.host.onSound();
@@ -71,8 +89,7 @@ export class RecordHand {
     this.held = null;
     this.sound?.stop();
     this.sound = null;
-    window.clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => this.song.forget(), KEEP_MS);
+    this.forgetLater();
     return at;
   }
 

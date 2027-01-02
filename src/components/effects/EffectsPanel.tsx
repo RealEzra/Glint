@@ -49,7 +49,7 @@ export function EffectsPanel({ open, onClose, placement }: EffectsPanelProps) {
             </div>
             <section aria-labelledby="fx-hold-title">
               <h3 id="fx-hold-title" className="fx-heading">Hold <span>or keep 1 to 7 pressed</span></h3>
-              <HoldButtons />
+              <HoldButtons visible={open} />
             </section>
             <section aria-labelledby="fx-cut-title">
               <h3 id="fx-cut-title" className="fx-heading">Take out <span>tap, or hold for a moment</span></h3>

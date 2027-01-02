@@ -3,12 +3,20 @@ import { ChevronsUp, DoorClosed, Repeat2, type LucideIcon, Rewind, TrendingDown,
 import { useBuildPhase } from "@/hooks/useBuildPhase";
 import { HOLD_EFFECTS, type HoldEffect } from "@/lib/local/effects";
 import { useEffectsStore } from "@/store/effectsStore";
+import { usePlayerStore } from "@/store/playerStore";
 
 const ICONS: Record<Exclude<HoldEffect, "loop">, LucideIcon> = {
   underwater: Waves, "next-room": DoorClosed, "echo-out": Undo2, stutter: Repeat2, "tape-stop": TrendingDown, "build-up": ChevronsUp, rewind: Rewind,
 };
 
-export function HoldButtons() {
+export function HoldButtons({ visible }: { visible: boolean }) {
+  const song = usePlayerStore((s) => s.track?.id);
+  useEffect(() => {
+    if (!visible || !song) return;
+    const { expectRewind } = usePlayerStore.getState();
+    expectRewind(true);
+    return () => expectRewind(false);
+  }, [visible, song]);
   return (
     <div role="group" aria-label="Effects while you hold" className="fx-holds">
       {HOLD_EFFECTS.map(({ id, label }, i) => <HoldButton key={id} id={id} label={label} number={i + 1} />)}

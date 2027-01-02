@@ -359,6 +359,8 @@ interface PlayerStore {
   setLocalRise: (level: number) => void;
   localHeard: () => boolean;
   holdEffect: (effect: HoldEffect | null) => void;
+  /** Someone may turn the song back soon, so it's read already. */
+  expectRewind: (expected: boolean) => void;
   setLocalBpm: (bpm: number | null) => void;
   /** Where Glint's own music goes through, for meters. Null when there are no effects. */
   soundRack: () => SoundRack | null;
@@ -716,6 +718,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       const player = new LocalPlayer({
         onChange: applyLocalState,
         onError: (actionError) => set({ actionError }),
+        onNotice: (message) => void useMessageStore.getState().show(message),
         onNext: () => void get().nextTrack(),
         onPrevious: () => void get().previousTrack(),
         onSeek: (positionMs) => void get().seek(positionMs),
@@ -1777,6 +1780,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     },
     localHeard: () => get().localActive && localPlayer?.isHeard?.() === true,
     holdEffect: (effect) => localPlayer?.hold?.(effect),
+    expectRewind: (expected) => localPlayer?.expectRewind?.(expected),
     setLocalBpm: (bpm) => localPlayer?.setBpm?.(bpm),
     soundRack: () => (get().localActive && localPlayer?.soundRack?.()) || null,
     pads: () => (get().localActive && localPlayer?.pads) || null,

@@ -30,6 +30,8 @@ import { type LocalPlayerApi, type LocalPlayerState, type LocalTrack, type PlayO
 interface LocalPlayerCallbacks {
   onChange: (state: LocalPlayerState) => void;
   onError: (message: string) => void;
+  /** Something didn't work, and the music goes on. */
+  onNotice: (message: string) => void;
   /** The keyboard's media keys. They go the way of every other button, since a Jam takes those over. */
   onNext: () => void;
   onPrevious: () => void;
@@ -50,7 +52,7 @@ const LISTEN_MS = 14_000;
 /** An echo rings on for a while after the next song took over. */
 const ECHO_REST_MS = 1500;
 /** From playing to running backwards. */
-const TURN_BACK_SECONDS = 0.45;
+const TURN_BACK_SECONDS = 0.16;
 /** This close to its end, a song could be over before it's paused. */
 const SOFT_END_MS = 500;
 const WAITING_MS = 200;
@@ -147,7 +149,7 @@ export class LocalPlayer implements LocalPlayerApi {
   readonly along = new PlayAlong(this.host);
   readonly gate = new StepGate(this.host);
   /** On the record that plays, to scratch it or to turn it back. */
-  private hand = new RecordHand({ rack: this.host.rack, deck: () => this.deck, onSound: () => this.soundUnderHand() });
+  private hand = new RecordHand({ rack: this.host.rack, deck: () => this.deck, onSound: () => this.soundUnderHand(), onSilence: (reason) => this.cantTurnBack(reason) });
   private rewinding = false;
   /** Two records to mix by hand. While they're open, songs don't follow each other by themselves. */
   readonly decks = new TwoDecks({
@@ -540,14 +542,26 @@ export class LocalPlayer implements LocalPlayerApi {
     this.applyVolume();
   }
 
-  /** The record slows down, and then runs backwards until it's let go. */
+  /** Reads the song ahead of time, while there's a button to turn it back. */
+  expectRewind(expected: boolean) {
+    this.hand.expect(expected);
+  }
+
+  /** The record runs backwards until it's let go. */
   private startRewind() {
     if (!this.rack || !this.wantsPlay || this.scratching || this.rewinding) return;
     this.settle();
     this.rewinding = true;
+    // Until the song is read it plays on. Slowing down for that long would be a tape stop.
+    this.moveTape(1);
     this.hand.turn(this.rate);
-    // It only takes a moment to read the song, and the hand is on the record already
-    if (!this.hand.heard) this.moveTape(0);
+  }
+
+  private cantTurnBack(reason: "too-long" | "unreadable") {
+    if (!this.rewinding) return;
+    const title = this.deck.track?.title;
+    this.endRewind();
+    this.callbacks.onNotice(reason === "too-long" ? "Songs over 12 minutes can't run backwards" : `Glint can't play “${title}” backwards`);
   }
 
   private endRewind() {
