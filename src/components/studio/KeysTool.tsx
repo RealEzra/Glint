@@ -1,5 +1,6 @@
 import { type CSSProperties, type PointerEvent, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Infinity as Endless, Keyboard, Magnet, Piano } from "lucide-react";
+import { useSongPlays } from "@/components/studio/useSongPlays";
 import { useKeysMidi } from "@/components/studio/useKeysMidi";
 import { MidiCheck } from "@/components/studio/MidiCheck";
 import { hasMidi, onMidiNote, useMidiStore } from "@/lib/effects/midiController";
@@ -35,6 +36,7 @@ export function KeysTool() {
   const volume = usePlayerStore((s) => s.volumePercent);
   const [chosen, setChosen] = useState<{ song: string | undefined; key: MusicKey } | null>(null);
   const own = chosen?.song === songId && chosen ? chosen.key : null;
+  const plays = useSongPlays();
   const [typing, setTyping] = useState(false);
   const [down, setDown] = useState<ReadonlySet<number>>(new Set());
   // What it is right now also depends on pitch, speed and what was heard
@@ -134,19 +136,19 @@ export function KeysTool() {
           <span className="studio-engraved">Key</span>
           <select
             className="studio-key studio-select"
-            aria-label="Key of the song"
+            aria-label={plays ? "Key of the song" : "Key"}
             value={own ? nameKey(own) : ""}
             onChange={(e) => {
               const picked = ALL_KEYS.find((k) => nameKey(k) === e.target.value);
               setChosen(picked ? { song: songId, key: picked } : null);
             }}
           >
-            <option value="">{key && !own ? nameKey(key) : "Automatic"}</option>
+            <option value="">{key && !own ? nameKey(key) : plays ? "Automatic" : "No key"}</option>
             {ALL_KEYS.map((k) => <option key={nameKey(k)}>{nameKey(k)}</option>)}
           </select>
         </label>
         <p role="status" className="min-w-0 flex-1 text-xs text-muted-foreground">
-          {own ? "You picked this key" : !song ? "Listening for the key…" : song.heard ? "Heard in the music" : "From the song's file"}
+          {own ? "You picked this key" : !song ? (plays ? "Listening for the key…" : "") : song.heard ? "Heard in the music" : "From the song's file"}
         </p>
         <div role="group" aria-label="Sound" className="flex flex-wrap gap-1.5">
           {VOICES.map(({ id, name }) => (
@@ -169,7 +171,7 @@ export function KeysTool() {
         >
           <Keyboard aria-hidden /> Use my keyboard
         </button>
-        <button type="button" className="studio-key" aria-pressed={keysFit} title="Every key plays a note that fits the song" onClick={() => change({ keysFit: !keysFit })}><Magnet aria-hidden /> Always fits</button>
+        {(plays || key) && <button type="button" className="studio-key" aria-pressed={keysFit} title={plays ? "Every key plays a note that fits the song" : "Every key plays a note that fits the chosen key"} onClick={() => change({ keysFit: !keysFit })}><Magnet aria-hidden /> Always fits</button>}
         <MidiButton />
         <div role="group" aria-label="Transpose" className="ml-auto flex items-center gap-1.5">
           <button type="button" className="studio-key studio-octave" aria-label="A half step lower" title="A half step lower" disabled={keysTranspose === -MOST_TRANSPOSE} onClick={() => transpose(keysTranspose - 1)}><ChevronLeft aria-hidden /></button>

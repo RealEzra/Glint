@@ -63,7 +63,7 @@ export function StudioView() {
   useEffect(() => (covered ? undefined : runStudio()), [covered]);
   useLayoutEffect(() => followColors(root.current!), []);
 
-  const usable = TOOLS.filter((t) => (t.needs === "local" ? soundControls : t.needs !== "samples" || !isAndroidRuntime()));
+  const usable = TOOLS.filter((t) => (t.needs === "local" ? soundControls : t.needs === "own" ? usePlayerStore.getState().along() !== null : t.needs !== "samples" || !isAndroidRuntime()));
   const shown = rack.map((id) => usable.find((t) => t.id === id)).filter((t) => t !== undefined);
   const ids = shown.map((t) => t.id);
   const missing = usable.filter((t) => !rack.includes(t.id));

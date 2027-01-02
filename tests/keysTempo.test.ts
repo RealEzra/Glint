@@ -15,8 +15,9 @@ async function make(): Promise<PlayAlong> {
   time = 100;
   heard = [];
   song = { playing: false, at: 0, rate: 1, bpm: 120 };
+  const deck = { audio: { get currentTime() { return song.at; } } } as never;
   const along = new PlayAlong({
-    rack: () => null, deck: () => ({ audio: { get currentTime() { return song.at; } } }) as never,
+    rack: () => null, deck: () => deck,
     bpm: () => song.bpm, rate: () => song.rate, playing: () => song.playing, effects: () => ({ pitch: 0 }) as never,
   });
   const say = (what: string, wait = 0) => heard.push({ at: Math.round((time + wait - 100) * 1000) / 1000, what });
@@ -39,6 +40,29 @@ function go(along: PlayAlong, seconds: number) {
 }
 const times = (what: string, from = 0) => heard.filter((h) => h.what === what && h.at >= from).map((h) => h.at);
 const even = (at: number[], gap: number) => at.slice(1).forEach((t, i) => expect(t - at[i]).toBeCloseTo(gap, 2));
+
+test("plays without any song, and loops go on when one starts and ends", async () => {
+  const { PlayAlong } = await import("../src/lib/local/playAlong");
+  const first = await make();
+  const along = new PlayAlong();
+  Object.assign(along, { instrument: (first as unknown as { instrument: unknown }).instrument });
+  expect(along.key({ root: 0, minor: false })).toMatchObject({ key: { root: 0 }, cents: 0 });
+  along.loops.bars = 1;
+  along.pressLoop(0);
+  for (let i = 0; i < 4; i++) {
+    along.startBeat("kick");
+    along.endBeat("kick");
+    go(along, 0.5);
+  }
+  go(along, 1);
+  along.join((first as unknown as { host: never }).host);
+  song.playing = true;
+  go(along, 2);
+  song.playing = false;
+  go(along, 2);
+  expect(along.loops.loops[0].state).toBe("playing");
+  even(times("kick"), 0.5);
+});
 
 test("drums go on without a song, from the first hit", async () => {
   const along = await make();

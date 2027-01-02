@@ -50,6 +50,16 @@ interface AlongHost {
   effects: () => Effects;
 }
 
+/** While Glint has no song of its own. */
+const NO_SONG: AlongHost = {
+  rack: () => null,
+  deck: () => ({ track: null, audio: { currentTime: 0, playbackRate: 1, preservesPitch: true } }) as unknown as Deck,
+  bpm: () => null,
+  rate: () => 1,
+  playing: () => false,
+  effects: () => ({ pitch: 0 }) as Effects,
+};
+
 /** How many half steps higher a song sounds because it plays faster. */
 const higherBy = ({ audio }: Deck) => (audio.preservesPitch ? 0 : 12 * Math.log2(Math.max(0.1, audio.playbackRate)));
 
@@ -95,14 +105,22 @@ export class PlayAlong {
   private heard: MusicKey | null = null;
   readonly loops = new LoopStation();
   private counter = new BeatClock();
+  private counted = 0;
   onChange: () => void = () => {};
   /** A drum is heard now. */
   onHit: (drum: Drum) => void = () => {};
   /** A note of the arpeggio is heard now. */
   onStep: (note: number) => void = () => {};
 
-  constructor(host: AlongHost) {
+  constructor(host: AlongHost = NO_SONG) {
     this.host = host;
+  }
+
+  /** From now on, songs come from here. What's played goes on. */
+  join(host: AlongHost): this {
+    this.deafen();
+    this.host = host;
+    return this;
   }
 
   open() {
@@ -253,9 +271,12 @@ export class PlayAlong {
   private count() {
     const { host, instrument, tempo: { beat, rate } } = this;
     if (!instrument) return;
+    const { currentTime } = instrument.context;
+    const gone = currentTime - this.counted;
+    this.counted = currentTime;
     // Without the song, they go on at the same speed
-    if (this.inSong) this.counter.tick(host.deck(), host.deck().audio.currentTime, beat, this.ear?.grid?.beatAt ?? null);
-    else this.counter.tick(instrument, instrument.context.currentTime, beat / rate, null);
+    if (this.inSong) this.counter.tick(host.deck(), host.deck().audio.currentTime, beat, this.ear?.grid?.beatAt ?? null, gone * rate);
+    else this.counter.tick(instrument, currentTime, beat / rate, null, gone);
   }
 
   /** Without the song, the first thing that's played makes the beat. */
@@ -399,3 +420,6 @@ export class PlayAlong {
     }
   }
 }
+
+/** There's only one, so loops go on when the first song starts or the last one ends. */
+export const playAlong = new PlayAlong();

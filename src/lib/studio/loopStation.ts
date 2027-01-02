@@ -65,10 +65,10 @@ export class BeatClock {
 
   /**
    * `now` is a time in seconds from `source`, the song or the instrument. `beatAt` is a time at which the song has a
-   * beat, or null when nobody knows one.
+   * beat, or null when nobody knows one. `gone` is how many seconds went by since the last time, for when the source changed.
    */
-  tick(source: unknown, now: number, beat: number, beatAt: number | null): number {
-    const passed = this.before === null || this.source !== source ? 0 : now - this.before;
+  tick(source: unknown, now: number, beat: number, beatAt: number | null, gone = 0): number {
+    const passed = this.before === null ? 0 : this.source !== source ? gone : now - this.before;
     this.before = now;
     this.source = source;
     // Someone who goes elsewhere in the song doesn't move the loops

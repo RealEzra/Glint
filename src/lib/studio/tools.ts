@@ -12,9 +12,9 @@ export interface StudioTool {
   desc: string;
   /**
    * "samples" needs the sound itself, which Android doesn't hand out. "local" changes the sound, which only works for
-   * songs that Glint plays itself.
+   * songs that Glint plays itself. "own" makes its own sound, on a computer.
    */
-  needs?: "samples" | "local";
+  needs?: "samples" | "local" | "own";
   /** How wide it likes to be. Tools in a row share what's left. */
   width: number;
 }
@@ -27,7 +27,7 @@ export const TOOLS: readonly StudioTool[] = [
   { id: "spectrum", name: "Spectrum", desc: "How loud the lows and highs are", width: 760 },
   { id: "compressor", name: "Compressor", desc: "Evens out loud and quiet parts", needs: "local", width: 640 },
   { id: "remix", name: "Remix", desc: "Play pieces of the song yourself", needs: "local", width: 420 },
-  { id: "keys", name: "Keys", desc: "Play along on a piano and drums", needs: "local", width: 560 },
+  { id: "keys", name: "Keys", desc: "A piano, drums and loops, with a song or without", needs: "own", width: 560 },
   { id: "gate", name: "Step gate", desc: "Draw a rhythm into the song", needs: "local", width: 460 },
   { id: "conduct", name: "Conduct", desc: "Wave or tap, and the song follows your pace", needs: "local", width: 360 },
   { id: "bars", name: "Bar shuffle", desc: "Deal the song anew, bar by bar", needs: "local", width: 560 },

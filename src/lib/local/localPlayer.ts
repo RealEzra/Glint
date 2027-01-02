@@ -6,7 +6,7 @@ import { Deck } from "@/lib/local/deck";
 import { LocalQueue, type LocalRepeat } from "@/lib/local/localQueue";
 import { BuildHand } from "@/lib/local/buildHand";
 import { beatMs, changesSound, type Effects, type HoldEffect, NO_EFFECTS } from "@/lib/local/effects";
-import { PlayAlong } from "@/lib/local/playAlong";
+import { playAlong } from "@/lib/local/playAlong";
 import { TwoDecks } from "@/lib/local/twoDecks";
 import { BarDealer } from "@/lib/local/barDealer";
 import { WordBoard } from "@/lib/local/wordBoard";
@@ -145,7 +145,7 @@ export class LocalPlayer implements LocalPlayerApi {
   /** The song's bars in another order. */
   readonly bars = new BarDealer(this.host);
   /** An instrument that knows the song's key and beat. */
-  readonly along = new PlayAlong(this.host);
+  readonly along = playAlong.join(this.host);
   readonly gate = new StepGate(this.host);
   /** The whole song, for hands that do something to it. */
   private songNow = new SongSound(this.host);

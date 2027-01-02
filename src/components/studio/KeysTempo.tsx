@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Minus, Music, Plus } from "lucide-react";
-import { clamp, addTap, tapTempo } from "@/lib/studio/dsp";
+import { useSongPlays } from "@/components/studio/useSongPlays";
+import { addTap, clamp, tapTempo } from "@/lib/studio/dsp";
 import { LOOP_BARS, type LoopBars } from "@/lib/studio/loopStation";
 import { useStudioStore } from "@/lib/studio/studioStore";
 import { MAX_TEMPO, MIN_TEMPO } from "@/lib/studio/tools";
@@ -15,6 +16,7 @@ const REPEAT_MS = 70;
 /** How fast loops, drums and arpeggios go: with the song, or at a speed of their own. */
 export function KeysTempo() {
   const { keysTempo, keysClick, keysLoopBars, change } = useStudioStore();
+  const plays = useSongPlays();
   const [heard, setHeard] = useState(() => along()?.beatsPerMinute ?? 120);
   const [typed, setTyped] = useState<string | null>(null);
   const taps = useRef<number[]>([]);
@@ -107,9 +109,9 @@ export function KeysTempo() {
         </label>
         {button(1, "Faster")}
         <button type="button" className="studio-key" title="Tap along a few times to set the tempo" onClick={tap}>Tap</button>
-        <button type="button" className="studio-key" aria-pressed={keysTempo === null} title={keysTempo === null ? "Loops and drums go as fast as the song" : "Loops and drums keep their own speed, whatever the song does. Press to follow the song again."} onClick={() => change({ keysTempo: keysTempo === null ? tidy(bpm) : null })}>
+        {plays && <button type="button" className="studio-key" aria-pressed={keysTempo === null} title={keysTempo === null ? "Loops and drums go as fast as the song" : "Loops and drums keep their own speed, whatever the song does. Press to follow the song again."} onClick={() => change({ keysTempo: keysTempo === null ? tidy(bpm) : null })}>
           <Music aria-hidden /> Follow the song
-        </button>
+        </button>}
         <button type="button" className="studio-key" aria-pressed={keysClick} title="A metronome. It also counts four beats before a loop records, and loops don't record it." onClick={() => change({ keysClick: !keysClick })}>Click</button>
       </div>
       <label className="ml-auto flex items-center gap-2 text-xs">

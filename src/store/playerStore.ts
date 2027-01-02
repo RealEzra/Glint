@@ -5,6 +5,7 @@ import { DEMO_QUEUE } from "@/lib/demo/demoLibrary";
 import { followDemoSound } from "@/lib/demo/demoSound";
 import { AndroidPlayer, canPlayOnAndroid } from "@/lib/local/androidPlayer";
 import { loadLocalCover } from "@/lib/local/covers";
+import { playAlong } from "@/lib/local/playAlong";
 import { LocalPlayer } from "@/lib/local/localPlayer";
 import type { BarDealer } from "@/lib/local/barDealer";
 import type { BuildHand } from "@/lib/local/buildHand";
@@ -379,7 +380,7 @@ interface PlayerStore {
   pads: () => PadBoard | null;
   /** The song's bars, to play them in another order. Null while something else plays. */
   bars: () => BarDealer | null;
-  /** An instrument to play along with the song. Null while something else plays. */
+  /** An instrument to play along with the song, or without one. Null on phones and in other windows. */
   along: () => PlayAlong | null;
   /** Plays sung words of the song. Null while something else plays. */
   words: () => WordBoard | null;
@@ -1797,7 +1798,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     soundRack: () => (get().localActive && localPlayer?.soundRack?.()) || null,
     pads: () => (get().localActive && localPlayer?.pads) || null,
     bars: () => (get().localActive && localPlayer?.bars) || null,
-    along: () => (get().localActive && localPlayer?.along) || null,
+    along: () => (getAndroidBridge() || !canPlayLocal() ? null : playAlong),
     words: () => (get().localActive && localPlayer?.words) || null,
     decks: () => (get().localActive && localPlayer?.decks) || null,
     gateStep: () => (get().localActive ? localPlayer?.gate?.step ?? null : null),

@@ -89,7 +89,7 @@ export function ArpeggioRow({ stays, onStays, onEnd }: { stays: boolean; onStays
             type="button"
             className="studio-key"
             aria-pressed={keysArp === id}
-            title="Hold a key and it plays a chord that fits the song, note by note. Hold several to play those."
+            title="Hold a key and it plays a chord, note by note. Hold several to play those."
             onClick={() => {
               if (keysArp === id) onEnd();
               change({ keysArp: keysArp === id ? null : id });
