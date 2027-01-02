@@ -33,6 +33,10 @@ const SHOTS: Shot[] = [
   { name: "lyrics", view: "library", width: 1280, height: 800, scale: 1.5, setup: `await click("Play Golden Hour Horizon by Solstice Club"); await click("Karaoke")`, scrollToTop: true },
   { name: "visualizer", view: "ambient", width: 1280, height: 800, scale: 1.5, prefs: { uiStyle: "liquid", backgroundEffect: "matrix" } },
   { name: "stats", view: "stats", width: 1280, height: 800, scale: 1.5 },
+  { name: "decks", view: "library", width: 1280, height: 800, scale: 1.5, setup: `await click("Play Golden Hour Horizon by Solstice Club"); await click("Studio"); await click("Two decks"); await click("Choose a song"); [...document.querySelectorAll("[role=dialog] li button")].find((b) => b.textContent.includes("Midnight Telemetry")).click(); await wait(1500); await click("Match the beat"); await click("Play the right record")` },
+  { name: "type-along", view: "lyrics&open=type", width: 1280, height: 800, scale: 1.5, setup: `typeAlong()` },
+  { name: "mixtape", view: "foryou&open=tape", width: 1280, height: 800, scale: 1.5, setup: `await fill("Label", "Drive home"); await fill("Note", "Turn it over at the bridge."); await click("Fill it for me")` },
+  { name: "music-map", view: "foryou&open=map", width: 1280, height: 800, scale: 1.5, setup: `await draw(".fy-sky canvas", [[0.2, 0.82], [0.26, 0.76], [0.34, 0.67], [0.42, 0.58], [0.5, 0.5], [0.58, 0.44], [0.66, 0.39], [0.73, 0.32], [0.78, 0.24], [0.81, 0.14]])` },
   { name: "phone-library", view: "library", width: 390, height: 844, scale: 2, setup: `await click("Play Butter and Brass by Saffron Avenue")` },
   { name: "phone-player", view: "ambient", width: 390, height: 844, scale: 2, prefs: { uiStyle: "material" }, scrollToTop: true },
   { name: "deskthing", view: "deskthing", width: 1280, height: 900, scale: 1.5, prefs: { uiStyle: "material", showDeskThingControls: true }, clip: "[data-deskthing-screen]" },
@@ -134,6 +138,38 @@ async function capture(port: string, shot: Shot) {
       if (!button) throw new Error("No button called " + text);
       button.click();
       await wait(500);
+    };
+    const fill = async (label, text) => {
+      const input = document.querySelector('input[aria-label="' + label + '"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await wait(200);
+    };
+    // As far into each line as the singer is
+    const typeAlong = () => setInterval(() => {
+      const [behind, due, rest] = document.querySelectorAll(".type-line > span");
+      const input = document.querySelector(".type-along input");
+      if (!input || !due) return;
+      const sung = Number(/scaleX\\((.+)\\)/.exec(document.querySelector(".type-time span").style.transform)?.[1] ?? 0);
+      const typed = behind.textContent.length;
+      if (typed >= sung * (typed + 1 + rest.textContent.length)) return;
+      input.value = due.textContent;
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    }, 60);
+    const draw = async (selector, points) => {
+      const el = document.querySelector(selector);
+      const box = el.getBoundingClientRect();
+      const send = (type, [x, y]) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX: box.left + x * box.width, clientY: box.top + y * box.height }));
+      el.setPointerCapture = () => {}; // there's no real pointer to hold on to
+      send("pointerdown", points[0]);
+      for (let i = 1; i < points.length; i++) {
+        const [from, to] = [points[i - 1], points[i]];
+        for (let step = 1; step <= 8; step++) {
+          send("pointermove", [0, 1].map((at) => from[at] + ((to[at] - from[at]) * step) / 8));
+          await wait(10);
+        }
+      }
+      send("pointerup", points.at(-1));
     };
     // Hidden and not removed, since React still counts on it
     document.head.insertAdjacentHTML("beforeend", "<style>[data-demo-switcher] { display: none !important }</style>");

@@ -54,6 +54,7 @@ export function ForYouView() {
         {hasSongs ? <SmartDj tracks={tracks} /> : <NoSongs />}
         <WeekRecapCard />
       </div>
+      {hasSongs && <DailySong tracks={tracks} />}
       {hasHistory ? <><Memories /><Evenings /></> : (
         <div className="fy-empty">
           <History aria-hidden className="h-7 w-7 shrink-0 text-primary" />
@@ -71,7 +72,6 @@ export function ForYouView() {
         </section>
       )}
       {(hasSongs || hasTapes) && <Mixtapes />}
-      {hasSongs && <DailySong tracks={tracks} />}
       {hasSongs && <QuizCard tracks={tracks} />}
     </div>
   );

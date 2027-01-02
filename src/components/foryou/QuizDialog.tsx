@@ -3,12 +3,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, BarChart3, CalendarDays, Check, Flame, Keyboard, Loader2, Play, Plus, Trophy, Volume2, X } from "lucide-react";
 import { SuggestBox } from "@/components/foryou/SuggestBox";
 import { useTint } from "@/components/foryou/tint";
+import { useGameFocus } from "@/components/foryou/useGameFocus";
 import { LocalCover } from "@/components/library/LocalCover";
 import { useTrackFinder } from "@/components/library/useLibrary";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { type Answer, allAnswers, askedKey, hasHints, HINTS, MIN_ROUNDS, pointsFor, type QuizMode, ROUNDS, sameAnswer, SNIPPETS, suggest, verdict } from "@/lib/foryou/quiz";
 import { lyricsKey, prepareRounds, type QuizRound, rightAnswer } from "@/lib/foryou/quizRounds";
 import { dueNow } from "@/lib/foryou/quizMissed";
+import { useQuietMusic } from "@/lib/foryou/quietMusic";
 import { SnippetPlayer, type SnippetState } from "@/lib/foryou/snippetPlayer";
 import { countPlays } from "@/lib/local/smartPlaylists";
 import type { LocalTrack } from "@/lib/local/types";
@@ -427,7 +429,11 @@ const SPARE_TINT = { sound: "orange", lyrics: "violet", cover: "teal", finish: "
 
 export function QuizDialog({ mode, tracks, onClose }: { mode: QuizMode; tracks: LocalTrack[]; onClose: () => void }) {
   const [game, setGame] = useState(0);
-  const opener = useRef<HTMLElement | null>(null);
+  const focus = useGameFocus();
+  const quiet = useQuietMusic();
+  useEffect(() => {
+    if (mode === "sound") quiet.pause();
+  }, [mode, quiet]);
   // Its own colors, since a cover's would give the answer away
   const tint = useTint(null, SPARE_TINT[mode]);
   return (
@@ -435,16 +441,7 @@ export function QuizDialog({ mode, tracks, onClose }: { mode: QuizMode; tracks: 
       <DialogContent
         className="fy-card fy-game flex max-w-2xl outline-none flex-col gap-4 border-0 max-sm:min-h-[calc(100dvh-3rem)] sm:min-h-[38rem]"
         style={tint}
-        // The game itself, so keys go to it and not to the page behind. On the Close button, Space would end it.
-        onOpenAutoFocus={(e) => {
-          e.preventDefault();
-          opener.current = document.activeElement as HTMLElement | null;
-          (e.currentTarget as HTMLElement).focus();
-        }}
-        onCloseAutoFocus={(e) => {
-          e.preventDefault();
-          opener.current?.focus();
-        }}
+        {...focus}
         // Keys that control the player elsewhere shouldn't here. Escape still closes the game.
         onKeyDown={(e) => !e.ctrlKey && !e.metaKey && e.stopPropagation()}
       >

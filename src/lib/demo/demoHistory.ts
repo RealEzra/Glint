@@ -11,6 +11,10 @@ const STREAM_SONGS = 12;
 /** Albums that nobody played yet, for the crate to dig through. */
 const UNPLAYED = ["Paper Lanterns", "Pelagic", "Corner Store Soul"];
 
+/** Hardly ever played, or there would be nothing to ask about who was played more. */
+const RARE = ["Velvet Circuit", "Solstice Club"];
+const RARELY = 0.18;
+
 const at = (now: number, daysAgo: number, hour: number, minute = 0) => new Date(now - daysAgo * DAY_MS).setHours(hour, minute, 0, 0);
 
 /** Months of made-up listening, the same for everyone: a few songs in a row, one to three times a day, with some favorites. */
@@ -25,7 +29,9 @@ export function buildDemoHistory(now = Date.now()): ListeningRecord[] {
   const listen = (startedAt: number, count: number) => {
     let playedAt = startedAt;
     for (let i = 0; i < count; i++) {
-      const { song, cover, id } = order[Math.floor(random() ** 1.7 * order.length)];
+      let pick = order[Math.floor(random() ** 1.7 * order.length)];
+      if (RARE.includes(pick.song.artist) && random() > RARELY) pick = order[Math.floor(random() ** 1.7 * order.length)];
+      const { song, cover, id } = pick;
       if (playedAt + song.durationMs > now) return;
       const listenedMs = random() < 0.12 ? Math.round(song.durationMs * (0.4 + random() * 0.4)) : song.durationMs;
       plays.push({ trackId: id, name: song.title, artist: song.artist, albumArt: cover ?? undefined, durationMs: song.durationMs, listenedMs, playedAt });

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useHoldsStill } from "@/lib/motion";
 import { usePartyStore } from "@/lib/party/partyStore";
 import { isShelfFull } from "@/lib/party/shelf";
 import type { Pet } from "@/lib/party/surprises";
@@ -12,7 +13,8 @@ const CELEBRATED_KEY = "glint_full_shelf_v1";
 export function useShelfFull(): boolean {
   const found = usePartyStore((s) => s.found);
   const party = useAppStore((s) => s.partyFound);
-  return isShelfFull(party ? [...found, "party"] : found, isAndroidRuntime());
+  const still = useHoldsStill();
+  return isShelfFull(party ? [...found, "party"] : found, { onPhone: isAndroidRuntime(), still });
 }
 
 /** Everyone comes at once when the last surprise was found. */

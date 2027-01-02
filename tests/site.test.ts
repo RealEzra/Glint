@@ -48,3 +48,14 @@ test("the picture of the visualizer opens that look", async () => {
   const address = (await siteFile("index.html")).match(/href="([^"]+#look=[^"]+)"/)![1];
   expect(parseLook(codeInAddress(address)!).settings).toMatchObject({ uiStyle: "liquid", backgroundEffect: "matrix" });
 });
+
+test("the links to the demo open something there", async () => {
+  const shell = await Bun.file(new URL("../src/MainShell.tsx", import.meta.url)).text();
+  const names = (list: string) => [...shell.match(new RegExp(`${list} = \\[(.*)\\]`))![1].matchAll(/"(.+?)"/g)].map((m) => m[1]);
+  const views = [...names("DEMO_PAGES"), "ambient", "mobile", "widget", "deskthing", "obs", "tv"];
+  for (const [, query] of (await siteFile("index.html")).matchAll(/demo\.glintmedia\.app\/\?([^"#]+)/g)) {
+    const asked = new URLSearchParams(query.replaceAll("&amp;", "&"));
+    expect(views).toContain(asked.get("view")!);
+    if (asked.has("open")) expect(names("DEMO_WINDOWS")).toContain(asked.get("open")!);
+  }
+});

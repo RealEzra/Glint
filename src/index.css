@@ -1667,9 +1667,9 @@ html.obs-transparent #root {
 :root[data-reduce-motion="true"] .interlude-dot-pulse,
 :root[data-reduce-motion="true"] .eq-bar-active,
 :root[data-reduce-motion="true"] .animate-obs-pulse,
-:root[data-reduce-motion="true"] .m3-play-glow[data-playing="true"]::before,
-:root[data-reduce-motion="true"] [data-slot="slider-root"][data-wavy="true"] [data-slot="slider-range"],
-:root[data-reduce-motion="true"] [data-slot="slider-root"][data-wavy="true"] [data-slot="slider-range"]::before {
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .m3-play-glow[data-playing="true"]::before,
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) [data-slot="slider-root"][data-wavy="true"] [data-slot="slider-range"],
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) [data-slot="slider-root"][data-wavy="true"] [data-slot="slider-range"]::before {
   animation: none !important;
 }
 

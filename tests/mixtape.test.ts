@@ -107,6 +107,11 @@ describe("the music map", () => {
     // Far away from every star
     expect(songsAlong(stars, [{ x: 0.9, y: 0.02 }, { x: 1, y: 0.02 }], 1.6)).toEqual([]);
   });
+  test("of two songs that are about as near, the one in a fitting key comes", () => {
+    const star = (title: string, key: number | null, x: number) => ({ song: { ...stars[0].song, name: title, artist: title, key, track: track(1, { title }) }, x, y: 0.5 });
+    const some = [star("first", 7, 0.1), star("clash", 1, 0.5), star("fits", 7, 0.51), star("last", 7, 0.9)];
+    expect(songsAlong(some, [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }], 0.5).map((s) => s.song.name)).toEqual(["first", "fits", "clash", "last"]);
+  });
   test("points are spread evenly, and the nearest star is found", () => {
     expect(evenly([{ x: 0, y: 0 }, { x: 0.1, y: 0 }, { x: 1, y: 0 }], 3, 1).map((p) => p.x)).toEqual([0, 0.5, 1]);
     expect(starAt(stars, stars[12], 1.6)).toBe(stars[12]);

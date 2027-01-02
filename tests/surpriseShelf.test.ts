@@ -51,7 +51,7 @@ test("nothing is on the shelf before the first one, and then everything has its 
 
 test("the shelf calls pets with real buttons, and doesn't name what wasn't found", () => {
   const html = page(["snow", "luna"]);
-  expect(html.match(/<button/g)?.length).toBe(1);
+  expect(html.match(/<button/g)?.length).toBe(2);
   expect(html).toContain("Call her over");
   for (const { name, hint } of SHELF.filter((s) => s.id !== "snow" && s.id !== "luna")) {
     expect(html).not.toContain(`>${name}<`);
@@ -78,7 +78,7 @@ test("the dev tools unlock everything, and give back what was really found", asy
   // Twice doesn't take the unlocked ones for real ones
   unlockAll();
   expect(useAppStore.getState().partyFound).toBe(true);
-  expect(isShelfFull([...usePartyStore.getState().found, "party"], false)).toBe(true);
+  expect(isShelfFull([...usePartyStore.getState().found, "party"], { onPhone: false, still: false })).toBe(true);
   // The celebration comes, and has to come again once it's earned
   saved.set("glint_full_shelf_v1", "1");
   meet("dust");
@@ -89,4 +89,19 @@ test("the dev tools unlock everything, and give back what was really found", asy
   expect(useAppStore.getState().partyFound).toBe(false);
   expect(saved.has("glint_full_shelf_v1")).toBe(false);
   expect(lockAgain()).toBe(false);
+});
+
+test("the pictures of a full shelf play the notes of the song's key, and only go up", async () => {
+  const { noteAt } = await import("../src/lib/party/shelfTune");
+  const { fits } = await import("../src/lib/studio/musicKey");
+  for (let root = 0; root < 12; root++) {
+    for (const minor of [false, true]) {
+      const notes = SHELF.map((_, place) => noteAt({ root, minor }, place));
+      expect(notes[0] % 12).toBe(root);
+      expect(notes.every((note, i) => fits({ root, minor }, note) && (i === 0 || note > notes[i - 1]))).toBe(true);
+      expect(notes[7]).toBe(notes[0] + 12);
+      expect(notes[0]).toBeGreaterThanOrEqual(55);
+      expect(notes.at(-1)!).toBeLessThan(108);
+    }
+  }
 });

@@ -11,6 +11,7 @@ import { saveFile } from "@/lib/saveFile";
 import { type Mixtape, newTape, readTapeFile, SIDE_NAMES, tapeFile, tapeSongs } from "@/lib/tape/mixtape";
 import { useMessageStore } from "@/store/messageStore";
 import { useTapeStore } from "@/store/tapeStore";
+import { useAskedWindow } from "@/store/windowStore";
 
 const MAX_FILE = 200_000;
 const fileName = (label: string) => `${label.replace(/[^\p{L}\p{N}\p{M}]+/gu, " ").trim().slice(0, 60) || "mixtape"}.glint-tape.json`;
@@ -119,6 +120,7 @@ export function Mixtapes() {
     useTapeStore.getState().record(newTape(Date.now(), crypto.randomUUID()), 0);
     useMessageStore.getState().show("Recording. Everything you play goes on side A, and skipping ends a song there.");
   };
+  useAskedWindow({ tape: make });
   const open = async (file: File) => {
     try {
       if (file.size > MAX_FILE) throw new Error("This file isn't a mixtape from Glint.");

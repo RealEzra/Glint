@@ -1,6 +1,7 @@
 /** What a release must not get wrong, because nobody would notice until people can't update. */
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readFingerprint, signerProblem, signersIn } from "../scripts/check-apk-signer";
 
@@ -28,6 +29,8 @@ test("a fingerprint may have colons and capitals, as keytool writes it", () => {
 
 const run = (args: string[], env: Record<string, string>) => {
   const { exitCode, stdout } = Bun.spawnSync([process.execPath, join(import.meta.dir, "../scripts/check-apk-signer.ts"), ...args], {
+    // Bun reads .env files from the folder it starts in, and one there may have a real key
+    cwd: tmpdir(),
     env: { PATH: process.env.PATH ?? "", SystemRoot: process.env.SystemRoot ?? "", ...env },
   });
   return [exitCode, stdout.toString()] as const;

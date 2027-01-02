@@ -67,6 +67,7 @@ import { setAvailableUpdate, useAvailableUpdate } from "@/store/updateStore";
 import { useMessageStore } from "@/store/messageStore";
 import { Breakable, useDevScreen } from "@/components/dev/devScreen";
 import { canWake } from "@/store/alarmStore";
+import { useWindowStore } from "@/store/windowStore";
 import { useExtrasStore } from "@/store/extrasStore";
 import { useLibraryStore } from "@/store/libraryStore";
 import { canShuffleAndRepeat, usePlayerStore } from "@/store/playerStore";
@@ -98,6 +99,12 @@ function demoViewParam(): string | null {
   // A phone needs no picture of a phone around the player
   return view === "mobile" && window.innerWidth < 640 ? "ambient" : view;
 }
+
+const DEMO_PAGES = ["library", "lyrics", "stats", "foryou", "studio", "decks", "jam", "settings"] as const;
+const isDemoPage = (view: string | null): view is (typeof DEMO_PAGES)[number] => DEMO_PAGES.some((page) => page === view);
+/** What a link can open on its page, such as ?view=foryou&open=map. */
+const DEMO_WINDOWS = ["map", "tape", "type"] as const;
+const demoWindowParam = () => DEMO_WINDOWS.find((name) => name === new URLSearchParams(window.location.search).get("open"));
 
 // The website shows shared looks in the demo. This has to happen before anything is drawn, or the colors get mixed up.
 const sharedLook = isDemoMode() ? codeInAddress(window.location.href) : null;
@@ -322,7 +329,9 @@ export function MainShell() {
     const view = demoViewParam();
     if (view === "ambient") setAmbientOpen(true);
     else if (view === "widget") useAppStore.getState().setMiniMode(true);
-    else if (view === "library" || view === "lyrics" || view === "stats" || view === "foryou" || view === "studio" || view === "jam") useAppStore.getState().navigate({ type: view });
+    else if (isDemoPage(view)) useAppStore.getState().navigate({ type: view });
+    const open = demoWindowParam();
+    if (open) useWindowStore.getState().ask(open);
   }, [demoMode, setAmbientOpen]);
 
   // Connect to official Spotify Soloist local WebSocket when enabled

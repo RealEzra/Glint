@@ -254,6 +254,20 @@ button.fy-game-card:focus-visible {
   padding: 1.25rem;
   cursor: pointer;
 }
+.fy-game-card:disabled {
+  cursor: default;
+  filter: saturate(0.45) brightness(0.85);
+}
+.fy-games {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+@media (min-width: 1024px) {
+  .fy-games {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .fy-game-icon {
   position: absolute;
   top: -0.75rem;
@@ -390,6 +404,41 @@ button.fy-game-card:focus-visible {
 .fy-daily {
   min-height: 0;
 }
+.fy-home-daily {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.9rem 1.1rem;
+}
+.fy-past-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 0.6rem;
+  cursor: pointer;
+}
+.fy-past-mark {
+  position: absolute;
+  right: -0.3rem;
+  bottom: -0.3rem;
+  display: grid;
+  width: 1.1rem;
+  height: 1.1rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #ff8a7a;
+  color: #17151f;
+}
+.fy-past-mark[data-solved="true"] {
+  background: #7ef0a4;
+}
+.fy-past-mark svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  stroke-width: 3;
+}
 
 .fy-try {
   border-radius: 99px;
@@ -503,6 +552,7 @@ button.fy-game-card:focus-visible {
   position: relative;
   height: min(58dvh, 34rem);
   flex: none;
+  isolation: isolate;
   border-radius: 1rem;
   background: radial-gradient(circle at 70% 20%, rgb(120 90 220 / 0.22), transparent 55%), rgb(0 0 0 / 0.35);
 }
@@ -517,6 +567,34 @@ button.fy-game-card:focus-visible {
 .fy-sky-hint {
   position: absolute;
   pointer-events: none;
+}
+/* The song that's on. It sends out a slow ring while it plays. */
+.fy-sky-now,
+.fy-sky-now::after {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.fy-sky-now {
+  margin: -9px 0 0 -9px;
+}
+.fy-sky-now::after {
+  content: "";
+  inset: -1.5px;
+  opacity: 0;
+}
+.fy-sky-now[data-plays="true"]::after {
+  animation: fy-sky-now 2.8s ease-out infinite;
+}
+@keyframes fy-sky-now {
+  from { opacity: 0.7; transform: none; }
+  to { opacity: 0; transform: scale(2.6); }
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .fy-sky-now::after {
+  animation: none;
 }
 .fy-sky-name {
   font-size: 0.7rem;
@@ -538,4 +616,55 @@ button.fy-game-card:focus-visible {
   background: rgb(12 14 32 / 0.94);
   font-size: 0.75rem;
   box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.5);
+}
+/* After a tap it can be used */
+.fy-sky-song[data-tapped] {
+  width: 15rem;
+  flex-wrap: wrap;
+  padding: 0.5rem;
+  pointer-events: auto;
+}
+.fy-sky-song[data-tapped] > span:not(:last-child) {
+  flex: 1;
+}
+.fy-sky-row,
+.fy-sky-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.fy-sky-do {
+  margin-left: auto;
+}
+@media (max-width: 639px) {
+  .fy-sky {
+    height: min(44dvh, 34rem);
+  }
+  /* What was drawn can be played without scrolling to the button */
+  .fy-sky-do {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    width: 100%;
+  }
+  .fy-sky-do > * {
+    flex: 1 1 auto;
+  }
+}
+/* Two beside each other on phones, without the empty part above the words */
+@media (max-width: 639px) {
+  .fy-games .fy-game-card {
+    min-height: 7.25rem;
+    height: 100%;
+    padding: 0.9rem;
+  }
+  .fy-games .fy-game-icon {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+  .fy-games .text-lg {
+    font-size: 1rem;
+    line-height: 1.25;
+  }
 }

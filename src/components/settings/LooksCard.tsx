@@ -191,7 +191,7 @@ export function LooksCard() {
                   onClick={() => tryLook(look)}
                   className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl p-2 text-left"
                 >
-                  <span className="grid w-28 shrink-0 grid-cols-2 gap-1"><ThemePreview style={look.settings.uiStyle} /><LayoutPreview layout={look.settings.widgetLayout} /></span>
+                  <span className="grid w-28 shrink-0 grid-cols-2 gap-1 max-[479px]:w-14 max-[479px]:grid-cols-1"><ThemePreview style={look.settings.uiStyle} /><span className="contents max-[479px]:hidden"><LayoutPreview layout={look.settings.widgetLayout} /></span></span>
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5 text-sm font-medium"><span className="line-clamp-2">{look.name}</span>{inUse && <Check aria-hidden className="h-3.5 w-3.5 shrink-0 text-primary" />}</span>
                     <span className="line-clamp-2 text-xs text-muted-foreground">{look.tagline}</span>

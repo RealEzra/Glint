@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { HomeDaily } from "@/components/foryou/DailySong";
 import { HomeRecap } from "@/components/foryou/Recap";
 import { useReplay } from "@/components/library/useReplay";
 import { LibraryShortcuts, NowPlayingSection, WelcomeSection } from "@/components/views/HomeSections";
@@ -197,6 +198,8 @@ export function HomeView() {
         )}
 
         {canPlayLocal() && <HomeRecap />}
+
+        {canPlayLocal() && <HomeDaily />}
 
         {canPlayLocal() && <LibraryShortcuts className={panel} />}
 

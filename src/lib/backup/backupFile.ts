@@ -19,6 +19,7 @@ import { reloadForYou } from "@/store/forYouStore";
 import { useLibraryStore } from "@/store/libraryStore";
 import { useMomentsStore } from "@/store/momentsStore";
 import { useRemixStore } from "@/store/remixStore";
+import { useSentenceStore } from "@/store/sentenceStore";
 import { useSongLyricsStore } from "@/store/songLyricsStore";
 import { useTapeStore } from "@/store/tapeStore";
 
@@ -38,6 +39,7 @@ export async function collectBackup(gently = false): Promise<BackupData> {
     playlists: canPlayLocal() ? await useLibraryStore.getState().readPlaylists() : { favorites: [], playlists: [] },
     moments: useMomentsStore.getState().moments,
     remixes: useRemixStore.getState().remixes,
+    sentences: useSentenceStore.getState().sentences,
     tapes: useTapeStore.getState().tapes,
     own: collectOwnData({ found, reached: usePartyStore.getState().reached }),
   };
@@ -72,6 +74,7 @@ export async function restoreBackup(backup: Backup, withSettings: boolean): Prom
     useSongLyricsStore.getState().add(backup.songLyrics);
     if (backup.moments) useMomentsStore.getState().restore(backup.moments);
     if (backup.remixes) useRemixStore.getState().restore(backup.remixes);
+    if (backup.sentences) useSentenceStore.getState().restore(backup.sentences);
     if (backup.tapes) useTapeStore.getState().restore(backup.tapes);
     if (backup.own) restoreOwnData(backup.own, withSettings);
     const { partyFound } = useAppStore.getState();

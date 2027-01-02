@@ -32,10 +32,21 @@ export type Surprise = (typeof SHELF)[number]["id"];
 
 /** The equalizer in the Studio and the effects on records aren't on phones. */
 const NOT_ON_PHONES: readonly Surprise[] = ["smile", "speed"];
-export const canFind = (id: Surprise, onPhone: boolean) => !onPhone || !NOT_ON_PHONES.includes(id);
+/** What is nothing but motion doesn't come where things hold still. */
+const ONLY_MOTION: readonly Surprise[] = ["snow", "rain", "star", "disco", "rainbow", "halloween"];
+
+/** What this device can't show. */
+export interface Limits {
+  onPhone: boolean;
+  /** Less motion is asked for, by the system or in Glint. */
+  still: boolean;
+}
+
+export const canFind = (id: Surprise, { onPhone, still }: Limits) =>
+  !(onPhone && NOT_ON_PHONES.includes(id)) && !(still && ONLY_MOTION.includes(id));
 
 /** Whether someone met every surprise there is on this device. */
-export const isShelfFull = (found: readonly Surprise[], onPhone: boolean) => SHELF.every((s) => found.includes(s.id) || !canFind(s.id, onPhone));
+export const isShelfFull = (found: readonly Surprise[], limits: Limits) => SHELF.every((s) => found.includes(s.id) || !canFind(s.id, limits));
 
 const isSurprise = (id: unknown): id is Surprise => SHELF.some((s) => s.id === id);
 

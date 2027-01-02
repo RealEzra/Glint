@@ -6,16 +6,19 @@ import { LocalCover } from "@/components/library/LocalCover";
 import { useTrackFinder } from "@/components/library/useLibrary";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useToday } from "@/hooks/useToday";
-import { currentStreak, DAILY_STEPS, dailyText, isDone, isSolved, pickDaily } from "@/lib/foryou/daily";
+import { currentStreak, type Daily, DAILY_STEPS, dailyText, isDone, isSolved, pickDaily, triesText } from "@/lib/foryou/daily";
 import { allAnswers, answerFor, MIN_SONGS, sameAnswer, suggest } from "@/lib/foryou/quiz";
+import { useQuietMusic } from "@/lib/foryou/quietMusic";
 import { SnippetPlayer, type SnippetState } from "@/lib/foryou/snippetPlayer";
 import { countPlays } from "@/lib/local/smartPlaylists";
 import type { LocalTrack } from "@/lib/local/types";
 import { isDemoMode, isMainWindow } from "@/lib/runtime";
 import { useDailyStore } from "@/store/dailyStore";
 import { useExtrasStore } from "@/store/extrasStore";
+import { useLibraryStore } from "@/store/libraryStore";
 import { useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { useAskedWindow } from "@/store/windowStore";
 
 /** For phones, where another service plays the music: the cover gets clearer instead. */
 const BLUR_PX = [34, 26, 18, 12, 7, 3];
@@ -39,6 +42,7 @@ function Boxes({ size = "h-2.5" }: { size?: string }) {
 function Puzzle({ track, tracks, today, onClose }: { track: LocalTrack; tracks: LocalTrack[]; today: number; onClose: () => void }) {
   const record = useDailyStore();
   const daily = record.today!;
+  const quiet = useQuietMusic();
   const hears = isMainWindow() || isDemoMode();
   const over = isDone(daily);
   const solved = isSolved(daily);
@@ -64,8 +68,7 @@ function Puzzle({ track, tracks, today, onClose }: { track: LocalTrack; tracks: 
   }, [track, hears]);
 
   const listen = (from: number) => {
-    const main = usePlayerStore.getState();
-    if (main.isPlaying) void main.togglePlay();
+    quiet.pause();
     player.current?.play(DAILY_STEPS[from]);
   };
   const pass = () => {
@@ -85,9 +88,10 @@ function Puzzle({ track, tracks, today, onClose }: { track: LocalTrack; tracks: 
       useMessageStore.getState().showError("The result couldn't be copied.");
     }
   };
-  const playAll = () => {
+  const playAll = (song: LocalTrack) => {
     player.current?.stop();
-    void usePlayerStore.getState().playLocalTracks([track]);
+    quiet.forget();
+    void usePlayerStore.getState().playLocalTracks([song]);
     onClose();
   };
 
@@ -96,6 +100,7 @@ function Puzzle({ track, tracks, today, onClose }: { track: LocalTrack; tracks: 
       <div className="space-y-3 pr-9">
         <h2 className="flex items-center gap-2 text-lg font-bold"><CalendarHeart aria-hidden className="h-5 w-5" /> Song of the day</h2>
         <Boxes />
+        <p role="status" className="sr-only">{triesText(daily, hears)}</p>
       </div>
       {over ? (
         <div className="fy-reveal flex flex-1 flex-col items-center justify-center gap-4 text-center">
@@ -110,8 +115,9 @@ function Puzzle({ track, tracks, today, onClose }: { track: LocalTrack; tracks: 
           </p>
           <div className="flex flex-wrap justify-center gap-2">
             <button type="button" className="fy-button-soft" onClick={() => void copy()}>{copied ? <><Check /> Copied</> : <><Copy /> Copy result</>}</button>
-            <button type="button" autoFocus className="fy-button" onClick={playAll}><Play className="fill-current" /> Play the song</button>
+            <button type="button" autoFocus className="fy-button" onClick={() => playAll(track)}><Play className="fill-current" /> Play the song</button>
           </div>
+          <Lately tracks={tracks} onPlay={playAll} />
         </div>
       ) : (
         <>
@@ -147,17 +153,49 @@ function Puzzle({ track, tracks, today, onClose }: { track: LocalTrack; tracks: 
   );
 }
 
-/** One song to guess each day, the same all day long. */
-export function DailySong({ tracks }: { tracks: LocalTrack[] }) {
+/** The last days, each to play again. */
+function Lately({ tracks, onPlay }: { tracks: LocalTrack[]; onPlay: (track: LocalTrack) => void }) {
+  const lately = useDailyStore((s) => s.lately);
+  const days = useMemo(() => lately.flatMap(({ day, path, solved }) => {
+    const track = tracks.find((t) => t.path === path && !t.missing);
+    return track ? [{ day, solved, track }] : [];
+  }), [lately, tracks]);
+  if (days.length === 0) return null;
+  return (
+    <section aria-label="The last days" className="w-full border-t border-white/15 pt-4">
+      <ol className="flex flex-wrap justify-center gap-2.5">
+        {days.map(({ day, solved, track }) => {
+          const date = new Date(day * 86_400_000);
+          const name = (weekday: "short" | "long") => date.toLocaleDateString(undefined, { weekday, timeZone: "UTC" });
+          return (
+            <li key={day}>
+              <button type="button" className="fy-past-day" title={`${track.title} by ${track.artist}`} aria-label={`Play ${track.title} by ${track.artist}, from ${name("long")}. ${solved ? "You got it." : "You missed it."}`} onClick={() => onPlay(track)}>
+                <span className="relative block">
+                  <LocalCover track={track} className="h-11 w-11 rounded-lg" />
+                  <span aria-hidden className="fy-past-mark" data-solved={solved}>{solved ? <Check /> : <X />}</span>
+                </span>
+                <span aria-hidden className="text-xs opacity-80">{name("short")}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/** Today's song for a card, and the window to guess it in. */
+function useDaily(tracks: LocalTrack[]) {
   const today = useToday();
   const record = useDailyStore();
   const finder = useTrackFinder();
-  const [open, setOpen] = useState(false);
-  const daily = record.today?.day === today ? record.today : null;
-  const saved = useMemo(() => (daily ? tracks.find((t) => t.path === daily.path && !t.missing) ?? null : null), [daily, tracks]);
+  /** The day it was opened on. Midnight doesn't end a game. */
+  const [opened, setOpened] = useState<number | null>(null);
   const tint = useTint(null, "rose");
-  if (tracks.length < MIN_SONGS) return null;
-
+  const find = (daily: Daily | null) => (daily ? tracks.find((t) => t.path === daily.path && !t.missing) ?? null : null);
+  const daily = record.today?.day === today ? record.today : null;
+  const saved = useMemo(() => find(daily), [daily, tracks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const playing = useMemo(() => (opened !== null && record.today?.day === opened ? find(record.today) : null), [opened, record.today, tracks]); // eslint-disable-line react-hooks/exhaustive-deps
   const begin = () => {
     // Also when its file is gone since this morning
     if (!saved && (!daily || !isDone(daily))) {
@@ -167,11 +205,29 @@ export function DailySong({ tracks }: { tracks: LocalTrack[] }) {
       if (daily) useDailyStore.setState({ today: null });
       record.begin(today, track);
     }
-    setOpen(true);
+    setOpened(today);
   };
-  const over = daily !== null && isDone(daily);
-  const streak = currentStreak(record, today);
+  const dialog = opened !== null && playing && (
+    <Dialog open onOpenChange={(open) => !open && setOpened(null)}>
+      <DialogContent className="fy-card fy-game flex max-w-lg flex-col gap-4 border-0 outline-none max-sm:min-h-[calc(100dvh-3rem)] sm:min-h-[36rem]" style={tint} onKeyDown={(e) => !e.ctrlKey && !e.metaKey && e.stopPropagation()}>
+        <DialogTitle className="sr-only">Song of the day</DialogTitle>
+        <DialogDescription className="sr-only">Guess the song. Each try lets you hear a little more.</DialogDescription>
+        <Puzzle track={playing} tracks={tracks} today={opened} onClose={() => setOpened(null)} />
+      </DialogContent>
+    </Dialog>
+  );
+  return { daily, saved, over: daily !== null && isDone(daily), streak: currentStreak(record, today), begin, dialog };
+}
 
+const streakText = (days: number) => (days === 1 ? "1 day" : `${days} days`);
+const TodayBoxes = ({ begun }: { begun: boolean }) => (begun ? <Boxes size="h-2" /> : <span aria-hidden className="flex gap-1.5">{DAILY_STEPS.map((s) => <span key={s} className="fy-try h-2 flex-1" />)}</span>);
+
+/** One song to guess each day, the same all day long. */
+export function DailySong({ tracks }: { tracks: LocalTrack[] }) {
+  const { daily, saved, over, streak, begin, dialog } = useDaily(tracks);
+  const enough = tracks.length >= MIN_SONGS;
+  useAskedWindow({ daily: begin }, enough);
+  if (!enough) return null;
   return (
     <>
       <button type="button" onClick={begin} disabled={over && !saved} className="fy-card fy-game-card fy-daily" style={tintStyle(null, "rose")}>
@@ -182,20 +238,35 @@ export function DailySong({ tracks }: { tracks: LocalTrack[] }) {
             <span className="block text-sm opacity-90">{over ? "Done for today. A new one comes tomorrow." : daily?.tries.length ? "You're in the middle of it. Go on?" : "One song, six tries, and a little more to hear each time."}</span>
           </span>
           <span className="flex items-center gap-4">
-            <span className="w-44">{daily ? <Boxes size="h-2" /> : <span aria-hidden className="flex gap-1.5">{DAILY_STEPS.map((s) => <span key={s} className="fy-try h-2 flex-1" />)}</span>}</span>
-            {streak > 0 && <span className="flex items-center gap-1 text-xs font-semibold"><Flame aria-hidden className="h-3.5 w-3.5" /> {streak === 1 ? "1 day" : `${streak} days`}</span>}
+            <span className="w-44"><TodayBoxes begun={daily !== null} /></span>
+            {streak > 0 && <span className="flex items-center gap-1 text-xs font-semibold"><Flame aria-hidden className="h-3.5 w-3.5" /> {streakText(streak)}</span>}
           </span>
         </span>
       </button>
-      {open && saved && (
-        <Dialog open onOpenChange={setOpen}>
-          <DialogContent className="fy-card fy-game flex max-w-lg flex-col gap-4 border-0 outline-none max-sm:min-h-[calc(100dvh-3rem)] sm:min-h-[36rem]" style={tint} onKeyDown={(e) => !e.ctrlKey && !e.metaKey && e.stopPropagation()}>
-            <DialogTitle className="sr-only">Song of the day</DialogTitle>
-            <DialogDescription className="sr-only">Guess the song. Each try lets you hear a little more.</DialogDescription>
-            <Puzzle track={saved} tracks={tracks} today={today} onClose={() => setOpen(false)} />
-          </DialogContent>
-        </Dialog>
-      )}
+      {dialog}
+    </>
+  );
+}
+
+/** A small card on Home until today's song is guessed, and then the song. */
+export function HomeDaily() {
+  const tracks = useLibraryStore((s) => s.tracks);
+  const { daily, saved, over, streak, begin, dialog } = useDaily(tracks);
+  if (tracks.length < MIN_SONGS || (over && !saved)) return null;
+  return (
+    <>
+      <section aria-label="Song of the day" className="fy-card fy-home-daily" style={tintStyle(null, "rose")}>
+        {over && saved ? <LocalCover track={saved} className="h-12 w-12 rounded-xl" /> : <CalendarHeart aria-hidden className="h-8 w-8 shrink-0" />}
+        <div className="min-w-0 flex-1 basis-40">
+          <p className="truncate font-bold">{over && saved ? saved.title : "Song of the day"}</p>
+          <p className="truncate text-sm opacity-90">{over && saved ? `${saved.artist} · ${isSolved(daily!) ? "You got today's song" : "Today's song"}` : daily?.tries.length ? "You're in the middle of it" : streak > 1 ? `${streakText(streak)} in a row so far` : "One song to guess, from your own library"}</p>
+        </div>
+        {!over && <div className="w-36 max-sm:order-last max-sm:w-full"><TodayBoxes begun={daily !== null} /></div>}
+        {over && saved
+          ? <button type="button" className="fy-button" aria-label={`Play ${saved.title}`} onClick={() => void usePlayerStore.getState().playLocalTracks([saved])}><Play className="fill-current" /> Play it all</button>
+          : <button type="button" className="fy-button" onClick={begin}>{daily?.tries.length ? "Go on" : "Guess"}</button>}
+      </section>
+      {dialog}
     </>
   );
 }

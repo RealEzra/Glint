@@ -246,6 +246,9 @@ const ROOM: Record<ObsConfig["obsLayout"] | "requests", readonly [number, number
   requests: [440, 340],
 };
 
+/** The width an overlay needs at this size. */
+export const overlayWidth = (layout: keyof typeof ROOM, scale: number): number => ROOM[layout][0] * scale;
+
 /** The width and height to enter in OBS. A page that's too small there cuts off the overlay. */
 export const overlaySize = (layout: keyof typeof ROOM, scale: number): string =>
   // Rounded first, or 580 × 1.1 would become 639

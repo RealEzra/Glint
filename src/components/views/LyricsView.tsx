@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { useEffectsStore } from "@/store/effectsStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { useAskedWindow } from "@/store/windowStore";
 
 /** Longer than the slowest fade in index.css. */
 const FADE_MS = 450;
@@ -80,6 +81,8 @@ export function LyricsView() {
   const typing = useTypeAlong();
   const walk = useWordWalk();
   const game = words.on || typing.song !== null || walk.on;
+  // The words may still be on their way
+  useAskedWindow({ type: typing.start }, typing.can && !game);
   const afterMenu = useRef<(() => void) | null>(null);
 
   const more = [

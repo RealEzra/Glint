@@ -1,7 +1,7 @@
 import { getDemoLibraryLyrics } from "@/lib/demo/demoLibrary";
 import { knowsFirst, pickMonths } from "@/lib/foryou/firstHeard";
-import { type Answer, answerFor, askedKey, canAsk, fillWrong, makeChoices, pickCandidates, pickFinish, pickGroup, pickLines, type QuizMode, ROUNDS } from "@/lib/foryou/quiz";
-import { shuffled } from "@/lib/foryou/random";
+import { type Answer, answerFor, askedKey, canAsk, fillWrong, makeChoices, MIN_ROUNDS, pickCandidates, pickFinish, pickGroup, pickLines, type QuizMode, ROUNDS } from "@/lib/foryou/quiz";
+import { seeded, shuffled } from "@/lib/foryou/random";
 import { loadLocalCover } from "@/lib/local/covers";
 import { normalizeText } from "@/lib/local/libraryIndex";
 import { canReadSongFiles, readSongLyrics } from "@/lib/local/songFile";
@@ -66,6 +66,25 @@ async function lyricsOf(track: LocalTrack, { songLyrics, seenLyrics, knownWords 
   return words(readLocalLyrics(await readSongLyrics(track.path)));
 }
 
+/** The rounds of the games where one of four songs is ahead. */
+function groupRounds(mode: "first" | "plays", candidates: LocalTrack[], plays: QuizSources["plays"], random: () => number, most = ROUNDS): QuizRound[] {
+  const known = candidates.filter((t) => (mode === "plays" ? plays(t) > 0 : (t.year ?? 0) > 0));
+  const groups: QuizRound[] = [];
+  const used = new Set<string>();
+  while (groups.length < most) {
+    // Songs come back only when there aren't enough for ten rounds
+    const group = pickGroup(mode, known, plays, used, random) ?? pickGroup(mode, known, plays, new Set(groups.map((g) => g.track.path)), random);
+    if (!group) break;
+    for (const { track } of group.choices) used.add(track.path);
+    groups.push({ ...group, right: answerFor(group.track, mode).key });
+  }
+  return groups;
+}
+
+/** Whether enough was played for "Which did you play more?". Songs with about as many plays as another don't make a question. */
+export const canAskPlays = (tracks: LocalTrack[], plays: QuizSources["plays"]) =>
+  groupRounds("plays", pickCandidates(tracks.filter((t) => plays(t) > 0), "plays", plays, seeded(1)), plays, seeded(1), MIN_ROUNDS).length >= MIN_ROUNDS;
+
 /** Finds the songs for a game, with up to a few spare ones. `onFound` says how many there are so far. */
 export async function prepareRounds(
   mode: QuizMode, sources: QuizSources, random: () => number, onFound: (count: number) => void, cancelled: () => boolean
@@ -96,17 +115,7 @@ async function findRounds(
   if (mode === "sound") return usable(candidates.slice(0, ROUNDS * 2).map((t) => round(t, { at: 0.2 + random() * 0.35 })));
 
   if (mode === "first" || mode === "plays") {
-    const known = candidates.filter((t) => (mode === "plays" ? plays(t) > 0 : (t.year ?? 0) > 0));
-    const groups: QuizRound[] = [];
-    const used = new Set<string>();
-    while (groups.length < ROUNDS) {
-      // Songs come back only when there aren't enough for ten rounds
-      const group = pickGroup(mode, known, plays, used, random) ?? pickGroup(mode, known, plays, new Set(groups.map((g) => g.track.path)), random);
-      if (!group) break;
-      for (const { track } of group.choices) used.add(track.path);
-      groups.push({ ...group, right: answerFor(group.track, mode).key });
-    }
-    return groups;
+    return groupRounds(mode, candidates, plays, random);
   }
 
   if (mode === "since") {

@@ -1,7 +1,7 @@
 import { type ReactNode, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   AlarmClock, BarChart3, Bug, Copy, Disc3, ExternalLink, FolderPlus, GraduationCap, Heart, Home, Images, Keyboard, Library, ListEnd, ListMusic, ListPlus, ListStart, type LucideIcon, Maximize2, Mic2, Moon, Pause,
-  PencilLine, PictureInPicture2, Play, Repeat, ScrollText, Search, Server, Settings, Share2, Shuffle, SkipBack, SkipForward, StickyNote, Sun, Timer, Tv, Volume2, VolumeX, Wand2, SlidersVertical, Sparkles, Users, Cat, PartyPopper, PawPrint, Rabbit,
+  PencilLine, PictureInPicture2, Play, Repeat, ScrollText, Search, Server, Settings, Share2, Shuffle, SkipBack, SkipForward, StickyNote, Sun, Timer, Tv, Volume2, VolumeX, Wand2, SlidersVertical, Sparkles, Users, CalendarDays, CalendarHeart, CassetteTape, Cat, Map as MapIcon, MessageSquareQuote, PartyPopper, PawPrint, Rabbit, Trophy,
 } from "lucide-react";
 import { useDevPanel } from "@/components/dev/devPanelStore";
 import { devEnabled } from "@/lib/dev/devState";
@@ -20,9 +20,10 @@ import { useEffectsWork } from "@/lib/effects/available";
 import { albumKey, byAlbumOrder, normalizeText } from "@/lib/local/libraryIndex";
 import type { LocalTrack } from "@/lib/local/types";
 import { playFrom } from "@/lib/local/playFrom";
+import type { QuizMode } from "@/lib/foryou/quiz";
 import { findWords, prepareWords } from "@/lib/lyrics/findWords";
 import { allWords, loadWords, readLibraryWords, useWordStore } from "@/lib/lyrics/wordStore";
-import { canPlayLocal, isAndroidRuntime, isMac, isMainWindow } from "@/lib/runtime";
+import { canPlayLocal, isAndroidRuntime, isDemoMode, isMac, isMainWindow } from "@/lib/runtime";
 import { revealSoon } from "@/lib/revealSetting";
 import { buildSearchIndex, type FoundGroup, matchRank, searchLibrary, searchNamed, type SearchIndex } from "@/lib/search";
 import { searchSettings, settingsGroups } from "@/lib/settingsIndex";
@@ -39,7 +40,7 @@ import { useSearchStore } from "@/store/searchStore";
 import { useServerStore } from "@/store/serverStore";
 import { type AskedWindow, useWindowStore } from "@/store/windowStore";
 
-const MOST = { songs: 6, words: 5, elsewhere: 3, groups: 4, playlists: 3, commands: 4, looks: 3, settings: 5, recent: 5 };
+const MOST = { songs: 6, words: 5, elsewhere: 3, groups: 4, playlists: 3, commands: 7, looks: 3, settings: 5, recent: 5 };
 
 interface Item {
   id: string;
@@ -132,28 +133,44 @@ function useCommands(onShowShortcuts: () => void): { pages: Item[]; actions: Ite
   const ownSong = usePlayerStore((s) => s.localActive);
   const hasEffects = useEffectsWork();
   const hasCredits = useHasCredits();
+  const hasSongs = useLibraryStore((s) => s.tracks.length > 0);
   return useMemo(() => {
     const player = usePlayerStore.getState();
     const app = useAppStore.getState();
     const android = isAndroidRuntime();
     // Once search has closed, so what opens can take the keyboard
     const open = (window: AskedWindow) => globalThis.setTimeout(() => useWindowStore.getState().ask(window));
-    const when = (ok: boolean, item: Item) => (ok ? [item] : []);
+    const when = (ok: boolean, ...items: Item[]) => (ok ? items : []);
     const pages: Item[] = [
       { id: "home", name: "Home", art: icon(Home), run: () => go({ type: "home" }), moves: true },
-      { id: "lyrics", name: "Karaoke", words: "lyrics words sing text type along typing game", art: icon(Mic2), run: () => go({ type: "lyrics" }), moves: true },
+      { id: "lyrics", name: "Karaoke", words: "lyrics words sing text", art: icon(Mic2), run: () => go({ type: "lyrics" }), moves: true },
       ...when(canPlayLocal(), { id: "library", name: "Library", words: "songs albums artists music", art: icon(Library), run: () => goLibrary(), moves: true }),
       ...when(canPlayLocal() && Boolean(server), {
         id: "server", name: server ?? "", detail: "Your music server", words: "library music server songs albums", art: icon(Server),
         run: () => goLibrary({ kind: "server", page: { kind: "albums" } }), moves: true,
       }),
-      ...when(canPlayLocal(), { id: "foryou", name: "For you", words: "smart dj moments video memories recap quiz guess mix mixtapes cassette tape crate digging albums music map stars song of the day evenings replay", art: icon(Sparkles), run: () => go({ type: "foryou" }), moves: true }),
+      ...when(canPlayLocal(), { id: "foryou", name: "For you", words: "smart dj moments video memories recap mix mixtapes games evenings replay", art: icon(Sparkles), run: () => go({ type: "foryou" }), moves: true }),
       { id: "studio", name: "Studio", words: "meters vu compressor spectrum oscilloscope equalizer rack tape", art: icon(SlidersVertical), run: () => go({ type: "studio" }), moves: true },
       ...(effectsWork() ? [{ id: "decks", name: "Two decks", words: "dj mix turntable crossfader records beatmatch", art: icon(Disc3), run: () => go({ type: "decks" }), moves: true }] : []),
       { id: "jam", name: "Jam", words: "listen together friends party discord share pass the aux score", art: icon(Users), run: () => go({ type: "jam" }), moves: true },
       { id: "stats", name: "Stats", words: "statistics history listening year", art: icon(BarChart3), run: () => go({ type: "stats" }), moves: true },
       { id: "settings", name: "Settings", words: "options preferences", art: icon(Settings), run: () => go({ type: "settings" }), moves: true },
       ...when(!android, { id: "obs", name: "Stream overlay", words: "obs twitch", art: icon(Tv), run: () => go({ type: "obs" }), moves: true }),
+    ];
+    const forYou = (window: AskedWindow) => () => (go({ type: "foryou" }), open(window));
+    const quiz = (mode: QuizMode, name: string, words: string, Icon: LucideIcon): Item => ({ id: `quiz-${mode}`, name, words: `quiz game guess play ${words}`, art: icon(Icon), run: forYou(`quiz-${mode}`), moves: true });
+    const games: Item[] = [
+      { id: "daily", name: "Song of the day", words: "daily game guess quiz streak", art: icon(CalendarHeart), run: forYou("daily"), moves: true },
+      ...when(isMainWindow() || isDemoMode(), quiz("sound", "Guess the song from its sound", "hear second", Volume2)),
+      quiz("lyrics", "Guess the song from its lyrics", "words", Mic2),
+      quiz("cover", "Guess the album from its cover", "blur art", Images),
+      quiz("finish", "Finish the lyric", "next line words", MessageSquareQuote),
+      quiz("first", "Which came first?", "year oldest older", CalendarDays),
+      quiz("plays", "Which did you play more?", "history often", Trophy),
+      quiz("since", "When did it start?", "first heard month history", CalendarHeart),
+      { id: "map", name: "Music map", words: "stars sky draw line tempo energy", art: icon(MapIcon), run: forYou("map"), moves: true },
+      { id: "crate", name: "Crate digging", words: "records albums never played discover unplayed", art: icon(Disc3), run: forYou("crate"), moves: true },
+      { id: "tape", name: "New mixtape", words: "cassette tape create make side a b mixtapes", art: icon(CassetteTape), run: forYou("tape"), moves: true },
     ];
     const actions: Item[] = [
       ...when(hasTrack, { id: "play", name: isPlaying ? "Pause" : "Play", words: "play pause stop resume", art: icon(isPlaying ? Pause : Play), run: () => void player.togglePlay() }),
@@ -183,6 +200,8 @@ function useCommands(onShowShortcuts: () => void): { pages: Item[]; actions: Ite
       ...when(canPlayLocal(), { id: "smart-playlist", name: "New smart playlist", words: "create make rules automatic", art: icon(Wand2), run: () => (goLibrary({ kind: "playlists" }), open("smartPlaylist")), moves: true }),
       ...when(isMainWindow(), { id: "folder", name: "Add a music folder", words: "add folder import files library", art: icon(FolderPlus), run: () => (goLibrary(), void useLibraryStore.getState().addFolders()), moves: true }),
       ...when(isMainWindow(), { id: "duplicates", name: "Duplicate songs", words: "duplicates copies twice double same hidden hide clean up library", art: icon(Copy), run: () => goLibrary({ kind: "duplicates" }), moves: true }),
+      ...when(canPlayLocal() && hasSongs, ...games),
+      ...when(hasTrack, { id: "type", name: "Type along", words: "typing game keyboard lyrics words sing", art: icon(Keyboard), run: () => (go({ type: "lyrics" }), open("type")), moves: true }),
       { id: "year", name: "Year in review", words: "wrapped recap top songs this year", art: icon(Sparkles), run: () => (go({ type: "stats" }), open("year")), moves: true },
       ...when(!android, { id: "widget", name: "Open the mini widget", words: "small window floating", art: icon(PictureInPicture2), run: () => app.setMiniMode(true), moves: true }),
       ...when(hasTrack, { id: "mute", name: muted ? "Unmute" : "Mute", words: "volume sound off silent", art: icon(muted ? VolumeX : Volume2), run: () => player.toggleMute() }),
@@ -190,7 +209,7 @@ function useCommands(onShowShortcuts: () => void): { pages: Item[]; actions: Ite
       ...when(!android, { id: "keys", name: "Keyboard shortcuts", words: "keys hotkeys help", art: icon(Keyboard), run: () => window.setTimeout(onShowShortcuts), moves: true }),
     ];
     return { pages, actions };
-  }, [isPlaying, hasTrack, canShuffle, shuffle, muted, dark, alwaysDark, server, ownSong, hasEffects, hasCredits, onShowShortcuts]);
+  }, [isPlaying, hasTrack, canShuffle, shuffle, muted, dark, alwaysDark, server, ownSong, hasEffects, hasCredits, hasSongs, onShowShortcuts]);
 }
 
 /** Songs that were played lately and can be played again from here. */

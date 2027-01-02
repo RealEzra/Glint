@@ -38,15 +38,17 @@ const read = (key: string) => JSON.parse(saved.get(key) ?? "null");
 beforeEach(() => saved.clear());
 afterAll(() => putBack());
 
+const sentences = [{ path: "/a.mp3", title: "A", artist: "B", album: "C", durationMs: 1000, id: "s1", words: [{ text: "hello", space: true, start: 100, end: 400 }], onBeat: false, pad: 2, createdAt: 9 }];
 const day = (d: number, kind = "right") => ({ day: d, path: "/a.mp3", tries: [{ kind }] });
 const fill = () => {
   put("glint_typing_v1", { "a|b": 90, "c|d": 40 });
   put("glint_foryou_v1", { best: { sound: { points: 50, right: 5, rounds: 10 } }, missed: [{ mode: "sound", song: "a|b", at: 5 }], closedRecap: 7, askedTransitions: true });
-  put("glint_daily_v1", { today: day(100), streak: 9, best: 12, wonDay: 100, past: ["x", "y"] });
+  put("glint_daily_v1", { today: day(100), lately: [{ day: 99, path: "/b.mp3", solved: true }], streak: 9, best: 12, wonDay: 100, past: ["x", "y"] });
   put("glint_found_v1", ["birthday", "silence"]);
   put("glint_milestone_v1", 1000);
   put("glint_alarm_v1", { on: true, at: 400, days: [1, 2], music: "favorites", shuffle: true, volume: 30, lights: false, nextAt: 5_000 });
   put("glint_ignored_apps_v1", ["Browser"]);
+  put("glint_sentences_v1", sentences);
 };
 
 test("best results, streaks, surprises and the alarm come back after Glint was installed again", async () => {
@@ -56,12 +58,13 @@ test("best results, streaks, surprises and the alarm come back after Glint was i
   saved.clear();
   glint = await start();
   const backup = glint.parseBackup(raw, "0.9.0");
-  expect(glint.backupContents(backup)).toEqual(["3 best results", "2 found surprises"]);
+  expect(glint.backupContents(backup)).toEqual(["1 sentence", "3 best results", "2 found surprises"]);
   await glint.restoreBackup(backup, true);
   expect(read("glint_typing_v1")).toEqual({ "a|b": 90, "c|d": 40 });
   expect(glint.forYou.getState().best.sound?.points).toBe(50);
   expect(glint.forYou.getState().missed).toEqual([{ mode: "sound", song: "a|b", at: 5 }]);
   expect(glint.daily.getState()).toMatchObject({ streak: 9, best: 12, wonDay: 100 });
+  expect(read("glint_sentences_v1")).toEqual(sentences);
   expect(glint.usePartyStore.getState().found).toEqual(["birthday", "silence"]);
   expect(glint.usePartyStore.getState().reached).toBe(1000);
   expect(glint.extras.getState().ignoredApps).toEqual(["Browser"]);
@@ -76,7 +79,7 @@ test("what was done here since stays when it's better", async () => {
   saved.clear();
   put("glint_typing_v1", { "a|b": 95 });
   put("glint_foryou_v1", { best: { sound: { points: 70, right: 7, rounds: 10 } }, closedRecap: 9 });
-  put("glint_daily_v1", { today: day(102), streak: 2, best: 2, wonDay: 102, past: ["z"] });
+  put("glint_daily_v1", { today: day(102), lately: [{ day: 99, path: "/b.mp3", solved: false }, { day: 101, path: "/c.mp3", solved: true }], streak: 2, best: 2, wonDay: 102, past: ["z"] });
   put("glint_found_v1", ["silence", "milestone"]);
   put("glint_alarm_v1", { on: true, at: 500, days: [], music: "last", volume: 50, nextAt: 9_000 });
   glint = await start();
@@ -85,7 +88,7 @@ test("what was done here since stays when it's better", async () => {
   expect(read("glint_typing_v1")).toEqual({ "a|b": 95, "c|d": 40 });
   expect(read("glint_foryou_v1")).toMatchObject({ best: { sound: { points: 70 } }, closedRecap: 9 });
   // 9 days up to 100, and then 101 and 102
-  expect(read("glint_daily_v1")).toEqual({ today: day(102), streak: 11, best: 12, wonDay: 102, past: ["x", "y", "z"] });
+  expect(read("glint_daily_v1")).toEqual({ today: day(102), lately: [{ day: 99, path: "/b.mp3", solved: true }, { day: 100, path: "/a.mp3", solved: true }, { day: 101, path: "/c.mp3", solved: true }], streak: 11, best: 12, wonDay: 102, past: ["x", "y", "z"] });
   expect(read("glint_found_v1")).toEqual(["silence", "milestone", "birthday"]);
   expect(glint.alarm.getState().alarm).toMatchObject({ on: true, at: 500 });
   // The backup is from before Party mode was found
