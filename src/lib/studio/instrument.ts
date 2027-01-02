@@ -17,7 +17,7 @@ export const DRUMS = [
 export type Drum = (typeof DRUMS)[number]["id"];
 
 /** More at once would only be mud. */
-const MOST_NOTES = 12;
+const MOST_NOTES = 20;
 /** Silent, for controls that can't go to 0. */
 const SILENT = 0.0001;
 

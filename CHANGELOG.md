@@ -6,6 +6,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 
 ### New
 - **Catch the word:** under **More** on the Karaoke page. Each line has lost a word, and you pick it from three. Find it in time and the singer goes on as if nothing happened. If not, the voice stays away until you do.
+- **Loops:** four of them, in the Studio's **Keys**. Press one and play the keys or drums: it starts with your first note, ends on the bar and repeats in time. Put more on top, and pause the song: your loops go on without it.
 - **Arpeggio:** in the Studio's **Keys**, hold one key and Glint plays a chord that fits the song, note by note and on the beat. Hold several to play those, or choose **Keep going** to have your hands free.
 - **Keep your sentences:** save what you lined up in **Play the lyrics** with the song, or choose **Put on a pad** and throw it into the music from the Studio's remix pads. The words you picked also wait for you when the next song starts.
 - **Rewind:** hold it in **Effects**, or the 7 key, and the song runs backwards like a record under your hand. Let go, and it goes on from there.

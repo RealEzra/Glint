@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Infinity as Endless, Keyboard, Magnet, Piano
 import { hasMidi, onMidiNote, useMidiStore } from "@/lib/effects/midiController";
 import { isCovered, isTyping } from "@/lib/playerKeys";
 import { ArpeggioRow, useArpeggio } from "@/components/studio/ArpeggioRow";
+import { LoopsRow } from "@/components/studio/LoopsRow";
 import { Slider } from "@/components/ui/slider";
 import { type Drum, DRUMS, type Voice, VOICES } from "@/lib/studio/instrument";
 import { fits, type MusicKey, nameKey, nearestFit, NOTES, readKey } from "@/lib/studio/musicKey";
@@ -68,15 +69,15 @@ export function KeysTool() {
     if (before?.shown === shown) return;
     const note = keysFit && key ? nearestFit(key, shown) : shown;
     playing.current.set(by, { shown, note });
-    if (before && !held().includes(before.note)) along()?.sound?.stop(before.note);
-    if (!hold(held(), strength)) along()?.sound?.play(note, keysVoice, { cents, strength });
+    if (before && !held().includes(before.note)) along()?.stop(before.note);
+    if (!hold(held(), strength)) along()?.play(note, keysVoice, cents, strength);
     show();
   }, [hold]);
   const release = useCallback((by: string) => {
     const before = playing.current.get(by);
     if (!before) return;
     playing.current.delete(by);
-    if (!hold(held()) && !held().includes(before.note)) along()?.sound?.stop(before.note);
+    if (!hold(held()) && !held().includes(before.note)) along()?.stop(before.note);
     show();
   }, [hold]);
   const releaseAll = useCallback(() => [...playing.current.keys()].forEach(release), [release]);
@@ -151,6 +152,7 @@ export function KeysTool() {
       </div>
       <ArpeggioRow stays={arp.stays} onStays={arp.setStays} onEnd={end} />
       <Drums />
+      <LoopsRow />
       <div className="flex items-center gap-3">
         <span aria-hidden className="studio-engraved">Volume</span>
         <Slider min={0} max={100} value={[Math.round(keysLevel * 100)]} aria-label="Volume of the instruments" onValueChange={([v]) => change({ keysLevel: v / 100 })} />
