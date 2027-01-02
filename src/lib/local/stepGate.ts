@@ -12,6 +12,8 @@ const LISTEN_EVERY = 10;
 /** The song's clock is read with small errors, so only this much of them counts. Larger ones are jumps. */
 const SETTLE = 0.15;
 const JUMP = 0.06;
+/** What was due this long ago is done again. It may have been planned a little later, and was taken back just now. */
+const AGAIN = 0.03;
 
 interface GateHost {
   rack: () => SoundRack | null;
@@ -99,7 +101,7 @@ export class StepGate {
     // What was planned from the last look may be different by now
     gain.cancelScheduledValues(now);
     const late = rack.pitchDelay;
-    for (const move of gateMoves(gate, this.grid?.beatAt ?? 0, beatMs(bpm) / 1000, at - late * rate, at + AHEAD * rate)) {
+    for (const move of gateMoves(gate, this.grid?.beatAt ?? 0, beatMs(bpm) / 1000, at - (late + AGAIN) * rate, at + AHEAD * rate)) {
       gain.setTargetAtTime(move.level, Math.max(now, this.zero + move.at / rate + late), move.ease / rate);
     }
   }

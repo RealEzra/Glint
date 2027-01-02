@@ -57,15 +57,15 @@ export interface GateMove {
 
 const EDGE = 0.0025;
 
-/** What happens from one place of the song to another. */
+/** What happens from one place of the song to another. A dip that began before it may still have to come back. */
 export function gateMoves({ mode, steps, depth, from }: Gate, beatAt: number, beat: number, start: number, end: number): GateMove[] {
   const moves: GateMove[] = [];
   const each = beat / STEPS_PER_BEAT;
-  for (let step = Math.ceil((start - beatAt) / each - 1e-6); beatAt + step * each < end; step++) {
+  for (let step = Math.ceil((start - beatAt) / each - 1e-6) - 1; beatAt + step * each < end; step++) {
     const at = beatAt + step * each;
     const place = inBar(step, from);
     if (mode === "steps") moves.push({ at, level: steps[place] ? 1 : 1 - depth, ease: EDGE });
     else if (place % STEPS_PER_BEAT === 0) moves.push({ at, level: 1 - depth, ease: EDGE }, { at: at + each * 0.6, level: 1, ease: each * 0.9 });
   }
-  return moves;
+  return moves.filter((move) => move.at >= start - each * 1e-6 && move.at < end);
 }

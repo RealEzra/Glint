@@ -26,6 +26,16 @@ test("pumping dips on each beat and comes back slowly", () => {
   expect(moves[1].ease).toBeGreaterThan(moves[0].ease * 10);
 });
 
+test("a dip that has begun still comes back, whenever someone looks", () => {
+  const pump = gate("................", { mode: "pump" });
+  for (let at = 0.001; at < 0.5; at += 0.01) {
+    const moves = gateMoves(pump, 0, 0.5, at, at + 0.25);
+    // It comes back 75 ms after the beat
+    if (at < 0.075) expect(moves[0]).toMatchObject({ level: 1 });
+    for (const move of moves) expect(move.at).toBeGreaterThanOrEqual(at);
+  }
+});
+
 test("a saved rhythm is read again, and nonsense isn't", () => {
   expect(readGate(JSON.parse(JSON.stringify(DEFAULT_GATE)))).toEqual(DEFAULT_GATE);
   expect([readGate(null), readGate({}), readGate({ steps: [true] })]).toEqual([null, null, null]);
