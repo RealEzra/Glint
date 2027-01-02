@@ -1,10 +1,12 @@
 import { create } from "zustand";
-import { TrackFinder } from "@/lib/local/playlists";
+import { toRef, TrackFinder } from "@/lib/local/playlists";
 import { everyTrack } from "@/lib/local/hiddenCopies";
 import type { LocalTrack } from "@/lib/local/types";
 import { keep } from "@/lib/keep";
 import { type DeckSeen, mergeTapes, type Mixtape, readTapes, type Side, SIDE_NAMES, sideMs, sideRoom, stepDeck, type TapeSong, tapeSongs } from "@/lib/tape/mixtape";
+import { isBrimful, songForC, TURNS_TO_C } from "@/lib/tape/sideC";
 import { SideRecording } from "@/lib/tape/recording";
+import { useAppStore } from "@/store/appStore";
 import { useLibraryStore } from "@/store/libraryStore";
 import { useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -42,7 +44,7 @@ interface TapeStore {
   keepDraft: (tape: Mixtape) => void;
   dropDraft: (id: string) => void;
   /** The tape that plays, and whether it waits to be turned over. */
-  deck: { id: string; side: Side; waiting: boolean } | null;
+  deck: { id: string; side: Side; waiting: boolean; /** The one song of side C, which plays instead. */ extra?: LocalTrack } | null;
   /** What plays is being recorded onto this side. */
   recording: { id: string; side: Side; leftMs: number } | null;
   /** Records everything Glint plays from now on. */
@@ -78,8 +80,11 @@ export const useTapeStore = create<TapeStore>((set, get) => {
     keep(DRAFTS_KEY, drafts.length > 0 ? JSON.stringify(drafts) : null);
     set({ drafts });
   };
+  /** How often the tape was turned over since it was put in. */
+  let turns = 0;
   const eject = () => {
     window.clearInterval(timer);
+    turns = 0;
     if (get().deck) set({ deck: null });
   };
 
@@ -109,6 +114,7 @@ export const useTapeStore = create<TapeStore>((set, get) => {
       // A repeating queue has begun again by now
       const player = usePlayerStore.getState();
       if (player.isPlaying) void player.togglePlay();
+      if (deck.extra) return eject();
       try {
         store(get().tapes.map((t) => (t.id === tape.id ? { ...t, heard: (t.heard ?? 0) + 1 } : t)));
       } catch {
@@ -228,6 +234,7 @@ export const useTapeStore = create<TapeStore>((set, get) => {
       if (!tape) return;
       // The other side would be taken for something else that plays
       window.clearInterval(timer);
+      if (get().deck?.id !== id) turns = 0;
       const finder = new TrackFinder(everyTrack(useLibraryStore.getState()), useServerStore.getState().server?.key ?? null);
       const songs = tapeSongs(tape.sides[side], finder).flatMap((track, i) => (track ? [{ track, song: tape.sides[side][i], i }] : []));
       const startIndex = Math.max(0, songs.findIndex((s) => s.i >= index));
@@ -242,7 +249,20 @@ export const useTapeStore = create<TapeStore>((set, get) => {
     },
     turnOver: () => {
       const { deck, play } = get();
-      if (deck) void play(deck.id, deck.side === 0 ? 1 : 0);
+      if (!deck) return;
+      turns++;
+      const other: Side = deck.side === 0 ? 1 : 0;
+      const tape = get().tapes.find((t) => t.id === deck.id);
+      if (!tape || turns !== TURNS_TO_C || !useAppStore.getState().surprises || !isBrimful(tape)) return void play(deck.id, other);
+      void songForC(tape).catch(() => null).then((song) => {
+        // Someone took it out or turned it again in the meantime
+        if (get().deck !== deck) return;
+        if (!song) return void play(deck.id, other);
+        window.clearInterval(timer);
+        // From here, the next turn leads back to side A
+        set({ deck: { id: deck.id, side: 1, waiting: false, extra: song } });
+        void usePlayerStore.getState().playLocalTracks([song], { shuffle: false }).then(() => get().deck?.extra === song && follow([{ track: song, song: toRef(song) }]));
+      });
     },
     eject,
   };

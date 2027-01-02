@@ -84,7 +84,7 @@ function TapeCard({ tape, occasion, onEdit }: { tape: Mixtape; occasion: string 
   return (
     <li className="flex min-w-0 flex-col gap-3 rounded-3xl border bg-card/50 p-4">
       <div className="relative mx-auto w-full max-w-60">
-        <Cassette tape={tape} side={deck?.side ?? 0} />
+        <Cassette tape={tape} side={deck?.side ?? 0} isSideC={Boolean(deck?.extra)} />
         {occasion && <Ribbon />}
       </div>
       <div className="min-w-0 flex-1 text-center">

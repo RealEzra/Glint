@@ -3,6 +3,7 @@ import { ensureSong, playMadeUp } from "@/dev/sims/song";
 import type { Sim } from "@/dev/sims/types";
 import { moveCalendar } from "@/lib/clock";
 import { beginSimulation, endSimulation } from "@/lib/dev/simulating";
+import type { LocalTrack } from "@/lib/local/types";
 import { AT_45 } from "@/lib/party/eggs";
 import { lockAgain, unlockAll, usePartyStore } from "@/lib/party/partyStore";
 import { SHELF, type Surprise } from "@/lib/party/shelf";
@@ -201,6 +202,17 @@ const SHOW: Record<Surprise, Show> = {
     });
   },
   worn: madeUpTape({ label: "Summer in the car", heard: 90 }),
+  // Nothing really plays, so nobody's queue is replaced
+  "side-c": async () => {
+    const back = await madeUpTape({ label: "Full to the brim" })();
+    const { useTapeStore } = await import("@/store/tapeStore");
+    const extra = { path: "made up", title: "One more song", artist: "Someone", album: "", durationMs: 200_000 } as LocalTrack;
+    useTapeStore.setState({ deck: { id: "glint-made-up", side: 1, waiting: false, extra } });
+    return () => {
+      useTapeStore.getState().eject();
+      back();
+    };
+  },
   ribbon: () => {
     const now = new Date();
     return madeUpTape({ label: "For someone special", createdAt: new Date(now.getFullYear() - 1, now.getMonth(), now.getDate(), 12).getTime(), sides: [[{ path: "made up", title: "A song", artist: "Someone", album: "", durationMs: 200_000 }], []] })();

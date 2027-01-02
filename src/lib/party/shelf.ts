@@ -26,6 +26,7 @@ export const SHELF = [
   { id: "earphones", name: "One pair of earphones", met: "In a Jam for two, after a while", hint: "Stay in a Jam for a while, with just one friend." },
   { id: "constellation", name: "Your own constellation", met: "Draw a closed loop on the Music map", hint: "On the Music map, end where you began." },
   { id: "worn", name: "A loved tape", met: "Mixtapes wear in with every time", hint: "Play the same mixtape to its end, over and over." },
+  { id: "side-c", name: "Side C", met: "On a full mixtape, at the third turn", hint: "Fill a mixtape to the brim, play it, and turn it over more often than makes sense." },
   { id: "ribbon", name: "A ribbon", met: "On a mixtape, on the day that's on its label", hint: "Make a mixtape for someone, and come back in a year." },
   { id: "ears", name: "Ears up", met: "When it's suddenly very loud", hint: "Two of your visitors have sharp ears. Don't scare them too often." },
   { id: "rainbow", name: "A rainbow", met: "When the rain is over", hint: "What comes after a song about rain?" },

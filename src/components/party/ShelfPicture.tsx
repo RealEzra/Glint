@@ -273,6 +273,20 @@ function LovedTape() {
   );
 }
 
+function SideC() {
+  return (
+    <Scene>
+      <rect x="13" y="12" width="70" height="46" rx="4" fill="#26262c" stroke="#fff" strokeOpacity="0.2" />
+      <rect x="18" y="16.5" width="60" height="28" rx="2" fill="#f6f0e2" />
+      <text x="23" y="26" fontSize="9" fontWeight="800" fill="#3a3630">C</text>
+      <path d="M33 25.5h40" stroke="#3a3630" strokeOpacity="0.25" />
+      <rect x="31" y="31" width="34" height="10" rx="5" fill="#17171b" />
+      {[38, 58].map((x) => <circle key={x} cx={x} cy="36" r="2.8" fill="none" stroke="#ece6d6" strokeWidth="1.5" strokeDasharray="1.5 1.43" />)}
+      <path d="M26 58l3-7h38l3 7" fill="none" stroke="#fff" strokeOpacity="0.2" />
+    </Scene>
+  );
+}
+
 function Ribboned() {
   return (
     <Scene>
@@ -396,6 +410,7 @@ const PICTURES: Record<Surprise, () => ReactNode> = {
   earphones: () => <BunniesSitting earphones />,
   constellation: Constellation,
   worn: LovedTape,
+  "side-c": SideC,
   ribbon: Ribboned,
   ears: () => <BunniesSitting />,
   rainbow: RainbowOver,

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Play, RefreshCw, Square, X } from "lucide-react";
 import { Cassette } from "@/components/tape/Cassette";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { toRef } from "@/lib/local/playlists";
+import type { LocalTrack } from "@/lib/local/types";
 import { type Mixtape, type Side, SIDE_NAMES, sideMs, type TapeSong } from "@/lib/tape/mixtape";
 import { cn, formatDuration } from "@/lib/utils";
 import { usePlayerStore } from "@/store/playerStore";
@@ -30,21 +32,22 @@ export function TapeChip({ className }: { className?: string }) {
   if (!tape) return null;
   if (recording) return <Recording tape={tape} side={recording.side} leftMs={recording.leftMs} className={className} />;
   // While it waits, `TapeTurn` has the floor
-  return deck && !deck.waiting ? <Playing key={`${deck.id} ${deck.side}`} tape={tape} side={deck.side} className={className} /> : null;
+  return deck && !deck.waiting ? <Playing key={`${deck.id} ${deck.side} ${deck.extra?.path}`} tape={tape} side={deck.side} extra={deck.extra} className={className} /> : null;
 }
 
-function Playing({ tape, side, className }: { tape: Mixtape; side: Side; className?: string }) {
+function Playing({ tape, side, extra, className }: { tape: Mixtape; side: Side; extra?: LocalTrack; className?: string }) {
   const path = usePlayerStore((s) => s.localPlaying()?.path);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const progressMs = usePlayerStore((s) => s.progressMs);
   const upNext = usePlayerStore((s) => s.queue.length);
   const { play, turnOver, eject } = useTapeStore.getState();
   const [winding, setWinding] = useState<number | null>(null);
-  const songs = tape.sides[side];
+  const songs = extra ? [toRef(extra)] : tape.sides[side];
+  const name = extra ? "C" : SIDE_NAMES[side];
   const other = SIDE_NAMES[side === 0 ? 1 : 0];
   const { at, leftMs } = placeOn(songs, path, progressMs, upNext);
   const part = 1 - leftMs / Math.max(1, sideMs(songs));
-  const label = `${tape.label || "Untitled"}, side ${SIDE_NAMES[side]}, ${minutes(leftMs)} left`;
+  const label = `${tape.label || "Untitled"}, side ${name}, ${minutes(leftMs)} left`;
 
   useEffect(() => {
     if (winding === null) return;
@@ -59,19 +62,19 @@ function Playing({ tape, side, className }: { tape: Mixtape; side: Side; classNa
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" title={label} aria-label={label} className={cn("tape-chip", className)}>
-          <Cassette tape={tape} side={side} part={part} moves={winding !== null ? (winding < at ? "back" : "on") : isPlaying ? "play" : undefined} className="w-11 shrink-0" />
+          <Cassette tape={tape} side={side} isSideC={Boolean(extra)} part={part} moves={winding !== null ? (winding < at ? "back" : "on") : isPlaying ? "play" : undefined} className="w-11 shrink-0" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-[min(28rem,70vh)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto">
         <DropdownMenuLabel>
           <span className="block truncate">{tape.label || "Untitled"}</span>
-          <span className="block text-xs font-normal text-muted-foreground">Side {SIDE_NAMES[side]}, {minutes(leftMs)} left</span>
+          <span className="block text-xs font-normal text-muted-foreground">Side {name}, {minutes(leftMs)} left</span>
         </DropdownMenuLabel>
         {tape.sides[side === 0 ? 1 : 0].length > 0 && <DropdownMenuItem onSelect={turnOver}><RefreshCw /> Turn to side {other}</DropdownMenuItem>}
         <DropdownMenuItem onSelect={eject}><X /> Take it out</DropdownMenuItem>
         <DropdownMenuSeparator />
         {songs.map((song, i) => (
-          <DropdownMenuItem key={`${song.path} ${i}`} title={`Wind to ${song.title}`} onSelect={() => setWinding(i)}>
+          <DropdownMenuItem key={`${song.path} ${i}`} title={`Wind to ${song.title}`} onSelect={() => (extra ? void usePlayerStore.getState().seek(0) : setWinding(i))}>
             {i === at ? <Play className="fill-current text-primary" /> : <span aria-hidden className="w-4 shrink-0 text-center text-xs tabular-nums text-muted-foreground">{i + 1}</span>}
             <span className={cn("min-w-0 flex-1 truncate", i === at && "text-primary")}>{song.title}</span>
             <span className="text-xs tabular-nums text-muted-foreground">{formatDuration(sideMs([song]))}</span>

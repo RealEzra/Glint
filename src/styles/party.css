@@ -1181,6 +1181,7 @@
 .shelf-picture[data-of="deckmates"] { --scene: linear-gradient(#3a3350, #201c2e); }
 .shelf-picture[data-of="deckmates"] > svg:nth-child(n + 2) { inset: auto auto 17% 11%; width: 32%; height: auto; }
 .shelf-picture[data-of="deckmates"] > svg:nth-child(3) { left: 57%; }
+.shelf-picture[data-of="side-c"] { --scene: linear-gradient(135deg, #5b4a86, #2c2347); }
 .shelf-picture[data-of="knock"] { --scene: linear-gradient(#4b3a5c, #271d33); }
 .shelf-picture[data-of="crate"] { --scene: linear-gradient(#6b4a33, #2c1b11); }
 .shelf-picture[data-of="crate"] > svg:nth-child(2) { inset: 2% auto auto 30%; width: 46%; height: auto; }
