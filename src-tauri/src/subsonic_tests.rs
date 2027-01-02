@@ -416,6 +416,39 @@ fn plays_only_from_the_connected_server() {
 }
 
 #[test]
+fn a_friends_server_is_only_there_for_the_jam() {
+    let mock = Mock::start();
+    let dir = Folder::new("guest");
+    let state = MusicServer::default();
+    let guest = run(state.connect_guest(&mock.typed("ok"))).unwrap();
+    let play = |key: &str| run(state.play(&dir.file(), &format!("glint-music://localhost/song?server={key}&id=s%2F1+%C3%A9"), Some("bytes=0-3")));
+    let ask = |key: &str, method: &str, params: &[(&str, &str)]| {
+        let params = params.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        run(state.ask(&dir.file(), key, method, &params))
+    };
+    assert!(play(&guest.key).is_ok());
+    assert!(ask(&guest.key, "ping", &[]).is_ok());
+    assert!(ask(&guest.key, "scrobble", &[("id", "1")]).is_err());
+    assert!(mock.asked("scrobble").is_empty());
+    assert!(!dir.file().exists());
+    assert!(MusicServer::default().guest().is_none());
+
+    // Beside the person's own
+    let own = run(state.connect(&dir.file(), &mock.typed("other"))).unwrap();
+    assert_ne!(own.key, guest.key);
+    assert!(ask(&own.key, "ping", &[]).is_ok() && ask(&guest.key, "ping", &[]).is_ok());
+    assert!(!std::fs::read_to_string(dir.file()).unwrap().contains(&guest.key));
+
+    // A wrong password changes nothing
+    assert!(run(state.connect_guest(&Typed { secret: "wrong".into(), ..mock.typed("ok") })).is_err());
+    assert!(play(&guest.key).is_ok());
+
+    state.set_guest(None);
+    assert_eq!(problem(play(&guest.key)).kind, Kind::Disconnected);
+    assert!(ask(&own.key, "ping", &[]).is_ok());
+}
+
+#[test]
 fn remembers_the_server_without_the_password() {
     let mock = Mock::start();
     let dir = Folder::new("saved");

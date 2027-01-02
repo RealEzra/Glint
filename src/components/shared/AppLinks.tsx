@@ -28,8 +28,10 @@ export function AppLinks() {
       if (!link || gone) return;
       const { showError } = useMessageStore.getState();
       if (link.to === "jam") {
-        if (useJamStore.getState().phase !== "off") return showError("You're in a Jam already. Leave it first, then open the link again.");
-        useJamStore.getState().invite(link.code);
+        const { phase, code } = useJamStore.getState();
+        const isHere = phase === "on" && code === link.code && link.account;
+        if (phase !== "off" && !isHere) return showError("You're in a Jam already. Leave it first, then open the link again.");
+        useJamStore.getState().invite(link.code, link.account);
         return show("jam");
       }
       try {

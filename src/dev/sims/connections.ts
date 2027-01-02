@@ -9,7 +9,7 @@ import { useServerStore } from "@/store/serverStore";
 import { setAvailableUpdate } from "@/store/updateStore";
 
 /** What the app itself asks the internet or a music server. The page's own requests are changed in record.ts. */
-const MUSIC_SERVER = /^(ask_music_server|get_server_cover|test_music_server|connect_music_server)$/;
+const MUSIC_SERVER = /^(ask_music_server|get_server_cover|test_music_server|connect_music_server|connect_jam_server)$/;
 const INTERNET = /^(translate_lyrics|publish_lyrics|get_lyrics_puzzle|check_for_update|install_update|download_soloist)$/;
 const LRCLIB = /^https:\/\/lrclib\.net\//;
 

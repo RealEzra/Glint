@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { jamLink } from "@/lib/jam/protocol";
+import { jamLinkWith } from "@/lib/jam/guestServer";
 import { useJamStore } from "@/store/jamStore";
 import { useMessageStore } from "@/store/messageStore";
 
@@ -15,7 +15,7 @@ export function useCopyLink() {
   const copy = async () => {
     if (!code) return;
     try {
-      await navigator.clipboard.writeText(jamLink(code));
+      await navigator.clipboard.writeText(jamLinkWith(code, useJamStore.getState().shared));
       setCopied(true);
     } catch {
       useMessageStore.getState().showError("The link couldn't be copied. Read out the code instead.");

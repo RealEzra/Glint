@@ -4,13 +4,14 @@ import { JamKeepCard } from "@/components/jam/JamKeep";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { MAX_ACCOUNT_LINK } from "@/lib/jam/guestServer";
 import { cleanName, MAX_NAME, showCode } from "@/lib/jam/protocol";
 import { isAndroidRuntime } from "@/lib/runtime";
 import { isDemoJam, useJamStore } from "@/store/jamStore";
 
 const FACTS = [
   { icon: Users, title: "Same song, same moment", text: "Everyone hears the same second of the same song, so you can talk about it on a call." },
-  { icon: ListMusic, title: "Everyone plays their own copy", text: "Glint never sends your music. It looks for each song in your library, on your music server, or on Spotify through Soloist." },
+  { icon: ListMusic, title: "Everyone plays their own copy", text: "The Jam never sends your music. Glint looks for each song in your library, on your music server, on one that a friend shares, or on Spotify through Soloist." },
   { icon: ShieldCheck, title: "What others see", text: "Your name, the songs you add, and whether you have the one that plays. No files, folders or covers from them." },
 ];
 
@@ -104,7 +105,7 @@ export function JamStart() {
             <h2 className="font-semibold">Join a friend</h2>
             <label htmlFor="jam-code" className="flex-1 text-sm text-muted-foreground">Paste their link or type the code.</label>
             <div className="flex w-full gap-2">
-              <Input id="jam-code" value={code} maxLength={200} autoComplete="off" spellCheck={false} placeholder="ABCD-2345" className="font-mono" onChange={(e) => setCode(e.target.value)} />
+              <Input id="jam-code" value={code} maxLength={MAX_ACCOUNT_LINK} autoComplete="off" spellCheck={false} placeholder="ABCD-2345" className="font-mono" onChange={(e) => setCode(e.target.value)} />
               <Button type="submit" variant="secondary" disabled={!code.trim()}>Join</Button>
             </div>
           </form>

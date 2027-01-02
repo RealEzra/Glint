@@ -4,6 +4,7 @@ import type { LocalTrack } from "@/lib/local/types";
 import { canPlayLocal } from "@/lib/runtime";
 import { useLibraryStore } from "@/store/libraryStore";
 import { type CompanionTrack, normalizeSpotifyTrackUri, shareJam, usePlayerStore } from "@/store/playerStore";
+import { readServerPath } from "@/lib/server/serverSong";
 import { useServerStore } from "@/store/serverStore";
 import type { CopySource, JamPlayer } from "./follow";
 import { findCopy, isSameSong, songTitle } from "./match";
@@ -11,11 +12,19 @@ import { type JamSong, publicCover, spotifyId } from "./protocol";
 
 export interface OwnCopy {
   source: CopySource;
-  /** For the library and the music server. */
+  /** For the library and music servers. */
   track?: LocalTrack;
   /** For Spotify. */
   uri?: string;
   song: JamSong;
+}
+
+/** Where a song that Glint plays by itself is from. */
+function sourceOf({ path }: LocalTrack): CopySource {
+  const on = readServerPath(path)?.server;
+  if (!on) return "library";
+  const { server, guest } = useServerStore.getState();
+  return on === guest?.key && on !== server?.key ? "guest" : "server";
 }
 
 const knownArtist = (artist: string) => (/^unknown artist$/i.test(artist.trim()) ? "" : artist);
@@ -106,11 +115,12 @@ export class GlintPlayer implements JamPlayer<OwnCopy> {
       await libraryReady();
       const track = findCopy(useLibraryStore.getState().tracks, song);
       if (track) return { source: "library", track, song };
-      const { server } = useServerStore.getState();
-      if (server) {
-        const found = await fetchSongs(server.key, songTitle(song.title), 0).catch(() => null);
+      // Their own first, and then the one a friend shares in this Jam
+      const { server, guest } = useServerStore.getState();
+      for (const key of new Set([server?.key, guest?.key])) {
+        const found = key ? await fetchSongs(key, songTitle(song.title), 0).catch(() => null) : null;
         const onServer = found && findCopy(found.items, song);
-        if (onServer) return { source: "server", track: onServer, song };
+        if (onServer) return { source: sourceOf(onServer), track: onServer, song };
       }
     }
     if (song.spotify && usePlayerStore.getState().soloistStatus === "connected") {
@@ -122,7 +132,7 @@ export class GlintPlayer implements JamPlayer<OwnCopy> {
   heard(song: JamSong): OwnCopy | null {
     const { track, localPlaying, soloistStatus, localActive } = usePlayerStore.getState();
     const local = localPlaying();
-    if (local) return isSameSong(local, song) ? { source: "library", track: local, song } : null;
+    if (local) return isSameSong(local, song) ? { source: sourceOf(local), track: local, song } : null;
     if (!track || !isSameSong({ ...track, artist: knownArtist(track.artist) }, song)) return null;
     return { source: !localActive && soloistStatus === "connected" && track.uri ? "spotify" : "other", uri: track.uri, song };
   }

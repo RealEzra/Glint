@@ -35,8 +35,8 @@ test("broken and harmful links say what's wrong", async () => {
 });
 
 test("only two kinds of links open anything in Glint", async () => {
-  expect(readAppLink(jamAppLink("ABCD2345"))).toEqual({ to: "jam", code: "ABCD2345" });
-  expect(readAppLink("glint://jam/abcd-2345/?x=1#y")).toEqual({ to: "jam", code: "ABCD2345" });
+  expect(readAppLink(jamAppLink("ABCD2345"))).toEqual({ to: "jam", code: "ABCD2345", account: null });
+  expect(readAppLink("glint://jam/abcd-2345/?x=1#y")).toEqual({ to: "jam", code: "ABCD2345", account: null });
   expect(readAppLink(tapeAppLink("1abc-_"))).toEqual({ to: "tape", data: "1abc-_" });
   expect(readAppLink("glint://tape/#1abc")).toEqual({ to: "tape", data: "1abc" });
   for (const other of [null, 7, "", "glint://", "glint://jam/", "glint://jam/ABCD-234", "glint://jam/../settings", "glint://settings", "glint://tape", "glint://tape#", "glint://tape?x#1abc", "https://glintmedia.app/jam/ABCD-2345", "x glint://jam/ABCD-2345"]) expect(readAppLink(other)).toBeNull();

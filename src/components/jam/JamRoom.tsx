@@ -8,6 +8,7 @@ import { JamOptions } from "@/components/jam/JamOptions";
 import { JamPeople } from "@/components/jam/JamPeople";
 import { JamPicker } from "@/components/jam/JamPicker";
 import { JamQueue } from "@/components/jam/JamQueue";
+import { OfferedServer } from "@/components/jam/JamServer";
 import { useCopyLink } from "@/components/jam/useCopyLink";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -18,6 +19,7 @@ import { canAdd, isHost, useJamStore } from "@/store/jamStore";
 function Invite() {
   const code = useJamStore((s) => s.code) ?? "";
   const locked = useJamStore((s) => s.settings.locked);
+  const withServer = useJamStore((s) => s.shared !== null);
   const { copied, copy } = useCopyLink();
   return (
     <Card className="space-y-3 p-4 sm:p-5">
@@ -32,7 +34,9 @@ function Invite() {
         {locked && <Lock aria-hidden className="mt-0.5 h-3 w-3 shrink-0" />}
         {locked
           ? "Locked. Nobody new can join until the host unlocks it."
-          : "Anyone with the link or code can join, and sees everyone's names and songs. Only share it with people you trust."}
+          : withServer
+            ? "The link also signs people in to your music server as a guest. Only send it to friends, and don't post it anywhere."
+            : "Anyone with the link or code can join, and sees everyone's names and songs. Only share it with people you trust."}
       </p>
     </Card>
   );
@@ -53,6 +57,7 @@ export function JamRoom() {
         <div className="grid min-w-0 gap-4">
           {/* On phones the code comes first until somebody has joined */}
           {alone && <div className="lg:hidden"><Invite /></div>}
+          <OfferedServer />
           <JamNow onAdd={openPicker} />
           <JamAux onPick={openPicker} />
           <JamDuel />

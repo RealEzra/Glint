@@ -12,7 +12,10 @@ if (/^[2-9A-HJ-NP-Z]{8}$/.test(code)) {
   document.getElementById("codeCard").hidden = false;
   document.getElementById("steps").hidden = false;
   document.getElementById("stepsTitle").hidden = false;
-  document.getElementById("open").href = `glint://jam/${shown}`;
+  // A guest account on the friend's music server. Browsers never send this part to a website, and it isn't shown here either.
+  const account = /^#s=[\w-]{1,3900}$/.test(location.hash) ? location.hash : "";
+  document.getElementById("open").href = `glint://jam/${shown}${account}`;
+  document.getElementById("server").hidden = !account;
 
   const button = document.getElementById("copy");
   button.addEventListener("click", async () => {

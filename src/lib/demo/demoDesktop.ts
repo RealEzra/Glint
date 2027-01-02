@@ -80,6 +80,9 @@ const COMMANDS: Record<string, (args: Args) => unknown> = {
   test_music_server: () => wait(500).then(() => DEMO_SERVER),
   connect_music_server: () => wait(500).then(() => DEMO_SERVER),
   disconnect_music_server: () => null,
+  connect_jam_server: () => wait(500).then(() => DEMO_SERVER),
+  get_jam_server: () => null,
+  disconnect_jam_server: () => null,
   ask_music_server: ({ method, params }) => askDemoServer(method, params),
   get_server_cover: ({ id }) => demoCover(coverOnly(id)),
 

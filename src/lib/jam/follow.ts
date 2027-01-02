@@ -45,7 +45,9 @@ export function nextStep({ room, mine, now, toldAt, settled, fixedAt, misses }: 
   return now - fixedAt < COOL_DOWN_MS * 2 ** Math.min(misses, 3) ? "wait" : "seek";
 }
 
-export type CopySource = "library" | "server" | "spotify" | "other";
+export type CopySource = "library" | "server" | "guest" | "spotify" | "other";
+/** Glint plays these itself, so it knows at once what happens to them. */
+export const isGlintCopy = (source: CopySource | null | undefined) => source === "library" || source === "server" || source === "guest";
 export interface Copy {
   source: CopySource;
 }
@@ -182,7 +184,7 @@ export class JamFollower<C extends Copy> {
     const mine = player.look();
     if (mine.playing) this.toldToPlay = 0;
     if (mine.playing === room.playing) this.settled = true;
-    else if (this.settled && copy.source !== "library" && copy.source !== "server") {
+    else if (this.settled && !isGlintCopy(copy.source)) {
       // Other players report late, and stop for a moment between songs
       this.changedSince ??= clock;
       if (clock - this.changedSince < LATE_MS) return;
@@ -230,7 +232,7 @@ export class JamFollower<C extends Copy> {
   /** The player couldn't play its file. It stands still then, which would look as if the person had paused. */
   failed() {
     const { copy } = this;
-    if (this.state.following === "jam" && (copy?.source === "library" || copy?.source === "server")) this.lost();
+    if (this.state.following === "jam" && isGlintCopy(copy?.source)) this.lost();
   }
 
   /** Back to where everyone is. */

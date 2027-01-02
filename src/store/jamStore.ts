@@ -3,7 +3,8 @@ import { JamClock } from "@/lib/jam/clock";
 import { openAndroidSocket } from "@/lib/jam/androidSocket";
 import { type Ending, JamConnection, type JamSocket } from "@/lib/jam/connection";
 import { DemoJam } from "@/lib/jam/demoJam";
-import { type CopySource, type FollowState, JamFollower } from "@/lib/jam/follow";
+import { type CopySource, type FollowState, isGlintCopy, JamFollower } from "@/lib/jam/follow";
+import { accountInLink, type GuestAccount } from "@/lib/jam/guestServer";
 import { GlintPlayer, type OwnCopy, toShared } from "@/lib/jam/player";
 import {
   cleanName,
@@ -23,7 +24,9 @@ import type { LocalTrack } from "@/lib/local/types";
 import { getAndroidBridge, isDemoMode } from "@/lib/runtime";
 import { useLibraryStore } from "@/store/libraryStore";
 import { useMessageStore } from "@/store/messageStore";
+import { readServerPath } from "@/lib/server/serverSong";
 import { usePlayerStore } from "@/store/playerStore";
+import { useServerStore } from "@/store/serverStore";
 
 /** Only while Glint is developed, to try another server. The demo uses it too then, instead of made-up friends. */
 const OTHER_RELAY = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_JAM_RELAY;
@@ -106,7 +109,16 @@ interface JamStore extends JamState {
   dismissProblem: () => void;
   /** The code from a link that someone opened. They still have to join. */
   invited: string | null;
-  invite: (code: string | null) => void;
+  invite: (code: string | null, account?: GuestAccount | null) => void;
+  /** The guest account on this person's server that goes into the link. Only until the Jam is over. */
+  shared: GuestAccount | null;
+  share: (account: GuestAccount | null) => void;
+  /** The account from a friend's link. Glint only signs in when the person says yes. */
+  offered: GuestAccount | null;
+  /** Throws a ServerError that can be shown. */
+  takeOffer: () => Promise<void>;
+  /** Also leaves the friend's server again. */
+  refuseOffer: () => void;
   /** False when it couldn't be sent, and then the person has been told. */
   send: (message: ClientMessage) => boolean;
   add: (tracks: LocalTrack[]) => void;
@@ -282,7 +294,7 @@ export const useJamStore = create<JamStore>((set, get) => {
       onToggle: (playing) => {
         const s = get();
         // Only Glint's own player says for sure that it was a person who pressed something
-        if (!hasControls(s) || (s.follow.source !== "library" && s.follow.source !== "server")) return false;
+        if (!hasControls(s) || !isGlintCopy(s.follow.source)) return false;
         return connection?.send({ type: "playing", on: playing }) ?? false;
       },
     });
@@ -342,7 +354,15 @@ export const useJamStore = create<JamStore>((set, get) => {
     };
   };
 
-  /** Back to how things were before the Jam. The song plays on. */
+  /** What plays from it stops as well, since the rest of the song wouldn't come anymore. */
+  const leaveServer = () => {
+    const { guest, disconnectGuest } = useServerStore.getState();
+    const { localPlaying, stopLocal } = usePlayerStore.getState();
+    if (guest && readServerPath(localPlaying()?.path)?.server === guest.key) stopLocal();
+    disconnectGuest();
+  };
+
+  /** Back to how things were before the Jam. The song plays on, unless it's from a friend's server. */
   const close = (problem: string | null, lost: string | null = null) => {
     connection = null;
     window.clearTimeout(seek?.timer);
@@ -351,10 +371,11 @@ export const useJamStore = create<JamStore>((set, get) => {
     follower = null;
     player?.release();
     player = null;
+    leaveServer();
     stopTimers?.();
     stopTimers = null;
     write("sessionStorage", PLACE_KEY, null);
-    set({ ...EMPTY, phase: "off", problem, code: null, lost, you: null, follow: NOT_FOLLOWING, reactions: [], given: null, duelVote: null, onDiscord: false });
+    set({ ...EMPTY, phase: "off", problem, code: null, lost, you: null, follow: NOT_FOLLOWING, reactions: [], given: null, duelVote: null, onDiscord: false, shared: null, ...(!lost && { offered: null }) });
   };
 
   /** Says who came and went, but not when this person joins. */
@@ -476,6 +497,8 @@ export const useJamStore = create<JamStore>((set, get) => {
     before: null,
     onDiscord: false,
     invited: null,
+    shared: null,
+    offered: null,
 
     setName: (typed) => {
       const name = cleanName(typed);
@@ -486,7 +509,7 @@ export const useJamStore = create<JamStore>((set, get) => {
     start: async () => {
       if (get().phase !== "off" || !get().name) return;
       pretended = false;
-      set({ phase: "joining", problem: null, invited: null });
+      set({ phase: "joining", problem: null, invited: null, offered: null });
       if (isDemoJam()) {
         await useLibraryStore.getState().init();
         const demo = new DemoJam(useLibraryStore.getState().tracks);
@@ -515,7 +538,9 @@ export const useJamStore = create<JamStore>((set, get) => {
       if (get().phase !== "off" || !get().name) return;
       const code = readCode(typed);
       if (!code) return set({ problem: JAM_PROBLEMS.code });
-      set({ invited: null });
+      // The code alone is enough when the account came with it before
+      const { invited, lost, offered } = get();
+      set({ invited: null, offered: accountInLink(typed) ?? (code === invited || code === lost ? offered : null) });
       starting = pretended = false;
       if (isDemoJam()) return void get().start();
       connect(code, openSocket(code), place?.code === code ? place.token : undefined);
@@ -525,6 +550,7 @@ export const useJamStore = create<JamStore>((set, get) => {
       const [code, token] = read("sessionStorage", PLACE_KEY).split(" ");
       if (isDemoJam() || get().phase !== "off" || !get().name || !code || !token || !isCode(code)) return;
       pretended = false;
+      void useServerStore.getState().findGuest();
       connect(code, openSocket(code), token);
     },
 
@@ -540,7 +566,27 @@ export const useJamStore = create<JamStore>((set, get) => {
       close(null);
     },
     dismissProblem: () => set({ problem: null }),
-    invite: (invited) => set({ invited }),
+    invite: (invited, offered = null) => {
+      const s = get();
+      // For someone who's here already, a new link can only bring the account
+      if (!isJamOn(s)) set({ invited, offered });
+      else if (invited === s.code && !useServerStore.getState().guest) set({ offered });
+    },
+    share: (shared) => set({ shared }),
+    takeOffer: async () => {
+      const { offered, code } = get();
+      if (!offered) return;
+      await useServerStore.getState().connectGuest(offered);
+      const s = get();
+      // They may have left or said no meanwhile
+      if (s.code !== code || s.offered !== offered || !isJamOn(s)) return leaveServer();
+      // The song that plays may be there
+      if (s.follow.following === "jam" && s.follow.has !== "yes") s.rejoin();
+    },
+    refuseOffer: () => {
+      set({ offered: null });
+      if (useServerStore.getState().guest) leaveServer();
+    },
     send,
 
     add: (tracks) => {
@@ -602,6 +648,7 @@ export const useJamStore = create<JamStore>((set, get) => {
 export const SOURCE_NAMES: Record<CopySource, string> = {
   library: "your library",
   server: "your music server",
+  guest: "your friend's music server",
   spotify: "Spotify",
   other: "another app",
 };

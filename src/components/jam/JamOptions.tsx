@@ -1,3 +1,4 @@
+import { ShareServer } from "@/components/jam/JamServer";
 import { SwitchRow } from "@/components/settings/controls";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -5,6 +6,7 @@ import type { JamSettings } from "@/lib/jam/protocol";
 import { isMainWindow } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
 import { isHost, useJamStore } from "@/store/jamStore";
+import { canUseServer } from "@/store/serverStore";
 
 /** Anyone in the Jam can put it on their own profile, since anyone can share the link too. */
 function DiscordOption() {
@@ -59,6 +61,7 @@ export function JamOptions() {
       {host && RULES.filter(({ key }) => settings[key] !== undefined).map(({ key, label, desc }) => (
         <SwitchRow key={key} label={label} desc={desc} checked={settings[key]} onChange={(on) => send({ type: "settings", change: { [key]: on } })} />
       ))}
+      {host && canUseServer() && <ShareServer />}
       {discord && <DiscordOption />}
     </Card>
   );

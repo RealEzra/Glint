@@ -146,7 +146,9 @@ While Glint plays your own music, open **Effects** in the player. Hold the keys 
 
 ### Jam
 
-Open **Jam**, start one, and send your friends the link or the code. Everyone needs Glint. Glint never sends the music itself: each person plays the song from their own library, their music server, or Spotify (with [Soloist](#spotify-soloist)), and Glint shows who doesn't have it.
+Open **Jam**, start one, and send your friends the link or the code. Everyone needs Glint. The Jam never sends the music itself: each person plays the song from their own library, their music server, or Spotify (with [Soloist](#spotify-soloist)), and Glint shows who doesn't have it.
+
+If you have a music server, you can add a guest account on it to the link, under the Jam's **Options**. Friends on a computer then hear songs they don't have from there, for as long as the Jam goes on. Make an account just for this and never use your own: its password is in the link, and it works until you change it on your server.
 
 With **Pass the aux**, everyone picks one song at a time, in turn, and the others score it. The host turns it on.
 

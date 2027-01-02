@@ -8,6 +8,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Your sound:** make your own synthesizer in the Studio's **Keys**. Mix two waves, drag the filter while you play, and add drive, glide, a wobble in time with the song, echo and reverb. Loops and arpeggios follow what you turn. Start from seven sounds and keep your own. A knob on a MIDI controller can move the filter.
 - **Mixtapes as a link:** choose **Copy a link to share** in a mixtape's menu. Whoever opens it sees the tape and its songs, and hears it with their own copies. The whole tape is in the link, and the website doesn't get to see it.
 - **Open in Glint:** links to a Jam or a mixtape have a button that opens them in the app. Glint always asks before it joins or keeps anything.
+- **Your music server in a Jam:** under the Jam's **Options**, add a guest account on your server to the link. Friends on a computer then hear songs they don't have from there, until the Jam is over. Glint shows them whose server it is and asks first.
 
 ## 0.10.0 - 2027-01-02
 

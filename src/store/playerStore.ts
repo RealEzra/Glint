@@ -32,7 +32,7 @@ import {
 import { followVolume, UNMUTE_VOLUME } from "@/lib/companion/volume";
 import { VolumeHold } from "@/lib/soloist/volumeHold";
 import { SoloistQueueManager } from "@/lib/soloist/queueManager";
-import { isServerPath } from "@/lib/server/serverSong";
+import { isServerPath, readServerPath } from "@/lib/server/serverSong";
 import { smallCover } from "@/lib/smallCover";
 import { useLibraryStore } from "@/store/libraryStore";
 import { useServerStore } from "@/store/serverStore";
@@ -196,6 +196,14 @@ type LocalMirror = Pick<
 };
 
 const LOCAL_SOURCE_LABEL = "Local Files";
+
+/** Null for a song that isn't from a music server. */
+function serverLabel(path: string): string | null {
+  const on = readServerPath(path)?.server;
+  if (!on) return null;
+  const { server, guest } = useServerStore.getState();
+  return on === guest?.key && on !== server?.key ? "A friend's music server" : server?.name ?? "Music server";
+}
 /** Rows sent to the queue panel. Everything after them still plays. */
 const LOCAL_QUEUE_ROWS = 50;
 
@@ -666,7 +674,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       volumeKnown: true,
       speed: s.speed,
       ...(rests ? {} : arrived(s.positionMs, now, sameTrack)),
-      sourceLabel: isServerPath(s.current.path) ? useServerStore.getState().server?.name ?? "Music server" : LOCAL_SOURCE_LABEL,
+      sourceLabel: serverLabel(s.current.path) ?? LOCAL_SOURCE_LABEL,
     });
     const changed =
       !sameTrack || prev.isPlaying !== s.isPlaying || prev.volumePercent !== s.volume || prev.speed !== s.speed ||

@@ -625,13 +625,18 @@ struct Loaded {
     known: Option<Known>,
 }
 
-/// The server someone connected. `None` until the saved file has been read.
+/// The servers that Glint plays from.
 #[derive(Default)]
-pub struct MusicServer(Mutex<Option<Loaded>>);
+pub struct MusicServer {
+    /// The one someone connected. `None` until the saved file has been read.
+    own: Mutex<Option<Loaded>>,
+    /// A friend's, for as long as a Jam goes on. It's never saved.
+    guest: Mutex<Option<Arc<Server>>>,
+}
 
 impl MusicServer {
     fn with<T>(&self, file: &Path, use_it: impl FnOnce(&mut Loaded) -> T) -> Result<T, Problem> {
-        let mut loaded = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut loaded = self.own.lock().unwrap_or_else(|e| e.into_inner());
         if loaded.is_none() {
             let saved: Saved = storage::read_json(file)?;
             let server = saved.login.and_then(|login| Server::new(login).ok()).map(Arc::new);
@@ -644,10 +649,27 @@ impl MusicServer {
         self.with(file, |loaded| loaded.server.clone())
     }
 
+    fn guest(&self) -> Option<Arc<Server>> {
+        self.guest.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn set_guest(&self, server: Option<Arc<Server>>) {
+        *self.guest.lock().unwrap_or_else(|e| e.into_inner()) = server;
+    }
+
+    async fn connect_guest(&self, typed: &Typed) -> Result<ServerInfo, Problem> {
+        let server = sign_in(typed).await?;
+        let info = server.info();
+        self.set_guest(Some(Arc::new(server)));
+        Ok(info)
+    }
+
     /// The server with this key, which is part of the song's ID.
     fn get(&self, file: &Path, key: &str) -> Result<Arc<Server>, Problem> {
+        let has_key = |server: &Arc<Server>| server.login.key == key;
         self.server(file)?
-            .filter(|server| server.login.key == key)
+            .filter(has_key)
+            .or_else(|| self.guest().filter(has_key))
             .ok_or_else(|| Problem::new(Kind::Disconnected, "Glint isn't connected to the server this is from. Connect it in Settings > Music server."))
     }
 
@@ -685,6 +707,10 @@ impl MusicServer {
     async fn ask(&self, file: &Path, key: &str, method: &str, params: &BTreeMap<String, String>) -> Result<Value, Problem> {
         if !METHODS.contains(&method) || params.keys().any(|name| !PARAMS.contains(&name.as_str())) {
             return Err(Problem::other("Glint doesn't ask servers for that."));
+        }
+        // What someone plays is not for a friend's server to know
+        if method == "scrobble" && self.server(file)?.is_none_or(|own| own.login.key != key) {
+            return Err(Problem::other("Glint only reports plays to your own server."));
         }
         self.get(file, key)?.ask(method, true, params.iter().map(|(k, v)| (k.as_str(), v.as_str()))).await
     }
@@ -725,6 +751,23 @@ pub async fn connect_music_server(app: AppHandle, state: State<'_, MusicServer>,
 #[tauri::command(async)]
 pub fn disconnect_music_server(app: AppHandle, state: State<'_, MusicServer>) -> Result<(), Problem> {
     state.disconnect(&file(&app)?)
+}
+
+/// Signs in to a friend's server until the Jam is over.
+#[tauri::command]
+pub async fn connect_jam_server(state: State<'_, MusicServer>, typed: Typed) -> Result<ServerInfo, Problem> {
+    state.connect_guest(&typed).await
+}
+
+/// The friend's server that's still connected, such as after the page was reloaded.
+#[tauri::command]
+pub fn get_jam_server(state: State<'_, MusicServer>) -> Option<ServerInfo> {
+    state.guest().map(|server| server.info())
+}
+
+#[tauri::command]
+pub fn disconnect_jam_server(state: State<'_, MusicServer>) {
+    state.set_guest(None);
 }
 
 #[tauri::command]

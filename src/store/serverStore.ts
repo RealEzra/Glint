@@ -33,6 +33,8 @@ export const canUseServer = () => hasDesktopPages();
 
 interface ServerStore {
   server: ServerInfo | null;
+  /** A friend's server, for as long as the Jam goes on. */
+  guest: ServerInfo | null;
   /** The saved server was looked up, whether there's one or not. */
   loaded: boolean;
   /** Tells the server which of its songs were played. */
@@ -45,6 +47,11 @@ interface ServerStore {
   check: () => Promise<void>;
   disconnect: () => Promise<void>;
   setReportPlays: (on: boolean) => void;
+  /** Throws a ServerError that can be shown. */
+  connectGuest: (typed: Omit<ServerSignIn, "apiKey">) => Promise<void>;
+  /** The guest server that the app still has after the page was reloaded. */
+  findGuest: () => Promise<void>;
+  disconnectGuest: () => void;
 }
 
 export const useServerStore = create<ServerStore>((set, get) => {
@@ -69,6 +76,7 @@ export const useServerStore = create<ServerStore>((set, get) => {
 
   return {
     server: null,
+    guest: null,
     loaded: false,
     // Tests load this without a browser
     reportPlays: globalThis.localStorage?.getItem(REPORT_KEY) === "1",
@@ -104,6 +112,20 @@ export const useServerStore = create<ServerStore>((set, get) => {
     },
 
     setReportPlays,
+
+    connectGuest: async (typed) => {
+      const guest = await run<ServerInfo>("connect_jam_server", { typed: { ...typed, apiKey: false } });
+      resumeCovers();
+      set({ guest });
+    },
+    findGuest: async () => {
+      const guest = canUseServer() ? await run<ServerInfo | null>("get_jam_server").catch(() => null) : null;
+      if (guest) set({ guest });
+    },
+    disconnectGuest: () => {
+      if (get().guest) set({ guest: null });
+      if (canUseServer()) run("disconnect_jam_server").catch(() => {});
+    },
   };
 });
 
