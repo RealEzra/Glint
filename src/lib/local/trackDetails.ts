@@ -1,3 +1,5 @@
+import { megabytes } from "@/lib/local/libraryIndex";
+
 export interface TrackDetails {
   format: string;
   /** In kbit/s. */
@@ -75,7 +77,7 @@ export function audioRows(d: TrackDetails): DetailRow[] {
     ["Sample rate", d.sampleRate && `${d.sampleRate / 1000} kHz`],
     ["Bit depth", d.bitDepth && `${d.bitDepth}-bit`],
     ["Channels", channels],
-    ["File size", d.size && `${(d.size / 1_000_000).toFixed(1)} MB`],
+    ["File size", d.size && megabytes(d.size)],
     ["ReplayGain", d.replayGain],
     ["Encoder", d.encoder]
   );

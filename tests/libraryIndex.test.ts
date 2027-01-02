@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { type AlbumSort, buildAlbums, buildArtists, buildGenres, findLetters, normalizeText, songMatcher, sortAlbums, sortSongs } from "../src/lib/local/libraryIndex";
+import { type AlbumSort, buildAlbums, buildArtists, buildGenres, fileType, findLetters, normalizeText, songMatcher, sortAlbums, sortSongs } from "../src/lib/local/libraryIndex";
 import type { LocalTrack } from "../src/lib/local/types";
+import { serverPath } from "../src/lib/server/serverSong";
 
 const song = (title: string, extra: Partial<LocalTrack> = {}): LocalTrack => ({
   path: `/music/${extra.album ?? ""}/${title}.mp3`,
@@ -89,6 +90,17 @@ test("sorting counts numbers properly and puts new songs first", () => {
   const list = [song("Track 10", { addedAt: 1 }), song("track 2", { addedAt: 3 }), song("Alpha", { addedAt: 2 })];
   expect(titles(sortSongs(list, "title"))).toBe("Alpha,track 2,Track 10");
   expect(titles(sortSongs(list, "added"))).toBe("track 2,Alpha,Track 10");
+});
+
+test("sorting by file type and size puts what nobody knows last", () => {
+  const list = [
+    song("Server", { path: serverPath("0123456789abcdef", "1.flac"), size: undefined }), song("B", { path: "C:\\Music\\b.mp3", size: 5 }), song("A", { path: "/music/a.MP3", size: 9 }),
+    song("Folder", { path: "/my.songs/noending" }), song("F", { path: "/music/f.v2.flac", size: 50 }),
+  ];
+  expect(list.map(fileType)).toEqual(["", "MP3", "MP3", "", "FLAC"]);
+  expect(["/music/.mp3", "/a/b.toolong", "content://media/42"].map((path) => fileType({ path }))).toEqual(["", "", ""]);
+  expect(titles(sortSongs(list, "type"))).toBe("F,A,B,Folder,Server");
+  expect(titles(sortSongs(list, "size"))).toBe("F,A,B,Folder,Server");
 });
 
 describe("genres", () => {

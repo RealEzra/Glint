@@ -36,12 +36,14 @@ interface SongListProps {
   /** Shows track numbers instead of covers, for album pages. */
   numbered?: boolean;
   jumpRef?: React.RefObject<((index: number) => void) | null>;
+  /** A few words for each song, such as what the list is sorted by. */
+  note?: (track: LocalTrack) => string;
   /** Playlist editing. */
   onRemove?: (indexes: number[]) => void;
   onMove?: (from: number, to: number) => void;
 }
 
-export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onRemove, onMove, jumpRef }: SongListProps) {
+export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onRemove, onMove, jumpRef, note }: SongListProps) {
   const favorites = useFavorites();
   const ratings = useRatings();
   const toggleFavorite = useLibraryStore((s) => s.toggleFavorite);
@@ -164,6 +166,7 @@ export function SongList({ songs, limit = Infinity, onNewPlaylist, numbered, onR
               {stars ? <>{stars}<Star className="h-3 w-3 fill-current" /></> : null}
             </span>
           )}
+          {note && <span className="w-16 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{note(track)}</span>}
           <span className="w-11 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
             {track.durationMs > 0 && formatDuration(track.durationMs)}
           </span>

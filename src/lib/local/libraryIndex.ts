@@ -1,6 +1,7 @@
+import { isServerPath } from "../server/serverSong";
 import type { LocalTrack } from "@/lib/local/types";
 
-export type SongSort = "title" | "artist" | "album" | "added" | "duration" | "rating";
+export type SongSort = "title" | "artist" | "album" | "added" | "duration" | "rating" | "type" | "size";
 
 export type AlbumSort = "title" | "artist" | "year" | "added";
 
@@ -166,9 +167,18 @@ export function findLetters(names: string[]): Letter[] {
   return [...letters].map(([letter, index]) => ({ letter, index }));
 }
 
+/** "FLAC" or "MP3", from the end of the file's name. Empty when nobody can tell, as for songs on a music server. */
+export function fileType({ path }: Pick<LocalTrack, "path">): string {
+  if (isServerPath(path)) return "";
+  return /[^\\/]\.([a-z0-9]{1,5})$/i.exec(path)?.[1].toUpperCase() ?? "";
+}
+
+export const megabytes = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`;
+
 /** `starsOf` is only needed to sort by rating. */
 export function sortSongs(tracks: LocalTrack[], sort: SongSort, starsOf: (path: string) => number = () => 0): LocalTrack[] {
   const byTitle = (a: LocalTrack, b: LocalTrack) => compareText(a.title, b.title) || compareText(a.artist, b.artist);
+  const types = new Map(sort === "type" ? tracks.map((t) => [t, fileType(t)]) : []);
   const compare: Record<SongSort, (a: LocalTrack, b: LocalTrack) => number> = {
     title: byTitle,
     artist: (a, b) => compareText(a.artist, b.artist) || compareText(a.album, b.album) || byAlbumOrder(a, b),
@@ -176,6 +186,12 @@ export function sortSongs(tracks: LocalTrack[], sort: SongSort, starsOf: (path: 
     added: (a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0) || byTitle(a, b),
     duration: (a, b) => a.durationMs - b.durationMs || byTitle(a, b),
     rating: (a, b) => starsOf(b.path) - starsOf(a.path) || byTitle(a, b),
+    // What nobody knows comes last
+    type: (a, b) => {
+      const [x, y] = [types.get(a) ?? "", types.get(b) ?? ""];
+      return Number(!x) - Number(!y) || compareText(x, y) || byTitle(a, b);
+    },
+    size: (a, b) => (b.size ?? 0) - (a.size ?? 0) || byTitle(a, b),
   };
   return [...tracks].sort(compare[sort]);
 }

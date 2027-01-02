@@ -29,7 +29,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
-  buildAlbums, buildArtists, buildGenres, byAlbumOrder, findLetters, songMatcher, sortAlbums, sortSongs, textMatches,
+  buildAlbums, buildArtists, buildGenres, byAlbumOrder, fileType, findLetters, megabytes, songMatcher, sortAlbums, sortSongs, textMatches,
   type AlbumSort, type LibraryAlbum, type LibraryGroup, type SongSort,
 } from "@/lib/local/libraryIndex";
 import { buildFolders, isFilePath, type LibraryFolder } from "@/lib/local/folders";
@@ -67,7 +67,12 @@ const SORTS: { id: SongSort; label: string }[] = [
   { id: "added", label: "Recently added" },
   { id: "duration", label: "Length" },
   { id: "rating", label: "Rating" },
+  { id: "type", label: "File type" },
+  { id: "size", label: "File size" },
 ];
+
+/** What a row says when that's what the list is sorted by. */
+const NOTES: Partial<Record<SongSort, (track: LocalTrack) => string>> = { type: fileType, size: (t) => (t.size ? megabytes(t.size) : "") };
 
 const ALBUM_SORTS: { id: AlbumSort; label: string }[] = [
   { id: "title", label: "Title" },
@@ -328,9 +333,10 @@ function SongsPage({ tracks, onNewPlaylist }: { tracks: LocalTrack[]; onNewPlayl
   // Only sorting by them needs a new order when one changes
   const stars = sort === "rating" ? ratings : null;
   const sorted = useMemo(() => sortSongs(tracks, sort, (path) => stars?.get(path)?.stars ?? 0), [tracks, sort, stars]);
-  const sorts = ratings.size > 0 || sort === "rating" ? SORTS : SORTS.filter((s) => s.id !== "rating");
+  const sized = useMemo(() => tracks.some((t) => t.size), [tracks]);
+  const sorts = SORTS.filter(({ id }) => id === sort || (id === "rating" ? ratings.size > 0 : id !== "size" || sized));
   const entries = useMemo(() => asEntries(sorted), [sorted]);
-  const letters = useMemo(() => (sort === "added" || sort === "duration" || sort === "rating" ? [] : findLetters(sorted.map((t) => t[sort]))), [sorted, sort]);
+  const letters = useMemo(() => (sort === "title" || sort === "artist" || sort === "album" ? findLetters(sorted.map((t) => t[sort])) : []), [sorted, sort]);
   const jump = useRef<((index: number) => void) | null>(null);
 
   return (
@@ -341,7 +347,7 @@ function SongsPage({ tracks, onNewPlaylist }: { tracks: LocalTrack[]; onNewPlayl
         <LetterMenu letters={letters} onJump={(index) => jump.current?.(index)} />
         <SortMenu options={sorts} value={sort} onChange={setSort} />
       </ListToolbar>
-      <SongList songs={entries} onNewPlaylist={onNewPlaylist} jumpRef={jump} />
+      <SongList songs={entries} onNewPlaylist={onNewPlaylist} jumpRef={jump} note={NOTES[sort]} />
     </>
   );
 }

@@ -9,6 +9,7 @@ import { useRatings } from "@/components/library/useRatings";
 import { Button } from "@/components/ui/button";
 import { findCopies, type SongCopies, splitPath } from "@/lib/local/duplicates";
 import { everyTrack } from "@/lib/local/hiddenCopies";
+import { megabytes } from "@/lib/local/libraryIndex";
 import type { TrackRef } from "@/lib/local/playlists";
 import { starsText } from "@/lib/local/ratings";
 import { readTrackDetails } from "@/lib/local/songFile";
@@ -21,7 +22,6 @@ import { usePlayerStore } from "@/store/playerStore";
 /** Rows that only fly past while scrolling shouldn't read files. */
 const READ_AFTER_MS = 150;
 
-const megabytes = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`;
 
 /** What only the file itself says. Read for the copies on screen, never for the whole library. */
 function useAudioFacts(track: LocalTrack | null) {
