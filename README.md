@@ -36,7 +36,7 @@ Glint is a media player for your own music and everything else you listen to. Pl
 - **Backup and restore:** settings, playlists, notes, and listening history in one file you can move between devices. Restoring adds to what you have and deletes nothing. Glint also saves a backup on your device every week and keeps the last three, and you can go back to any of them. On desktop, it can also copy them to a folder you choose.
 - **OBS overlays:** transparent now-playing and lyrics widgets in 8 layouts and 8 themes.
 - **Stream tools:** song commands and requests for your chat through Streamer.bot and similar tools, and a list of the songs you played.
-- **Other screens:** open Glint from a TV, phone, or tablet on your network, or run it on a Spotify Car Thing through DeskThing. Choose music from your library on a TV or the Car Thing too, or play **Guess the song** on the TV with phones to answer.
+- **Other screens:** open Glint from a TV, phone, or tablet on your network, or run it on a Spotify Car Thing through DeskThing. Choose music from your library on a TV or the Car Thing too, or play **Guess the song** or have a **Karaoke night** on the TV, with your phones.
 - **Lights (desktop only):** PC lights, LED strips, and smart bulbs that follow the music, each with its own style if you like.
 - **Music servers (desktop only):** play music from Downtify, Navidrome, and other Subsonic servers.
 - **Looks:** save how Glint looks and share it with a link or file.
@@ -153,6 +153,10 @@ With **Pass the aux**, everyone picks one song at a time, in turn, and the other
 The names you choose, the songs in the Jam, votes, scores, and reactions go through Glint's server on Cloudflare. They're deleted when the Jam ends, which is 10 minutes after everyone has left or after 24 hours. Anyone with the link can join, up to 16 people, until the host locks the Jam. People who were in it before can still come back, unless the host removed them.
 
 When it's over, choose **Keep the songs** to save the ones you have as a playlist.
+
+### Karaoke night on a TV
+
+Open Glint on a [TV or another display](#tv-and-looks), press OK on the remote and choose **Karaoke night**. Up to twelve people join with phones that are paired with Glint. Tap the microphone there, choose songs from your library, and set the key for your voice. Everyone sings once before anyone sings twice. The singer on the record is quieter meanwhile, and songs need lyrics with timing. Afterwards your queue and effects are back as they were.
 
 ### Guess the song on a TV
 

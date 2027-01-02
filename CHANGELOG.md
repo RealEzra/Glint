@@ -5,6 +5,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 ## Unreleased
 
 ### New
+- **Karaoke night on the TV:** press OK on the remote and choose **Karaoke night**. Everyone picks songs on their own phone, in the key that fits their voice, and nobody sings twice before everyone had a turn. The TV counts you in, and the others clap with their phones.
 - **Catch the word:** under **More** on the Karaoke page. Each line has lost a word, and you pick it from three. Find it in time and the singer goes on as if nothing happened. If not, the voice stays away until you do.
 - **Bar shuffle:** a new tool in the **Studio** that cuts the song into bars and deals them anew, always on the beat. Shuffle a little or a lot, play the last bar first, or drag bars onto each other. Lock the ones that should stay, and hear your favorites once more.
 - **Conduct:** a new tool in the **Studio**. Hold and wave up and down, or tap the Space key at your own pace, and the song follows. Large moves are loud, small ones quiet. Let go, and it eases back to normal. If you changed your Studio before, find it under **Add a tool**.
