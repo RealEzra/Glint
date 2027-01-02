@@ -57,7 +57,8 @@ interface Ready {
 /** Made once for each song, since people search letter by letter. */
 const ready = new WeakMap<SongWords, Ready>();
 
-function readyText(song: SongWords): Ready {
+/** All lines as one plain text, with where each begins. */
+export function wordsText(song: SongWords): Ready {
   let found = ready.get(song);
   if (!found) {
     const starts: number[] = [];
@@ -76,7 +77,7 @@ export async function prepareWords(songs: Iterable<SongWords>, rest: () => Promi
   let n = 0;
   for (const song of songs) {
     if (ready.has(song)) continue;
-    readyText(song);
+    wordsText(song);
     if (++n % atOnce > 0) continue;
     await rest();
     if (stopped()) return;
@@ -90,7 +91,7 @@ export function findWords(songs: Iterable<SongWords>, typed: string, most: numbe
   const spaceless = !/^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N} ]+$/u.test(query);
   const found: FoundWords[] = [];
   for (const song of songs) {
-    const { text, starts } = readyText(song);
+    const { text, starts } = wordsText(song);
     let at = text.indexOf(query);
     if (at >= 0) at++;
     // Languages without spaces have no word to begin with
