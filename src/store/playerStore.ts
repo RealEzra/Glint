@@ -6,6 +6,7 @@ import { followDemoSound } from "@/lib/demo/demoSound";
 import { AndroidPlayer, canPlayOnAndroid } from "@/lib/local/androidPlayer";
 import { loadLocalCover } from "@/lib/local/covers";
 import { LocalPlayer } from "@/lib/local/localPlayer";
+import type { BarDealer } from "@/lib/local/barDealer";
 import type { PadBoard } from "@/lib/local/padBoard";
 import type { PlayAlong } from "@/lib/local/playAlong";
 import type { TwoDecks } from "@/lib/local/twoDecks";
@@ -363,6 +364,8 @@ interface PlayerStore {
   soundRack: () => SoundRack | null;
   /** Pieces of the song to play by hand. Null while something else plays. */
   pads: () => PadBoard | null;
+  /** The song's bars, to play them in another order. Null while something else plays. */
+  bars: () => BarDealer | null;
   /** An instrument to play along with the song. Null while something else plays. */
   along: () => PlayAlong | null;
   /** Plays sung words of the song. Null while something else plays. */
@@ -1777,6 +1780,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
     setLocalBpm: (bpm) => localPlayer?.setBpm?.(bpm),
     soundRack: () => (get().localActive && localPlayer?.soundRack?.()) || null,
     pads: () => (get().localActive && localPlayer?.pads) || null,
+    bars: () => (get().localActive && localPlayer?.bars) || null,
     along: () => (get().localActive && localPlayer?.along) || null,
     words: () => (get().localActive && localPlayer?.words) || null,
     decks: () => (get().localActive && localPlayer?.decks) || null,

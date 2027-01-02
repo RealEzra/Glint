@@ -1,5 +1,6 @@
 import type { LocalRepeat } from "@/lib/local/localQueue";
 import type { Effects, HoldEffect } from "@/lib/local/effects";
+import type { BarDealer } from "@/lib/local/barDealer";
 import type { PadBoard } from "@/lib/local/padBoard";
 import type { PlayAlong } from "@/lib/local/playAlong";
 import type { StepGate } from "@/lib/local/stepGate";
@@ -98,6 +99,7 @@ export interface LocalPlayerApi {
   setBpm?(bpm: number | null): void;
   soundRack?(): SoundRack | null;
   readonly pads?: PadBoard;
+  readonly bars?: BarDealer;
   readonly along?: PlayAlong;
   /** Speed and volume on top of what's set, for as long as someone conducts. 1 and 1 is normal. */
   conduct?(speed: number, level: number): void;

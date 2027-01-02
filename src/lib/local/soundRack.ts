@@ -49,6 +49,16 @@ export interface PlayingPad {
   onEnd: (then: () => void) => void;
 }
 
+/** Something that plays in a deck's place, while the deck goes on silently. */
+export interface DeckStandIn {
+  into: AudioNode;
+  setVolume: (volume: number) => void;
+  /** How much higher it has to be to sound like the song at its speed, in half steps. */
+  setPitch: (halfSteps: number) => void;
+  /** Gives the deck its place back. */
+  close: () => void;
+}
+
 /** The controls of one deck, for moving from one song to the next. */
 export interface DeckStrip {
   /** From 0 to 1, on top of the audio element's own volume. */
@@ -73,6 +83,8 @@ export class SoundRack {
   private strips = new WeakMap<HTMLAudioElement, DeckStrip>();
   private sources = new WeakMap<HTMLAudioElement, AudioNode>();
   private volumes = new WeakMap<HTMLAudioElement, GainNode>();
+  /** Only the deck's own sound, without what plays in its place. */
+  private own = new WeakMap<HTMLAudioElement, GainNode>();
   /** Bass and treble of a deck, once someone turned them. */
   private tones = new WeakMap<HTMLAudioElement, { bass: BiquadFilterNode; treble: BiquadFilterNode }>();
   /** Only the songs, so something else can play in their place. */
@@ -269,13 +281,15 @@ export class SoundRack {
   /** Connects a deck through its own volume and filters. */
   private plug(audio: HTMLAudioElement, source: AudioNode) {
     const { context } = this;
+    const own = new GainNode(context);
     const volume = new GainNode(context);
     const lowPass = new BiquadFilterNode(context, { type: "lowpass", frequency: OPEN_LOW_PASS, Q: FLAT_Q });
     const highPass = new BiquadFilterNode(context, { type: "highpass", frequency: OPEN_HIGH_PASS, Q: FLAT_Q });
     const echo = new GainNode(context, { gain: 0 });
-    source.connect(volume).connect(lowPass).connect(highPass).connect(this.songs);
+    source.connect(own).connect(volume).connect(lowPass).connect(highPass).connect(this.songs);
     highPass.connect(echo).connect(this.echoIn);
     this.sources.set(audio, source);
+    this.own.set(audio, own);
     this.volumes.set(audio, volume);
     this.strips.set(audio, { volume: volume.gain, lowPass: lowPass.frequency, highPass: highPass.frequency, echo: echo.gain });
   }
@@ -289,6 +303,28 @@ export class SoundRack {
     return this.tones.get(audio)?.bass ?? this.volumes.get(audio);
   }
 
+  /** Silences a deck, for something that plays instead. Everything that's done to the deck is done to it too. */
+  standIn(audio: HTMLAudioElement): DeckStandIn | null {
+    const { context } = this;
+    const [own, to] = [this.own.get(audio), this.into(audio)];
+    if (!own || !to) return null;
+    const volume = new GainNode(context, { gain: audio.volume });
+    const pitch = { from: volume, dry: new GainNode(context), shifter: null as PitchShifter | null };
+    volume.connect(pitch.dry).connect(to);
+    this.ease(own.gain, 0, PAD_EASE);
+    return {
+      into: volume,
+      setVolume: (value) => this.ease(volume.gain, value),
+      setPitch: (halfSteps) => this.shift(pitch, to, halfSteps),
+      close: () => {
+        this.ease(own.gain, 1, PAD_EASE);
+        pitch.shifter?.stop(() => {});
+        window.setTimeout(() => volume.disconnect(), 300);
+        window.setTimeout(() => pitch.dry.disconnect(), 300);
+      },
+    };
+  }
+
   /** How loud a deck is when two are mixed by hand, from 0 to 1. */
   setLevel(audio: HTMLAudioElement, level: number) {
     const volume = this.volumes.get(audio);
@@ -298,7 +334,7 @@ export class SoundRack {
   /** A deck's bass and treble, in decibels. */
   setTone(audio: HTMLAudioElement, { bass, treble }: { bass: number; treble: number }) {
     let tone = this.tones.get(audio);
-    const [source, volume] = [this.sources.get(audio), this.volumes.get(audio)];
+    const [source, volume] = [this.own.get(audio), this.volumes.get(audio)];
     if (!source || !volume || (!tone && !bass && !treble)) return;
     if (!tone) {
       const shelf = (type: BiquadFilterType, frequency: number) => new BiquadFilterNode(this.context, { type, frequency, gain: 0 });
@@ -533,7 +569,7 @@ export class SoundRack {
     this.ease(part.wet.gain, amount, seconds, { at });
   }
 
-  private shift(pitch: { from: GainNode; dry: GainNode; shifter: PitchShifter | null }, to: GainNode, halfSteps: number) {
+  private shift(pitch: { from: GainNode; dry: GainNode; shifter: PitchShifter | null }, to: AudioNode, halfSteps: number) {
     const { from, shifter } = pitch;
     if (halfSteps && shifter) return shifter.set(halfSteps);
     if (halfSteps) {

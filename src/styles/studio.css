@@ -1670,6 +1670,74 @@
   line-height: 1;
 }
 
+/* ------------------------------------------------ Bar shuffle */
+
+.studio-bars {
+  display: grid;
+  max-height: 15rem;
+  min-height: 7rem;
+  overflow-y: auto;
+  grid-template-columns: repeat(auto-fill, minmax(1.75rem, 1fr));
+  grid-auto-rows: 1.75rem;
+  gap: 3px;
+  padding: 3px;
+  scrollbar-width: thin;
+}
+
+/* Its color says where in the song it's from, and how full it is how loud it is */
+.studio-bars > button {
+  --from-song: oklch(0.74 0.14 calc(190 + var(--part) * 230));
+  position: relative;
+  border-radius: 4px;
+  background: linear-gradient(to top, var(--from-song) var(--loud), color-mix(in oklab, var(--from-song) 24%, transparent) var(--loud));
+  cursor: pointer;
+  user-select: none;
+}
+
+.studio-bars[data-idle] > button {
+  opacity: 0.55;
+}
+
+/* The picked one can be dragged with a finger too. On the others, a finger scrolls. */
+.studio-bars > button[aria-pressed="true"] {
+  touch-action: none;
+  outline: 2px solid var(--studio-bright);
+  outline-offset: 1px;
+  cursor: grab;
+}
+
+.studio-bars > button[data-over] {
+  box-shadow: inset 0 0 0 2px var(--studio-bright);
+}
+
+.studio-bars > button[data-held] {
+  opacity: 0.35;
+}
+
+.studio-bars > button[data-now]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(255 255 255 / 0.55);
+  box-shadow: 0 0 12px var(--from-song);
+}
+
+.studio-bars > button:focus-visible {
+  outline: 2px solid var(--studio-bright);
+  outline-offset: 1px;
+}
+
+.studio-bars svg {
+  position: absolute;
+  inset: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin: auto;
+  color: #fff;
+  filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000);
+}
+
 /* ------------------------------------------------ Two decks */
 
 .decks {

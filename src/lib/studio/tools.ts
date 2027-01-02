@@ -17,7 +17,7 @@ export interface StudioTool {
   width: number;
 }
 
-export type ToolId = "vu" | "loudness" | "spectrum" | "compressor" | "remix" | "keys" | "gate" | "conduct" | "tape" | "scope" | "stereo" | "tempo" | "spectrogram";
+export type ToolId = "vu" | "loudness" | "spectrum" | "compressor" | "remix" | "keys" | "gate" | "conduct" | "bars" | "tape" | "scope" | "stereo" | "tempo" | "spectrogram";
 
 export const TOOLS: readonly StudioTool[] = [
   { id: "vu", name: "VU meters", desc: "Two needles that swing with the music", needs: "samples", width: 460 },
@@ -28,6 +28,7 @@ export const TOOLS: readonly StudioTool[] = [
   { id: "keys", name: "Keys", desc: "Play along on a piano and drums", needs: "local", width: 560 },
   { id: "gate", name: "Step gate", desc: "Draw a rhythm into the song", needs: "local", width: 460 },
   { id: "conduct", name: "Conduct", desc: "Wave or tap, and the song follows your pace", needs: "local", width: 360 },
+  { id: "bars", name: "Bar shuffle", desc: "Deal the song anew, bar by bar", needs: "local", width: 560 },
   { id: "tape", name: "Tape deck", desc: "A cassette that winds as the song plays", width: 400 },
   { id: "stereo", name: "Stereo", desc: "How wide the sound is", needs: "samples", width: 260 },
   { id: "tempo", name: "Tempo", desc: "A metronome that follows the song or your taps", width: 260 },

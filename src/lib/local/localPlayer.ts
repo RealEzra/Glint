@@ -8,6 +8,7 @@ import { BUILD_BEATS, BUILD_EVENT, type BuildDetail, type BuildUp, dropWait, SHO
 import { beatMs, changesSound, type Effects, type HoldEffect, NO_EFFECTS } from "@/lib/local/effects";
 import { PlayAlong } from "@/lib/local/playAlong";
 import { TwoDecks } from "@/lib/local/twoDecks";
+import { BarDealer } from "@/lib/local/barDealer";
 import { WordBoard } from "@/lib/local/wordBoard";
 import { PadBoard } from "@/lib/local/padBoard";
 import { evenedVolume } from "@/lib/local/replayGain";
@@ -140,6 +141,8 @@ export class LocalPlayer implements LocalPlayerApi {
   readonly pads = new PadBoard(this.host);
   /** Sung words to put together. */
   readonly words = new WordBoard(this.host);
+  /** The song's bars in another order. */
+  readonly bars = new BarDealer(this.host);
   /** An instrument that knows the song's key and beat. */
   readonly along = new PlayAlong(this.host);
   readonly gate = new StepGate(this.host);
@@ -264,6 +267,7 @@ export class LocalPlayer implements LocalPlayerApi {
     this.endBuild(false);
     this.pads.forget();
     this.words.forget();
+    this.bars.forget();
     this.decks.close(true);
     this.rack?.hold(null);
     this.deck.close();
@@ -588,8 +592,9 @@ export class LocalPlayer implements LocalPlayerApi {
       audio.playbackRate = rate;
     }
     // Pieces of the song would get deeper when it's slower. Songs only do that when someone wants it.
-    const keeps = !this.effects.pitchFollowsSpeed && (this.pads.ready || this.words.ready);
-    this.rack?.setPadPitch(keeps ? -12 * Math.log2(this.rate) : 0);
+    const pitch = this.effects.pitchFollowsSpeed ? 0 : -12 * Math.log2(this.rate);
+    this.rack?.setPadPitch(this.pads.ready || this.words.ready ? pitch : 0);
+    this.bars.setPitch(pitch);
   }
 
   private moveTape(to: 0 | 1) {

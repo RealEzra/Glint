@@ -1,5 +1,6 @@
 import { type ComponentType, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AudioLines, Disc3, Plus, RotateCcw } from "lucide-react";
+import { BarsTool } from "@/components/studio/BarsTool";
 import { CompressorTool } from "@/components/studio/CompressorTool";
 import { ConductTool } from "@/components/studio/ConductTool";
 import { GateTool } from "@/components/studio/GateTool";
@@ -39,6 +40,7 @@ const INSIDES: Record<ToolId, ComponentType> = {
   keys: memo(KeysTool),
   gate: memo(GateTool),
   conduct: memo(ConductTool),
+  bars: memo(BarsTool),
   tape: memo(TapeTool),
   scope: memo(ScopeTool),
   stereo: memo(StereoTool),
