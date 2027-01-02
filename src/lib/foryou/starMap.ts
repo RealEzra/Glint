@@ -1,4 +1,4 @@
-import type { DjSong } from "@/lib/foryou/smartDj";
+import { type DjSong, keyClash } from "@/lib/foryou/smartDj";
 
 /** A song as a star: slow to fast from left to right, and calm to lively from bottom to top. */
 export interface Star {
@@ -21,6 +21,8 @@ export const MOST_ON_LINE = 30;
 const REACH = 0.2;
 /** Songs with the same tempo would lie on top of each other. */
 const SPREAD = 0.018;
+/** Songs near a point are often about equally far away, and then the one whose key fits is better. */
+const KEY_WEIGHT = 0.035;
 
 /** Between -1 and 1, and always the same for the same text. */
 function scatter(text: string, salt: number): number {
@@ -74,13 +76,13 @@ export function songsAlong(stars: readonly Star[], line: readonly Point[], aspec
   const used = new Set<string>();
   const picked: Star[] = [];
   for (const point of evenly(line, count, aspect)) {
-    const last = picked[picked.length - 1]?.song.artist;
+    const last = picked[picked.length - 1]?.song;
     let best: Star | null = null;
     let bestScore = Infinity;
     for (const star of stars) {
       const distance = apart(star, point, aspect);
       if (distance > REACH || used.has(star.song.name)) continue;
-      const score = distance + (star.song.artist === last ? 0.08 : 0);
+      const score = distance + (last ? (star.song.artist === last.artist ? 0.08 : 0) + KEY_WEIGHT * keyClash(last.key, star.song.key) : 0);
       if (score < bestScore) [best, bestScore] = [star, score];
     }
     if (!best) continue;

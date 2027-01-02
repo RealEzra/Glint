@@ -31,7 +31,7 @@ interface Size {
   height: number;
 }
 
-function paint(canvas: HTMLCanvasElement, size: Size, stars: Star[], line: Point[], picked: Star[], hovered: Star | null, playing: string | null) {
+function paint(canvas: HTMLCanvasElement, size: Size, stars: Star[], line: Point[], picked: Star[], hovered: Star | null) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const { width, height } = size;
@@ -88,10 +88,10 @@ function paint(canvas: HTMLCanvasElement, size: Size, stars: Star[], line: Point
     ctx.arc(...at(star), r, 0, Math.PI * 2);
     ctx.stroke();
   };
-  const on = playing && stars.find((s) => s.song.track.path === playing);
-  if (on) ring(on, 9);
   if (hovered) ring(hovered, 7);
 }
+
+const isCoarse = () => window.matchMedia("(pointer: coarse)").matches;
 
 /** A tape with these songs, on the shortest one that holds them all. */
 function tapeOf(tracks: LocalTrack[]): Mixtape {
@@ -111,9 +111,11 @@ function Sky({ stars, onClose, onTape }: { stars: Star[]; onClose: () => void; o
   const [tapped, setTapped] = useState<Star | null>(null);
   const [naming, setNaming] = useState(false);
   const playing = usePlayerStore((s) => (s.track ? s.localPlaying()?.path ?? null : null));
-  const [coarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+  const [coarse] = useState(isCoarse);
+  const isPlaying = usePlayerStore((s) => s.isPlaying);
   const aspect = size.width / size.height;
   const picked = useMemo(() => (line.length > 1 ? songsAlong(stars, line, aspect) : []), [stars, line, aspect]);
+  const on = useMemo(() => stars.find((s) => s.song.track.path === playing) ?? null, [stars, playing]);
   const began = useRef<{ x: number; y: number } | null>(null);
 
   useLayoutEffect(() => {
@@ -132,16 +134,23 @@ function Sky({ stars, onClose, onTape }: { stars: Star[]; onClose: () => void; o
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    if (canvas.current) paint(canvas.current, size, stars, line, picked, hovered ?? tapped, playing);
-  }, [size, stars, line, picked, hovered, tapped, playing]);
+    if (canvas.current) paint(canvas.current, size, stars, line, picked, hovered ?? tapped);
+  }, [size, stars, line, picked, hovered, tapped]);
 
   const pointOf = (e: React.PointerEvent): Point => {
     const box = e.currentTarget.getBoundingClientRect();
     return { x: Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)), y: Math.max(0, Math.min(1, 1 - (e.clientY - box.top) / box.height)) };
   };
   const tracks = picked.map((s) => s.song.track);
+  // The song that's on plays to its end, and the line comes after it
+  const goesOn = tracks.length > 1 && tracks[0].path === playing;
+  const coming = goesOn ? tracks.slice(1) : tracks;
   const play = () => {
-    void usePlayerStore.getState().playLocalTracks(tracks, { startIndex: 0, shuffle: false });
+    const player = usePlayerStore.getState();
+    if (goesOn) {
+      player.clearQueue();
+      void player.queueLocalTracks(coming, "end");
+    } else void player.playLocalTracks(tracks, { startIndex: 0, shuffle: false });
     onClose();
   };
   const queue = async (tracks: LocalTrack[]) => {
@@ -178,6 +187,8 @@ function Sky({ stars, onClose, onTape }: { stars: Star[]; onClose: () => void; o
             if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > CLICK_PX || line.length > 4) return;
             setLine([]);
             const star = starAt(stars, pointOf(e), aspect, e.pointerType === "mouse" ? 0.05 : 0.09);
+            // Where there's no star, the way there begins at the song that's on
+            if (!star && on) return setLine([on, pointOf(e)]);
             if (e.pointerType !== "mouse") return setTapped(star);
             setHovered(star);
             if (star) void usePlayerStore.getState().playLocalTracks([star.song.track]);
@@ -185,6 +196,7 @@ function Sky({ stars, onClose, onTape }: { stars: Star[]; onClose: () => void; o
           onPointerCancel={() => (setDrawing(false), setLine([]))}
           onPointerLeave={() => setHovered(null)}
         />
+        {on && <span aria-hidden className="fy-sky-now" data-plays={isPlaying} style={{ left: `${on.x * 100}%`, top: `${(1 - on.y) * 100}%` }} />}
         <span aria-hidden className="fy-sky-name left-3 top-2">Lively</span>
         <span aria-hidden className="fy-sky-name bottom-2 left-3">Calm and slow</span>
         <span aria-hidden className="fy-sky-name bottom-2 right-3">Fast</span>
@@ -200,13 +212,13 @@ function Sky({ stars, onClose, onTape }: { stars: Star[]; onClose: () => void; o
             )}
           </div>
         )}
-        {line.length === 0 && !shown && <p aria-hidden className="fy-sky-hint">{coarse ? "Draw a line, or tap a star" : "Draw a line, or click a star to play it"}</p>}
+        {line.length === 0 && !shown && <p aria-hidden className="fy-sky-hint">{on ? `Draw a line, or ${coarse ? "tap" : "click"} where the music should go` : coarse ? "Draw a line, or tap a star" : "Draw a line, or click a star to play it"}</p>}
       </div>
       <div className="fy-sky-row">
         {ROUTES.map(({ id, label, line: route }) => <button key={id} type="button" className="fy-chip" onClick={() => (setTapped(null), setLine(route))}>{label}</button>)}
         <div className="fy-sky-do">
           {line.length > 1 && <button type="button" className="fy-button-soft" onClick={() => setLine([])}><RotateCcw /> Start over</button>}
-          <button type="button" className="fy-button-soft" disabled={tracks.length === 0} onClick={() => void queue(tracks)}><ListEnd /> Add to queue</button>
+          <button type="button" className="fy-button-soft" disabled={tracks.length === 0} onClick={() => void queue(coming)}><ListEnd /> Add to queue</button>
           {tracks.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild><button type="button" className="fy-button-soft">Keep <ChevronDown /></button></DropdownMenuTrigger>
@@ -216,7 +228,7 @@ function Sky({ stars, onClose, onTape }: { stars: Star[]; onClose: () => void; o
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <button type="button" className="fy-button" disabled={tracks.length === 0} onClick={play}><Play className="fill-current" /> Play {tracks.length > 0 ? nameSongs(tracks) : "them"}</button>
+          <button type="button" className="fy-button" disabled={tracks.length === 0} onClick={play}><Play className="fill-current" /> Play {tracks.length === 0 ? "them" : goesOn ? `${nameSongs(coming)} after this one` : nameSongs(tracks)}</button>
         </div>
       </div>
       <p role="status" className="sr-only">{!drawing && tracks.length > 0 && `${nameSongs(tracks)} on this line`}</p>
@@ -240,6 +252,7 @@ function Sky({ stars, onClose, onTape }: { stars: Star[]; onClose: () => void; o
 }
 
 function MusicMap({ onClose, onTape }: { onClose: () => void; onTape: (tape: Mixtape) => void }) {
+  const [coarse] = useState(isCoarse);
   const [found, setFound] = useState<{ stars: Star[]; all: number } | null>(null);
   useEffect(() => {
     let here = true;
@@ -256,7 +269,7 @@ function MusicMap({ onClose, onTape }: { onClose: () => void; onTape: (tape: Mix
       <div className="pr-9">
         <h2 className="text-lg font-bold">Music map</h2>
         <p className="text-sm opacity-85">
-          Each star is a song. Draw a line, and the songs along it become your queue.
+          Each star is a song. Draw a line, and the songs along it become your queue. {coarse ? "Tap a star to see its name." : "Click a star to play it."}
           {found && found.stars.length > 0 && missing > 0 && ` ${missing.toLocaleString()} ${missing === 1 ? "song isn't" : "songs aren't"} here, because their tempo isn't known.`}
           {found && missing > 0 && isMainWindow() && <> <button type="button" className="cursor-pointer underline underline-offset-2" onClick={toSound}>Find it in Settings</button></>}
         </p>
