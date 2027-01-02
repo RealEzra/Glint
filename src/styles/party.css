@@ -931,6 +931,8 @@
 .surprise-shelf button {
   border-radius: 0.75rem;
   cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
 }
 .surprise-shelf button:focus-visible {
   outline: 2px solid var(--ring);
