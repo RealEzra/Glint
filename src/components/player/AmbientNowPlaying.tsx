@@ -66,6 +66,7 @@ import { FocusTimerDialog } from "@/components/player/FocusTimerDialog";
 import { PracticeDialog } from "@/components/player/PracticeDialog";
 import { SleepTimerDialog } from "@/components/player/SleepTimerDialog";
 import { PlayPauseButton } from "@/components/player/PlayPauseButton";
+import { SteerDj } from "@/components/foryou/SteerDj";
 import { QueueActions } from "@/components/player/QueueActions";
 import { QueueList } from "@/components/player/QueueList";
 import { PlayerThemePanel } from "@/components/player/PlayerThemePanel";
@@ -475,6 +476,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
                       </Button>
                     </div>
                   </div>
+                  <SteerDj />
 
                   {/* Add to Queue form */}
                   {soloistStatus === "connected" && !localActive && (
@@ -972,6 +974,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
                 <X className="h-4 w-4" />
               </Button>
             </div>
+            <SteerDj className="mb-3" />
             <ScrollArea className="flex-1 min-h-0">
               {queue.length === 0 ? (
                 <p className="py-10 text-center text-xs text-muted-foreground">

@@ -1,4 +1,5 @@
 import { Ban, Check, ListMusic, X } from "lucide-react";
+import { SteerDj } from "@/components/foryou/SteerDj";
 import { ContinueQueue } from "@/components/library/ContinueQueue";
 import { PlayerPanel } from "@/components/player/PlayerPanel";
 import { QueueActions } from "@/components/player/QueueActions";
@@ -76,6 +77,7 @@ export function UpNextPanel({ open, onClose }: { open: boolean; onClose: () => v
         <QueueActions />
         <Button aria-label="Close up next" variant="ghost" size="icon-sm" className="rounded-full" onClick={onClose}><X /></Button>
       </div>
+      <SteerDj className="shrink-0 px-4 pb-3" />
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {pendingRequests.length > 0 && (
           <section aria-label="Pending song requests" className="mb-3 rounded-2xl border border-primary/25 bg-primary/5 p-2.5">

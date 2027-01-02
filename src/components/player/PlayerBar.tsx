@@ -32,6 +32,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { EffectsButton, EffectsSign } from "@/components/effects/EffectsButton";
 import { EffectsPanel } from "@/components/effects/EffectsPanel";
+import { SteerDj } from "@/components/foryou/SteerDj";
 import { useSaveMoment } from "@/components/foryou/useSaveMoment";
 import { FocusTimerDialog } from "@/components/player/FocusTimerDialog";
 import { PracticeDialog } from "@/components/player/PracticeDialog";
@@ -473,6 +474,7 @@ export function PlayerBar() {
             <TooltipContent>Karaoke and lyrics</TooltipContent>
           </Tooltip>
 
+          <SteerDj small className="max-xl:hidden" />
           {canReorder && (
             <Tooltip>
               <TooltipTrigger asChild>

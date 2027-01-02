@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Disc3, Heart, Infinity as Endless, ListEnd, ListPlus, Loader2, Play, RefreshCw, Shuffle, Sparkles, X } from "lucide-react";
 import { EnergyCurve } from "@/components/foryou/EnergyCurve";
 import { type Option, SuggestBox } from "@/components/foryou/SuggestBox";
+import { SteerDj } from "@/components/foryou/SteerDj";
 import { useTint, useTrackCover } from "@/components/foryou/tint";
 import { LocalCover } from "@/components/library/LocalCover";
 import { NameDialog } from "@/components/library/NameDialog";
@@ -279,6 +280,7 @@ function DjResult({ plan }: { plan: DjPlan }) {
           {running && <button type="button" className="fy-button-soft" onClick={stopRunning}><X /> Stop adding songs</button>}
         </div>
         {running && <p role="status" className="text-sm opacity-85">Glint adds more songs before the queue runs out.</p>}
+        {plan.started && <SteerDj className="max-w-md rounded-2xl bg-card p-3 text-card-foreground" />}
         {plan.started && <BlendOffer />}
       </div>
 
