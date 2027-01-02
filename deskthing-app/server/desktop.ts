@@ -50,6 +50,8 @@ export interface DesktopState {
   shuffle?: boolean;
   repeat?: RepeatMode;
   lyricsVersion?: number;
+  /** Small surprises are on. Older versions leave it out. */
+  surprises?: boolean;
 }
 
 /** The body of /api/control. */
@@ -82,6 +84,7 @@ export class DesktopPlayer {
   answers = false;
   /** Whether it's a song that Glint plays itself, which Soloist knows nothing about. */
   own = false;
+  surprises = false;
   private reported = "";
   private settledAt = 0;
   /** The same for playing and pausing, so turning the dial doesn't hold that up. */
@@ -105,6 +108,7 @@ export class DesktopPlayer {
     const { state } = this;
     this.answers = true;
     this.connection.answered();
+    this.surprises = answer.surprises === true;
     if (askedAt >= this.settledAt) {
       if (typeof answer.volume === "number") state.volume = answer.volume;
       state.shuffle = answer.shuffle ?? false;

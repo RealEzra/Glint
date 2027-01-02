@@ -20,6 +20,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import { CarPets } from "./CarPets";
 import { Library } from "./Library";
 
 type UiStyle =
@@ -73,6 +74,8 @@ interface GlintDeskThingState {
   idleIndicator: IdleIndicator;
   showOnScreenControls: boolean;
   animationPreset: AnimationPreset;
+  /** Small surprises are on in Glint. */
+  surprises: boolean;
 }
 
 const INITIAL_STATE: GlintDeskThingState = {
@@ -98,6 +101,7 @@ const INITIAL_STATE: GlintDeskThingState = {
   idleIndicator: "ellipsis",
   showOnScreenControls: false,
   animationPreset: "expressive",
+  surprises: false,
 };
 
 /** Not for a button that was only tapped: pressing the dial still plays and pauses then. */
@@ -399,18 +403,23 @@ export default function App() {
     sendCmd("set_repeat", { mode: next });
   };
 
+  const napSong = state.track && { id: state.track.id, album: state.track.album, shuffled: state.shuffle, durationMs: state.track.durationMs };
+
   const renderArtwork = (sizeMod = "") => (
-    <div
-      className={`dt-art ${sizeMod} dt-shape-${effectiveShape}`}
-      data-playing={state.isPlaying ? "true" : "false"}
-      style={
-        effectiveShape === "vinyl"
-          ? { animationPlayState: state.isPlaying ? "running" : "paused" }
-          : undefined
-      }
-    >
-      {state.track?.coverUrl ? <img src={state.track.coverUrl} alt="" /> : <span>♪</span>}
-      {effectiveShape === "vinyl" && <span className="dt-vinyl-hole" />}
+    <div className="dt-art-spot">
+      <div
+        className={`dt-art ${sizeMod} dt-shape-${effectiveShape}`}
+        data-playing={state.isPlaying ? "true" : "false"}
+        style={
+          effectiveShape === "vinyl"
+            ? { animationPlayState: state.isPlaying ? "running" : "paused" }
+            : undefined
+        }
+      >
+        {state.track?.coverUrl ? <img src={state.track.coverUrl} alt="" /> : <span>♪</span>}
+        {effectiveShape === "vinyl" && <span className="dt-vinyl-hole" />}
+      </div>
+      {state.surprises && <CarPets song={napSong} />}
     </div>
   );
 

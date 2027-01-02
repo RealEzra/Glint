@@ -73,7 +73,8 @@ test("the Car Thing app only uses files of Glint that it can build with", () => 
     // Leaves out imports of only types, like the build does
     for (const { path } of new Bun.Transpiler({ loader: file.endsWith("x") ? "tsx" : "ts" }).scanImports(code)) {
       if (!path.startsWith(".")) {
-        if (file.startsWith(src)) wrong.push(`${relative(src, file)}: ${path}`);
+        // React is the Car Thing app's own, which its vite.config.ts sees to
+        if (file.startsWith(src) && !/^react(\/|$)/.test(path)) wrong.push(`${relative(src, file)}: ${path}`);
         continue;
       }
       const found = [".ts", ".tsx"].map((ending) => resolve(dirname(file), path) + ending).find(existsSync);
@@ -82,5 +83,6 @@ test("the Car Thing app only uses files of Glint that it can build with", () => 
   };
   for (const start of ["src/App.tsx", "server/index.ts"]) visit(resolve(import.meta.dir, "../deskthing-app", start));
   expect(wrong).toEqual([]);
+  expect(readFileSync(resolve(import.meta.dir, "../deskthing-app/vite.config.ts"), "utf8")).toContain('dedupe: ["react"');
   expect([...seen].some((file) => file.endsWith("lrclib.ts"))).toBe(true);
 });

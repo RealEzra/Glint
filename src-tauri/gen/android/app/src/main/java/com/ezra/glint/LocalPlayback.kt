@@ -17,9 +17,13 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.metadata.id3.InternalFrame
 import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import androidx.media3.extractor.metadata.vorbis.VorbisComment
+import androidx.media3.session.MediaSession
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
 /**
@@ -140,7 +144,7 @@ class LocalPlayback(
       // {sound}
       "resume" -> {
         val sound = JSONObject(readFile(value)).getJSONObject("sound")
-        val last = saved.readQueue()?.let { json -> SavedQueue.fromJson(json) { Entry((nextUid++).toString(), it) } }
+        val last = readLastQueue()
         if (last == null) {
           // Nothing to play, so the service can close again
           main.post { if (queue.current == null) stop() }
@@ -157,6 +161,31 @@ class LocalPlayback(
       }
       else -> main.post { control(action, value) }
     }
+  }
+
+  /** Only called on the `commands` thread. */
+  private fun readLastQueue(): LocalQueue.Snapshot<Entry>? =
+    saved.readQueue()?.let { json -> SavedQueue.fromJson(json) { Entry((nextUid++).toString(), it) } }
+
+  /**
+   * The last queue for Android, while the page isn't open: play on a headset, or the media card in Quick Settings. The
+   * session puts the songs in the player itself. When Android only wants to show what would play, nothing changes here.
+   */
+  fun lastSongs(forPlayback: Boolean): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+    val last = Futures.submit(Callable {
+      if (saved.offer() == null) null else readLastQueue()?.let { Triple(it, saved.positionIn(it.songs[it.current].json), saved.readSound()) }
+    }, commands)
+    return Futures.transform(last, { found ->
+      val (songs, position, sound) = found ?: throw UnsupportedOperationException("There's nothing to carry on with")
+      if (forPlayback) {
+        sound?.let(::setSound)
+        queue.restore(songs)
+        applyRepeat()
+        publishQueue()
+      }
+      val items = if (forPlayback) listOfNotNull(queue.current, queue.peekNext()) else listOf(songs.songs[songs.current])
+      MediaSession.MediaItemsWithStartPosition(items.map(::mediaItem), 0, position)
+    }, main::post)
   }
 
   private fun readFile(path: String): String {
@@ -302,6 +331,7 @@ class LocalPlayback(
     player.setPlaybackSpeed(sound.getDouble("speed").toFloat())
     devices = sound.optJSONObject("devices")
     setEqualizer(sound)
+    commands.execute { saved.writeSound(sound) }
   }
 
   private fun readGain(tracks: Tracks) = ReplayGain().apply {

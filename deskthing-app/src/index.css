@@ -604,6 +604,71 @@ body,
   min-width: 0;
 }
 
+/* Luna, or Quinn and Chunky, on the edge of the cover. Their colors come from ../../src/styles/party.css */
+.dt-art-spot {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.dt-pet {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  z-index: 3;
+  margin: 0 0 -12px -40px;
+  pointer-events: none;
+}
+
+.dt-pet[data-who="bunnies"] {
+  margin-left: -55px;
+}
+
+/* This cover is near the top of the screen, and Chunky's ears are long */
+.dt-meta-row .dt-pet {
+  margin-bottom: -38px;
+}
+
+.dt-pet svg {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
+}
+
+.dt-pet .luna-whiskers {
+  stroke: #f4eee2;
+}
+
+.dt-pet .chunky-whisk {
+  stroke: #cfc9d0;
+}
+
+.dt-pet-picture {
+  transform-origin: 50% 100%;
+  animation: dt-pet-in 600ms ease-out;
+}
+
+.dt-pet[data-awake="true"] .dt-pet-picture {
+  animation: dt-pet-up 420ms ease-out;
+}
+
+@keyframes dt-pet-in {
+  from { opacity: 0; }
+}
+
+@keyframes dt-pet-up {
+  from { transform: scale(1.1, 0.7); }
+}
+
+.dt-root[data-motion="minimal"] .dt-pet * {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dt-pet * {
+    animation: none !important;
+  }
+}
+
 /* Album Cover Shapes (base rule MUST come before size modifiers) */
 .dt-art {
   position: relative;

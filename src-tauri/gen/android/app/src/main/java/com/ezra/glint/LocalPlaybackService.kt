@@ -16,8 +16,8 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
@@ -26,11 +26,12 @@ import com.google.common.util.concurrent.ListenableFuture
 /**
  * Keeps Glint's music playing in the background, with lock screen and headset controls. It has its
  * own process, because Tauri ends the app's process when the user swipes Glint away.
- * LocalPlaybackClient is the app's side of it.
+ * LocalPlaybackClient is the app's side of it. It's a library only because Android asks those for the last song,
+ * to show it in Quick Settings after a restart. Nobody can browse in it.
  */
 @OptIn(UnstableApi::class)
-class LocalPlaybackService : MediaSessionService() {
-  private var session: MediaSession? = null
+class LocalPlaybackService : MediaLibraryService() {
+  private var session: MediaLibrarySession? = null
   private var playback: LocalPlayback? = null
   private var stopWatching = {}
 
@@ -77,19 +78,23 @@ class LocalPlaybackService : MediaSessionService() {
     )
     this.playback = playback
     stopWatching = SoundOutput.watch(this, Handler(Looper.getMainLooper()), playback::outputChanged)
-    session = MediaSession.Builder(this, playback.sessionPlayer)
+    session = MediaLibrarySession.Builder(this, playback.sessionPlayer, callback)
       .setSessionActivity(openGlint)
-      .setCallback(callback)
       .build()
   }
 
-  override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+  override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session.takeIf { mayConnect(controllerInfo) }
 
-  private val callback = object : MediaSession.Callback {
+  /** Glint itself, the system, and apps that may control media anyway. Older Androids don't say who it is. */
+  private fun mayConnect(controller: MediaSession.ControllerInfo) =
+    controller.packageName == packageName || controller.isTrusted || controller.packageName == MediaSession.ControllerInfo.LEGACY_CONTROLLER_PACKAGE_NAME
+
+  private val callback = object : MediaLibrarySession.Callback {
     override fun onConnect(
       session: MediaSession,
       controller: MediaSession.ControllerInfo
     ): MediaSession.ConnectionResult {
+      if (!mayConnect(controller)) return MediaSession.ConnectionResult.reject()
       if (controller.packageName != packageName) return super.onConnect(session, controller)
       val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
         .add(STATE)
@@ -105,6 +110,13 @@ class LocalPlaybackService : MediaSessionService() {
       if (controller.packageName != packageName) return
       playback?.let { session.sendCustomCommand(controller, STATE, it.state()) }
     }
+
+    override fun onPlaybackResumption(
+      mediaSession: MediaSession,
+      controller: MediaSession.ControllerInfo,
+      isForPlayback: Boolean
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+      playback?.lastSongs(isForPlayback) ?: Futures.immediateFailedFuture(UnsupportedOperationException())
 
     /** Without the page there's nobody to answer for the Jam. Android's own connection to the session has no FROM_PAGE. */
     override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
