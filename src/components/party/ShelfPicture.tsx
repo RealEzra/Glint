@@ -218,6 +218,22 @@ function InTheCrate() {
   );
 }
 
+function Constellation() {
+  const head = [[38, 40], [55, 38], [64, 50], [56, 62], [40, 62], [30, 51]];
+  const ears = [[[38, 40], [30, 22], [33, 9], [42, 24], [38, 40]], [[55, 38], [54, 21], [64, 8], [65, 24], [55, 38]]];
+  const line = (spots: number[][]) => spots.map(([x, y]) => `${x},${y}`).join(" ");
+  return (
+    <Scene>
+      {scattered(22, 91).map(({ x, y, near }, i) => <circle key={i} cx={x * 96} cy={y * 72} r={0.3 + near * 0.5} fill="#fff" opacity={0.25 + near * 0.35} />)}
+      <g fill="none" stroke="#cdd6ff" strokeOpacity="0.55" strokeWidth="0.7">
+        <polygon points={line(head)} />
+        {ears.map((ear, i) => <polyline key={i} points={line(ear)} />)}
+      </g>
+      {[...head, ...ears.flatMap((ear) => ear.slice(1, 4))].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i < 6 ? 1.5 : 1} fill="#eef1ff" />)}
+    </Scene>
+  );
+}
+
 function RainbowOver() {
   return (
     <Scene>
@@ -291,6 +307,7 @@ const PICTURES: Record<Surprise, () => ReactNode> = {
   rider: Rider,
   crate: InTheCrate,
   earphones: () => <BunniesSitting earphones />,
+  constellation: Constellation,
   rainbow: RainbowOver,
   halloween: EyesInTheDark,
   birthday: BirthdayCandle,

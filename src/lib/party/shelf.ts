@@ -22,6 +22,7 @@ export const SHELF = [
   { id: "rider", name: "Luna takes a ride", met: "On the Vinyl Card, when she's here", hint: "Someone with four paws likes the Vinyl Card layout." },
   { id: "crate", name: "The cat in the crate", met: "Sleeps between two records, now and then", hint: "Crate digging turns up more than records." },
   { id: "earphones", name: "One pair of earphones", met: "In a Jam for two, after a while", hint: "Stay in a Jam for a while, with just one friend." },
+  { id: "constellation", name: "Your own constellation", met: "Draw a closed loop on the Music map", hint: "On the Music map, end where you began." },
   { id: "rainbow", name: "A rainbow", met: "When the rain is over", hint: "What comes after a song about rain?" },
   { id: "halloween", name: "Lights out", met: "On the evening of October 31", hint: "The Ambient player, on the spookiest evening of the year." },
   { id: "birthday", name: "A candle", met: "Each year on the day you began", hint: "Glint remembers the day of your first song." },

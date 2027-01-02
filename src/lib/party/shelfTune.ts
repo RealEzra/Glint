@@ -11,10 +11,14 @@ const LOUDNESS = 0.55;
 const IDLE_MS = 20_000;
 const C_MAJOR: MusicKey = { root: 0, minor: false };
 
-/** The note that a place on the shelf plays. They only go up, as on a piano with just the keys that fit. */
+/** After three octaves it goes back down. Higher than that, bells only click. */
+const TOP = 21;
+
+/** The note that a place on the shelf plays. They go up, as on a piano with just the keys that fit, and then down again. */
 export function noteAt(key: MusicKey, place: number): number {
   let note = LOWEST + wrap12(key.root - LOWEST);
-  for (let left = place; left > 0; ) if (fits(key, ++note)) left--;
+  const step = place % (TOP * 2);
+  for (let left = Math.min(step, TOP * 2 - step); left > 0; ) if (fits(key, ++note)) left--;
   return note;
 }
 

@@ -10,7 +10,7 @@ import { summon } from "@/lib/party/summon";
 import { type AppPrefs, useAppStore } from "@/store/appStore";
 import { useEffectsStore } from "@/store/effectsStore";
 import { usePlayerStore } from "@/store/playerStore";
-import { useWindowStore } from "@/store/windowStore";
+import { type AskedWindow, useWindowStore } from "@/store/windowStore";
 
 const app = useAppStore.getState;
 const party = usePartyStore.getState;
@@ -62,6 +62,18 @@ const onDay = (month: number, day: number, hour: number, minute = 0, second = 0)
 const arrives = (id: Surprise, patch?: Partial<AppPrefs>): Show => () => {
   ensureSong();
   return thenSummon(id, ambient(patch));
+};
+
+/** In a window of For you, which only opens when there's something in it. */
+const inForYou = (id: Surprise, window: AskedWindow, shows: string, empty: string): Show => async () => {
+  ensureSong();
+  const back = () => page({ type: "home" });
+  page({ type: "foryou" });
+  await settle();
+  useWindowStore.getState().ask(window);
+  if (await until(() => document.querySelector(shows), 2500)) return thenSummon(id, back);
+  back();
+  throw new Error(empty);
 };
 
 /** Every surprise of the shelf has to be here, or this doesn't compile. */
@@ -153,16 +165,8 @@ const SHOW: Record<Surprise, Show> = {
       back();
     };
   },
-  crate: async () => {
-    ensureSong();
-    const back = () => page({ type: "home" });
-    page({ type: "foryou" });
-    await settle();
-    useWindowStore.getState().ask("crate");
-    if (await until(() => document.querySelector(".fy-crate"), 2500)) return thenSummon("crate", back);
-    back();
-    throw new Error("The crate is empty. It needs whole albums that were never played.");
-  },
+  crate: inForYou("crate", "crate", ".fy-crate", "The crate is empty. It needs whole albums that were never played."),
+  constellation: inForYou("constellation", "map", ".fy-sky", "The map is empty. It needs songs whose tempo is known."),
   earphones: () => {
     app().setAmbientOpen(false);
     return thenSummon("earphones", () => {

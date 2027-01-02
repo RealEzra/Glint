@@ -626,6 +626,35 @@ button.fy-game-card:focus-visible {
   font-size: 0.7rem;
   opacity: 0.65;
 }
+/* The name of a constellation someone drew */
+.fy-sky-joined {
+  position: absolute;
+  max-width: 9rem;
+  padding: 0.25rem 0.5rem;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  color: #dbe1ff;
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  line-height: 1.25;
+  text-align: center;
+  text-shadow: 0 0 0.5rem #080a1c, 0 0 0.25rem #080a1c;
+  animation: note-shows 1.6s ease-out;
+}
+.fy-sky-joined:is(:focus-visible, [data-state="open"]) {
+  background: rgb(8 10 28 / 0.7);
+  outline: 1.5px solid rgb(255 255 255 / 0.7);
+}
+@media (hover: hover) {
+  .fy-sky-joined:hover {
+    background: rgb(8 10 28 / 0.7);
+  }
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .fy-sky-joined {
+  animation: none;
+}
 .fy-sky-hint {
   inset: auto 0 12%;
   text-align: center;

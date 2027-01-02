@@ -91,17 +91,17 @@ test("the dev tools unlock everything, and give back what was really found", asy
   expect(lockAgain()).toBe(false);
 });
 
-test("the pictures of a full shelf play the notes of the song's key, and only go up", async () => {
+test("the pictures of a full shelf play the notes of the song's key, up three octaves and down again", async () => {
   const { noteAt } = await import("../src/lib/party/shelfTune");
   const { fits } = await import("../src/lib/studio/musicKey");
   for (let root = 0; root < 12; root++) {
     for (const minor of [false, true]) {
       const notes = SHELF.map((_, place) => noteAt({ root, minor }, place));
       expect(notes[0] % 12).toBe(root);
-      expect(notes.every((note, i) => fits({ root, minor }, note) && (i === 0 || note > notes[i - 1]))).toBe(true);
+      expect(notes.every((note, i) => fits({ root, minor }, note) && (i === 0 || (i <= 21 ? note > notes[i - 1] : note < notes[i - 1])))).toBe(true);
       expect(notes[7]).toBe(notes[0] + 12);
       expect(notes[0]).toBeGreaterThanOrEqual(55);
-      expect(notes.at(-1)!).toBeLessThan(108);
+      expect(Math.max(...notes)).toBeLessThan(108);
     }
   }
 });
