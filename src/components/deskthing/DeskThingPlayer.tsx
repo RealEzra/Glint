@@ -16,6 +16,7 @@ import { createWheelSkip } from "@/lib/wheelSkip";
 import { CompanionLibraryButton } from "@/components/deskthing/CompanionLibrary";
 import { HostRemoteButton } from "@/components/deskthing/HostRemote";
 import { PhoneEffectsButton } from "@/components/deskthing/PhoneEffects";
+import { PhoneKaraokeButton } from "@/components/deskthing/PhoneKaraoke";
 import { PhoneQuizButton } from "@/components/deskthing/PhoneQuiz";
 import { remote } from "@/lib/companion/client";
 import { Button } from "@/components/ui/button";
@@ -244,6 +245,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, surface = "d
         <HostRemoteButton />
         <PhoneEffectsButton />
         <PhoneQuizButton />
+        <PhoneKaraokeButton />
       </div>
     </div>
   );

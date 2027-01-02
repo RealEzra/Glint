@@ -8,6 +8,7 @@ import { isMainWindow } from "@/lib/runtime";
 import { useExtrasStore } from "@/store/extrasStore";
 import { addForGuest, answerChat } from "@/lib/stream/chat";
 import { answerPhoneRequest, phoneRequests } from "@/lib/stream/phoneRequests";
+import { answerKaraoke } from "@/lib/karaoke/nightGame";
 import { QuizProblem } from "@/lib/quiz/party";
 import { answerQuiz, quizCover } from "@/lib/quiz/partyGame";
 import { useLibraryStore } from "@/store/libraryStore";
@@ -53,6 +54,8 @@ export async function answer(library: SharedLibrary, request: RemoteRequest): Pr
       return answerQuiz(request);
     case "quizCover":
       return quizCover(request.round);
+    case "karaoke":
+      return answerKaraoke(request, (id) => library.song(id));
     case "stream":
       return { say: await answerChat(request, library.playable()) };
   }

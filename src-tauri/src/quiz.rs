@@ -67,10 +67,15 @@ pub type SharedQuiz = Arc<Quiz>;
 impl Quiz {
     pub fn ask(&self, player: Option<String>, request: QuizRequest, ask: impl Fn(&RemoteRequest) -> Result<Value, NoAnswer>) -> Result<Value, NoAnswer> {
         let opens = matches!(request.action, Some(QuizAction::Open { .. }));
+        self.pass_on(opens, &RemoteRequest::Quiz { player, screen: request.screen, action: request.action }, ask)
+    }
+
+    /// Asks the main window, unless nothing is on and this doesn't open it. A karaoke night has one of these too.
+    pub fn pass_on(&self, opens: bool, request: &RemoteRequest, ask: impl Fn(&RemoteRequest) -> Result<Value, NoAnswer>) -> Result<Value, NoAnswer> {
         if !opens && !self.0.load(Ordering::SeqCst) {
             return Ok(json!({ "ok": true, "on": false }));
         }
-        let answer = ask(&RemoteRequest::Quiz { player, screen: request.screen, action: request.action })?;
+        let answer = ask(request)?;
         // An error is about what someone did, and the game goes on
         if answer["ok"] == true {
             self.0.store(answer["on"] == true, Ordering::SeqCst);

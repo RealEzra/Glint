@@ -1,6 +1,7 @@
 //! What phones and other screens can ask about the queue and the library. The main window has both, so it answers.
 //! Everything a device sends is checked here first. Songs only go by IDs that the main window made up, never by file.
 
+use crate::karaoke::KaraokeAction;
 use crate::quiz::QuizAction;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
@@ -76,6 +77,9 @@ pub enum RemoteRequest {
     Quiz { player: Option<String>, screen: bool, action: Option<QuizAction> },
     #[serde(skip_deserializing)]
     QuizCover { round: u8 },
+    /// Karaoke night on a TV. karaoke.rs asks this, and says who it is.
+    #[serde(skip_deserializing)]
+    Karaoke { player: Option<String>, screen: bool, action: Option<KaraokeAction> },
     /// A command from a stream's chat. It has its own addresses and key, so phones can't send it here.
     #[serde(skip_deserializing)]
     Stream { command: StreamCommand, user: String, text: String },
@@ -313,6 +317,7 @@ mod tests {
             json!({ "type": "requests" }),
             json!({ "type": "quiz", "player": "device a", "screen": false, "action": null }),
             json!({ "type": "quizCover", "round": 1 }),
+            json!({ "type": "karaoke", "player": "device a", "screen": false, "action": null }),
             json!({ "type": "answerRequest", "id": "ab12-s3", "accept": true }),
             json!({ "type": "effects", "from": "a", "hands": { "touch": null, "build": true, "pad": null } }),
             json!({ "type": "cutPads" }),

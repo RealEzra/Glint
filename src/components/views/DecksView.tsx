@@ -2,6 +2,7 @@ import { type CSSProperties, type KeyboardEvent, type PointerEvent, useDeferredV
 import { ArrowLeft, ArrowLeftToLine, ArrowRightToLine, Disc3, Link2, ListMusic, Pause, Play } from "lucide-react";
 import { LocalCover } from "@/components/library/LocalCover";
 import { DeckBunny, useDeckBunnies } from "@/components/party/DeckBunnies";
+import { LunaAtFader } from "@/components/party/LunaAtFader";
 import { VinylRecord } from "@/components/shared/VinylRecord";
 import { Knob, sliderSteps } from "@/components/studio/Knob";
 import { useSoundControls } from "@/components/studio/useSoundControls";
@@ -238,7 +239,7 @@ function Mixer({ view, decks }: { view: View; decks: TwoDecks }) {
         <button type="button" className="studio-key" disabled={view.sync !== "ready"} aria-pressed={view.synced} onClick={() => decks.setSynced(!view.synced)}><Link2 aria-hidden /> Match the beat</button>
         <p role="status" className="min-h-8 text-balance text-center text-xs text-muted-foreground">{both ? SYNC_TEXT[view.sync] : ""}</p>
       </div>
-      <Fader value={view.fader} onChange={(value) => decks.setFader(value)} />
+      <Fader value={view.fader} mixing={view.left.playing && view.right.playing} onChange={(value) => decks.setFader(value)} />
       <button type="button" className="studio-key self-center" disabled={!view[to].track || view.gliding} onClick={() => decks.slide(to)}>
         {to === "left" && <ArrowLeftToLine aria-hidden />}Slide over{to === "right" && <ArrowRightToLine aria-hidden />}
       </button>
@@ -246,7 +247,7 @@ function Mixer({ view, decks }: { view: View; decks: TwoDecks }) {
   );
 }
 
-function Fader({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+function Fader({ value, mixing, onChange }: { value: number; mixing: boolean; onChange: (value: number) => void }) {
   const lane = useRef<HTMLDivElement>(null);
   const follow = (e: PointerEvent) => {
     const { left, width } = lane.current!.getBoundingClientRect();
@@ -277,7 +278,7 @@ function Fader({ value, onChange }: { value: number; onChange: (value: number) =
         onChange(Number.isFinite(steps) ? Math.max(0, Math.min(1, value + steps * 0.05)) : steps > 0 ? 1 : 0);
       }}
     >
-      <div ref={lane} className="deck-fader-lane"><span className="deck-fader-cap" style={{ left: `${value * 100}%` }} /></div>
+      <div ref={lane} className="deck-fader-lane"><LunaAtFader value={value} mixing={mixing} /><span className="deck-fader-cap" style={{ left: `${value * 100}%` }} /></div>
     </div>
   );
 }

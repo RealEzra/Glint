@@ -41,6 +41,8 @@ mod problems;
 #[cfg(desktop)]
 mod queue;
 #[cfg(desktop)]
+mod karaoke;
+#[cfg(desktop)]
 mod quiz;
 #[cfg(desktop)]
 mod remote;
@@ -703,6 +705,7 @@ pub fn run() {
                 remote::answer_remote_request,
                 remote::ask_library,
                 remote::get_library_cover,
+                karaoke::ask_karaoke,
                 quiz::ask_quiz,
                 quiz::get_quiz_cover,
                 stream::get_stream_tools,
@@ -767,6 +770,7 @@ pub fn run() {
                 app.manage(Arc::clone(&pairing));
                 app.manage(remote::SharedRemote::default());
                 app.manage(quiz::SharedQuiz::default());
+                app.manage(karaoke::SharedKaraoke::default());
                 app.manage(now_playing::NowPlayingFiles::new(devtools::data_dir(app.handle())?.join("now-playing.json")));
                 app.manage(backup_folder::BackupFolder::new(devtools::data_dir(app.handle())?.join("backup-folder.json")));
                 let stream_tools = stream::SharedStreamTools::new(stream::StreamTools::new(devtools::data_dir(app.handle())?.join("stream-tools.json")));

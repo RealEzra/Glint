@@ -788,6 +788,69 @@
   transition: none;
 }
 
+/* ---- Luna at the slider between two records ---- */
+
+/* Her arm comes from below the slider, and ends where the slider does */
+.luna-fader {
+  position: absolute;
+  z-index: 1;
+  inset: -4px -1.125rem -0.25rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+.luna-fader, .luna-fader + .deck-fader-cap {
+  --push: 1;
+}
+.luna-fader[data-to="left"], .luna-fader[data-to="left"] + .deck-fader-cap {
+  --push: -1;
+}
+.luna-fader-arm {
+  position: absolute;
+  left: calc(1.125rem + (100% - 2.25rem) * var(--at));
+  top: 42%;
+  width: 21px;
+  height: 51.3px;
+  margin-left: -10.5px;
+  rotate: 180deg;
+}
+.luna-fader-arm svg {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+}
+.luna-fader .luna-fader-edge {
+  stroke: #5d4833;
+  stroke-width: 0.8;
+}
+@keyframes luna-nudges {
+  0%, 100% { translate: calc(var(--push) * -6px) 34px; }
+  22%, 34% { translate: calc(var(--push) * -6px) 2px; }
+  /* One careful tap, then a real one */
+  40% { translate: calc(var(--push) * -5px) 0; }
+  47% { translate: calc(var(--push) * -6px) 2px; }
+  58%, 70% { translate: calc(var(--push) * 4px) 0; }
+  86% { translate: calc(var(--push) * 2px) 34px; }
+}
+@keyframes fader-is-nudged {
+  0%, 38%, 47% { translate: 0; }
+  41% { translate: calc(var(--push) * 1px); }
+  58%, 70% { translate: calc(var(--push) * 7px); }
+  100% { translate: 0; }
+}
+@keyframes luna-holds {
+  0%, 74% { translate: 0 -3px; }
+  100% { translate: 0 34px; }
+}
+.luna-fader[data-mood="nudges"] .luna-fader-arm {
+  animation: luna-nudges 3.2s ease-in-out both;
+}
+.luna-fader[data-mood="nudges"] + .deck-fader-cap {
+  animation: fader-is-nudged 3.2s ease-in-out both;
+}
+.luna-fader[data-mood="holds"] .luna-fader-arm {
+  animation: luna-holds 1.9s ease-in both;
+}
+
 /* ---- 4′33″ ---- */
 
 .party-pet[data-still="true"] * {

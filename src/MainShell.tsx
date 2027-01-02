@@ -177,7 +177,7 @@ export function MainShell() {
     return view === "deskthing" || view === "mobile" || view === "obs" || view === "tv" ? view : "desktop";
   });
   const devSurface = useDevScreen((s) => s.surface);
-  const devInQuiz = useDevScreen((s) => s.inQuiz);
+  const devTvPage = useDevScreen((s) => s.tvPage);
   const shownSurface = devSurface ?? (demoMode ? demoSurface : null);
   const leaveTv = useCallback(() => {
     setDemoSurface("desktop");
@@ -766,7 +766,7 @@ export function MainShell() {
       )}
 
       {shownSurface === "tv" && !ambientOpen && (
-        <div className="fixed inset-0 z-50"><Suspense><TvScreen onExit={leaveTv} inQuiz={devSurface === "tv" && devInQuiz} /></Suspense></div>
+        <div className="fixed inset-0 z-50"><Suspense><TvScreen onExit={leaveTv} opensWith={(devSurface === "tv" && devTvPage) || undefined} /></Suspense></div>
       )}
 
       {demoSwitcher}

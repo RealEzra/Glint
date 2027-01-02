@@ -3,6 +3,10 @@ import { answer, openLibrary } from "@/hooks/useSharedLibrary";
 import { answerPhoneRequest, phoneRequests } from "@/lib/stream/phoneRequests";
 import type { HostAction, HostState, PadAction } from "@/lib/companion/hostRemote";
 import type { PadAnswer, RemoteRequest } from "@/lib/companion/protocol";
+import { NotFound } from "@/lib/companion/sharedLibrary";
+import { friendsSing } from "@/lib/karaoke/madeUpSingers";
+import type { KaraokeAction } from "@/lib/karaoke/night";
+import { answerKaraoke, type KaraokeAnswer } from "@/lib/karaoke/nightGame";
 import { friendsPlay } from "@/lib/quiz/madeUpPlayers";
 import { type QuizAction, QuizProblem } from "@/lib/quiz/party";
 import { answerQuiz, type QuizAnswer } from "@/lib/quiz/partyGame";
@@ -42,5 +46,23 @@ export async function answerQuizInDemo(screen: boolean, action: QuizAction | nul
     return await answerQuiz({ player, screen: true, action: null });
   } catch (e) {
     throw e instanceof QuizProblem ? e : new Error("Something went wrong.");
+  }
+}
+
+let sangAt = 0;
+
+const everySong = () => library.browse({ type: "browse", list: "songs", offset: 0, limit: 500 }).items.map(({ id }) => library.song(id));
+
+/** In the same way: the page is the TV and the phone at once, and two friends sing too. */
+export async function answerKaraokeInDemo(screen: boolean, action: KaraokeAction | null): Promise<KaraokeAnswer> {
+  if (action?.type === "open") sangAt = Date.now();
+  const player = screen ? null : "you";
+  try {
+    const view = await answerKaraoke({ player, screen: true, action }, (id) => library.song(id));
+    void friendsSing(view, sangAt, everySong).catch(() => {});
+    if (!view.on) return view;
+    return { ...view, now: view.now && (await withCover(view.now)), list: await Promise.all(view.list.map(withCover)) };
+  } catch (e) {
+    throw e instanceof QuizProblem || e instanceof NotFound ? e : new Error("Something went wrong.");
   }
 }

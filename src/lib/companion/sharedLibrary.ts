@@ -165,13 +165,18 @@ export class SharedLibrary {
     return { tracks, options: { startIndex } };
   }
 
-  /** The library song to add to the queue. */
-  enqueue(request: Request<"enqueue">): { track: LocalTrack; where: "next" | "end" } {
-    const key = this.ids.find(request.id);
+  /** The library song with this ID, if it can be played. */
+  song(id: string): { track: LocalTrack; cover: string } {
+    const key = this.ids.find(id);
     if (!key?.startsWith("song:")) throw new NotFound("This song isn't in the library anymore.");
     const track = this.byPath().get(key.slice("song:".length));
     if (!track || track.missing) throw new NotFound("This song isn't in the library anymore.");
-    return { track, where: request.next ? "next" : "end" };
+    return { track, cover: coverOf(id) };
+  }
+
+  /** The library song to add to the queue. */
+  enqueue({ id, next }: Request<"enqueue">): { track: LocalTrack; where: "next" | "end" } {
+    return { track: this.song(id).track, where: next ? "next" : "end" };
   }
 
   private queueId = (song: QueuedSong) => this.ids.of(`song:${song.queueUid ?? song.id}`);
