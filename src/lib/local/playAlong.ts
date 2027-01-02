@@ -6,6 +6,7 @@ import { type ArpBeats, type ArpOrder, arpAt } from "@/lib/studio/arpeggio";
 import { type Drum, DRUMS, Instrument, type Voice } from "@/lib/studio/instrument";
 import { BEATS_PER_BAR, BeatClock, type LoopEvent, LoopStation } from "@/lib/studio/loopStation";
 import { asLoop, DEFAULT_MACHINE, hitsBetween, type Machine, placeAt } from "@/lib/studio/drumMachine";
+import type { KeptLoop } from "@/lib/studio/loopBook";
 import { chromaOf, keyFrom, moveKey, type MusicKey } from "@/lib/studio/musicKey";
 
 const LISTEN_MS = 150;
@@ -344,6 +345,21 @@ export class PlayAlong {
     const loop = this.loops.put(start, beats, events, done);
     if (loop !== null) this.stopMachine();
     return loop;
+  }
+
+  /** Kept loops, from the next bar on, or right away when nothing else plays. Returns a way to take it back. */
+  loadLoops(loops: readonly (KeptLoop | null)[]): () => void {
+    const { loops: station } = this;
+    const before = station.loops.filter((l) => l.beats > 0).length > 0 ? station.loops.map((l) => (l.beats > 0 ? l : undefined)) : [];
+    station.replace([], 0);
+    this.begin(BEATS_PER_BAR);
+    const start = this.nextBar;
+    station.replace(loops.map((l) => ({ state: !l ? "empty" : l.muted ? "muted" : "playing", start, beats: l?.beats ?? 0, events: l?.events ?? [] })), start);
+    this.runLoops();
+    return () => {
+      this.count();
+      station.replace(before.map((l) => l ?? { state: "empty", start: 0, beats: 0, events: [] }), this.beats);
+    };
   }
 
   private runMachine() {

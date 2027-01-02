@@ -16,6 +16,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - The Ambient player and Up next show the Jam's queue while you're in one, and you can add songs there
 - A Jam's code is hidden until you press the eye, so it doesn't show when you stream or share your screen. Copy link works while it's hidden
 - Pads on a MIDI controller can play the drums in Keys, start the drum machine and change its pattern
+- Keep your loops in Keys: save them with their tempo, drums and sound, and open them again later. They're in your backup too
 
 ### Fixed
 - A new loop in **Keys** no longer skips its first note the first time it repeats.

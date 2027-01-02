@@ -9,6 +9,7 @@ import { type DeviceEqualizer, readEqualizers } from "@/lib/local/savedOutputs";
 import { mergeBests, readBests, type TypeBests } from "@/lib/lyrics/typeAlong";
 import { readFound, type Surprise } from "@/lib/party/shelf";
 import { readReached } from "@/lib/party/surprises";
+import { LOOP_BOOK_KEY, type LoopSet, mergeLoops, readLoopBook } from "@/lib/studio/loopBook";
 import { readStudio, type StudioSettings } from "@/lib/studio/tools";
 
 export interface OwnData {
@@ -27,6 +28,7 @@ export interface OwnData {
   reached: number;
   /** Null when none was ever set. */
   alarm: Alarm | null;
+  loops: LoopSet[];
   // These belong to the settings, so they only come back with those
   studio: StudioSettings | null;
   midi: MidiMap;
@@ -48,6 +50,7 @@ export function readOwnData(saved: unknown): OwnData {
     reached: readReached(String(from.reached ?? "")),
     // It would be a rude surprise if an old backup started to ring
     alarm: alarm && { ...alarm, on: false, nextAt: null },
+    loops: readLoopBook(from.loops),
     studio: typeof from.studio === "object" && from.studio ? readStudio(JSON.stringify(from.studio)) : null,
     midi: readMidiMap(from.midi),
     equalizers: readEqualizers(from.equalizers),
@@ -55,7 +58,7 @@ export function readOwnData(saved: unknown): OwnData {
   };
 }
 
-const KEYS = { typing: "glint_typing_v1", caught: "glint_catch_v1", quiz: "glint_foryou_v1", daily: "glint_daily_v1", alarm: "glint_alarm_v1", studio: "glint_studio_v1", midi: "glint_midi_v1", outputs: "glint_outputs_v1", ignored: "glint_ignored_apps_v1" } as const;
+const KEYS = { typing: "glint_typing_v1", caught: "glint_catch_v1", quiz: "glint_foryou_v1", daily: "glint_daily_v1", alarm: "glint_alarm_v1", studio: "glint_studio_v1", midi: "glint_midi_v1", outputs: "glint_outputs_v1", ignored: "glint_ignored_apps_v1", loops: LOOP_BOOK_KEY } as const;
 
 function saved(key: string): unknown {
   try {
@@ -70,14 +73,14 @@ const part = (key: string, name: string) => (saved(key) as Record<string, unknow
 export const collectOwnData = ({ found, reached }: Pick<OwnData, "found" | "reached">): OwnData => ({
   ...readOwnData({
     typing: saved(KEYS.typing), caught: saved(KEYS.caught), quiz: part(KEYS.quiz, "best"), missed: part(KEYS.quiz, "missed"), daily: saved(KEYS.daily), alarm: saved(KEYS.alarm), studio: saved(KEYS.studio),
-    midi: part(KEYS.midi, "map"), equalizers: part(KEYS.outputs, "equalizers"), ignoredApps: saved(KEYS.ignored),
+    midi: part(KEYS.midi, "map"), equalizers: part(KEYS.outputs, "equalizers"), ignoredApps: saved(KEYS.ignored), loops: saved(KEYS.loops),
   }),
   found,
   reached,
 });
 
 /** Keeps the better one of each result. Whoever shows them has to look again. */
-export function restoreResults({ typing, caught, quiz, missed, daily, alarm }: OwnData) {
+export function restoreResults({ typing, caught, quiz, missed, daily, alarm, loops }: OwnData) {
   if (Object.keys(typing).length > 0) keep(KEYS.typing, JSON.stringify(mergeBests(readBests(saved(KEYS.typing)), typing)));
   if (Object.keys(caught).length > 0) keep(KEYS.caught, JSON.stringify(mergeBests(readBests(saved(KEYS.caught)), caught)));
   if (Object.keys(quiz).length + missed.length > 0) {
@@ -85,6 +88,7 @@ export function restoreResults({ typing, caught, quiz, missed, daily, alarm }: O
     keep(KEYS.quiz, JSON.stringify({ ...(ours as object | null), best: mergeQuizBests(readQuizBests(part(KEYS.quiz, "best")), quiz), missed: mergeMissed(readMissed(part(KEYS.quiz, "missed")), missed) }));
   }
   keep(KEYS.daily, JSON.stringify(mergeDaily(readDaily(saved(KEYS.daily)), daily)));
+  if (loops.length > 0) keep(KEYS.loops, JSON.stringify(mergeLoops(readLoopBook(saved(KEYS.loops)), loops)));
   // One that was set here stays
   if (alarm && saved(KEYS.alarm) === null) keep(KEYS.alarm, JSON.stringify(alarm));
 }

@@ -11,6 +11,8 @@ const LATE_BARS = 0.35;
 const TIDY = 0.25;
 /** More would be a stuck key. */
 const MOST_EVENTS = 400;
+/** A beat from the drum machine can have more. */
+export const MOST_EVENTS_KEPT = 1024;
 const SHORTEST = 0.1;
 
 export type LoopSound = { drum: Drum; strength?: number } | { note: number; voice: Voice; cents: number; strength: number };
@@ -120,6 +122,14 @@ export class LoopStation {
       case "muted":
         return this.set(i, { ...loop, state: "playing" });
     }
+  }
+
+  /** Puts other loops in place of all of them. They play on from `from`. */
+  replace(loops: readonly Loop[], from: number) {
+    this.held.clear();
+    this.done.fill(from);
+    this.loops = Array.from({ length: LOOPS }, (_, i) => loops[i] ?? EMPTY);
+    this.onChange();
   }
 
   /** Fills the first empty loop, which plays from `from` on. Says which one it was, or null when none is empty. */

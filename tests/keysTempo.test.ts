@@ -102,6 +102,26 @@ test("a pad hits a drum once, and a loop keeps how hard", async () => {
   expect(times("cowbell")).toHaveLength(2);
 });
 
+test("kept loops start right away, and undo brings the others back", async () => {
+  const along = await make();
+  along.ownBpm = 60;
+  go(along, 0.4);
+  const loop = (drum: "kick" | "snare") => [{ beats: 4, muted: false, events: [0, 1, 2, 3].map((at) => ({ sound: { drum }, at, length: 0 })) }, null, null, null];
+  along.loadLoops(loop("kick"));
+  go(along, 4);
+  expect(times("kick")[0]).toBeCloseTo(0.4, 1);
+  even(times("kick"), 1);
+  const back = along.loadLoops(loop("snare"));
+  expect(along.loops.loops[0].events[0].sound).toEqual({ drum: "snare" });
+  go(along, 5);
+  expect(times("snare").length).toBeGreaterThanOrEqual(4);
+  const count = times("kick").length;
+  back();
+  go(along, 4);
+  expect(times("kick").length).toBeGreaterThanOrEqual(count + 4);
+  expect(along.loops.loops.map((l) => l.state)).toEqual(["playing", "empty", "empty", "empty"]);
+});
+
 test("drums go on without a song, from the first hit", async () => {
   const along = await make();
   along.ownBpm = 60;

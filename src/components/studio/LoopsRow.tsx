@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Magnet, X } from "lucide-react";
+import { Library, Magnet, X } from "lucide-react";
+import { LoopBook } from "@/components/studio/LoopBook";
+import { useSongPlays } from "@/components/studio/useSongPlays";
 import { useFrames } from "@/components/studio/Screen";
 import type { LoopState } from "@/lib/studio/loopStation";
+import { useStudioStore } from "@/lib/studio/studioStore";
 import { useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -21,11 +24,18 @@ export function LoopsRow() {
   const station = along?.loops;
   const [loops, setLoops] = useState(station?.loops ?? []);
   const [tidy, setTidy] = useState(station?.tidy ?? true);
+  const [open, setOpen] = useState(false);
+  const follows = useStudioStore((s) => s.keysTempo === null);
+  const plays = useSongPlays();
   const row = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!station) return;
-    station.onChange = () => setLoops(station.loops);
-    setLoops(station.loops);
+    const show = () => {
+      setLoops(station.loops);
+      setTidy(station.tidy);
+    };
+    station.onChange = show;
+    show();
     return () => void (station.onChange = () => {});
   }, [station]);
   useFrames(row, () => {
@@ -39,20 +49,24 @@ export function LoopsRow() {
     useMessageStore.getState().show(`Loop ${i + 1} is empty`, { undo });
   };
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <span aria-hidden className="studio-engraved">Loops</span>
-      <div ref={row} role="group" aria-label="Loops" className="studio-loops">
-        {loops.map(({ state }, i) => (
-          <div key={i} data-loop={state} className="studio-loop">
-            <button type="button" className="studio-pad" aria-label={`Loop ${i + 1}: ${SAYS[state]}`} title={DOES[state]} onClick={() => along.pressLoop(i)}>
-              <i aria-hidden />
-              <span>{SAYS[state]}</span>
-            </button>
-            {(state === "playing" || state === "muted") && <button type="button" className="studio-loop-clear" aria-label={`Empty loop ${i + 1}`} title="Empty" onClick={() => clear(i)}><X aria-hidden /></button>}
-          </div>
-        ))}
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span aria-hidden className="studio-engraved">Loops</span>
+        <div ref={row} role="group" aria-label="Loops" className="studio-loops">
+          {loops.map(({ state }, i) => (
+            <div key={i} data-loop={state} className="studio-loop">
+              <button type="button" className="studio-pad" aria-label={`Loop ${i + 1}: ${SAYS[state]}`} title={DOES[state]} onClick={() => along.pressLoop(i)}>
+                <i aria-hidden />
+                <span>{SAYS[state]}</span>
+              </button>
+              {(state === "playing" || state === "muted") && <button type="button" className="studio-loop-clear" aria-label={`Empty loop ${i + 1}`} title="Empty" onClick={() => clear(i)}><X aria-hidden /></button>}
+            </div>
+          ))}
+        </div>
+        <button type="button" className="studio-key" aria-pressed={tidy} title="Moves each note of a loop onto the beat" onClick={() => setTidy((station.tidy = !tidy))}><Magnet aria-hidden /> Tidy up</button>
+        <button type="button" className="studio-key" aria-pressed={open} aria-expanded={open} title="Keep these loops, or open ones you kept" onClick={() => setOpen(!open)}><Library aria-hidden /> Saved</button>
       </div>
-      <button type="button" className="studio-key" aria-pressed={tidy} title="Moves each note of a loop onto the beat" onClick={() => setTidy((station.tidy = !tidy))}><Magnet aria-hidden /> Tidy up</button>
+      {open && <LoopBook along={along} canSave={loops.some((l) => l.beats > 0)} follows={plays && follows} />}
     </div>
   );
 }
