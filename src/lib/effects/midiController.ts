@@ -31,6 +31,8 @@ interface MidiStore {
   disconnect: () => void;
   learn: (target: MidiTarget | null) => void;
   forget: (target: MidiTarget) => void;
+  /** From a backup. What was learned here stays. */
+  restore: (map: MidiMap) => void;
 }
 
 function readSaved(): { on: boolean; map: MidiMap } {
@@ -133,6 +135,11 @@ export const useMidiStore = create<MidiStore>((set, get) => {
     },
     forget: (target) => {
       const { [target]: _gone, ...map } = get().map;
+      set({ map });
+      save();
+    },
+    restore: (map) => {
+      if (Object.keys(get().map).length > 0 || Object.keys(map).length === 0) return;
       set({ map });
       save();
     },

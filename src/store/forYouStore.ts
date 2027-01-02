@@ -1,16 +1,11 @@
 import { create } from "zustand";
 import type { QuizMode } from "@/lib/foryou/quiz";
+import { type QuizBest, type QuizBests, readQuizBests } from "@/lib/foryou/quizBests";
 
 const KEY = "glint_foryou_v1";
 
-export interface QuizBest {
-  points: number;
-  right: number;
-  rounds: number;
-}
-
 interface Saved {
-  best: Partial<Record<QuizMode, QuizBest>>;
+  best: QuizBests;
   /** The Monday of the last recap that was closed on Home. */
   closedRecap: number;
   /** Smart DJ asked about transitions once. */
@@ -25,15 +20,8 @@ function load(): Saved {
   } catch {
     // Starts fresh
   }
-  const best: Saved["best"] = {};
-  const games = (saved.best ?? {}) as Record<string, Partial<QuizBest> | null>;
-  for (const mode of ["sound", "lyrics", "cover", "finish", "first", "plays"] as const) {
-    const game = games[mode];
-    const numbers = [game?.points, game?.right, game?.rounds];
-    if (numbers.every((n) => typeof n === "number" && Number.isFinite(n))) best[mode] = game as QuizBest;
-  }
   return {
-    best,
+    best: readQuizBests(saved.best),
     closedRecap: typeof saved.closedRecap === "number" ? saved.closedRecap : 0,
     askedTransitions: saved.askedTransitions === true,
   };
@@ -69,3 +57,6 @@ export const useForYouStore = create<ForYouStore>((set, get) => {
     setAskedTransitions: () => save({ askedTransitions: true }),
   };
 });
+
+/** Looks again at what's saved, after a backup came back. */
+export const reloadForYou = () => useForYouStore.setState(load());

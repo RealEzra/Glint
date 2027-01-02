@@ -13,16 +13,20 @@ interface SavedOutputs {
   equalizers: Record<string, DeviceEqualizer>;
 }
 
-// Only on this device, so it isn't in backups
+// Which device is chosen isn't in backups, because every computer has its own
 const KEY = "glint_outputs_v1";
 /** Nobody has more headphones than this. */
 const MOST_DEVICES = 24;
 
+export function readEqualizers(saved: unknown): Record<string, DeviceEqualizer> {
+  const entries = typeof saved === "object" && saved ? Object.entries(saved as Record<string, Partial<DeviceEqualizer> | null>) : [];
+  return Object.fromEntries(entries.map(([name, e]) => [name, { on: e?.on === true, gains: readGains(e?.gains as number[]) }]));
+}
+
 function read(): SavedOutputs {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    const equalizers = Object.entries<DeviceEqualizer>(saved?.equalizers ?? {}).map(([name, e]) => [name, { on: e?.on === true, gains: readGains(e?.gains) }]);
-    return { chosen: typeof saved?.chosen === "string" ? saved.chosen : null, equalizers: Object.fromEntries(equalizers) };
+    return { chosen: typeof saved?.chosen === "string" ? saved.chosen : null, equalizers: readEqualizers(saved?.equalizers) };
   } catch {
     return { chosen: null, equalizers: {} };
   }

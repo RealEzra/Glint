@@ -150,3 +150,6 @@ export function startAlarm(): () => void {
     void woken?.then((off) => off()).catch(() => {});
   };
 }
+
+/** Looks again at what's saved, after a backup came back. */
+export const reloadAlarm = () => useAlarmStore.setState({ alarm: readSaved() });

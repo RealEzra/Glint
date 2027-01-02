@@ -19,7 +19,7 @@ interface DailyStore extends DailyRecord {
   answer: (next: DailyTry) => void;
 }
 
-/** Back to what's saved, after a made-up day. */
+/** Back to what's saved, after a made-up day or when a backup came back. */
 export const reloadDaily = () => useDailyStore.setState(load());
 
 /** The song of the day, and how it went so far. */

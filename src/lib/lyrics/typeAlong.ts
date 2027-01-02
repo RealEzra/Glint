@@ -140,6 +140,13 @@ export function readBests(saved: unknown): TypeBests {
   return Object.fromEntries(Object.entries(saved).filter(([, part]) => typeof part === "number" && part >= 0 && part <= 100));
 }
 
+/** The better result of each song. Songs that are only in a backup count as played longest ago. */
+export function mergeBests(ours: TypeBests, theirs: TypeBests): TypeBests {
+  const merged = { ...Object.fromEntries(Object.entries(theirs).filter(([song]) => !(song in ours))), ...ours };
+  for (const [song, part] of Object.entries(theirs)) merged[song] = Math.max(merged[song], part);
+  return Object.fromEntries(Object.entries(merged).slice(-MOST_BESTS));
+}
+
 /** Keeps a result if it's the song's best. The songs that were played longest ago are forgotten first. */
 export function keepBest(bests: TypeBests, song: string, part: number): TypeBests {
   const { [song]: before = 0, ...others } = bests;

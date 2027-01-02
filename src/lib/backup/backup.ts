@@ -1,6 +1,7 @@
 import { compareNumbers } from "@/lib/changelog";
 import { type ChosenLyrics, MAX_SONG_OFFSET_MS, type SongLyrics, type SongLyricsMap } from "@/lib/lyrics/songLyrics";
 import { type Moment, readMoments } from "@/lib/foryou/moments";
+import { type OwnData, readOwnData } from "@/lib/backup/ownData";
 import { type Mixtape, readTapes } from "@/lib/tape/mixtape";
 import { readRemixes, type Remix } from "@/lib/studio/remix";
 import type { ListeningRecord } from "@/lib/history/types";
@@ -24,6 +25,8 @@ export interface BackupData {
   moments?: Moment[];
   remixes?: Remix[];
   tapes?: Mixtape[];
+  /** Best results, streaks and the like. Backups from 0.9 and older have none. */
+  own?: OwnData;
 }
 
 export interface Backup extends BackupData {
@@ -196,13 +199,14 @@ export function parseBackup(raw: string, appVersion: string): Backup {
     ...(file.moments !== undefined && { moments: readMoments(file.moments) }),
     ...(file.remixes !== undefined && { remixes: readRemixes(file.remixes) }),
     ...(file.tapes !== undefined && { tapes: readTapes(file.tapes) }),
+    ...(file.own !== undefined && { own: readOwnData(file.own) }),
   };
 }
 
 const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 /** What's in a backup besides settings, such as "3 playlists" and "120 plays". */
-export function backupContents({ notes, songLyrics, pinned, plays, playlists, moments = [], remixes = [], tapes = [] }: BackupData): string[] {
+export function backupContents({ notes, songLyrics, pinned, plays, playlists, moments = [], remixes = [], tapes = [], own }: BackupData): string[] {
   const parts: [number, string][] = [
     [playlists.playlists.length, "playlist"],
     [playlists.favorites.length, "favorite"],
@@ -214,6 +218,8 @@ export function backupContents({ notes, songLyrics, pinned, plays, playlists, mo
     [remixes.length, "remix"],
     [tapes.length, "mixtape"],
     [pinned.length, "pinned Spotify link"],
+    [Object.keys(own?.typing ?? {}).length + Object.keys(own?.quiz ?? {}).length, "best result"],
+    [own?.found.length ?? 0, "found surprise"],
     [plays.length, "play"],
   ];
   return parts

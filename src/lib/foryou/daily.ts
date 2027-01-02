@@ -83,6 +83,19 @@ export function addTry(record: DailyRecord, next: DailyTry): DailyRecord {
 /** The streak as it stands today. A day that was missed ends it. */
 export const currentStreak = ({ streak, wonDay }: DailyRecord, today: number) => (wonDay >= today - 1 ? streak : 0);
 
+const lostOn = ({ today }: DailyRecord) => (today && isDone(today) && !isSolved(today) ? today.day : 0);
+
+/** Puts two records together, such as the one here and the one from a backup. Streaks that meet become one. */
+export function mergeDaily(ours: DailyRecord, theirs: DailyRecord): DailyRecord {
+  const [older, newer] = ours.wonDay < theirs.wonDay ? [ours, theirs] : [theirs, ours];
+  const start = (r: DailyRecord) => r.wonDay - r.streak + 1;
+  const meet = older.streak > 0 && newer.streak > 0 && older.wonDay >= start(newer) - 1;
+  const streak = Math.max(lostOn(ours), lostOn(theirs)) > newer.wonDay ? 0 : meet ? newer.wonDay - Math.min(start(older), start(newer)) + 1 : newer.streak;
+  const today = (ours.today?.day ?? 0) >= (theirs.today?.day ?? 0) ? ours.today : theirs.today;
+  const past = [...theirs.past.filter((p) => !ours.past.includes(p)), ...ours.past].slice(-REMEMBERED);
+  return { today, streak, best: Math.max(ours.best, theirs.best, streak), wonDay: newer.wonDay, past };
+}
+
 /** The result without the song, to send to friends. */
 export function dailyText({ day, tries }: Daily, streak: number): string {
   const boxes = DAILY_STEPS.map((_, i) => ({ skip: "⬛", wrong: "🟥", right: "🟩", none: "⬜" })[tries[i]?.kind ?? "none"]).join("");
