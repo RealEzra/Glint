@@ -1475,7 +1475,7 @@ function Stats() {
                 </div>
               )}
               {longest && longest.tracks.length > 2 && (
-                <Button variant="secondary" size="sm" className="w-full" onClick={() => replayEvening(longest.sitting, longest.tracks)}>
+                <Button variant="secondary" size="sm" className="w-full" onClick={() => replayEvening(longest.sitting, finder)}>
                   <Play className="fill-current" /> Play that one again, from {new Date(longest.sitting.from).toLocaleDateString(undefined, { month: "long", day: "numeric" })}
                 </Button>
               )}

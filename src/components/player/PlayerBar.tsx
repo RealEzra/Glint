@@ -32,6 +32,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { EffectsButton, EffectsSign } from "@/components/effects/EffectsButton";
 import { EffectsPanel } from "@/components/effects/EffectsPanel";
+import { ProgramCard } from "@/components/foryou/ProgramNote";
 import { SteerDj } from "@/components/foryou/SteerDj";
 import { useSaveMoment } from "@/components/foryou/useSaveMoment";
 import { FocusTimerDialog } from "@/components/player/FocusTimerDialog";
@@ -220,6 +221,7 @@ export function PlayerBar() {
     <footer className="m3-player-bar glint-player-bar relative z-20 shrink-0 border-t border-border bg-card/65 md:pb-[var(--safe-bottom)] backdrop-blur-2xl">
       <BarGlow />
       <BarSeekLine />
+      <ProgramCard />
 
       {/* Mobile compact mini-player. Above the seek line's touch area, so its buttons keep their full size. */}
       <div className="pointer-events-none relative z-10 flex md:hidden [&>*]:pointer-events-auto items-center justify-between gap-3 px-3 py-2">
