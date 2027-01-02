@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { accuracy, charsBehind, keepBest, mayType, NEW_GAME, passTime, readBests, typedPart, typeLines, typeText } from "@/lib/lyrics/typeAlong";
+import { accuracy, charsBehind, composed, endsWithSong, keepBest, mayType, NEW_GAME, passTime, readBests, typedPart, typeLines, typeText } from "@/lib/lyrics/typeAlong";
 
 const lines = typeLines([
   { timeMs: 1000, text: "Don’t stop, café!" },
@@ -26,6 +26,20 @@ describe("typing along", () => {
     const skipped = typeText(lines, NEW_GAME, "do ", 1000);
     expect(skipped).toMatchObject({ at: 4, skipped: true });
     expect(typeText(lines, skipped, " stop cafe", 1000)).toMatchObject({ line: 1, done: 0, streak: 0 });
+  });
+
+  test("a phone keyboard's word counts letter by letter, and only once", () => {
+    expect([composed("", "d"), composed("d", "don"), composed("don", "don")]).toEqual(["d", "on", ""]);
+    // It corrected the word at the end
+    expect(composed("dnt", "don't")).toBe("");
+    expect(composed("", "one key")).toBe("one key");
+  });
+
+  test("a song that blends into the next one still ends the game with a result", () => {
+    expect(endsWithSong(lines, 9500, 15_000)).toBe(true);
+    expect(endsWithSong(lines, 2500, 15_000)).toBe(true);
+    expect(endsWithSong(lines, 2500, 200_000)).toBe(false);
+    expect(passTime(lines, NEW_GAME, Infinity).line).toBe(lines.length);
   });
 
   test("nobody gets more than one line ahead", () => {

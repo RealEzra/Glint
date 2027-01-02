@@ -58,17 +58,30 @@ describe("a mixtape", () => {
 
 describe("the tape deck", () => {
   const side = songs.slice(0, 3);
-  const at = (n: number, positionMs: number, isPlaying = true): DeckSeen => ({ path: `/${n}.mp3`, positionMs, isPlaying });
+  const at = (n: number, positionMs: number, isPlaying = true, left = 2 - n): DeckSeen => ({ path: `/${n}.mp3`, positionMs, isPlaying, left });
   test("knows when a side is over", () => {
     expect(stepDeck(side, at(1, 239_000), at(2, 0))).toBe("wait");
     expect(stepDeck(side, at(2, 100_000), at(2, 100_000, false))).toBe("wait");
     expect(stepDeck(side, at(2, 239_000), at(2, 240_000, false))).toBe("over");
-    expect(stepDeck(side, at(2, 239_000), { path: null, positionMs: 0, isPlaying: false })).toBe("over");
+    expect(stepDeck(side, at(2, 239_000), { path: null, positionMs: 0, isPlaying: false, left: 0 })).toBe("over");
     expect(stepDeck(side, at(2, 239_000), at(0, 100))).toBe("over");
+  });
+  test("skipping its last song ends the side too, but a pause doesn't", () => {
+    expect(stepDeck(side, at(2, 50_000), at(2, 0, false))).toBe("over");
+    expect(stepDeck(side, at(2, 50_000), at(0, 100))).toBe("over");
+    // Back to the song before it, or to the start
+    expect(stepDeck(side, at(2, 50_000), at(1, 0))).toBe("wait");
+    expect(stepDeck(side, at(2, 50_000), at(2, 0))).toBe("wait");
+    expect(stepDeck(side, at(2, 100), at(2, 200, false))).toBe("wait");
+  });
+  test("a song that's on it twice doesn't end it the first time", () => {
+    const twice = [side[2], side[0], side[2]];
+    expect(stepDeck(twice, at(2, 239_000, true, 2), at(0, 0, true, 1))).toBe("wait");
+    expect(stepDeck(twice, at(2, 239_000, true, 0), at(2, 240_000, false, 0))).toBe("over");
   });
   test("lets go when something else plays", () => {
     expect(stepDeck(side, at(1, 50_000), at(9, 0))).toBe("let-go");
-    expect(stepDeck(side, null, { path: null, positionMs: 0, isPlaying: false })).toBe("wait");
+    expect(stepDeck(side, null, { path: null, positionMs: 0, isPlaying: false, left: 0 })).toBe("wait");
   });
 });
 

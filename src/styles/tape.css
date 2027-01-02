@@ -87,6 +87,8 @@
 
 .tape-turn {
   position: fixed;
+  /* Dialogs turn this off for everything outside */
+  pointer-events: auto;
   right: calc(1rem + var(--safe-right, 0px));
   bottom: max(8.5rem + var(--safe-bottom, 0px), 1rem);
   z-index: 65;
@@ -100,4 +102,11 @@
   background: var(--popover);
   color: var(--popover-foreground);
   box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 0.35);
+}
+/* On phones, the controls of the Ambient player are at the bottom */
+@media (width < 40rem) {
+  .tape-turn[data-ambient] {
+    top: calc(4rem + var(--safe-top, 0px));
+    bottom: auto;
+  }
 }

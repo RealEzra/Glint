@@ -776,12 +776,12 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
           key={widgetLayout}
           className="widget-switch-anim relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 sm:px-8 pb-8"
         >
-          <div className="glass-panel glint-ambient-deck grid w-full max-w-[880px] grid-cols-1 md:grid-cols-[290px_1fr] items-center gap-7 rounded-[26px] p-5 sm:p-7">
+          <div className="glass-panel glint-ambient-deck my-auto grid w-full max-w-[880px] grid-cols-1 md:grid-cols-[290px_1fr] items-center gap-7 rounded-[26px] p-5 sm:p-7">
             <div className="flex justify-center">
               <AmbientCover
                 coverUrl={shown?.coverUrl}
                 shape={effectiveShape}
-                size="h-[260px] w-[260px] sm:h-[290px] sm:w-[290px]"
+                size="h-[min(260px,28dvh)] w-[min(260px,28dvh)] sm:h-[290px] sm:w-[290px]"
                 roundedClassName="rounded-[26px]"
                 frameClassName="shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
                 noteClassName="text-6xl"
@@ -816,7 +816,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
           key={widgetLayout}
           className="widget-switch-anim relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 sm:px-8 pb-8"
         >
-          <div className="flex min-w-0 flex-1 max-w-3xl flex-col items-center justify-center gap-5">
+          <div className="my-auto flex min-w-0 flex-1 max-w-3xl flex-col items-center justify-center gap-5">
             <div className="glass-panel glint-ambient-deck flex w-full flex-col sm:flex-row items-center gap-5 rounded-3xl sm:rounded-full px-6 py-5 shadow-2xl">
             <AmbientCover
               coverUrl={shown?.coverUrl}
@@ -854,11 +854,11 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
           key={widgetLayout}
           className="widget-switch-anim relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 sm:px-8 pb-8"
         >
-          <div className="glass-panel glint-ambient-deck grid w-full max-w-4xl grid-cols-1 md:grid-cols-[auto_1fr] items-center gap-8 rounded-3xl p-6 sm:p-8 shadow-2xl">
+          <div className="glass-panel glint-ambient-deck my-auto grid w-full max-w-4xl grid-cols-1 md:grid-cols-[auto_1fr] items-center gap-8 rounded-3xl p-6 sm:p-8 shadow-2xl">
             <AmbientCover
               coverUrl={shown?.coverUrl}
               shape={effectiveShape}
-              size="h-64 w-64 sm:h-72 sm:w-72"
+              size="h-[min(16rem,28dvh)] w-[min(16rem,28dvh)] sm:h-72 sm:w-72"
               className="mx-auto"
               shrinks
               turntable={widgetLayout === "vinyl-card"}

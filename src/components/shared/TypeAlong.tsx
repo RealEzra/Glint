@@ -7,13 +7,15 @@ import { count } from "@/lib/history/yearReview";
 import { keep } from "@/lib/keep";
 import { wordsKey } from "@/lib/lyrics/findWords";
 import { lyricsPosition } from "@/lib/lyrics/tapTiming";
-import { accuracy, charsBehind, keepBest, mayType, NEW_GAME, passTime, readBests, type TypeBests, typedPart, type TypeGame, typeLines, typeText } from "@/lib/lyrics/typeAlong";
+import { accuracy, charsBehind, composed, endsWithSong, keepBest, mayType, NEW_GAME, passTime, readBests, type TypeBests, typedPart, type TypeGame, typeLines, typeText } from "@/lib/lyrics/typeAlong";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 type Track = ReturnType<typeof usePlayerStore.getState>["track"];
 
 const LOOK_MS = 100;
+/** The last line ends with the song, often in the middle of a word. Until the typing stops for this long, keys do nothing. */
+const CALM_MS = 1000;
 const BESTS_KEY = "glint_typing_v1";
 
 function loadBests(): TypeBests {
@@ -53,6 +55,14 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
   /** What sings along: how much of the line's time is over. Set directly, ten times a second. */
   const bar = useRef<HTMLSpanElement | null>(null);
   const input = useRef<HTMLInputElement | null>(null);
+  const againButton = useRef<HTMLButtonElement | null>(null);
+  /** What a phone keyboard already gave of the word it's still putting together. */
+  const given = useRef("");
+  /** Where the song was when it was last looked at. */
+  const lastAt = useRef(0);
+  /** The song itself, to play it once more after the next one has begun. */
+  const own = useRef(usePlayerStore.getState().localPlaying());
+  const restarts = useRef(false);
   const offset = useRef(offsetMs);
   offset.current = offsetMs;
   const over = lines.length > 0 && game.line >= lines.length;
@@ -76,8 +86,22 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
   useEffect(begin, [begin, lines]);
 
   useEffect(() => {
-    if (!here && !over) onEnd();
-  }, [here, over, onEnd]);
+    if (here) {
+      if (restarts.current) begin();
+      restarts.current = false;
+    } else if (!over) {
+      // Songs that blend hand over before the last line is through
+      if (endsWithSong(lines, lastAt.current, durationMs)) change(passTime(lines, latest.current, Infinity));
+      else onEnd();
+    }
+  }, [here, over, onEnd, begin, change, lines, durationMs]);
+
+  const again = async () => {
+    if (here) return begin();
+    const player = usePlayerStore.getState();
+    restarts.current = true;
+    if (own.current && (await player.queueLocalTracks([own.current], "next"))) void player.nextTrack();
+  };
 
   useEffect(() => {
     if (over) return;
@@ -89,6 +113,7 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
       const at = position();
       if (!begun && at > 3000 && Date.now() - startedAt < 3000) return;
       begun = true;
+      lastAt.current = at;
       const next = passTime(lines, latest.current, at);
       change(next);
       const line = lines[next.line];
@@ -120,14 +145,55 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
     return () => window.removeEventListener("keydown", onKey);
   }, [onEnd]);
 
+  // Everything that's typed belongs to the game, not to Glint's shortcuts
+  useEffect(() => {
+    let calm = 0;
+    let quiet = over;
+    const settle = () => {
+      window.clearTimeout(calm);
+      calm = window.setTimeout(() => {
+        quiet = false;
+        // Unless someone is somewhere else already
+        if (document.activeElement === document.body) againButton.current?.focus();
+      }, CALM_MS);
+    };
+    if (over) settle();
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.key.length !== 1 && e.key !== "Enter") || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.querySelector("[role=dialog][data-state=open], [role=menu]")) return;
+      const at = e.target as HTMLElement;
+      if (at === input.current || at.closest("input:not([type=range]), textarea, [contenteditable=true]")) return;
+      // Someone who got to a button with the keyboard wants to press it
+      if (!quiet && (e.key === " " || e.key === "Enter") && at.matches("button:focus-visible")) return;
+      if (over && !quiet) return;
+      e.stopPropagation();
+      if (over) {
+        e.preventDefault();
+        settle();
+      } else if (e.key !== "Enter") input.current?.focus();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.clearTimeout(calm);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [over]);
+
+  const type = (text: string) => text && change(typeText(lines, latest.current, text, position()));
   const read = (field: HTMLInputElement) => {
     const typed = field.value;
     field.value = "";
-    if (typed) change(typeText(lines, latest.current, typed, position()));
+    type(composed(given.current, typed));
+    given.current = "";
   };
   const onInput = (e: FormEvent<HTMLInputElement>) => {
-    // Japanese and many phone keyboards put a word together first
-    if (!(e.nativeEvent as InputEvent).isComposing) read(e.currentTarget);
+    if (!(e.nativeEvent as InputEvent).isComposing) return read(e.currentTarget);
+    // Phone keyboards put a word together first. Its letters count right away, but Japanese ones aren't done yet.
+    const { value } = e.currentTarget;
+    const due = lines[latest.current.line]?.letters[latest.current.at]?.key ?? "";
+    if (!/^[\p{Script=Latin}'’]+$/u.test(value) || !/\p{Script=Latin}/u.test(due)) return;
+    type(composed(given.current, value));
+    given.current = value;
   };
 
   const line = lines[game.line];
@@ -181,13 +247,13 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
             <>
               <p className="tabular-nums"><b>{part}%</b> typed</p>
               <p className="tabular-nums"><b>{game.streak}</b> in a row</p>
-              <p className="min-w-0 flex-1 text-foreground/75">{ahead ? "You're ahead. Wait for the singer." : game.hits === 0 ? "Type the line. Space skips a word." : ""}</p>
+              <p className="min-w-0 flex-1 basis-44 text-foreground/75">{ahead ? "You're ahead. Wait for the singer." : game.hits === 0 ? "Type the line. Space skips a word." : ""}</p>
             </>
           ) : (
             <p className="flex items-center gap-2"><Pause className="h-4 w-4" /> Paused. The song has to play for this.</p>
           )}
           <div className="ml-auto flex gap-1.5">
-            {here && <Button size="sm" variant={over ? "default" : "ghost"} className="rounded-full" onClick={begin}><RotateCcw /> {over ? "Play again" : "Start over"}</Button>}
+            {(here || own.current) && <Button ref={againButton} size="sm" variant={over ? "default" : "ghost"} className="rounded-full" onClick={() => void again()}><RotateCcw /> {over ? "Play again" : "Start over"}</Button>}
             <Button size="sm" variant="ghost" className="rounded-full" onClick={onEnd}><X /> Done</Button>
           </div>
         </div>

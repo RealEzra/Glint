@@ -9,7 +9,7 @@ export interface Option {
 }
 
 /** A text field that offers matching names. Arrow keys move through them and Enter picks one. */
-export function SuggestBox<T extends Option>({ label, placeholder, find, onPick, className, inputClass, disabled }: {
+export function SuggestBox<T extends Option>({ label, placeholder, find, onPick, className, inputClass, disabled, autoFocus = true }: {
   label: string;
   placeholder: string;
   /** Called with an empty text, too, for names to begin with. */
@@ -18,6 +18,7 @@ export function SuggestBox<T extends Option>({ label, placeholder, find, onPick,
   className?: string;
   inputClass?: string;
   disabled?: boolean;
+  autoFocus?: boolean;
 }) {
   const id = useId();
   const [typed, setTyped] = useState("");
@@ -35,7 +36,7 @@ export function SuggestBox<T extends Option>({ label, placeholder, find, onPick,
   return (
     <div className={cn("space-y-1.5", className)}>
       <Input
-        autoFocus
+        autoFocus={autoFocus}
         role="combobox"
         aria-label={label}
         aria-expanded={found.length > 0}
@@ -60,6 +61,9 @@ export function SuggestBox<T extends Option>({ label, placeholder, find, onPick,
           } else if (e.key === "Enter") {
             e.preventDefault();
             pick(found[at]);
+          } else if (e.key === "Escape" && e.defaultPrevented) {
+            // The dialog around it stays open for this
+            setTyped("");
           }
         }}
       />

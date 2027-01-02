@@ -278,3 +278,6 @@
     animation: none;
   }
 }
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) :is(.type-line, .type-due[data-wrong]) {
+  animation: none;
+}

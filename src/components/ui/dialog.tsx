@@ -39,7 +39,7 @@ const DialogContent = React.forwardRef<
         className
       )}
       // Messages lie on top, and using one shouldn't close what's below
-      onPointerDownOutside={(e) => (e.target as HTMLElement | null)?.closest("[data-messages]") && e.preventDefault()}
+      onPointerDownOutside={(e) => (e.target as HTMLElement | null)?.closest("[data-messages], .tape-turn") && e.preventDefault()}
       {...props}
     >
       {children}

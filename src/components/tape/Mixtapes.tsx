@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { CassetteTape, FileUp, MoreHorizontal, Pencil, Play, Plus, RefreshCw, Share2, Trash2 } from "lucide-react";
+import { CassetteTape, FileUp, MoreHorizontal, Pencil, Play, Plus, RefreshCw, Share2, Trash2, X } from "lucide-react";
 import { useTrackFinder } from "@/components/library/useLibrary";
 import { SwitchRow } from "@/components/settings/controls";
 import { Cassette } from "@/components/tape/Cassette";
@@ -16,10 +16,35 @@ const MAX_FILE = 200_000;
 const fileName = (label: string) => `${label.replace(/[^\p{L}\p{N}\p{M}]+/gu, " ").trim().slice(0, 60) || "mixtape"}.glint-tape.json`;
 const fail = (err: unknown) => useMessageStore.getState().showError((err as Error).message);
 
+/** A tape that was begun and not saved yet. */
+function DraftCard({ tape, onEdit }: { tape: Mixtape; onEdit: () => void }) {
+  const { keepDraft, dropDraft } = useTapeStore.getState();
+  const songs = tape.sides.flat().length;
+  const name = tape.label.trim() || "your mixtape";
+  const discard = () => {
+    dropDraft(tape.id);
+    useMessageStore.getState().show("Discarded the mixtape", { undo: () => keepDraft(tape) });
+  };
+  return (
+    <li className="flex min-w-0 flex-col gap-3 rounded-3xl border border-dashed p-4">
+      <Cassette tape={tape} className="mx-auto w-full max-w-60 opacity-70" />
+      <div className="min-w-0 flex-1 text-center">
+        {tape.label.trim() && <h3 className="break-words text-sm font-semibold">{tape.label}</h3>}
+        <p className="text-xs text-muted-foreground">Not saved yet, {songs} {songs === 1 ? "song" : "songs"}</p>
+      </div>
+      <div className="flex items-center justify-center gap-2">
+        <Button size="sm" className="rounded-full" aria-label={`Go on with ${name}`} onClick={onEdit}><Pencil /> Go on</Button>
+        <Button variant="ghost" size="icon-sm" className="rounded-full" aria-label={`Discard ${name}`} title="Discard" onClick={discard}><Trash2 /></Button>
+      </div>
+    </li>
+  );
+}
+
 function TapeCard({ tape, onEdit }: { tape: Mixtape; onEdit: () => void }) {
   const finder = useTrackFinder();
   const deck = useTapeStore((s) => (s.deck?.id === tape.id ? s.deck : null));
-  const { play, remove, turnOver } = useTapeStore.getState();
+  const hasDraft = useTapeStore((s) => s.drafts.some((t) => t.id === tape.id));
+  const { play, remove, turnOver, eject } = useTapeStore.getState();
   const songs = tape.sides.flat();
   const here = useMemo(() => tapeSongs(tape.sides.flat(), finder).filter(Boolean).length, [tape, finder]);
   const share = async () => {
@@ -41,11 +66,15 @@ function TapeCard({ tape, onEdit }: { tape: Mixtape; onEdit: () => void }) {
     <li className="flex min-w-0 flex-col gap-3 rounded-3xl border bg-card/50 p-4">
       <Cassette tape={tape} side={deck?.side ?? 0} className="mx-auto w-full max-w-60" />
       <div className="min-w-0 flex-1 text-center">
+        <h3 className="break-words text-sm font-semibold">{tape.label || "Untitled"}</h3>
         {tape.note && <p className="line-clamp-2 text-sm italic">“{tape.note}”</p>}
         <p className="text-xs text-muted-foreground">{songs.length} {songs.length === 1 ? "song" : "songs"}{here < songs.length && `, ${here} in your library`}</p>
+        {hasDraft && <p className="text-xs text-primary">Has changes that aren't saved yet</p>}
       </div>
       <div className="flex items-center justify-center gap-2">
-        {deck ? (
+        {deck && tape.sides[deck.side === 0 ? 1 : 0].length === 0 ? (
+          <Button size="sm" variant="secondary" className="rounded-full" onClick={eject}><X /> Take it out</Button>
+        ) : deck ? (
           <Button size="sm" className="rounded-full" onClick={turnOver}><RefreshCw /> Turn to side {SIDE_NAMES[deck.side === 0 ? 1 : 0]}</Button>
         ) : (
           <Button size="sm" className="rounded-full" disabled={here === 0} aria-label={`Play ${tape.label}`} onClick={() => void play(tape.id, 0)}><Play className="fill-current" /> Play side A</Button>
@@ -68,6 +97,8 @@ function TapeCard({ tape, onEdit }: { tape: Mixtape; onEdit: () => void }) {
 export function Mixtapes() {
   const tapes = useTapeStore((s) => s.tapes);
   const auto = useTapeStore((s) => s.auto);
+  const drafts = useTapeStore((s) => s.drafts);
+  const begun = drafts.filter((d) => !tapes.some((t) => t.id === d.id));
   const [editing, setEditing] = useState<Mixtape | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const make = () => setEditing(newTape(Date.now(), crypto.randomUUID()));
@@ -87,7 +118,7 @@ export function Mixtapes() {
         <h2 id="fy-tapes" className="text-lg font-semibold tracking-tight">Mixtapes</h2>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" className="rounded-full" onClick={() => input.current?.click()}><FileUp /> Open a file</Button>
-          {tapes.length > 0 && <Button size="sm" className="rounded-full" onClick={make}><Plus /> New mixtape</Button>}
+          {tapes.length + begun.length > 0 && <Button size="sm" className="rounded-full" onClick={make}><Plus /> New mixtape</Button>}
         </div>
         <input
           ref={input}
@@ -102,7 +133,7 @@ export function Mixtapes() {
           }}
         />
       </div>
-      {tapes.length === 0 ? (
+      {tapes.length + begun.length === 0 ? (
         <div className="fy-empty">
           <CassetteTape aria-hidden className="h-7 w-7 shrink-0 text-primary" />
           <div className="min-w-0 flex-1">
@@ -113,11 +144,14 @@ export function Mixtapes() {
         </div>
       ) : (
         <>
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{tapes.map((tape) => <TapeCard key={tape.id} tape={tape} onEdit={() => setEditing(tape)} />)}</ul>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {begun.map((tape) => <DraftCard key={tape.id} tape={tape} onEdit={() => setEditing(tape)} />)}
+            {tapes.map((tape) => <TapeCard key={tape.id} tape={tape} onEdit={() => setEditing(drafts.find((d) => d.id === tape.id) ?? tape)} />)}
+          </ul>
           <div className="max-w-md px-1"><SwitchRow label="Turn over by itself" desc="Side B starts on its own, without anyone turning the tape." checked={auto} onChange={useTapeStore.getState().setAuto} /></div>
         </>
       )}
-      {editing && <TapeEditor start={editing} onClose={() => setEditing(null)} />}
+      {editing && <TapeEditor start={editing} onClose={() => setEditing(null)} onReopen={setEditing} />}
     </section>
   );
 }

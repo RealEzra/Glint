@@ -8,6 +8,8 @@ import { buildTimeline } from "@/lib/lyrics/timeline";
 const LATE_MS = 1500;
 /** So the last line is over before the next song begins. */
 const BEFORE_END_MS = 700;
+/** Songs blend for up to 12 seconds, and the position is a moment old. */
+const BLEND_MS = 13_000;
 /** How many songs keep their best result. */
 const MOST_BESTS = 300;
 
@@ -101,6 +103,16 @@ export function typeText(lines: readonly TypeLine[], game: TypeGame, text: strin
   }
   return now;
 }
+
+/**
+ * What's new in a word that a phone keyboard is still putting together. `given` counted already. When the keyboard
+ * corrected what came before, its letters stay as they were typed.
+ */
+export const composed = (given: string, now: string): string => (now.startsWith(given) ? now.slice(given.length) : "");
+
+/** Whether the next song only took over because this one was nearly through, such as when songs blend. */
+export const endsWithSong = (lines: readonly TypeLine[], atMs: number, durationMs: number): boolean =>
+  lines.length > 0 && (atMs >= lines[lines.length - 1].timeMs || (durationMs > 0 && atMs >= durationMs - BLEND_MS));
 
 /** Leaves the lines behind that the singer is through with. */
 export function passTime(lines: readonly TypeLine[], game: TypeGame, atMs: number): TypeGame {

@@ -12,10 +12,11 @@ import { allAnswers, suggest } from "@/lib/foryou/quiz";
 import { planQueue } from "@/lib/foryou/smartDj";
 import { toRef } from "@/lib/local/playlists";
 import type { LocalTrack } from "@/lib/local/types";
-import { fillTape, fitsSide, MAX_LABEL, MAX_NOTE, type Mixtape, moveSong, type Side, SIDE_NAMES, sideMs, sideRoom, TAPE_COLORS, TAPE_MINUTES, tapeSongs } from "@/lib/tape/mixtape";
+import { fillTape, fitsSide, isBlank, MAX_LABEL, MAX_NOTE, type Mixtape, moveSong, type Side, SIDE_NAMES, sideMs, sideRoom, TAPE_COLORS, TAPE_MINUTES, tapeSongs } from "@/lib/tape/mixtape";
 import { cn, formatDuration } from "@/lib/utils";
 import { prepareSongs } from "@/store/djStore";
 import { useLibraryStore } from "@/store/libraryStore";
+import { useMessageStore } from "@/store/messageStore";
 import { useTapeStore } from "@/store/tapeStore";
 
 function SideList({ tape, side, onChange }: { tape: Mixtape; side: Side; onChange: (tape: Mixtape) => void }) {
@@ -56,8 +57,8 @@ function SideList({ tape, side, onChange }: { tape: Mixtape; side: Side; onChang
   );
 }
 
-/** Puts songs on both sides of a tape. Mount it only while it's open. */
-export function TapeEditor({ start, onClose }: { start: Mixtape; onClose: () => void }) {
+/** Puts songs on both sides of a tape. Mount it only while it's open. Every change is kept as a draft until it's saved. */
+export function TapeEditor({ start, onClose, onReopen }: { start: Mixtape; onClose: () => void; onReopen: (tape: Mixtape) => void }) {
   const [tape, setTape] = useState(start);
   const [side, setSide] = useState<Side>(0);
   const [filling, setFilling] = useState(false);
@@ -69,9 +70,33 @@ export function TapeEditor({ start, onClose }: { start: Mixtape; onClose: () => 
   const options = useMemo((): (Option & { search: string; track: LocalTrack })[] => allAnswers(tracks.filter((t) => !t.missing), "sound"), [tracks]);
   const size = tape.sides[0].length + tape.sides[1].length;
   const tooLong = tape.sides.some((s) => sideMs(s) > sideRoom(tape.minutes));
-  const change = (next: Mixtape) => {
+  const isNew = !useTapeStore.getState().tapes.some((t) => t.id === start.id);
+  const { keepDraft, dropDraft, drafts } = useTapeStore.getState();
+  const put = (next: Mixtape) => {
     setTape(next);
+    if (isNew && isBlank(next)) dropDraft(next.id);
+    else keepDraft(next);
+  };
+  const change = (next: Mixtape) => {
+    put(next);
     setSaid(null);
+  };
+  const changed = drafts.some((t) => t.id === tape.id);
+  /** Escape and a click beside the window are quickly done by mistake. */
+  const close = () => {
+    onClose();
+    if (changed) useMessageStore.getState().show("This mixtape isn't saved yet. It waits for you under Mixtapes.");
+  };
+  const discard = () => {
+    onClose();
+    if (!changed) return;
+    dropDraft(tape.id);
+    useMessageStore.getState().show(isNew ? "Discarded the mixtape" : "Discarded your changes", {
+      undo: () => {
+        keepDraft(tape);
+        onReopen(tape);
+      },
+    });
   };
 
   const add = (track: LocalTrack) => {
@@ -80,12 +105,12 @@ export function TapeEditor({ start, onClose }: { start: Mixtape; onClose: () => 
     if (to === null) return setSaid(`“${track.title}” doesn't fit on this tape anymore.`);
     const sides: Mixtape["sides"] = [...tape.sides];
     sides[to] = [...sides[to], toRef(track)];
-    setTape({ ...tape, sides });
+    put({ ...tape, sides });
     setSaid(to === side ? null : `“${track.title}” went on side ${SIDE_NAMES[to]}, since it didn't fit on side ${SIDE_NAMES[side]}.`);
   };
   const fill = (songs: LocalTrack[]) => {
     const { sides, left } = fillTape(songs, tape.minutes, tape.sides);
-    setTape({ ...tape, sides });
+    put({ ...tape, sides });
     setSaid(left > 0 ? `${left} ${left === 1 ? "song" : "songs"} didn't fit on the tape.` : null);
   };
   const fillByItself = async () => {
@@ -110,16 +135,28 @@ export function TapeEditor({ start, onClose }: { start: Mixtape; onClose: () => 
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] max-w-3xl flex-col gap-4 overflow-y-auto">
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent
+        // With a tape that has a label, or on a touchscreen, a text field would only bring up the keyboard
+        onOpenAutoFocus={(e) => {
+          if (!start.label && !window.matchMedia("(pointer: coarse)").matches) return;
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus();
+        }}
+        // First it clears the song field
+        onEscapeKeyDown={(e) => {
+          const field = e.target as HTMLInputElement | null;
+          if (field?.role === "combobox" && field.value) e.preventDefault();
+        }}
+        className="flex max-h-[calc(100dvh-2rem)] max-w-3xl flex-col gap-4 overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{start.label ? "Change the mixtape" : "New mixtape"}</DialogTitle>
+          <DialogTitle>{isNew ? "New mixtape" : "Change the mixtape"}</DialogTitle>
           <DialogDescription>Two sides, a fixed length, and your handwriting on the label.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap items-center gap-5">
           <Cassette tape={tape} side={side} className="mx-auto w-52 shrink-0" />
           <div className="min-w-60 flex-1 space-y-3">
-            <Input autoFocus value={tape.label} maxLength={MAX_LABEL} aria-label="Label" placeholder="What's on the label?" onChange={(e) => change({ ...tape, label: e.target.value })} />
+            <Input value={tape.label} maxLength={MAX_LABEL} aria-label="Label" placeholder="What's on the label?" onChange={(e) => change({ ...tape, label: e.target.value })} />
             <Input value={tape.note} maxLength={MAX_NOTE} aria-label="Note" placeholder="A few words for whoever gets it (optional)" onChange={(e) => change({ ...tape, note: e.target.value })} />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Segmented label="Length" options={TAPE_MINUTES.map((m) => ({ id: String(m), label: `${m} min` }))} value={String(tape.minutes)} onChange={(m) => change({ ...tape, minutes: m === "90" ? 90 : 60 })} />
@@ -146,7 +183,7 @@ export function TapeEditor({ start, onClose }: { start: Mixtape; onClose: () => 
               </DropdownMenu>
             )}
           </div>
-          <SuggestBox label="Add a song" placeholder={`Add a song to side ${SIDE_NAMES[side]}`} find={(typed) => suggest(options, typed, 5)} onPick={(o) => add(o.track)} />
+          <SuggestBox autoFocus={false} label="Add a song" placeholder={`Add a song to side ${SIDE_NAMES[side]}`} find={(typed) => suggest(options, typed, 5)} onPick={(o) => add(o.track)} />
           <p role="status" className="text-sm text-muted-foreground">{said}</p>
         </div>
         <div className="grid items-start gap-3 sm:grid-cols-2">
@@ -156,7 +193,7 @@ export function TapeEditor({ start, onClose }: { start: Mixtape; onClose: () => 
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div className="flex items-center justify-end gap-2">
           {tooLong && <p className="mr-auto text-sm text-destructive">One side is too long. Remove a song, or take a longer tape.</p>}
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={discard}>{changed ? "Discard" : "Cancel"}</Button>
           <Button disabled={size === 0 || tooLong} onClick={save}>Save mixtape</Button>
         </div>
       </DialogContent>

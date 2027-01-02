@@ -136,6 +136,9 @@ export function readTapes(saved: unknown): Mixtape[] {
   });
 }
 
+/** Whether anyone would miss it. */
+export const isBlank = ({ label, note, sides }: Mixtape) => !label.trim() && !note.trim() && sides[0].length + sides[1].length === 0;
+
 /** Adds tapes from a backup. What's already here stays as it is. */
 export function mergeTapes(current: Mixtape[], saved: Mixtape[]): Mixtape[] {
   const known = new Set(current.map((t) => t.id));
@@ -155,19 +158,29 @@ export interface DeckSeen {
   path: string | null;
   isPlaying: boolean;
   positionMs: number;
+  /** How many songs come after it. */
+  left: number;
 }
 export type DeckMove = "wait" | "over" | "let-go";
 
 /** Close enough to the end to be it. */
 const END_MS = 3000;
+/** Where the player waits when nothing comes after a skipped song. */
+const START_MS = 300;
 
 /** Follows one side: whether it goes on, is over, or someone put on something else. `before` is what was seen last. */
 export function stepDeck(side: readonly LocalTrack[], before: DeckSeen | null, seen: DeckSeen): DeckMove {
   const last = side[side.length - 1];
-  const wasLast = before?.path === last.path;
+  // The same song can be on a side twice
+  const wasLast = before?.path === last.path && before.left === 0;
   const atEnd = wasLast && before.positionMs >= (last.durationMs || Infinity) - END_MS;
   // The song stops, goes back to its start, or a repeating queue begins again
   if (atEnd && (!seen.isPlaying || seen.path !== last.path || seen.positionMs < END_MS)) return "over";
+  // Someone skipped it: the player stops at its start, or a repeating queue begins again
+  if (wasLast && before.isPlaying) {
+    if (seen.path === last.path && !seen.isPlaying && seen.positionMs < Math.min(START_MS, before.positionMs)) return "over";
+    if (side.length > 2 && seen.path === side[0].path && seen.left === side.length - 1) return "over";
+  }
   if (seen.path !== null && !side.some((t) => t.path === seen.path)) return "let-go";
   return "wait";
 }
