@@ -32,6 +32,41 @@ test("the Car Thing changes the volume, shuffle and repeat of Glint on the compu
   expect(state).toMatchObject({ volume: 50, shuffle: false, repeat: "off" });
 });
 
+test("pause never starts the music, and play never stops it", () => {
+  const { state, desktop } = start();
+  desktop.read(playing({}, { isPlaying: false }), 0, 0);
+  expect(desktop.control("pause", undefined, 100)).toEqual([]);
+  expect(desktop.control("play", undefined, 100)).toEqual([{ action: "toggle_play" }]);
+  // At once, and an answer from before it doesn't turn the button back
+  expect(state.isPlaying).toBe(true);
+  desktop.read(playing({}, { isPlaying: false }), 50, 400);
+  expect(state).toMatchObject({ isPlaying: true, positionMs: 10_300 });
+  expect(desktop.control("play", undefined, 500)).toEqual([]);
+
+  expect(desktop.control("pause", undefined, 1400)).toEqual([{ action: "toggle_play" }]);
+  expect(state).toMatchObject({ isPlaying: false, positionMs: 11_300 });
+  desktop.read(playing(), 1300, 1500);
+  expect(state).toMatchObject({ isPlaying: false, positionMs: 11_300 });
+  // Later, what Glint says counts again
+  desktop.read(playing({}, { positionMs: 12_000 }), 2600, 2600);
+  expect(state).toMatchObject({ isPlaying: true, positionMs: 12_000 });
+});
+
+test("turning the dial doesn't hold up play and pause, and another song is always shown as it is", () => {
+  const { state, desktop } = start();
+  desktop.read(playing(), 0, 0);
+  desktop.control("set_volume", { volume: 20 }, 1000);
+  desktop.read(playing({}, { isPlaying: false }), 1100, 1100);
+  expect(state.isPlaying).toBe(false);
+  desktop.control("play", undefined, 1200);
+  desktop.read(playing({}, { title: "Other", isPlaying: false, positionMs: 0 }), 1300, 1300);
+  expect(state).toMatchObject({ isPlaying: false, positionMs: 0, track: { title: "Other" } });
+  // With nothing on, Glint decides what to play
+  desktop.read({ media: { active: false } }, 3000, 3000);
+  expect(desktop.control("play", undefined, 3100)).toEqual([{ action: "toggle_play" }]);
+  expect(state.isPlaying).toBe(false);
+});
+
 test("the Car Thing hides shuffle and repeat for players that don't have them", () => {
   const { state, desktop } = start();
   desktop.read(playing({ volume: 35 }), 0, 0);

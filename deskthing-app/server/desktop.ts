@@ -84,6 +84,9 @@ export class DesktopPlayer {
   own = false;
   private reported = "";
   private settledAt = 0;
+  /** The same for playing and pausing, so turning the dial doesn't hold that up. */
+  private playSettledAt = 0;
+  private speed = 1;
   private readonly connection: ConnectionWatch;
 
   constructor(readonly state: Playback) {
@@ -116,12 +119,15 @@ export class DesktopPlayer {
       return;
     }
     const id = `${m.title}::${m.artist ?? ""}::${m.album ?? ""}`;
-    const isPlaying = Boolean(m.isPlaying);
+    // An answer from before someone pressed the button doesn't turn it back
+    const pressed = askedAt < this.playSettledAt && id === state.track?.id;
+    const isPlaying = pressed ? state.isPlaying : Boolean(m.isPlaying);
     const reported = `${id}\n${m.positionMs ?? 0}`;
+    this.speed = m.speed ?? 1;
     // Glint only sends a new position now and then, so between those the song goes on from here
     const position = reported === this.reported && isPlaying && state.isPlaying
-      ? state.positionMs + (now - state.positionUpdatedAt) * (m.speed ?? 1)
-      : (m.positionMs ?? 0);
+      ? this.placeAt(now)
+      : reported === this.reported && pressed ? state.positionMs : (m.positionMs ?? 0);
     this.reported = reported;
     state.statusText = m.sourceApp || "System Media";
     state.track = {
@@ -138,6 +144,8 @@ export class DesktopPlayer {
     state.positionUpdatedAt = now;
   }
 
+  private placeAt = (now: number) => this.state.positionMs + (now - this.state.positionUpdatedAt) * this.speed;
+
   missed() {
     this.connection.missed();
   }
@@ -152,8 +160,17 @@ export class DesktopPlayer {
     const { state } = this;
     switch (command) {
       case "play":
-      case "pause":
+      case "pause": {
+        // Glint only has one button for both
+        const on = command === "play";
+        if (state.isPlaying === on) return [];
+        if (state.track) {
+          if (!on) state.positionMs = Math.round(Math.min(this.placeAt(now), state.track.durationMs || Infinity));
+          Object.assign(state, { isPlaying: on, positionUpdatedAt: now });
+          this.playSettledAt = now + SETTLE_MS;
+        }
         return [{ action: "toggle_play" }];
+      }
       case "skip_next":
         return [{ action: "next" }];
       case "skip_prev":
