@@ -3,17 +3,20 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { fakeApp } from "./fakeApp";
 
 let bows: boolean[] = [];
+let sinks = 0;
 const rust = async (command: string, args: { on: boolean }) => {
   if (command === "set_lights_bow") bows.push(args.on);
+  if (command === "set_lights_sink") sinks++;
 };
 
 let putBack: () => void;
 let bowLights: typeof import("../src/lib/lights/bow").bowLights;
+let sinkLights: typeof import("../src/lib/lights/bow").sinkLights;
 let player: typeof import("../src/store/playerStore").usePlayerStore;
 let app: typeof import("../src/store/appStore").useAppStore;
 beforeAll(async () => {
   putBack = fakeApp(rust as never);
-  ({ bowLights } = await import("../src/lib/lights/bow"));
+  ({ bowLights, sinkLights } = await import("../src/lib/lights/bow"));
   player = (await import("../src/store/playerStore")).usePlayerStore;
   app = (await import("../src/store/appStore")).useAppStore;
 });
@@ -49,13 +52,19 @@ test("a song that starts after it needs nothing", () => {
 test("only with small surprises on, not with minimal animation, and not in the widget", () => {
   app.setState({ surprises: false });
   bowLights();
+  sinkLights();
   app.setState({ surprises: true, animationPreset: "minimal" });
+  sinkLights();
   bowLights();
   app.setState({ animationPreset: "smooth" });
   const { metadata } = (window as unknown as { __TAURI_INTERNALS__: { metadata: { currentWindow: { label: string } } } }).__TAURI_INTERNALS__;
   const { currentWindow } = metadata;
   metadata.currentWindow = { ...currentWindow, label: "mini" };
   bowLights();
+  sinkLights();
   metadata.currentWindow = currentWindow;
   expect(bows).toEqual([]);
+  expect(sinks).toBe(0);
+  sinkLights();
+  expect(sinks).toBe(1);
 });

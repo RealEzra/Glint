@@ -18,6 +18,8 @@ const TICK: Duration = Duration::from_millis(33);
 const RESTING_TICK: Duration = Duration::from_millis(250);
 /// Players stop for a moment between songs.
 const PAUSED_AFTER: Duration = Duration::from_secs(2);
+/// How long the lights burn down after the last song.
+const SINK: Duration = Duration::from_secs(10);
 const TEST: Duration = Duration::from_secs(4);
 /// Bulbs need seconds for each change.
 const SLOW_TEST: Duration = Duration::from_secs(12);
@@ -38,6 +40,8 @@ pub enum Msg {
     Song { colors: Option<[Rgb; 3]>, playing: bool, gentle: bool },
     /// The lights start dark and are as bright as usual after this long.
     Rise(Option<Duration>),
+    /// The music is over, and the lights burn down like a candle.
+    Sink,
     /// Gold passes once along the lights, or stops doing that.
     Bow(bool),
     /// A build-up that someone holds, and how long it takes to the top.
@@ -75,6 +79,8 @@ struct Slot {
     /// Set by use, for a light that was lost just before a pause and still shows Glint's color.
     give_back_until: Option<Instant>,
     test: Option<Instant>,
+    /// How bright it was when the candle began to burn down, compared to calm colors.
+    sinks_from: Option<f32>,
     sent: Vec<Rgb>,
     sent_at: Option<Instant>,
 }
@@ -107,6 +113,7 @@ pub struct Engine {
     paused_at: Option<Instant>,
     gentle: bool,
     rise: Option<(Instant, Duration)>,
+    sink: Option<Instant>,
     bow: Option<Bow>,
     tension: Option<Tension>,
     hand: Option<f32>,
@@ -138,6 +145,13 @@ fn rise(passed: Duration, long: Duration) -> f32 {
     (part * part).max(0.004)
 }
 
+/// How much of a candle is left, with a little flicker that's too small to be a flash.
+fn candle(passed: Duration) -> f32 {
+    let (left, time) = ((1.0 - passed.as_secs_f32() / SINK.as_secs_f32()).max(0.0), passed.as_secs_f32() * std::f32::consts::TAU);
+    let flicker = 0.025 * (time * 0.9).sin() + 0.02 * (time * 1.7).sin();
+    left.powf(1.5) * (1.0 + flicker)
+}
+
 fn differ(a: &[Rgb], b: &[Rgb]) -> bool {
     a.len() != b.len() || a.iter().flatten().zip(b.iter().flatten()).any(|(a, b)| (a - b).abs() > 0.002)
 }
@@ -157,6 +171,7 @@ impl Engine {
             paused_at: None,
             gentle: false,
             rise: None,
+            sink: None,
             bow: None,
             tension: None,
             hand: None,
@@ -242,9 +257,14 @@ impl Engine {
                 if let Some(tension) = self.tension.as_mut().filter(|_| !playing || gentle) {
                     tension.end(now, false);
                 }
+                if playing {
+                    self.sink = None;
+                }
                 (self.playing, self.gentle) = (playing, gentle);
             }
             Msg::Rise(long) => self.rise = long.map(|long| (now, long)),
+            // The song may end a moment later, because that's said on another way
+            Msg::Sink => self.sink = (self.settings.enabled && !self.gentle).then_some(now),
             Msg::Bow(true) if self.settings.enabled && self.playing && !self.gentle => self.bow = Some(Bow::new(now)),
             Msg::Bow(true) => {}
             Msg::Bow(false) => {
@@ -314,6 +334,9 @@ impl Engine {
         let sound = sound_now();
         let mut scene = Scene { mode: self.settings.mode, colors: &self.colors, sound: &sound, still: self.gentle, turn: self.turn, now };
         let playing = self.playing || self.paused_at.is_some_and(|at| now.duration_since(at) < PAUSED_AFTER);
+        self.sink.take_if(|at| now.duration_since(*at) >= SINK);
+        let sink = self.sink.filter(|_| !self.playing);
+        let playing = playing || sink.is_some();
         let risen = self.rise.map_or(1.0, |(since, long)| rise(now.duration_since(since), long));
         self.bow.take_if(|bow| bow.is_over(now));
         self.tension.take_if(|tension| tension.is_over(now));
@@ -368,6 +391,9 @@ impl Engine {
                 continue;
             }
             let Some(out) = &mut slot.out else { continue };
+            if sink.is_none() {
+                slot.sinks_from = None;
+            }
             let strips = out.strips();
             let count = strips.iter().sum();
             scene.mode = if out.is_slow() { Mode::Calm } else { device.mode.unwrap_or(self.settings.mode) };
@@ -376,6 +402,12 @@ impl Engine {
                 Some(t) => {
                     let wave = 0.5 - 0.5 * (t.as_secs_f32() * std::f32::consts::PI).cos();
                     vec![TEST_COLORS[(t > TEST / 2) as usize].map(|v| v * wave); count]
+                }
+                None if sink.is_some() => {
+                    let colors = paint(&Scene { mode: Mode::Calm, ..scene }, &strips);
+                    let level = self.settings.brightness * device.brightness;
+                    let from = *slot.sinks_from.get_or_insert_with(|| (total(&slot.sent) / (total(&colors) * level).max(0.001)).min(1.0));
+                    scale(colors, from * sink.map_or(0.0, |since| candle(now.duration_since(since))))
                 }
                 None if playing => {
                     let colors = paint(&scene, &strips);
@@ -777,6 +809,36 @@ mod tests {
         let paused = Msg::Song { colors: Some([[0.0, 0.0, 1.0]; 3]), playing: false, gentle: false };
         let stopped = run(false, vec![up(), (8000, paused)]);
         assert!(stopped[9400 / 33] > 0.7, "{stopped:?}");
+    }
+
+    #[test]
+    fn burns_down_like_a_candle_after_the_last_song() {
+        let settings = Settings { enabled: true, brightness: 1.0, devices: vec![Device { brightness: 1.0, ..device("candle", "x") }], ..Default::default() };
+        let start = Instant::now();
+        let run = |messages: Vec<(u64, Msg)>| {
+            let mut engine = Engine::new(settings.clone(), open, SharedStatus::default(), channel().0, |_| {});
+            (engine.start, engine.last) = (start, start);
+            engine.take(song(true), start);
+            let shown = Log::default();
+            engine.slots.entry("candle".into()).or_default().out = Some(Box::new(Fake(shown.clone())));
+            let mut messages = messages.into_iter().peekable();
+            (0..15_000).step_by(33).map(|ms| {
+                let now = start + Duration::from_millis(ms);
+                while let Some((_, message)) = messages.next_if(|(when, _)| *when <= ms) {
+                    engine.take(message, now);
+                }
+                engine.tick(now);
+                // Less than nothing once the light is back to how it was before
+                shown.lock().unwrap().last().map_or(0.0, |l| l.1.as_ref().map_or(-1.0, |colors| colors[0][0]))
+            }).collect::<Vec<f32>>()
+        };
+        let red = run(vec![(3000, song(false)), (3050, Msg::Sink)]);
+        let at = |ms: usize| red[ms / 33];
+        assert!(at(3000) > 0.7 && at(6000) < at(3500) && (0.2..0.4).contains(&at(8000)) && (0.0..0.03).contains(&at(12_500)) && at(13_300) == -1.0, "{red:?}");
+        assert!(red[3000 / 33..13_000 / 33].windows(2).all(|w| (w[1] - w[0]).abs() < 0.05), "{red:?}");
+        // Another song lights them again, and a pause after that is only a pause
+        let red = run(vec![(3000, song(false)), (3050, Msg::Sink), (7000, song(true)), (9000, song(false))]);
+        assert!(red[8900 / 33] > 0.7 && red[11_200 / 33] == -1.0, "{red:?}");
     }
 
     #[test]

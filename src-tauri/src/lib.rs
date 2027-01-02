@@ -741,6 +741,7 @@ pub fn run() {
                 lights::set_lights_rise,
                 lights::set_lights_bow,
                 lights::set_lights_build,
+                lights::set_lights_sink,
                 lights::set_lights_hand
             ])
             .plugin(tauri_plugin_autostart::Builder::new().build())

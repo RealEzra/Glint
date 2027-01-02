@@ -522,6 +522,12 @@ pub fn set_lights_bow(state: State<'_, SharedLights>, on: bool) {
     let _ = state.engine.send(Msg::Bow(on));
 }
 
+/// The needle left the last song of the evening: the lights go down with it like a candle.
+#[tauri::command]
+pub fn set_lights_sink(state: State<'_, SharedLights>) {
+    let _ = state.engine.send(Msg::Sink);
+}
+
 /// Someone holds a build-up, and it takes `ms` to the top. Then the drop comes, or it was let go before.
 #[tauri::command]
 pub fn set_lights_build(state: State<'_, SharedLights>, phase: tension::Phase, ms: u64) {

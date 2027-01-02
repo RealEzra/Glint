@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useMet } from "@/components/party/Met";
+import { sinkLights } from "@/lib/lights/bow";
 import { CrossfadeCover } from "@/components/shared/CrossfadeCover";
 import type { Award } from "@/lib/party/surprises";
 import { DEGREES_PER_SECOND, scratchedTo, turned } from "@/lib/local/scratch";
@@ -190,6 +191,9 @@ export function VinylRecord({
   const playAngle = MIN_PLAY_ANGLE + clampedProgress * (MAX_PLAY_ANGLE - MIN_PLAY_ANGLE);
   const runningOut = useRunOut(isPlaying, progressRatio, runsOut && showNeedle && !reducedMotion);
   useMet("groove", runningOut);
+  useEffect(() => {
+    if (runningOut) sinkLights();
+  }, [runningOut]);
   const turns = isPlaying || runningOut;
   const armAngle = isDragging ? dragAngle : isPlaying ? playAngle - nudge : runningOut ? RUN_OUT_ANGLE : REST_ANGLE;
   const miniArmAngle = isPlaying
