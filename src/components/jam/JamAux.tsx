@@ -1,7 +1,9 @@
 import { Cable, Plus, Star } from "lucide-react";
+import { AuxBow } from "@/components/jam/AuxBow";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { count } from "@/lib/history/yearReview";
+import { auxTie } from "@/lib/jam/auxTie";
 import { MOST_STARS } from "@/lib/jam/protocol";
 import { whoIsNext } from "@/lib/jam/turns";
 import { cn } from "@/lib/utils";
@@ -58,6 +60,7 @@ export function JamAux({ onPick }: { onPick: (() => void) | null }) {
   if (!aux) return null;
   const mine = song?.by === you;
   const scored = aux.scored.length;
+  const tie = auxTie(aux.board);
   return (
     <Card className="space-y-4 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -84,6 +87,7 @@ export function JamAux({ onPick }: { onPick: (() => void) | null }) {
           ))}
         </ol>
       )}
+      {tie && <AuxBow tie={tie} />}
     </Card>
   );
 }
