@@ -1,6 +1,7 @@
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowLeftToLine, ArrowRightToLine, Disc3, Link2, ListMusic, Pause, Play } from "lucide-react";
 import { LocalCover } from "@/components/library/LocalCover";
+import { DeckBunny, useDeckBunnies } from "@/components/party/DeckBunnies";
 import { VinylRecord } from "@/components/shared/VinylRecord";
 import { Knob, sliderSteps } from "@/components/studio/Knob";
 import { useSoundControls } from "@/components/studio/useSoundControls";
@@ -12,6 +13,7 @@ import { loadLocalCover } from "@/lib/local/covers";
 import { scratchSound } from "@/lib/local/scratch";
 import { type DecksView as View, type DeckView, type Side, TONE_RANGE, type TwoDecks } from "@/lib/local/twoDecks";
 import type { LocalTrack } from "@/lib/local/types";
+import type { BunnyMood } from "@/lib/party/deckBunnies";
 import { buildSearchIndex, searchLibrary } from "@/lib/search";
 import { followColors } from "@/lib/studio/ink";
 import { formatDuration } from "@/lib/utils";
@@ -49,6 +51,7 @@ export function DecksView() {
   const works = useSoundControls();
   const { decks, view } = useDecks();
   const [choosing, setChoosing] = useState(false);
+  const bunnies = useDeckBunnies(view);
   useLayoutEffect(() => followColors(root.current!), []);
 
   return (
@@ -62,9 +65,9 @@ export function DecksView() {
       </header>
       {works && decks && view ? (
         <div className="decks">
-          <Record side="left" deck={view.left} decks={decks} onChoose={() => setChoosing(true)} />
+          <Record side="left" deck={view.left} decks={decks} bunny={bunnies?.left} onChoose={() => setChoosing(true)} />
           <Mixer view={view} decks={decks} />
-          <Record side="right" deck={view.right} decks={decks} onChoose={() => setChoosing(true)} />
+          <Record side="right" deck={view.right} decks={decks} bunny={bunnies?.right} onChoose={() => setChoosing(true)} />
         </div>
       ) : (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed p-12 text-center">
@@ -95,19 +98,23 @@ interface RecordProps {
   side: Side;
   deck: DeckView;
   decks: TwoDecks;
+  /** How the bunny on it feels, while there is one. */
+  bunny?: BunnyMood;
   onChoose: () => void;
 }
 
-function Record({ side, deck, decks, onChoose }: RecordProps) {
+function Record({ side, deck, decks, bunny, onChoose }: RecordProps) {
   const { track, positionMs, durationMs, playing } = deck;
   const cover = useCover(track);
   const surprises = useAppStore((s) => s.surprises);
   const [preview, setPreview] = useState<number | null>(null);
+  const [held, setHeld] = useState(false);
   const shownMs = preview ?? positionMs;
   const name = NAMES[side];
 
   const scratch = (speed: number | null) => {
     decks.scratch(side, speed);
+    setHeld(speed !== null);
     scratchSound(speed, isDemoSilent() || !playing ? 0 : usePlayerStore.getState().volumePercent / 100);
   };
   return (
@@ -129,6 +136,7 @@ function Record({ side, deck, decks, onChoose }: RecordProps) {
               durationMs={durationMs}
               runsOut={surprises}
               onScratch={scratch}
+              onDisc={bunny && <DeckBunny side={side} mood={bunny} held={held} />}
               onScrubPreview={(part) => setPreview(part * durationMs)}
               onScrubCommit={(part) => {
                 setPreview(null);

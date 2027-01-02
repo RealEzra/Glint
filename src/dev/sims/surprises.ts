@@ -171,6 +171,12 @@ const SHOW: Record<Surprise, Show> = {
     return thenSummon("hidden", back);
   },
   silence: madeUp("4′33″", "John Cage"),
+  deckmates: async () => {
+    ensureSong();
+    page({ type: "decks" });
+    await until(() => document.querySelector(".deck-record"));
+    return thenSummon("deckmates", () => void summon("deckmates"));
+  },
   rider: () => {
     ensureSong();
     const back = ambient({ widgetLayout: "vinyl-card" });

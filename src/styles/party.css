@@ -866,6 +866,87 @@
   outline: 2px solid var(--ring);
 }
 
+/* ---- Quinn and Chunky have a deck each ---- */
+
+.deck-bunny {
+  position: absolute;
+  left: 35%;
+  top: 9%;
+  z-index: 6;
+  width: 30%;
+  pointer-events: none;
+  animation: cat-arrives 520ms ease-out;
+}
+.deck-bunny[data-who="quinn"] {
+  animation-delay: 180ms;
+  animation-fill-mode: backwards;
+}
+.deck-bunny > span {
+  display: block;
+  transform-origin: 50% 100%;
+}
+.deck-bunny svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.deck-bunny :is(.bunny-head, .bunny-ears) {
+  transition: transform 420ms var(--ease-out);
+}
+.deck-bunny :is(.bunny-eyes, .pet-happy) {
+  transition: opacity 300ms;
+}
+/* Their record is the one that's heard */
+.deck-bunny[data-mood="perky"] .bunny-ears {
+  transform: scale(0.97, 1.09);
+}
+.deck-bunny[data-mood="perky"] .bunny-second .bunny-ears {
+  transform: scale(1.1, 0.88);
+}
+/* Nobody hears it, so there's time for a nap */
+.deck-bunny[data-mood="dozes"] .bunny-head {
+  transform: translateY(6px) rotate(-5deg);
+}
+.deck-bunny[data-mood="dozes"][data-who="quinn"] .bunny-head {
+  transform: translateY(5px) rotate(5deg);
+}
+.deck-bunny[data-mood="dozes"] .bunny-ears {
+  transform: scale(1.03, 0.9);
+}
+.deck-bunny:is([data-mood="dozes"], [data-mood="together"]) .bunny-eyes {
+  opacity: 0;
+  animation: none;
+}
+.deck-bunny:is([data-mood="dozes"], [data-mood="together"]) .pet-happy {
+  opacity: 1;
+}
+/* Both records, one beat: they turn to each other and hop */
+.deck-bunny[data-mood="together"] .bunny-head {
+  transform: translateX(4px) rotate(9deg);
+}
+.deck-bunny[data-mood="together"][data-who="quinn"] .bunny-head {
+  transform: translateX(-4px) rotate(-9deg);
+}
+.deck-bunny[data-mood="together"] > span {
+  transform: translateY(calc(var(--beat, 0) * -16%));
+  transition: transform 90ms ease-out;
+}
+/* A hand stops the record under them */
+@keyframes bunny-balances {
+  20% { transform: rotate(13deg); }
+  45% { transform: rotate(-9deg); }
+  70% { transform: rotate(5deg); }
+}
+.deck-bunny[data-held] > span {
+  animation: bunny-balances 700ms ease-in-out;
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .deck-bunny,
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .deck-bunny * {
+  animation: none;
+  transition: none;
+}
+
 /* ---- A candle for Glint's birthday ---- */
 
 @keyframes flame-flickers {
@@ -1063,6 +1144,9 @@
 .shelf-picture[data-of="hidden"] { --scene: linear-gradient(#14161f, #2c2f45); }
 .shelf-picture[data-of="silence"] { --scene: linear-gradient(#f3efe6, #ded7c8); }
 .shelf-picture[data-of="rider"] { --scene: linear-gradient(135deg, #4a3a30, #251d19); }
+.shelf-picture[data-of="deckmates"] { --scene: linear-gradient(#3a3350, #201c2e); }
+.shelf-picture[data-of="deckmates"] > svg:nth-child(n + 2) { inset: auto auto 17% 11%; width: 32%; height: auto; }
+.shelf-picture[data-of="deckmates"] > svg:nth-child(3) { left: 57%; }
 .shelf-picture[data-of="crate"] { --scene: linear-gradient(#6b4a33, #2c1b11); }
 .shelf-picture[data-of="crate"] > svg:nth-child(2) { inset: 2% auto auto 30%; width: 46%; height: auto; }
 .shelf-picture[data-of="constellation"] { --scene: linear-gradient(#0c1030, #2a2450); }

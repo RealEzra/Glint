@@ -20,6 +20,7 @@ export const SHELF = [
   { id: "hidden", name: "A hidden track", met: "A few minutes after the last song", hint: "Old CDs sometimes went on after the last song. Leave the Ambient player open." },
   { id: "silence", name: "4′33″", met: "Everything holds still for it", hint: "John Cage wrote a piece in which nobody plays." },
   { id: "rider", name: "Luna takes a ride", met: "On the Vinyl Card, when she's here", hint: "Someone with four paws likes the Vinyl Card layout." },
+  { id: "deckmates", name: "A deck for each", met: "On Two decks, one on each record", hint: "Two records next to each other are just right for two friends." },
   { id: "crate", name: "The cat in the crate", met: "Sleeps between two records, now and then", hint: "Crate digging turns up more than records." },
   { id: "earphones", name: "One pair of earphones", met: "In a Jam for two, after a while", hint: "Stay in a Jam for a while, with just one friend." },
   { id: "constellation", name: "Your own constellation", met: "Draw a closed loop on the Music map", hint: "On the Music map, end where you began." },
@@ -39,7 +40,7 @@ export const SHELF = [
 export type Surprise = (typeof SHELF)[number]["id"];
 
 /** The equalizer in the Studio and the effects on records aren't on phones. */
-const NOT_ON_PHONES: readonly Surprise[] = ["smile", "speed"];
+const NOT_ON_PHONES: readonly Surprise[] = ["smile", "speed", "deckmates"];
 /** What is nothing but motion doesn't come where things hold still. */
 const ONLY_MOTION: readonly Surprise[] = ["snow", "rain", "star", "disco", "rainbow", "halloween"];
 

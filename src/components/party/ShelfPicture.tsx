@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BunniesSitting } from "@/components/party/Bunnies";
+import { BunniesSitting, OneBunny } from "@/components/party/Bunnies";
 import { Ball } from "@/components/party/DiscoBall";
 import { LunaPeeking, LunaSitting, LunaSleeping } from "@/components/party/Luna";
 import { METALS } from "@/components/shared/VinylRecord";
@@ -344,6 +344,18 @@ function Morning() {
   );
 }
 
+function Deckmates() {
+  return (
+    <>
+      <Scene>
+        {[26, 70].map((x) => <g key={x}><ellipse cx={x} cy="58" rx="21" ry="8" fill="#15151a" stroke="#fff" strokeOpacity="0.16" /><ellipse cx={x} cy="58" rx="8" ry="3" fill={x < 48 ? "#d9825b" : "#5f93a8"} /></g>)}
+      </Scene>
+      <OneBunny who="chunky" />
+      <OneBunny who="quinn" />
+    </>
+  );
+}
+
 const PICTURES: Record<Surprise, () => ReactNode> = {
   luna: () => <LunaSitting />,
   bunnies: () => <BunniesSitting />,
@@ -362,6 +374,7 @@ const PICTURES: Record<Surprise, () => ReactNode> = {
   hidden: MusicBox,
   silence: Silence,
   rider: Rider,
+  deckmates: Deckmates,
   crate: InTheCrate,
   earphones: () => <BunniesSitting earphones />,
   constellation: Constellation,
