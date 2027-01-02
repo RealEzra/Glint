@@ -1,6 +1,6 @@
 [package]
 name = "glint"
-version = "0.9.0"
+version = "0.10.0"
 description = "Glint - Media Player with live lyrics, visualizers and widgets"
 license = "AGPL-3.0-only"
 authors = ["you"]

@@ -2,7 +2,7 @@
 
 What's new in each version of Glint. The app shows this file too, so write it for the people who use Glint.
 
-## Unreleased
+## 0.10.0 - 2027-01-02
 
 ### New
 - **Karaoke night on the TV:** press OK on the remote and choose **Karaoke night**. Everyone picks songs on their own phone, in the key that fits their voice, and nobody sings twice before everyone had a turn. The TV counts you in, and the others clap with their phones.
