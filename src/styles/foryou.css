@@ -495,6 +495,7 @@ button.fy-game-card:focus-visible {
   position: relative;
   height: min(58dvh, 34rem);
   flex: none;
+  isolation: isolate;
   border-radius: 1rem;
   background: radial-gradient(circle at 70% 20%, rgb(120 90 220 / 0.22), transparent 55%), rgb(0 0 0 / 0.35);
 }
@@ -530,4 +531,39 @@ button.fy-game-card:focus-visible {
   background: rgb(12 14 32 / 0.94);
   font-size: 0.75rem;
   box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.5);
+}
+/* After a tap it can be used */
+.fy-sky-song[data-tapped] {
+  width: 15rem;
+  flex-wrap: wrap;
+  padding: 0.5rem;
+  pointer-events: auto;
+}
+.fy-sky-song[data-tapped] > span:not(:last-child) {
+  flex: 1;
+}
+.fy-sky-row,
+.fy-sky-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.fy-sky-do {
+  margin-left: auto;
+}
+@media (max-width: 639px) {
+  .fy-sky {
+    height: min(44dvh, 34rem);
+  }
+  /* What was drawn can be played without scrolling to the button */
+  .fy-sky-do {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    width: 100%;
+  }
+  .fy-sky-do > * {
+    flex: 1 1 auto;
+  }
 }

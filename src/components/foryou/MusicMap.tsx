@@ -1,14 +1,22 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ListEnd, Loader2, Map as MapIcon, Play, RotateCcw } from "lucide-react";
+import { CassetteTape, ChevronDown, ListEnd, ListPlus, Loader2, Map as MapIcon, Play, RotateCcw } from "lucide-react";
 import { tintStyle } from "@/components/foryou/tint";
+import { useGameFocus } from "@/components/foryou/useGameFocus";
+import { NameDialog } from "@/components/library/NameDialog";
 import { LocalCover } from "@/components/library/LocalCover";
+import { TapeEditor } from "@/components/tape/TapeEditor";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { type Point, ROUTES, songsAlong, type Star, starAt, starMap } from "@/lib/foryou/starMap";
+import type { LocalTrack } from "@/lib/local/types";
 import { isMainWindow } from "@/lib/runtime";
+import { fillTape, type Mixtape, newTape, TAPE_MINUTES } from "@/lib/tape/mixtape";
 import { useAppStore } from "@/store/appStore";
 import { prepareSongs } from "@/store/djStore";
+import { useLibraryStore } from "@/store/libraryStore";
 import { nameSongs, useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { useTapeStore } from "@/store/tapeStore";
 
 /** Shorter than this is a click on a star. */
 const CLICK_PX = 8;
@@ -85,13 +93,25 @@ function paint(canvas: HTMLCanvasElement, size: Size, stars: Star[], line: Point
   if (hovered) ring(hovered, 7);
 }
 
-function Sky({ stars, onClose }: { stars: Star[]; onClose: () => void }) {
+/** A tape with these songs, on the shortest one that holds them all. */
+function tapeOf(tracks: LocalTrack[]): Mixtape {
+  const tape = newTape(Date.now(), crypto.randomUUID());
+  const tries = TAPE_MINUTES.map((minutes) => ({ minutes, ...fillTape(tracks, minutes) }));
+  const { minutes, sides } = tries.find((t) => t.left === 0) ?? tries[tries.length - 1];
+  return { ...tape, minutes, sides };
+}
+
+function Sky({ stars, onClose, onTape }: { stars: Star[]; onClose: () => void; onTape: (tape: Mixtape) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState<Size>({ width: 800, height: 450 });
   const [line, setLine] = useState<Point[]>([]);
   const [drawing, setDrawing] = useState(false);
   const [hovered, setHovered] = useState<Star | null>(null);
+  /** The star that was tapped. A finger can't point, so its name stays, with what can be done with it. */
+  const [tapped, setTapped] = useState<Star | null>(null);
+  const [naming, setNaming] = useState(false);
   const playing = usePlayerStore((s) => (s.track ? s.localPlaying()?.path ?? null : null));
+  const [coarse] = useState(() => window.matchMedia("(pointer: coarse)").matches);
   const aspect = size.width / size.height;
   const picked = useMemo(() => (line.length > 1 ? songsAlong(stars, line, aspect) : []), [stars, line, aspect]);
   const began = useRef<{ x: number; y: number } | null>(null);
@@ -112,8 +132,8 @@ function Sky({ stars, onClose }: { stars: Star[]; onClose: () => void }) {
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    if (canvas.current) paint(canvas.current, size, stars, line, picked, hovered, playing);
-  }, [size, stars, line, picked, hovered, playing]);
+    if (canvas.current) paint(canvas.current, size, stars, line, picked, hovered ?? tapped, playing);
+  }, [size, stars, line, picked, hovered, tapped, playing]);
 
   const pointOf = (e: React.PointerEvent): Point => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -124,10 +144,11 @@ function Sky({ stars, onClose }: { stars: Star[]; onClose: () => void }) {
     void usePlayerStore.getState().playLocalTracks(tracks, { startIndex: 0, shuffle: false });
     onClose();
   };
-  const queue = async () => {
+  const queue = async (tracks: LocalTrack[]) => {
     if (await usePlayerStore.getState().queueLocalTracks(tracks, "end")) useMessageStore.getState().show(`Added ${nameSongs(tracks)} to the queue`);
   };
-  const shown = hovered && !drawing ? hovered : null;
+  const shown = drawing ? null : hovered ?? tapped;
+  const canTouch = shown !== null && shown === tapped;
 
   return (
     <>
@@ -140,12 +161,13 @@ function Sky({ stars, onClose }: { stars: Star[]; onClose: () => void }) {
             if (e.button !== 0) return;
             e.currentTarget.setPointerCapture(e.pointerId);
             began.current = { x: e.clientX, y: e.clientY };
+            setTapped(null);
             setDrawing(true);
             setLine([pointOf(e)]);
           }}
           onPointerMove={(e) => {
             const point = pointOf(e);
-            if (!drawing) return setHovered(starAt(stars, point, aspect));
+            if (!drawing) return setHovered(e.pointerType === "mouse" ? starAt(stars, point, aspect) : null);
             const last = line[line.length - 1];
             if (last && Math.hypot((point.x - last.x) * size.width, (point.y - last.y) * size.height) >= STEP_PX) setLine([...line, point]);
           }}
@@ -155,7 +177,8 @@ function Sky({ stars, onClose }: { stars: Star[]; onClose: () => void }) {
             began.current = null;
             if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > CLICK_PX || line.length > 4) return;
             setLine([]);
-            const star = starAt(stars, pointOf(e), aspect, 0.05);
+            const star = starAt(stars, pointOf(e), aspect, e.pointerType === "mouse" ? 0.05 : 0.09);
+            if (e.pointerType !== "mouse") return setTapped(star);
             setHovered(star);
             if (star) void usePlayerStore.getState().playLocalTracks([star.song.track]);
           }}
@@ -166,18 +189,33 @@ function Sky({ stars, onClose }: { stars: Star[]; onClose: () => void }) {
         <span aria-hidden className="fy-sky-name bottom-2 left-3">Calm and slow</span>
         <span aria-hidden className="fy-sky-name bottom-2 right-3">Fast</span>
         {shown && (
-          <div aria-hidden className="fy-sky-song" style={{ left: `${Math.max(14, Math.min(86, shown.x * 100))}%`, top: `${(1 - shown.y) * 100}%`, transform: `translate(-50%, ${shown.y > 0.8 ? "0.9rem" : "calc(-100% - 0.9rem)"})` }}>
+          <div aria-hidden={!canTouch} data-tapped={canTouch || undefined} className="fy-sky-song" style={{ left: `clamp(7.75rem, ${shown.x * 100}%, calc(100% - 7.75rem))`, top: `${(1 - shown.y) * 100}%`, transform: `translate(-50%, ${shown.y > 0.8 ? "0.9rem" : "calc(-100% - 0.9rem)"})` }}>
             <LocalCover track={shown.song.track} className="h-9 w-9 rounded-md" />
             <span className="min-w-0"><b className="block truncate">{shown.song.track.title}</b><span className="block truncate opacity-80">{shown.song.track.artist} · {Math.round(shown.song.bpm!)} BPM</span></span>
+            {canTouch && (
+              <span className="flex w-full gap-2">
+                <button type="button" className="fy-button flex-1" aria-label={`Play ${shown.song.track.title}`} onClick={() => void usePlayerStore.getState().playLocalTracks([shown.song.track])}><Play className="fill-current" /> Play</button>
+                <button type="button" className="fy-button-soft flex-1" aria-label={`Add ${shown.song.track.title} to the queue`} onClick={() => void queue([shown.song.track])}><ListEnd /> Queue</button>
+              </span>
+            )}
           </div>
         )}
-        {line.length === 0 && !shown && <p aria-hidden className="fy-sky-hint">Draw a line through the stars</p>}
+        {line.length === 0 && !shown && <p aria-hidden className="fy-sky-hint">{coarse ? "Draw a line, or tap a star" : "Draw a line, or click a star to play it"}</p>}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {ROUTES.map(({ id, label, line: route }) => <button key={id} type="button" className="fy-chip" onClick={() => setLine(route)}>{label}</button>)}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+      <div className="fy-sky-row">
+        {ROUTES.map(({ id, label, line: route }) => <button key={id} type="button" className="fy-chip" onClick={() => (setTapped(null), setLine(route))}>{label}</button>)}
+        <div className="fy-sky-do">
           {line.length > 1 && <button type="button" className="fy-button-soft" onClick={() => setLine([])}><RotateCcw /> Start over</button>}
-          <button type="button" className="fy-button-soft" disabled={tracks.length === 0} onClick={() => void queue()}><ListEnd /> Add to queue</button>
+          <button type="button" className="fy-button-soft" disabled={tracks.length === 0} onClick={() => void queue(tracks)}><ListEnd /> Add to queue</button>
+          {tracks.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><button type="button" className="fy-button-soft">Keep <ChevronDown /></button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => onTape(tapeOf(tracks))}><CassetteTape /> Put on a mixtape</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => window.setTimeout(() => setNaming(true))}><ListPlus /> Save as playlist</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <button type="button" className="fy-button" disabled={tracks.length === 0} onClick={play}><Play className="fill-current" /> Play {tracks.length > 0 ? nameSongs(tracks) : "them"}</button>
         </div>
       </div>
@@ -188,11 +226,20 @@ function Sky({ stars, onClose }: { stars: Star[]; onClose: () => void }) {
         </ol>
       )}
       {!drawing && line.length > 1 && picked.length === 0 && <p className="text-sm opacity-90">There are no songs near that line. Try another way.</p>}
+      {naming && (
+        <NameDialog
+          title="Save as playlist"
+          initial="From the music map"
+          action="Save"
+          onSubmit={(name) => useLibraryStore.getState().createPlaylist(name, tracks) && useMessageStore.getState().show(`Saved as “${name}”`)}
+          onClose={() => setNaming(false)}
+        />
+      )}
     </>
   );
 }
 
-function MusicMap({ onClose }: { onClose: () => void }) {
+function MusicMap({ onClose, onTape }: { onClose: () => void; onTape: (tape: Mixtape) => void }) {
   const [found, setFound] = useState<{ stars: Star[]; all: number } | null>(null);
   useEffect(() => {
     let here = true;
@@ -218,13 +265,15 @@ function MusicMap({ onClose }: { onClose: () => void }) {
         <p role="status" className="flex flex-1 items-center justify-center gap-2 py-20 text-sm"><Loader2 className="h-5 w-5 animate-spin" /> Looking at the sky…</p>
       ) : found.stars.length < 3 ? (
         <p className="py-16 text-center text-sm">{isMainWindow() ? "Glint doesn't know the tempo of your songs yet. Let it listen through your library in Settings > Sound, and the sky fills up." : "The tempo of your songs isn't known yet. They need a BPM in their files to show up here."}</p>
-      ) : <Sky stars={found.stars} onClose={onClose} />}
+      ) : <Sky stars={found.stars} onClose={onClose} onTape={onTape} />}
     </>
   );
 }
 
 export function MusicMapCard() {
   const [open, setOpen] = useState(false);
+  const [tape, setTape] = useState<Mixtape | null>(null);
+  const focus = useGameFocus();
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="fy-card fy-game-card" style={tintStyle(null, "blue")}>
@@ -236,13 +285,22 @@ export function MusicMapCard() {
       </button>
       {open && (
         <Dialog open onOpenChange={setOpen}>
-          <DialogContent className="fy-card fy-game fy-night flex max-h-[calc(100dvh-2rem)] max-w-5xl flex-col gap-4 border-0 outline-none" onKeyDown={(e) => !e.ctrlKey && !e.metaKey && e.stopPropagation()}>
+          <DialogContent className="fy-card fy-game fy-night flex max-h-[calc(100dvh-2rem)] max-w-5xl flex-col gap-4 border-0 outline-none" {...focus} onKeyDown={(e) => !e.ctrlKey && !e.metaKey && e.stopPropagation()}>
             <DialogTitle className="sr-only">Music map</DialogTitle>
             <DialogDescription className="sr-only">Your songs by tempo and energy.</DialogDescription>
-            <MusicMap onClose={() => setOpen(false)} />
+            <MusicMap
+              onClose={() => setOpen(false)}
+              onTape={(filled) => {
+                // A draft from the start, so it isn't lost if nobody saves it
+                useTapeStore.getState().keepDraft(filled);
+                setOpen(false);
+                setTape(filled);
+              }}
+            />
           </DialogContent>
         </Dialog>
       )}
+      {tape && <TapeEditor start={tape} onClose={() => setTape(null)} onReopen={setTape} />}
     </>
   );
 }
