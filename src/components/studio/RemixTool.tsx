@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, Repeat, Rewind, Scissors, Timer } from "lucide-react";
+import { KnockAnswer } from "@/components/party/KnockAnswer";
 import { LunaAtPads } from "@/components/party/LunaAtPads";
 import { RemixList } from "@/components/studio/RemixList";
 import { useOfThisSong } from "@/components/studio/useOfThisSong";
 import { PAD_BEATS, type PadBeats, type PadCut, PADS } from "@/lib/local/padBoard";
 import { PAD_KEYS } from "@/lib/local/pads";
 import { padWords } from "@/lib/lyrics/sentences";
+import { knocked } from "@/lib/party/knock";
 import { isCovered, isTyping } from "@/lib/playerKeys";
 import { stopRemix } from "@/lib/studio/remixDeck";
 import { useStudioStore } from "@/lib/studio/studioStore";
@@ -19,6 +21,7 @@ const pads = () => usePlayerStore.getState().pads();
 const press = (pad: number) => {
   const { padsRepeat, padsBackwards, padsOnBeat } = useStudioStore.getState();
   pads()?.press(pad, { repeat: padsRepeat, backwards: padsBackwards, onBeat: padsOnBeat });
+  knocked("pads");
 };
 const release = (pad: number) => pads()?.release(pad);
 
@@ -72,6 +75,7 @@ export function RemixTool() {
         {Array.from({ length: PADS }, (_, i) => (
           <Pad key={i} pad={i} shape={cut?.shapes[i]} says={cut?.words?.find((w) => w.pad === i)?.text} lit={lit === i} backwards={padsBackwards} ready={ready} />
         ))}
+        {cut && <KnockAnswer door="pads" />}
         {cut && <LunaAtPads busy={lit !== null || busy} />}
         {!cut && (
           <div className="studio-pads-empty">

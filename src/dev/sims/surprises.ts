@@ -171,6 +171,10 @@ const SHOW: Record<Surprise, Show> = {
     return thenSummon("hidden", back);
   },
   silence: madeUp("4′33″", "John Cage"),
+  knock: () => {
+    ensureSong();
+    return thenSummon("knock", openStudio("keys"));
+  },
   deckmates: async () => {
     ensureSong();
     page({ type: "decks" });

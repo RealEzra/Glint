@@ -1495,6 +1495,7 @@
 }
 
 .studio-drums {
+  position: relative;
   display: flex;
   align-items: stretch;
   gap: 0.5rem;

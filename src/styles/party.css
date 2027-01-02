@@ -753,6 +753,40 @@
   transition: transform 90ms ease-out;
 }
 
+/* ---- Two bits ---- */
+
+@keyframes knock-arrives {
+  from { opacity: 0; transform: translateY(-70%); }
+}
+/* Over the edge of the drums or pads, with the tip on them */
+.knock-answer {
+  position: absolute;
+  z-index: 2;
+  left: 2.5%;
+  bottom: calc(100% - 1.5rem);
+  width: 1.375rem;
+  pointer-events: none;
+  animation: knock-arrives 200ms ease-out;
+}
+.knock-answer svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  transform: translateY(-9px) rotate(-7deg);
+  transform-origin: 50% 0;
+  transition: transform 90ms ease-out;
+}
+.knock-answer[data-phase="taps"] svg {
+  transform: translateY(3px);
+  transition-duration: 30ms;
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .knock-answer,
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .knock-answer svg {
+  animation: none;
+  transition: none;
+}
+
 /* ---- 4′33″ ---- */
 
 .party-pet[data-still="true"] * {
@@ -1147,6 +1181,7 @@
 .shelf-picture[data-of="deckmates"] { --scene: linear-gradient(#3a3350, #201c2e); }
 .shelf-picture[data-of="deckmates"] > svg:nth-child(n + 2) { inset: auto auto 17% 11%; width: 32%; height: auto; }
 .shelf-picture[data-of="deckmates"] > svg:nth-child(3) { left: 57%; }
+.shelf-picture[data-of="knock"] { --scene: linear-gradient(#4b3a5c, #271d33); }
 .shelf-picture[data-of="crate"] { --scene: linear-gradient(#6b4a33, #2c1b11); }
 .shelf-picture[data-of="crate"] > svg:nth-child(2) { inset: 2% auto auto 30%; width: 46%; height: auto; }
 .shelf-picture[data-of="constellation"] { --scene: linear-gradient(#0c1030, #2a2450); }

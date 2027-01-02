@@ -223,6 +223,24 @@ export class Instrument {
     }
   }
 
+  /** One of two woodblocks. Nobody plays them. They only answer. */
+  block(which: 0 | 1, wait: number) {
+    this.wake();
+    const { context } = this;
+    const at = context.currentTime + Math.max(0, wait);
+    const pitch = [830, 1108][which];
+    for (const [times, loud, seconds] of [[1, 0.9, 0.09], [2.42, 0.35, 0.035]]) {
+      const source = new OscillatorNode(context, { frequency: pitch * times });
+      const gain = new GainNode(context, { gain: 0 });
+      gain.gain.setValueAtTime(loud, at);
+      gain.gain.exponentialRampToValueAtTime(SILENT, at + seconds);
+      source.connect(gain).connect(this.out);
+      source.start(at);
+      source.stop(at + seconds);
+      source.onended = () => gain.disconnect();
+    }
+  }
+
   close() {
     this.stopAll();
     this.unplug();

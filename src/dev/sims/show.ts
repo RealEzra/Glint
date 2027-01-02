@@ -38,7 +38,7 @@ export async function until(ready: () => unknown, within = 8000): Promise<boolea
 }
 
 /** With this tool first, so nobody has to look for it. */
-export function openStudio(tool: "spectrum" | "tape"): () => void {
+export function openStudio(tool: "spectrum" | "tape" | "keys"): () => void {
   const { rack } = useStudioStore.getState();
   useStudioStore.setState({ rack: [tool, ...rack.filter((t) => t !== tool)] });
   page({ type: "studio" });

@@ -2,9 +2,11 @@ import { type CSSProperties, type PointerEvent, type RefObject, useCallback, use
 import { ChevronLeft, ChevronRight, Infinity as Endless, Keyboard, Magnet, Piano } from "lucide-react";
 import { hasMidi, onMidiNote, useMidiStore } from "@/lib/effects/midiController";
 import { isCovered, isTyping } from "@/lib/playerKeys";
+import { KnockAnswer } from "@/components/party/KnockAnswer";
 import { ArpeggioRow, useArpeggio } from "@/components/studio/ArpeggioRow";
 import { LoopsRow } from "@/components/studio/LoopsRow";
 import { Slider } from "@/components/ui/slider";
+import { knocked } from "@/lib/party/knock";
 import { type Drum, DRUMS, type Voice, VOICES } from "@/lib/studio/instrument";
 import { fits, type MusicKey, nameKey, nearestFit, NOTES, readKey } from "@/lib/studio/musicKey";
 import { useStudioStore } from "@/lib/studio/studioStore";
@@ -302,7 +304,10 @@ function Drums() {
       return next;
     });
   };
-  const start = (drum: Drum) => set(drum, !(drumsStay && going.has(drum)));
+  const start = (drum: Drum) => {
+    set(drum, !(drumsStay && going.has(drum)));
+    knocked("drums");
+  };
   const end = (drum: Drum) => !useStudioStore.getState().drumsStay && going.has(drum) && set(drum, false);
 
   return (
@@ -348,6 +353,7 @@ function Drums() {
       >
         <Endless aria-hidden /> Keep going
       </button>
+      <KnockAnswer door="drums" />
     </div>
   );
 }

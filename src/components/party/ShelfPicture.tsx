@@ -356,6 +356,22 @@ function Deckmates() {
   );
 }
 
+function TwoBits() {
+  return (
+    <Scene>
+      {[[10, 40, 34, "#b9793f"], [52, 32, 34, "#d19a5c"]].map(([x, y, width, fill]) => (
+        <g key={x}>
+          <rect x={x} y={y} width={width} height="18" rx="4" fill={fill as string} stroke="#000" strokeOpacity="0.3" />
+          <rect x={(x as number) + 4} y={(y as number) + 11} width={(width as number) - 8} height="2.5" rx="1.2" fill="#3a2212" />
+        </g>
+      ))}
+      <path d="M70 27 84 7" stroke="#c99a62" strokeWidth="2.4" strokeLinecap="round" />
+      <ellipse cx="69" cy="28" rx="3.4" ry="4.4" fill="#e9cb9f" transform="rotate(35 69 28)" />
+      <path d="M58 24l-4-5M64 20l-1-6M22 33l-3-5M29 32v-6" stroke="#fff" strokeOpacity="0.55" strokeWidth="1.3" strokeLinecap="round" />
+    </Scene>
+  );
+}
+
 const PICTURES: Record<Surprise, () => ReactNode> = {
   luna: () => <LunaSitting />,
   bunnies: () => <BunniesSitting />,
@@ -375,6 +391,7 @@ const PICTURES: Record<Surprise, () => ReactNode> = {
   silence: Silence,
   rider: Rider,
   deckmates: Deckmates,
+  knock: TwoBits,
   crate: InTheCrate,
   earphones: () => <BunniesSitting earphones />,
   constellation: Constellation,
