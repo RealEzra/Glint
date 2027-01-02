@@ -13,6 +13,7 @@ import { isJamOn, useJamStore } from "@/store/jamStore";
 function JamBar() {
   const navigate = useAppStore((s) => s.navigate);
   const code = useJamStore((s) => s.code);
+  const shown = useJamStore((s) => s.codeShown);
   const people = useJamStore((s) => s.members.filter((m) => m.here).length);
   const reconnecting = useJamStore((s) => s.phase === "reconnecting");
   const leave = useJamStore((s) => s.leave);
@@ -32,7 +33,7 @@ function JamBar() {
         ) : (
           <>
             <span className="tabular-nums" aria-label={`${people} ${people === 1 ? "person" : "people"} in the Jam`}>{people}</span>
-            <span className="font-mono tracking-wide">{showCode(code)}</span>
+            <span className={shown ? "font-mono tracking-wide" : undefined}>{shown ? showCode(code) : "Jam"}</span>
           </>
         )}
       </button>

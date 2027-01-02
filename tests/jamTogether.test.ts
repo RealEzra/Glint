@@ -223,6 +223,19 @@ afterEach(async () => {
   await wait(60);
 });
 
+test("the code starts hidden in every Jam", async () => {
+  expect(jam()).toMatchObject({ code: CODE, codeShown: false });
+  jam().showCode(true);
+  expect(jam().codeShown).toBe(true);
+  jam().leave();
+  expect(jam().codeShown).toBe(false);
+  // Shown while typing a friend's code, which doesn't count for the Jam itself
+  jam().showCode(true);
+  await jam().start();
+  await until("the next Jam", () => jam().phase === "on");
+  expect(jam().codeShown).toBe(false);
+});
+
 test("the media keys do what Glint's own buttons do", async () => {
   const guest = friend("Ben");
   for (const title of ["One", "Two", "Three"]) guest.add(title);

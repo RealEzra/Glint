@@ -6,6 +6,11 @@
   bottom: calc(6.5rem + var(--safe-bottom, 0px));
 }
 
+/* Dots for a code, but it isn't a password that a browser should keep */
+.jam-code-hidden:not(:placeholder-shown) {
+  -webkit-text-security: disc;
+}
+
 /* The end of each page can still be scrolled out from under it */
 :root:has(.jam-bar) #content {
   padding-bottom: 5rem;

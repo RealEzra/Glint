@@ -18,7 +18,7 @@ export function useCopyLink() {
       await navigator.clipboard.writeText(jamLinkWith(code, useJamStore.getState().shared));
       setCopied(true);
     } catch {
-      useMessageStore.getState().showError("The link couldn't be copied. Read out the code instead.");
+      useMessageStore.getState().showError("The link couldn't be copied. Show the code and read it out instead.");
     }
   };
   return { copied, copy };

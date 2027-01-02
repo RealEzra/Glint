@@ -89,6 +89,9 @@ interface JamStore extends JamState {
   /** Why it didn't work or is over. */
   problem: string | null;
   code: string | null;
+  /** Whether the code can be seen. It starts hidden in every Jam, for people who show their screen. */
+  codeShown: boolean;
+  showCode: (on: boolean) => void;
   /** The Jam that this person fell out of, to join it again. */
   lost: string | null;
   you: number | null;
@@ -407,7 +410,7 @@ export const useJamStore = create<JamStore>((set, get) => {
     stopTimers?.();
     stopTimers = null;
     write("sessionStorage", PLACE_KEY, null);
-    set({ ...EMPTY, phase: "off", problem, code: null, lost, you: null, follow: NOT_FOLLOWING, reactions: [], given: null, duelVote: null, onDiscord: false, chosen: null, shared: null, ...(!lost && { offered: null }) });
+    set({ ...EMPTY, phase: "off", problem, code: null, codeShown: false, lost, you: null, follow: NOT_FOLLOWING, reactions: [], given: null, duelVote: null, onDiscord: false, chosen: null, shared: null, ...(!lost && { offered: null }) });
   };
 
   /** Says who came and went, but not when this person joins. */
@@ -488,7 +491,7 @@ export const useJamStore = create<JamStore>((set, get) => {
 
   const connect = (code: string, open: () => JamSocket, token?: string) => {
     if (connection) return;
-    set({ phase: "joining", problem: null, code, lost: null });
+    set({ phase: "joining", problem: null, code, codeShown: false, lost: null });
     if (token) place = { code, token };
     let settled = false;
     connection = new JamConnection({
@@ -521,6 +524,8 @@ export const useJamStore = create<JamStore>((set, get) => {
     phase: "off",
     problem: null,
     code: null,
+    codeShown: false,
+    showCode: (codeShown) => set({ codeShown }),
     lost: null,
     you: null,
     follow: NOT_FOLLOWING,

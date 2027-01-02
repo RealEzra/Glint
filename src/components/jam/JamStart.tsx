@@ -3,6 +3,7 @@ import { ListMusic, Loader2, PartyPopper, ShieldCheck, Users } from "lucide-reac
 import { JamKeepCard } from "@/components/jam/JamKeep";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ShowCodeButton } from "@/components/jam/JamCode";
 import { Input } from "@/components/ui/input";
 import { MAX_ACCOUNT_LINK } from "@/lib/jam/guestServer";
 import { cleanName, MAX_NAME, showCode } from "@/lib/jam/protocol";
@@ -17,7 +18,7 @@ const FACTS = [
 
 /** Before a Jam: your name, and then start one or join a friend's. */
 export function JamStart() {
-  const { name: savedName, phase, problem, lost, before, invited, invite, setName, start, join, leave, playBefore, dismissProblem } = useJamStore();
+  const { name: savedName, phase, problem, lost, before, invited, invite, setName, start, join, leave, playBefore, dismissProblem, codeShown } = useJamStore();
   const [name, setTyped] = useState(savedName);
   const [code, setCode] = useState(lost ? showCode(lost) : "");
   const [asked, setAsked] = useState(false);
@@ -55,7 +56,7 @@ export function JamStart() {
       {problem && <p role="alert" className="rounded-xl border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm">{problem}</p>}
       {invited && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-primary/10 px-4 py-3 text-sm">
-          <span className="min-w-0">The link you opened is an invitation to the Jam <span className="font-mono">{showCode(invited)}</span>.</span>
+          <span className="min-w-0">The link you opened is an invitation to a Jam.</span>
           <span className="flex gap-2">
             <Button variant="ghost" size="sm" onClick={() => { invite(null); setCode(""); }}>No, thanks</Button>
             <Button size="sm" onClick={() => withName(() => join(invited))}>Join</Button>
@@ -105,7 +106,8 @@ export function JamStart() {
             <h2 className="font-semibold">Join a friend</h2>
             <label htmlFor="jam-code" className="flex-1 text-sm text-muted-foreground">Paste their link or type the code.</label>
             <div className="flex w-full gap-2">
-              <Input id="jam-code" value={code} maxLength={MAX_ACCOUNT_LINK} autoComplete="off" spellCheck={false} placeholder="ABCD-2345" className="font-mono" onChange={(e) => setCode(e.target.value)} />
+              <Input id="jam-code" value={code} maxLength={MAX_ACCOUNT_LINK} autoComplete="off" spellCheck={false} placeholder="ABCD-2345" className={codeShown ? "font-mono" : "jam-code-hidden font-mono"} onChange={(e) => setCode(e.target.value)} />
+              {code && <ShowCodeButton />}
               <Button type="submit" variant="secondary" disabled={!code.trim()}>Join</Button>
             </div>
           </form>

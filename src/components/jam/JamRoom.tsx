@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, Link2, Lock, LogOut } from "lucide-react";
 import { JamAux } from "@/components/jam/JamAux";
+import { JamCode, ShowCodeButton } from "@/components/jam/JamCode";
 import { JamDuel } from "@/components/jam/JamDuel";
 import { JamKeepButton } from "@/components/jam/JamKeep";
 import { JamNow } from "@/components/jam/JamNow";
@@ -13,7 +14,6 @@ import { useCopyLink } from "@/components/jam/useCopyLink";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { showCode } from "@/lib/jam/protocol";
 import { canAdd, isHost, useJamStore } from "@/store/jamStore";
 
 function Invite() {
@@ -26,7 +26,10 @@ function Invite() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xs text-muted-foreground">Code</h2>
-          <p className="select-text font-mono text-2xl font-bold tracking-wider">{showCode(code)}</p>
+          <div className="flex items-center gap-1">
+            <p className="font-mono text-2xl font-bold tracking-wider"><JamCode code={code} /></p>
+            <ShowCodeButton />
+          </div>
         </div>
         <Button size="sm" onClick={() => void copy()}>{copied ? <><Check /> Copied</> : <><Link2 /> Copy link</>}</Button>
       </div>
