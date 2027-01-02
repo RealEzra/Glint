@@ -40,7 +40,7 @@ import { useSearchStore } from "@/store/searchStore";
 import { useServerStore } from "@/store/serverStore";
 import { type AskedWindow, useWindowStore } from "@/store/windowStore";
 
-const MOST = { songs: 6, words: 5, groups: 4, playlists: 3, commands: 6, looks: 3, settings: 5, recent: 5 };
+const MOST = { songs: 6, words: 5, groups: 4, playlists: 3, commands: 7, looks: 3, settings: 5, recent: 5 };
 
 interface Item {
   id: string;
