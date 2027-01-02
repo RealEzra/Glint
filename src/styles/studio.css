@@ -1584,6 +1584,33 @@
 
 /* ------------------------------------------------ Loops of what's played on the keys */
 
+.studio-tempo {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--studio-edge);
+  border-radius: 7px;
+  background: #0b0b0d;
+  color: #e8e6f0;
+  font-size: 0.6875rem;
+}
+
+.studio-tempo:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.studio-tempo input {
+  width: 3.25em;
+  background: none;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  outline: none;
+}
+
 .studio-loops {
   display: grid;
   min-width: 0;
@@ -1617,11 +1644,11 @@
   transform-origin: left;
 }
 
-.studio-loop:is([data-loop="ready"], [data-loop="recording"]) > .studio-pad {
+.studio-loop:is([data-loop="ready"], [data-loop="counting"], [data-loop="recording"]) > .studio-pad {
   border-color: #e5484d;
 }
 
-.studio-loop:is([data-loop="ready"], [data-loop="recording"]) i {
+.studio-loop:is([data-loop="ready"], [data-loop="counting"], [data-loop="recording"]) i {
   background: #e5484d;
 }
 

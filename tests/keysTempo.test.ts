@@ -1,0 +1,108 @@
+/** Loops, drums and arpeggios with a tempo of their own, or without a song. Only the sound is a stand-in. */
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import type { PlayAlong } from "../src/lib/local/playAlong";
+
+let time = 0;
+let song = { playing: false, at: 0, rate: 1, bpm: 120 as number | null };
+let heard: { at: number; what: string }[] = [];
+const fakeWindow = { setInterval: () => 0, clearInterval: () => {}, setTimeout: () => 0 };
+const had = Object.getOwnPropertyDescriptor(globalThis, "window");
+beforeAll(() => void Object.defineProperty(globalThis, "window", { value: fakeWindow, configurable: true }));
+afterAll(() => (had ? Object.defineProperty(globalThis, "window", had) : delete (globalThis as { window?: unknown }).window));
+
+async function make(): Promise<PlayAlong> {
+  const { PlayAlong } = await import("../src/lib/local/playAlong");
+  time = 100;
+  heard = [];
+  song = { playing: false, at: 0, rate: 1, bpm: 120 };
+  const along = new PlayAlong({
+    rack: () => null, deck: () => ({ audio: { get currentTime() { return song.at; } } }) as never,
+    bpm: () => song.bpm, rate: () => song.rate, playing: () => song.playing, effects: () => ({ pitch: 0 }) as never,
+  });
+  const say = (what: string, wait = 0) => heard.push({ at: Math.round((time + wait - 100) * 1000) / 1000, what });
+  Object.assign(along, {
+    instrument: {
+      delay: 0, context: { get currentTime() { return time; } }, setBeat: () => {},
+      play: () => say("key"), stop: () => {}, pluck: (note: number, _: string, { wait }: { wait: number }) => say(`n${note}`, wait),
+      hit: (drum: string, wait: number) => say(drum, wait), block: (which: number, wait: number) => say(which ? "CLICK" : "click", wait),
+    },
+  });
+  return along;
+}
+function go(along: PlayAlong, seconds: number) {
+  const beat = () => (along as unknown as { beat(): void }).beat();
+  for (let i = 0; i < Math.round(seconds / 0.025); i++) {
+    beat();
+    time += 0.025;
+    if (song.playing) song.at += 0.025 * song.rate;
+  }
+}
+const times = (what: string, from = 0) => heard.filter((h) => h.what === what && h.at >= from).map((h) => h.at);
+const even = (at: number[], gap: number) => at.slice(1).forEach((t, i) => expect(t - at[i]).toBeCloseTo(gap, 2));
+
+test("drums go on without a song, from the first hit", async () => {
+  const along = await make();
+  along.ownBpm = 60;
+  go(along, 0.33);
+  along.startBeat("kick");
+  go(along, 4);
+  expect(times("kick").length).toBeGreaterThanOrEqual(4);
+  even(times("kick"), 1);
+});
+
+test("a song doesn't change a tempo of one's own", async () => {
+  const along = await make();
+  along.ownBpm = 100;
+  song.playing = true;
+  song.rate = 1.3;
+  along.startBeat("kick");
+  go(along, 4);
+  even(times("kick"), 0.6);
+  expect(along.beatsPerMinute).toBeCloseTo(100);
+});
+
+test("a loop twice as slow keeps its place, and nothing plays twice", async () => {
+  const along = await make();
+  along.ownBpm = 120;
+  along.loops.bars = 1;
+  along.pressLoop(0);
+  for (let i = 0; i < 4; i++) {
+    along.startBeat("kick");
+    along.endBeat("kick");
+    go(along, 0.5);
+  }
+  go(along, 2);
+  even(times("kick"), 0.5);
+  along.ownBpm = 60;
+  const from = time - 100 + 0.3;
+  go(along, 5);
+  even(times("kick", from), 1);
+});
+
+test("the arpeggio sits on the beat of the loops", async () => {
+  const along = await make();
+  along.ownBpm = 120;
+  along.startBeat("kick");
+  go(along, 1.1);
+  along.setArpeggio({ notes: [60], order: "up", beats: 0.5, voice: "piano", cents: 0, strength: 1 } as never);
+  go(along, 2);
+  for (const at of times("n60", 1.3)) expect(Math.abs(at / 0.25 - Math.round(at / 0.25))).toBeLessThan(0.05);
+});
+
+test("the click counts a bar before a loop records, and isn't in it", async () => {
+  const along = await make();
+  along.ownBpm = 120;
+  along.loops.countIn = along.click = true;
+  along.loops.bars = 1;
+  go(along, 0.7);
+  heard = [];
+  const from = time - 100;
+  along.pressLoop(0);
+  go(along, 2.1);
+  expect(along.loops.loops[0].state).toBe("recording");
+  expect(heard[0]).toMatchObject({ what: "CLICK" });
+  expect(heard[0].at - from).toBeLessThan(0.05);
+  even(heard.map((h) => h.at), 0.5);
+  go(along, 2.5);
+  expect(along.loops.loops[0]).toMatchObject({ state: "playing", beats: 4, events: [] });
+});

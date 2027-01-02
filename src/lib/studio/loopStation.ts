@@ -21,8 +21,12 @@ export interface LoopEvent {
   /** How long a note is held. */
   length: number;
 }
-/** "ready" waits for the first note, which is where the loop starts. */
-export type LoopState = "empty" | "ready" | "recording" | "playing" | "muted";
+/** How long a loop can be made before it's recorded, in bars. */
+export const LOOP_BARS = [1, 2, 4, 8] as const;
+export type LoopBars = (typeof LOOP_BARS)[number];
+
+/** "ready" waits for the first note, which is where the loop starts. "counting" starts by itself on a bar line. */
+export type LoopState = "empty" | "ready" | "counting" | "recording" | "playing" | "muted";
 export interface Loop {
   state: LoopState;
   start: number;
@@ -31,6 +35,8 @@ export interface Loop {
 }
 
 const EMPTY: Loop = { state: "empty", start: 0, beats: 0, events: [] };
+/** Someone who plays this much before the count ends, in beats, meant the first beat. */
+const EARLY = 0.5;
 const mod = (n: number, by: number) => ((n % by) + by) % by;
 
 /** How long a loop is when it's ended now: whole bars, at least one. */
@@ -49,6 +55,11 @@ export function eventsBetween({ start, beats, events }: Loop, from: number, to: 
 /** Counts beats without ever going back, and keeps them on the song's own beat. */
 export class BeatClock {
   beats = 0;
+  /** To where the next beat is, for something that begins now. */
+  align(by = 1) {
+    this.beats = Math.ceil(this.beats / by - 1e-6) * by;
+  }
+
   private before: number | null = null;
   private source: unknown = null;
 
@@ -74,9 +85,13 @@ export class BeatClock {
 export class LoopStation {
   loops: Loop[] = Array.from({ length: LOOPS }, () => EMPTY);
   tidy = true;
+  /** Loops end by themselves after this, or whenever someone ends them. */
+  bars: LoopBars | null = null;
+  /** Counts a bar before it records. */
+  countIn = false;
   onChange: () => void = () => {};
-  /** Up to where everything was played. */
-  private done = 0;
+  /** Up to where each loop was played. */
+  private done = new Array<number>(LOOPS).fill(0);
   private held = new Map<number, { event: LoopEvent; from: number }>();
 
   private set(i: number, loop: Loop) {
@@ -90,12 +105,14 @@ export class LoopStation {
     switch (loop.state) {
       case "empty":
         // One at a time
-        this.loops.forEach((l, n) => n !== i && (l.state === "ready" || l.state === "recording") && this.press(n, now));
-        return this.set(i, { ...EMPTY, state: "ready" });
+        this.loops.forEach((l, n) => n !== i && (l.state === "ready" || l.state === "counting" || l.state === "recording") && this.press(n, now));
+        return this.set(i, this.countIn ? { ...EMPTY, state: "counting", start: Math.ceil((now + 2) / BEATS_PER_BAR) * BEATS_PER_BAR } : { ...EMPTY, state: "ready" });
       case "ready":
+      case "counting":
         return this.set(i, EMPTY);
       case "recording":
-        return this.end(i, now);
+        this.done[i] = now;
+        return this.end(i, now, loopBeats(now - loop.start));
       case "playing":
         return this.set(i, { ...loop, state: "muted" });
       case "muted":
@@ -103,9 +120,8 @@ export class LoopStation {
     }
   }
 
-  private end(i: number, now: number) {
+  private end(i: number, now: number, beats: number) {
     const loop = this.loops[i];
-    const beats = loopBeats(now - loop.start);
     for (const { event, from } of this.held.values()) event.length = Math.max(SHORTEST, now - from);
     this.held.clear();
     const events = loop.events.map((e) => ({ ...e, at: mod(e.at, beats), length: Math.min(e.length, beats) }));
@@ -122,19 +138,19 @@ export class LoopStation {
 
   /** Something is heard at a beat. Notes that are held until `ended` get their length from that. */
   played(sound: LoopSound, at: number, length = 0) {
-    const i = this.loops.findIndex((l) => l.state === "ready" || l.state === "recording");
+    const i = this.loops.findIndex((l) => l.state === "ready" || l.state === "recording" || (l.state === "counting" && at >= l.start - EARLY));
     if (i < 0) return;
     const loop = this.loops[i];
     const start = loop.state === "ready" ? Math.round(at) : loop.start;
     if (loop.events.length >= MOST_EVENTS) return;
-    const event: LoopEvent = { sound, at: at - start, length };
+    const event: LoopEvent = { sound, at: loop.state === "ready" ? at - start : Math.max(0, at - start), length };
     if ("note" in sound && length === 0) {
       this.ended(sound.note, at);
       this.held.set(sound.note, { event, from: at });
     }
     const next: Loop = { ...loop, state: "recording", start, events: [...loop.events, event] };
     // While it's recorded, only its first note changes what's shown
-    if (loop.state === "ready") this.set(i, next);
+    if (loop.state !== "recording") this.set(i, next);
     else this.loops = this.loops.map((l, n) => (n === i ? next : l));
   }
 
@@ -146,24 +162,37 @@ export class LoopStation {
 
   /** Plays everything up to `until`. `play` also gets how many beats it is until then. */
   run(now: number, until: number, play: (event: LoopEvent, wait: number) => void) {
-    const from = Math.max(now, this.done);
-    this.loops.forEach((loop, i) => {
-      if (loop.state === "recording" && now - loop.start >= MOST_BARS * BEATS_PER_BAR) this.end(i, now);
-      if (loop.state === "playing") for (const { event, at } of eventsBetween(loop, from, until, this.tidy)) play(event, at - now);
+    const most = (this.bars ?? MOST_BARS) * BEATS_PER_BAR;
+    this.loops.forEach(({ state, start }, i) => {
+      if (state === "counting" && now >= start) this.set(i, { ...this.loops[i], state: "recording" });
+      if (state === "recording" && now - start >= most) this.end(i, now, most);
+      const loop = this.loops[i];
+      if (loop.state !== "playing" && loop.state !== "recording") return;
+      // Its first notes are due before the last moment is recorded
+      const from = Math.max(now, this.done[i], loop.state === "recording" ? start + most : -Infinity);
+      if (from >= until) return;
+      for (const { event, at } of eventsBetween({ ...loop, beats: loop.beats || most }, from, until, this.tidy)) play(event, at - now);
+      this.done[i] = until;
     });
-    this.done = Math.max(from, until);
   }
 
   /** Nothing plays until someone wants it to, but everything is kept. */
   rest() {
     this.held.clear();
-    this.loops = this.loops.map((l) => (l.state === "playing" ? { ...l, state: "muted" } : l.state === "ready" || l.state === "recording" ? EMPTY : l));
+    this.loops = this.loops.map((l) => (l.state === "playing" ? { ...l, state: "muted" } : l.state === "ready" || l.state === "counting" || l.state === "recording" ? EMPTY : l));
+    this.done.fill(0);
+  }
+
+  /** Nothing plays or waits, so the beat can begin anywhere. */
+  get idle(): boolean {
+    return this.loops.every((l) => l.state === "empty" || l.state === "muted");
   }
 
   /** From 0 to 1, where in the loop it is. */
   progress(i: number, now: number): number {
     const { state, start, beats } = this.loops[i];
-    if (state === "recording") return Math.min(1, Math.max(0, (now - start) / (MOST_BARS * BEATS_PER_BAR)));
+    if (state === "recording") return Math.min(1, Math.max(0, (now - start) / ((this.bars ?? MOST_BARS) * BEATS_PER_BAR)));
+    if (state === "counting") return Math.min(1, Math.max(0, 1 - (start - now) / BEATS_PER_BAR));
     return beats > 0 ? mod(now - start, beats) / beats : 0;
   }
 }

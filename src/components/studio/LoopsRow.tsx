@@ -5,10 +5,11 @@ import type { LoopState } from "@/lib/studio/loopStation";
 import { useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
 
-const SAYS: Record<LoopState, string> = { empty: "Record", ready: "Now play", recording: "Recording", playing: "Playing", muted: "Muted" };
+const SAYS: Record<LoopState, string> = { empty: "Record", ready: "Now play", counting: "Get ready", recording: "Recording", playing: "Playing", muted: "Muted" };
 const DOES: Record<LoopState, string> = {
   empty: "Records the keys and drums, from the first note you play",
   ready: "It starts with your first note. Press again to cancel.",
+  counting: "It records from the next bar. Press again to cancel.",
   recording: "Press to end it on the bar. It repeats from then on.",
   playing: "Press to mute it",
   muted: "Press to hear it again",
@@ -43,7 +44,7 @@ export function LoopsRow() {
       <div ref={row} role="group" aria-label="Loops" className="studio-loops">
         {loops.map(({ state }, i) => (
           <div key={i} data-loop={state} className="studio-loop">
-            <button type="button" className="studio-pad" aria-label={`Loop ${i + 1}: ${SAYS[state]}`} title={DOES[state]} onClick={() => station.press(i, along.beats)}>
+            <button type="button" className="studio-pad" aria-label={`Loop ${i + 1}: ${SAYS[state]}`} title={DOES[state]} onClick={() => along.pressLoop(i)}>
               <i aria-hidden />
               <span>{SAYS[state]}</span>
             </button>

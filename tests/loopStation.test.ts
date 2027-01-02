@@ -74,6 +74,48 @@ test("a forgotten recording ends by itself", () => {
   expect(s.loops[2]).toMatchObject({ state: "playing", beats: 32 });
 });
 
+test("a loop with a set length ends on it, and its first note comes back right away", () => {
+  const s = new LoopStation();
+  s.bars = 2;
+  s.press(0, 0.9);
+  for (const at of [1, 2, 8]) s.played(kick, at);
+  const heard = listen(s, 1, 20).map(([at]) => at);
+  expect(s.loops[0]).toMatchObject({ state: "playing", beats: 8, start: 1 });
+  expect(heard).toEqual([9, 10, 16, 17, 18]);
+});
+
+test("counts a bar, and then records by itself", () => {
+  const s = new LoopStation();
+  s.countIn = true;
+  s.bars = 1;
+  s.press(0, 4);
+  expect(s.loops[0]).toMatchObject({ state: "counting", start: 8 });
+  // Warming up isn't part of it, but a first note that's a little early is
+  s.played(kick, 6);
+  listen(s, 4, 7.7);
+  s.played(kick, 7.8);
+  listen(s, 7.7, 10);
+  s.played(kick, 10.02);
+  expect(listen(s, 10, 17).map(([at]) => at)).toEqual([12, 14, 16]);
+  // With nothing played it's silent, but it still ends
+  s.press(1, 17);
+  expect(s.loops[1].start).toBe(20);
+  s.press(1, 18);
+  expect(s.loops[1].state).toBe("empty");
+});
+
+test("an unmuted loop goes on at once", () => {
+  const s = new LoopStation();
+  s.bars = 1;
+  s.press(0, 0);
+  for (const at of [0, 1, 2, 3]) s.played(kick, at);
+  listen(s, 0, 6);
+  s.press(0, 6);
+  listen(s, 6, 8.5);
+  s.press(0, 8.5);
+  expect(listen(s, 8.5, 11.5).map(([at]) => at)).toEqual([9, 10, 11]);
+});
+
 test("the clock follows the song's beat, and never goes back", () => {
   const clock = new BeatClock();
   const song = {};

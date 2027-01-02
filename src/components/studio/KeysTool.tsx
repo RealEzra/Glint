@@ -6,6 +6,7 @@ import { hasMidi, onMidiNote, useMidiStore } from "@/lib/effects/midiController"
 import { isCovered, isTyping } from "@/lib/playerKeys";
 import { KnockAnswer } from "@/components/party/KnockAnswer";
 import { ArpeggioRow, useArpeggio } from "@/components/studio/ArpeggioRow";
+import { KeysTempo } from "@/components/studio/KeysTempo";
 import { LoopsRow } from "@/components/studio/LoopsRow";
 import { OwnSoundPanel } from "@/components/studio/OwnSoundPanel";
 import { Slider } from "@/components/ui/slider";
@@ -184,6 +185,7 @@ export function KeysTool() {
       <ArpeggioRow stays={arp.stays} onStays={arp.setStays} onEnd={end} />
       <Drums />
       <LoopsRow />
+      <KeysTempo />
       <div className="flex items-center gap-3">
         <span aria-hidden className="studio-engraved">Volume</span>
         <Slider min={0} max={100} value={[Math.round(keysLevel * 100)]} aria-label="Volume of the instruments" onValueChange={([v]) => change({ keysLevel: v / 100 })} />

@@ -1,6 +1,7 @@
 import { DEFAULT_GATE, type Gate, readGate } from "@/lib/local/gate";
 import { PAD_BEATS, type PadBeats } from "@/lib/local/padBoard";
 import { ARP_ORDERS, ARP_STEPS, type ArpBeats, type ArpOrder } from "@/lib/studio/arpeggio";
+import { LOOP_BARS, type LoopBars } from "@/lib/studio/loopStation";
 import { type Voice, VOICES } from "@/lib/studio/instrument";
 import { type KeptSound, type OwnSound, readKept, readSound, USUAL_SOUND } from "@/lib/studio/ownSound";
 
@@ -75,6 +76,11 @@ export interface StudioSettings {
   /** How held keys are played one after another, or null for all at once. */
   keysArp: ArpOrder | null;
   keysArpBeats: ArpBeats;
+  /** Beats per minute of loops, drums and arpeggios, or null to follow the song. */
+  keysTempo: number | null;
+  /** A metronome, which also counts in. */
+  keysClick: boolean;
+  keysLoopBars: LoopBars | null;
   /** Drums go on until they're pressed again. */
   drumsStay: boolean;
   /** The last rhythm of the step gate. */
@@ -82,9 +88,11 @@ export interface StudioSettings {
 }
 
 export const MOST_TRANSPOSE = 12;
+export const MIN_TEMPO = 40;
+export const MAX_TEMPO = 240;
 export const OCTAVES = [2, 3, 4, 5, 6] as const;
 
-export const DEFAULT_STUDIO: StudioSettings = { rack: DEFAULT_RACK, tapeLook: "deck", vuReference: -10, sweepMs: 25, scopeView: "wave", tubes: false, padBeats: 1, padsRepeat: false, padsBackwards: false, padsOnBeat: true, keysVoice: "piano", keysOwn: USUAL_SOUND, keysKept: [], keysOctave: 4, keysTranspose: 0, keysLevel: 0.7, keysFit: false, keysArp: null, keysArpBeats: 0.5, drumsStay: false, gate: DEFAULT_GATE };
+export const DEFAULT_STUDIO: StudioSettings = { rack: DEFAULT_RACK, tapeLook: "deck", vuReference: -10, sweepMs: 25, scopeView: "wave", tubes: false, padBeats: 1, padsRepeat: false, padsBackwards: false, padsOnBeat: true, keysVoice: "piano", keysOwn: USUAL_SOUND, keysKept: [], keysOctave: 4, keysTranspose: 0, keysLevel: 0.7, keysFit: false, keysArp: null, keysArpBeats: 0.5, keysTempo: null, keysClick: false, keysLoopBars: null, drumsStay: false, gate: DEFAULT_GATE };
 
 const oneOf = <T,>(options: readonly T[], saved: unknown, usual: T): T => (options.includes(saved as T) ? (saved as T) : usual);
 
@@ -116,6 +124,9 @@ export function readStudio(saved: string | null): StudioSettings {
     keysFit: raw.keysFit === true,
     keysArp: oneOf([null, ...ARP_ORDERS.map((o) => o.id)], raw.keysArp, null),
     keysArpBeats: oneOf(ARP_STEPS.map((s) => s.beats), raw.keysArpBeats, DEFAULT_STUDIO.keysArpBeats),
+    keysTempo: typeof raw.keysTempo === "number" && raw.keysTempo >= MIN_TEMPO && raw.keysTempo <= MAX_TEMPO ? raw.keysTempo : null,
+    keysClick: raw.keysClick === true,
+    keysLoopBars: oneOf([null, ...LOOP_BARS], raw.keysLoopBars, null),
     drumsStay: raw.drumsStay === true,
     gate: readGate(raw.gate) ?? DEFAULT_GATE,
   };

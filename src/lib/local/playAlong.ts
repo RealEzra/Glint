@@ -4,7 +4,7 @@ import type { Deck } from "@/lib/local/deck";
 import type { SoundRack } from "@/lib/local/soundRack";
 import { type ArpBeats, type ArpOrder, arpAt } from "@/lib/studio/arpeggio";
 import { type Drum, DRUMS, Instrument, type Voice } from "@/lib/studio/instrument";
-import { BeatClock, type LoopEvent, LoopStation } from "@/lib/studio/loopStation";
+import { BEATS_PER_BAR, BeatClock, type LoopEvent, LoopStation } from "@/lib/studio/loopStation";
 import { chromaOf, keyFrom, moveKey, type MusicKey } from "@/lib/studio/musicKey";
 
 const LISTEN_MS = 150;
@@ -82,8 +82,14 @@ export class PlayAlong {
   /** How many listen for the key and beat. */
   private ears = 0;
   private unhear: () => void = () => {};
-  /** Where each drum that goes on was hit last, in seconds of the song. */
+  /** Where each drum that goes on was hit last, in seconds of the song, or in beats without it. */
   private beating = new Map<Drum, number | null>();
+  private beatInSong = false;
+  /** Beats per minute that someone set for everything that's played here, or null to follow the song. */
+  ownBpm: number | null = null;
+  /** A metronome. Loops don't record it. */
+  click = false;
+  private clicked = 0;
   private arp: (Arpeggio & { step: number; before: number | null; last: number | null; due: number | null; inSong: boolean }) | null = null;
   /** What the song's own notes say. */
   private heard: MusicKey | null = null;
@@ -202,16 +208,29 @@ export class PlayAlong {
 
   /** The beat's length in the song's own time, and how fast that goes by. */
   private get tempo() {
+    if (this.ownBpm !== null) return { beat: 60 / this.ownBpm, rate: 1 };
     return { beat: beatMs(this.ear?.grid?.bpm ?? this.host.bpm()) / 1000, rate: this.host.rate() };
+  }
+
+  /** In beats per minute, as it's heard. */
+  get beatsPerMinute(): number {
+    const { beat, rate } = this.tempo;
+    return (60 / beat) * rate;
+  }
+
+  /** Whether what's played here keeps to the song. Otherwise, it has the instrument's own time. */
+  private get inSong(): boolean {
+    return this.ownBpm === null && this.host.playing();
   }
 
   /** The song is on its way to the speakers for longer than what's played here. */
   private get late(): number {
-    return this.host.playing() ? (this.host.rack()?.delay ?? 0) - (this.instrument?.delay ?? 0) : 0;
+    return this.inSong ? (this.host.rack()?.delay ?? 0) - (this.instrument?.delay ?? 0) : 0;
   }
 
   /** At which beat something is heard that's played in `wait` seconds. */
   private heardAt(wait: number): number {
+    this.count();
     const { beat, rate } = this.tempo;
     return this.beats + ((wait - this.late) * rate) / beat;
   }
@@ -231,14 +250,44 @@ export class PlayAlong {
     this.loops.played({ drum }, this.heardAt(wait));
   }
 
-  private runLoops() {
+  private count() {
     const { host, instrument, tempo: { beat, rate } } = this;
     if (!instrument) return;
     // Without the song, they go on at the same speed
-    if (host.playing()) this.counter.tick(host.deck(), host.deck().audio.currentTime, beat, this.ear?.grid?.beatAt ?? null);
+    if (this.inSong) this.counter.tick(host.deck(), host.deck().audio.currentTime, beat, this.ear?.grid?.beatAt ?? null);
     else this.counter.tick(instrument, instrument.context.currentTime, beat / rate, null);
+  }
+
+  /** Without the song, the first thing that's played makes the beat. */
+  private begin(by = 1) {
+    this.count();
+    if (!this.inSong && this.loops.idle && this.beating.size === 0 && !this.arp && !this.click) this.counter.align(by);
+  }
+
+  /** What's next for a loop. */
+  pressLoop(i: number) {
+    if (this.loops.countIn && this.loops.loops[i].state === "empty" && !this.inSong && this.loops.idle && this.beating.size === 0 && !this.arp) {
+      // Nothing else is heard, so the count can start right away
+      this.count();
+      this.counter.align(BEATS_PER_BAR);
+      this.clicked = 0;
+    } else this.count();
+    this.loops.press(i, this.beats);
+  }
+
+  private runLoops() {
+    const { instrument, tempo: { beat, rate } } = this;
+    if (!instrument) return;
+    this.count();
     const seconds = beat / rate;
-    this.loops.run(this.beats, this.beats + (DRUM_AHEAD_SECONDS * 2) / seconds, ({ sound, length }: LoopEvent, beats) => {
+    const until = this.beats + (DRUM_AHEAD_SECONDS * 2) / seconds;
+    if (this.click || this.loops.loops.some((l) => l.state === "counting")) {
+      for (let at = Math.ceil(Math.max(this.beats, this.clicked) - 1e-6); at < until; at++) {
+        instrument.block(at % BEATS_PER_BAR === 0 ? 1 : 0, (at - this.beats) * seconds + this.late);
+        this.clicked = at + 1;
+      }
+    }
+    this.loops.run(this.beats, until, ({ sound, length }: LoopEvent, beats) => {
       const wait = beats * seconds + this.late;
       if ("drum" in sound) instrument.hit(sound.drum, wait);
       else instrument.pluck(sound.note, sound.voice, { cents: sound.cents, strength: sound.strength, wait, length: length * seconds });
@@ -256,14 +305,15 @@ export class PlayAlong {
       Object.assign(this.arp, arp);
       return;
     }
-    const inSong = this.host.playing();
+    this.begin();
+    const { inSong } = this;
     this.arp = { ...arp, step: 0, before: null, last: this.clock(inSong), due: null, inSong };
     this.step(0);
   }
 
-  /** In seconds. Without a song, it's the instrument's own. */
+  /** In seconds of the song, or in beats without it. */
   private clock(inSong: boolean): number {
-    return inSong ? this.host.deck().audio.currentTime : (this.instrument?.context.currentTime ?? 0);
+    return inSong ? this.host.deck().audio.currentTime : this.beats;
   }
 
   private step(wait: number) {
@@ -280,18 +330,17 @@ export class PlayAlong {
   }
 
   private arpeggiate() {
-    const { arp, host, instrument } = this;
+    const { arp, inSong, instrument } = this;
     if (!arp || !instrument) return;
-    const inSong = host.playing();
     const now = this.clock(inSong);
     // Another clock, or the song went somewhere else
     if (inSong !== arp.inSong || (arp.last !== null && Math.abs(now - arp.last) > 3)) arp.last = null;
     arp.inSong = inSong;
-    // In the instrument's own time, the song's speed is part of the beat
-    const rate = inSong ? this.tempo.rate : 1;
-    const grid = inSong ? this.ear?.grid : null;
-    const step = (this.tempo.beat / (inSong ? 1 : this.tempo.rate)) * arp.beats;
-    const at = nextHit(now, grid?.beatAt ?? arp.last ?? now, step, arp.last);
+    const { beat, rate: speed } = this.tempo;
+    // How much of the clock goes by in a second
+    const rate = inSong ? speed : speed / beat;
+    const step = (inSong ? beat : 1) * arp.beats;
+    const at = nextHit(now, inSong ? (this.ear?.grid?.beatAt ?? arp.last ?? now) : 0, step, arp.last);
     if ((at - now) / rate > DRUM_AHEAD_SECONDS) return;
     arp.last = at;
     const { currentTime } = instrument.context;
@@ -301,7 +350,9 @@ export class PlayAlong {
 
   /** Starts a drum right away. It goes on in the song's time until `endBeat`. */
   startBeat(drum: Drum) {
-    this.beating.set(drum, this.host.deck().audio.currentTime);
+    this.begin();
+    this.beatInSong = this.inSong;
+    this.beating.set(drum, this.clock(this.beatInSong));
     this.hit(drum);
     this.onHit(drum);
   }
@@ -314,12 +365,17 @@ export class PlayAlong {
     this.instrument?.setBeat(this.tempo.beat / this.tempo.rate);
     this.runLoops();
     this.arpeggiate();
-    const { host, instrument } = this;
-    if (this.beating.size === 0 || !instrument || !host.playing()) return;
-    const rate = host.rate();
-    const grid = this.ear?.grid;
-    const beat = beatMs(grid?.bpm ?? host.bpm()) / 1000;
-    const now = host.deck().audio.currentTime;
+    const { inSong, instrument } = this;
+    if (this.beating.size === 0 || !instrument) return;
+    if (inSong !== this.beatInSong) {
+      // Another clock
+      this.beatInSong = inSong;
+      for (const drum of this.beating.keys()) this.beating.set(drum, null);
+    }
+    const rate = inSong ? this.tempo.rate : this.tempo.rate / this.tempo.beat;
+    const grid = inSong ? this.ear?.grid : { beatAt: 0 };
+    const beat = inSong ? this.tempo.beat : 1;
+    const now = this.clock(inSong);
     for (const { id, beats } of DRUMS) {
       let last = this.beating.get(id);
       if (last === undefined) continue;
@@ -337,7 +393,7 @@ export class PlayAlong {
       }
       this.beating.set(id, at);
       // The song is on its way to the speakers for longer than the drum
-      const wait = (at - now) / rate + (host.rack()?.delay ?? 0) - instrument.delay;
+      const wait = (at - now) / rate + this.late;
       this.hit(id, wait);
       window.setTimeout(() => this.beating.has(id) && this.onHit(id), Math.max(0, wait * 1000));
     }

@@ -10,6 +10,10 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Map MIDI in Your sound:** press **Map MIDI** in the Studio's **Keys**, click any knob, and move the one on your controller that should turn it. Pads can switch sounds, waves and the filter. A knob takes over once it's been turned to the value on the screen, so nothing jumps.
 - **Pitch wheel and sustain pedal:** both now work on a MIDI keyboard in **Keys**, with every sound.
 - **Transpose in Keys:** move everything you play up or down by up to 12 half steps. The lit keys still show what fits the song.
+- **A tempo for your loops:** in **Keys**, loops, drums and arpeggios can follow the song or go at a speed of your own. Type it, tap it, or step it up and down. **Click** is a metronome that also counts you in, and a loop can have a set length of 1, 2, 4 or 8 bars.
+
+### Fixed
+- A new loop in **Keys** no longer skips its first note the first time it repeats.
 
 ## 0.11.0 - 2027-01-02
 
