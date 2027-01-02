@@ -6,6 +6,7 @@ import { useTrackFinder } from "@/components/library/useLibrary";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useToday } from "@/hooks/useToday";
 import { bestPart, type CrateAlbum, firstSample, SAMPLE_MS, unplayedAlbums } from "@/lib/foryou/crates";
+import { useQuietMusic } from "@/lib/foryou/quietMusic";
 import { SnippetPlayer, type SnippetState } from "@/lib/foryou/snippetPlayer";
 import { barsOf } from "@/lib/local/measured";
 import { countPlays } from "@/lib/local/smartPlaylists";
@@ -38,6 +39,7 @@ function Crate({ albums, onClose }: { albums: CrateAlbum[]; onClose: () => void 
   const [song, setSong] = useState(0);
   const [snippet, setSnippet] = useState<SnippetState>("ready");
   const player = useRef<SnippetPlayer | null>(null);
+  const quiet = useQuietMusic();
   const hears = isMainWindow() || isDemoMode();
   const album = albums[at];
   const box = useRef<HTMLDivElement>(null);
@@ -63,8 +65,7 @@ function Crate({ albums, onClose }: { albums: CrateAlbum[]; onClose: () => void 
     const mine = ++turn.current;
     setSong(index);
     if (!hears) return;
-    const main = usePlayerStore.getState();
-    if (main.isPlaying) void main.togglePlay();
+    quiet.pause();
     const track = from.tracks[index];
     const part = bestPart(await barsOf(track).catch(() => null), track.durationMs);
     if (mine !== turn.current) return;
@@ -94,6 +95,7 @@ function Crate({ albums, onClose }: { albums: CrateAlbum[]; onClose: () => void 
   };
   const play = () => {
     player.current?.stop();
+    quiet.forget();
     void usePlayerStore.getState().playLocalTracks(album.tracks, { startIndex: 0, shuffle: false });
     onClose();
   };

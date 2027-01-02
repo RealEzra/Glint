@@ -8,6 +8,7 @@ import { useTrackFinder } from "@/components/library/useLibrary";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { type Answer, allAnswers, hasHints, HINTS, MIN_ROUNDS, pointsFor, type QuizMode, ROUNDS, sameAnswer, SNIPPETS, suggest, verdict } from "@/lib/foryou/quiz";
 import { lyricsKey, prepareRounds, type QuizRound, rightAnswer } from "@/lib/foryou/quizRounds";
+import { useQuietMusic } from "@/lib/foryou/quietMusic";
 import { SnippetPlayer, type SnippetState } from "@/lib/foryou/snippetPlayer";
 import { countPlays } from "@/lib/local/smartPlaylists";
 import type { LocalTrack } from "@/lib/local/types";
@@ -402,6 +403,10 @@ const SPARE_TINT = { sound: "orange", lyrics: "violet", cover: "teal", finish: "
 export function QuizDialog({ mode, tracks, onClose }: { mode: QuizMode; tracks: LocalTrack[]; onClose: () => void }) {
   const [game, setGame] = useState(0);
   const opener = useRef<HTMLElement | null>(null);
+  const quiet = useQuietMusic();
+  useEffect(() => {
+    if (mode === "sound") quiet.pause();
+  }, [mode, quiet]);
   // Its own colors, since a cover's would give the answer away
   const tint = useTint(null, SPARE_TINT[mode]);
   return (

@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { useToday } from "@/hooks/useToday";
 import { currentStreak, DAILY_STEPS, dailyText, isDone, isSolved, pickDaily } from "@/lib/foryou/daily";
 import { allAnswers, answerFor, MIN_SONGS, sameAnswer, suggest } from "@/lib/foryou/quiz";
+import { useQuietMusic } from "@/lib/foryou/quietMusic";
 import { SnippetPlayer, type SnippetState } from "@/lib/foryou/snippetPlayer";
 import { countPlays } from "@/lib/local/smartPlaylists";
 import type { LocalTrack } from "@/lib/local/types";
@@ -39,6 +40,7 @@ function Boxes({ size = "h-2.5" }: { size?: string }) {
 function Puzzle({ track, tracks, today, onClose }: { track: LocalTrack; tracks: LocalTrack[]; today: number; onClose: () => void }) {
   const record = useDailyStore();
   const daily = record.today!;
+  const quiet = useQuietMusic();
   const hears = isMainWindow() || isDemoMode();
   const over = isDone(daily);
   const solved = isSolved(daily);
@@ -64,8 +66,7 @@ function Puzzle({ track, tracks, today, onClose }: { track: LocalTrack; tracks: 
   }, [track, hears]);
 
   const listen = (from: number) => {
-    const main = usePlayerStore.getState();
-    if (main.isPlaying) void main.togglePlay();
+    quiet.pause();
     player.current?.play(DAILY_STEPS[from]);
   };
   const pass = () => {
@@ -87,6 +88,7 @@ function Puzzle({ track, tracks, today, onClose }: { track: LocalTrack; tracks: 
   };
   const playAll = () => {
     player.current?.stop();
+    quiet.forget();
     void usePlayerStore.getState().playLocalTracks([track]);
     onClose();
   };
