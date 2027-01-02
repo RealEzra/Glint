@@ -69,6 +69,12 @@ export function winnersOf(duel: SavedDuel): (0 | 1)[] {
   return there.filter((side) => count(duel, side) === most);
 }
 
+/** Two people with the same idea. */
+export function samePick([a, b]: readonly [JamSong | null, JamSong | null]): boolean {
+  const key = (song: JamSong) => `${song.title}\n${song.artist}`.toLowerCase();
+  return Boolean(a && b) && key(a!) === key(b!);
+}
+
 /** What everyone sees. A pick is a secret until both are there, and so is who voted for which. */
 export const showDuel = (duel: SavedDuel): JamDuel => ({
   theme: duel.theme,

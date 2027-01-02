@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, Link2, Lock, LogOut } from "lucide-react";
 import { JamAux } from "@/components/jam/JamAux";
+import { JamDuel } from "@/components/jam/JamDuel";
 import { JamKeepButton } from "@/components/jam/JamKeep";
 import { JamNow } from "@/components/jam/JamNow";
 import { JamOptions } from "@/components/jam/JamOptions";
@@ -54,6 +55,7 @@ export function JamRoom() {
           {alone && <div className="lg:hidden"><Invite /></div>}
           <JamNow onAdd={openPicker} />
           <JamAux onPick={openPicker} />
+          <JamDuel />
           <JamQueue onAdd={openPicker} />
         </div>
         <div className="grid min-w-0 gap-4">

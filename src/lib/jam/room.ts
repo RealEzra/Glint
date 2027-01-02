@@ -1,5 +1,5 @@
 /** One Jam: who's in it, what plays and what comes next. It knows nothing about connections, so tests and the demo can use it too. */
-import { PICK_MS, RESULT_MS, type SavedDuel, showDuel, VOTE_MS, winnersOf } from "./duel";
+import { PICK_MS, RESULT_MS, samePick, type SavedDuel, showDuel, VOTE_MS, winnersOf } from "./duel";
 import {
   type ClientMessage,
   type CloseReason,
@@ -304,7 +304,7 @@ export class JamRoom {
         s.duel.picks[side] = message.song;
         if (s.duel.picks.every(Boolean)) Object.assign(s.duel, { phase: "voting", until: now + VOTE_MS });
         this.touch("duel");
-        return this.countDuel(now);
+        return samePick(s.duel.picks) ? this.endDuel(s.duel, now) : this.countDuel(now);
       }
       case "duelVote": {
         const { duel } = s;
@@ -422,7 +422,7 @@ export class JamRoom {
 
   private endDuel(duel: SavedDuel, now: number) {
     const { s } = this;
-    const songs = winnersOf(duel).map((side): JamEntry => {
+    const songs = (samePick(duel.picks) ? [0 as const] : winnersOf(duel)).map((side): JamEntry => {
       const by = duel.by[side];
       return { ...duel.picks[side]!, id: s.nextId++, by, byName: this.member(by)?.name ?? "", duel: true };
     });

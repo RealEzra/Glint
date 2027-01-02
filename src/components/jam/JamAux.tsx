@@ -70,7 +70,7 @@ export function JamAux({ onPick }: { onPick: (() => void) | null }) {
         {song && !mine && <Stars song={song.id} />}
       </div>
       {song && others > 0 && <p className="text-xs tabular-nums text-muted-foreground">{scored} of {Math.max(others, scored)} scored it</p>}
-      {song && <NextUp by={song.by} onPick={onPick} />}
+      {song && !song.duel && <NextUp by={song.by} onPick={onPick} />}
       {aux.last && <p role="status" className="rounded-xl bg-primary/10 px-3 py-2 text-sm">“{aux.last.title}” from {aux.last.byName} got <b className="tabular-nums">{aux.last.stars}</b> {aux.last.stars === 1 ? "star" : "stars"}.</p>}
       {aux.board.length > 0 && (
         <ol aria-label="Scores" className="space-y-1.5">

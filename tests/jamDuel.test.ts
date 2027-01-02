@@ -166,3 +166,13 @@ test("themes only ask for what Glint knows", () => {
   expect([fits("fast", { bpm: 150 }), fits("slow", { bpm: 70 }), fits("slow", { bpm: 0 })]).toEqual([true, true, false]);
   expect(themeText("from the future")).toBe("something special");
 });
+
+test("two with the same idea don't need a vote, and it plays once", () => {
+  const { ids: [a, b, c], say, add, pick, state, titles } = open("A", "B", "C");
+  add(a, "Now");
+  say(a, { type: "duel", theme: "night", by: [b, c] });
+  pick(b, "Night");
+  pick(c, "NIGHT");
+  expect(state().duel?.phase).toBe("over");
+  expect(titles()).toEqual(["Night"]);
+});

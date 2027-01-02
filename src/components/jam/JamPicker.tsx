@@ -4,7 +4,10 @@ import { LocalCover } from "@/components/library/LocalCover";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { fitsTheme, themeText } from "@/lib/jam/duel";
 import { isSameSong } from "@/lib/jam/match";
+import { toShared } from "@/lib/jam/player";
+import { type JamSong, readSong } from "@/lib/jam/protocol";
 import type { LocalTrack } from "@/lib/local/types";
 import { buildSearchIndex, searchLibrary } from "@/lib/search";
 import { formatDuration } from "@/lib/utils";
@@ -41,9 +44,17 @@ function PlayingNow() {
   );
 }
 
-/** Stays open, because people often add a few songs in a row. With the aux, everyone picks only one. */
-export function JamPicker({ onClose }: { onClose: () => void }) {
-  const tracks = useLibraryStore((s) => s.tracks);
+interface DuelPick {
+  theme: string;
+  pick: (song: JamSong) => boolean;
+}
+
+/** Stays open, because people often add a few songs in a row. With the aux and in a duel, everyone picks only one. */
+export function JamPicker({ onClose, duel }: { onClose: () => void; duel?: DuelPick }) {
+  const all = useLibraryStore((s) => s.tracks);
+  const theme = duel?.theme;
+  // Songs that don't fit the theme aren't offered
+  const tracks = useMemo(() => (theme === undefined ? all : all.filter((t) => fitsTheme(theme, t) && readSong(toShared(t)))), [all, theme]);
   const add = useJamStore((s) => s.add);
   const aux = useJamStore((s) => s.aux !== null);
   const [typed, setTyped] = useState("");
@@ -58,6 +69,7 @@ export function JamPicker({ onClose }: { onClose: () => void }) {
     [index, query, tracks]
   );
   const addOne = (track: LocalTrack) => {
+    if (duel) return duel.pick(toShared(track)) ? onClose() : undefined;
     add([track]);
     if (aux) return onClose();
     setAdded((before) => new Set(before).add(track.path));
@@ -66,10 +78,10 @@ export function JamPicker({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="flex max-h-[min(40rem,calc(100dvh-2rem))] flex-col overflow-hidden">
         <DialogHeader>
-          <DialogTitle>{aux ? "Pick your song" : "Add songs to the Jam"}</DialogTitle>
-          <DialogDescription>Friends hear a song when they have a copy of it too.</DialogDescription>
+          <DialogTitle>{duel || aux ? "Pick your song" : "Add songs to the Jam"}</DialogTitle>
+          <DialogDescription>{duel ? `A song with ${themeText(duel.theme)}. Only songs that fit are here.` : "Friends hear a song when they have a copy of it too."}</DialogDescription>
         </DialogHeader>
-        <PlayingNow />
+        {!duel && <PlayingNow />}
         {tracks.length > 0 ? (
           <>
             <Input autoFocus value={typed} maxLength={200} placeholder="Search your library" aria-label="Search your library" className="shrink-0" onChange={(e) => setTyped(e.target.value)} />
@@ -91,7 +103,7 @@ export function JamPicker({ onClose }: { onClose: () => void }) {
             </ul>
           </>
         ) : (
-          <p className="text-sm text-muted-foreground">Your library in Glint is empty. Add a music folder there, or play a song in another app and add it here.</p>
+          <p className="text-sm text-muted-foreground">{duel && all.length > 0 ? "No song in your library fits. You can call the duel off." : "Your library in Glint is empty. Add a music folder there, or play a song in another app and add it here."}</p>
         )}
       </DialogContent>
     </Dialog>

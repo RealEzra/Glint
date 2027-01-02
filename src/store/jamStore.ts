@@ -71,7 +71,7 @@ export interface ShownReaction {
   reaction: Reaction;
 }
 
-const EMPTY: JamState = { members: [], host: null, queue: [], now: null, votes: [], votesNeeded: 1, settings: DEFAULT_SETTINGS, aux: null };
+const EMPTY: JamState = { members: [], host: null, queue: [], now: null, votes: [], votesNeeded: 1, settings: DEFAULT_SETTINGS, aux: null, duel: undefined };
 const NOT_FOLLOWING: FollowState = { songId: null, has: "looking", source: null, following: "jam" };
 
 export type JamPhase = "off" | "joining" | "on" | "reconnecting";
@@ -90,6 +90,8 @@ interface JamStore extends JamState {
   reactions: ShownReaction[];
   /** What this person gave the song with this ID, while the aux is passed around. */
   given: { song: number; stars: number } | null;
+  /** What this person voted for in the song duel that ends then. */
+  duelVote: { until: number; side: 0 | 1 } | null;
   /** The person's own Up next from before the Jam, to go back to. */
   before: LocalTrack[] | null;
   /** The Join button on their Discord profile. Off again with each new Jam, because anyone who sees it can join. */
@@ -114,6 +116,7 @@ interface JamStore extends JamState {
   react: (reaction: Reaction) => void;
   /** Gives the song that plays 1 to 5 stars. */
   score: (stars: number) => void;
+  voteDuel: (side: 0 | 1) => void;
   dropReaction: (id: number) => void;
   rejoin: () => void;
   /** For the dev tools: a Jam that isn't on the server. `starts` brings along the song that plays. */
@@ -122,6 +125,8 @@ interface JamStore extends JamState {
   setOnDiscord: (on: boolean) => void;
   /** Where the Jam's song is right now, in milliseconds. */
   position: () => number;
+  /** How long it is until a moment in the server's time, in milliseconds. */
+  timeLeft: (until: number) => number;
 }
 
 function read(storage: "localStorage" | "sessionStorage", key: string): string {
@@ -346,7 +351,7 @@ export const useJamStore = create<JamStore>((set, get) => {
     stopTimers?.();
     stopTimers = null;
     write("sessionStorage", PLACE_KEY, null);
-    set({ ...EMPTY, phase: "off", problem, code: null, lost, you: null, follow: NOT_FOLLOWING, reactions: [], given: null, onDiscord: false });
+    set({ ...EMPTY, phase: "off", problem, code: null, lost, you: null, follow: NOT_FOLLOWING, reactions: [], given: null, duelVote: null, onDiscord: false });
   };
 
   /** Says who came and went, but not when this person joins. */
@@ -360,6 +365,12 @@ export const useJamStore = create<JamStore>((set, get) => {
       else if (left.length > 0) say(`${left.map((m) => m.name).join(" and ")} left the Jam`);
     }
     if (after.host !== undefined && after.host === you && before.host !== null && before.host !== you) say("You're the host of this Jam now");
+    const { duel } = after;
+    if (duel && duel.phase !== before.duel?.phase && you !== null) {
+      const mine = duel.by.includes(you);
+      if (duel.phase === "picking" && mine) say("You're in a song duel. Pick your song on the Jam page.");
+      if (duel.phase === "voting" && !mine) say("Both songs of the duel are in. Vote on the Jam page.");
+    }
   };
 
   /** After a song that already played before the Jam, the rest of their own Up next would follow. */
@@ -458,6 +469,7 @@ export const useJamStore = create<JamStore>((set, get) => {
     follow: NOT_FOLLOWING,
     reactions: [],
     given: null,
+    duelVote: null,
     before: null,
     onDiscord: false,
 
@@ -560,6 +572,10 @@ export const useJamStore = create<JamStore>((set, get) => {
       const song = get().now?.song.id;
       if (song !== undefined && send({ type: "score", id: song, stars })) set({ given: { song, stars } });
     },
+    voteDuel: (side) => {
+      const until = get().duel?.until;
+      if (until !== undefined && send({ type: "duelVote", side })) set({ duelVote: { until, side } });
+    },
     dropReaction: (id) => set((s) => ({ reactions: s.reactions.filter((r) => r.id !== id) })),
     rejoin: () => follower?.rejoin(serverTime()),
 
@@ -573,6 +589,7 @@ export const useJamStore = create<JamStore>((set, get) => {
       const { now } = get();
       return now ? positionAt(now, serverTime()) : 0;
     },
+    timeLeft: (until) => Math.max(0, until - serverTime()),
   };
 });
 

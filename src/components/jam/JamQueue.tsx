@@ -20,7 +20,7 @@ function QueueRow({ song, index, count }: { song: JamEntry; index: number; count
       <JamCover song={song} className="h-10 w-10 rounded-md" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{song.title}</p>
-        <p className="truncate text-xs text-muted-foreground">{song.artist && `${song.artist} · `}{mine ? "you" : song.byName}</p>
+        <p className="truncate text-xs text-muted-foreground">{song.artist && `${song.artist} · `}{mine ? "you" : song.byName}{song.duel && " · won a duel"}</p>
       </div>
       <span className="text-xs tabular-nums text-muted-foreground">{formatDuration(song.durationMs)}</span>
       {controls || canMove ? (
@@ -46,7 +46,7 @@ export function JamQueue({ onAdd }: { onAdd: (() => void) | null }) {
   const queue = useJamStore((s) => s.queue);
   const turns = useJamStore((s) => s.settings.turns);
   const aux = useJamStore((s) => s.aux !== null);
-  const picked = useJamStore((s) => s.queue.some((q) => q.by === s.you));
+  const picked = useJamStore((s) => s.queue.some((q) => q.by === s.you && !q.duel));
   return (
     <Card className="overflow-hidden pb-2">
       <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-5">

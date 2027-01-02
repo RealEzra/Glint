@@ -6,6 +6,7 @@ import { MADE_UP } from "@/dev/sims/song";
 import type { Sim } from "@/dev/sims/types";
 import { beginSimulation, endSimulation } from "@/lib/dev/simulating";
 import { DemoJam } from "@/lib/jam/demoJam";
+import { DUEL_THEMES } from "@/lib/jam/duel";
 import { CLOSED, type CloseReason, newCode, REACTIONS } from "@/lib/jam/protocol";
 import type { JamSocket } from "@/lib/jam/connection";
 import { useJamPlayed } from "@/store/jamPlayedStore";
@@ -85,6 +86,18 @@ export const JAM_SIMS: Sim[] = [
       const now = await here();
       if (!useJamStore.getState().aux) throw new Error("Turn on “Pass the aux” in the Jam first.");
       now.everyFriend((song) => ({ type: "score", id: song ?? 0, stars: Number(stars) }));
+    },
+  },
+  {
+    id: "jam-duel", group, name: "A song duel begins",
+    choices: [{ id: "you", name: "You're in it" }, { id: "others", name: "You vote" }],
+    run: async (who) => {
+      await here();
+      const { you, members, send } = useJamStore.getState();
+      const friends = members.filter((m) => m.here && m.id !== you).map((m) => m.id);
+      const by = who === "you" ? [you, friends[0]] : friends;
+      if (friends.length < 2 || by[0] === null) throw new Error("This needs two friends in the Jam.");
+      send({ type: "duel", theme: DUEL_THEMES[Math.floor(Math.random() * DUEL_THEMES.length)], by: [by[0], by[1]!] });
     },
   },
   {
