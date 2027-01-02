@@ -5,13 +5,14 @@ import { LocalCover } from "@/components/library/LocalCover";
 import { useTrackFinder } from "@/components/library/useLibrary";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useToday } from "@/hooks/useToday";
-import { bestPart, type CrateAlbum, firstSample, SAMPLE_MS, unplayedAlbums } from "@/lib/foryou/crates";
+import { bestPart, type CrateAlbum, firstSample, knowsLongAgo, SAMPLE_MS, unplayedAlbums } from "@/lib/foryou/crates";
 import { useQuietMusic } from "@/lib/foryou/quietMusic";
 import { SnippetPlayer, type SnippetState } from "@/lib/foryou/snippetPlayer";
 import { barsOf } from "@/lib/local/measured";
 import { countPlays } from "@/lib/local/smartPlaylists";
 import type { LocalTrack } from "@/lib/local/types";
 import { isDemoMode, isMainWindow } from "@/lib/runtime";
+import { createWheelSteps } from "@/lib/wheelSteps";
 import { useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
 import { nameSongs, useMessageStore } from "@/store/messageStore";
@@ -21,7 +22,6 @@ import { usePlayerStore } from "@/store/playerStore";
 const NEAR = 4;
 /** How far a finger moves for the next record. */
 const SWIPE_PX = 46;
-const WHEEL_REST_MS = 90;
 
 function useCrate(tracks: LocalTrack[]): CrateAlbum[] {
   const history = useExtrasStore((s) => s.listeningHistory);
@@ -33,7 +33,7 @@ function useCrate(tracks: LocalTrack[]): CrateAlbum[] {
   }, [tracks, history, finder, today]);
 }
 
-function Crate({ albums, onClose }: { albums: CrateAlbum[]; onClose: () => void }) {
+function Crate({ albums, since, onClose }: { albums: CrateAlbum[]; since: string; onClose: () => void }) {
   const [at, setAt] = useState(0);
   const [out, setOut] = useState(false);
   const [song, setSong] = useState(0);
@@ -44,7 +44,7 @@ function Crate({ albums, onClose }: { albums: CrateAlbum[]; onClose: () => void 
   const album = albums[at];
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; moved: boolean } | null>(null);
-  const wheelAt = useRef(0);
+  const [wheelStep] = useState(createWheelSteps);
   /** Goes up with each record, so a slow answer doesn't start the last one. */
   const turn = useRef(0);
 
@@ -112,7 +112,7 @@ function Crate({ albums, onClose }: { albums: CrateAlbum[]; onClose: () => void 
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="pr-9">
         <h2 className="text-lg font-bold">Crate digging</h2>
-        <p className="text-sm opacity-85">{albums.length === 1 ? "One album" : `${albums.length} albums`} you own and never played. Flip through, and pull one out to hear it.</p>
+        <p className="text-sm opacity-85">{albums.length === 1 ? "One album" : `${albums.length} albums`} you own and {since}. Flip through, and pull one out to hear it.</p>
       </div>
       <div
         ref={box}
@@ -129,20 +129,21 @@ function Crate({ albums, onClose }: { albums: CrateAlbum[]; onClose: () => void 
           e.preventDefault();
         }}
         onWheel={(e) => {
-          if (e.timeStamp - wheelAt.current < WHEEL_REST_MS || Math.abs(e.deltaY + e.deltaX) < 4) return;
-          wheelAt.current = e.timeStamp;
-          flip(Math.sign(e.deltaY + e.deltaX));
+          const by = wheelStep(e.deltaY + e.deltaX, e.timeStamp);
+          if (by !== 0) flip(by);
         }}
-        onPointerDown={(e) => (drag.current = { x: e.clientX, moved: false })}
+        onPointerDown={(e) => {
+          if (e.button === 0) drag.current = { x: e.clientX, moved: false };
+        }}
         onPointerMove={(e) => {
           if (!drag.current || Math.abs(e.clientX - drag.current.x) < SWIPE_PX) return;
           flip(e.clientX < drag.current.x ? 1 : -1);
           drag.current = { x: e.clientX, moved: true };
         }}
         onPointerUp={() => {
-          const moved = drag.current?.moved;
+          const pressed = drag.current;
           drag.current = null;
-          if (!moved) pull();
+          if (pressed && !pressed.moved) pull();
         }}
         onPointerLeave={() => (drag.current = null)}
       >
@@ -189,6 +190,7 @@ export function CratesCard({ tracks }: { tracks: LocalTrack[] }) {
   const found = useCrate(tracks);
   // Playing one takes it out of the crate, but not while someone is still looking
   const [albums, setAlbums] = useState<CrateAlbum[] | null>(null);
+  const since = useExtrasStore((s) => (knowsLongAgo(s.listeningHistory, Date.now()) ? "never played" : "haven't played in Glint yet"));
   const tint = useTint(useTrackCover(found[0]?.tracks[0]), "orange");
   return (
     <>
@@ -196,7 +198,7 @@ export function CratesCard({ tracks }: { tracks: LocalTrack[] }) {
         <Disc3 aria-hidden className="fy-game-icon" />
         <span className="relative min-w-0 text-left">
           <span className="block text-lg font-bold">Crate digging</span>
-          <span className="block text-sm opacity-90">{found.length === 0 ? "You've played every album you own. Impressive." : "Flip through albums you own but never played"}</span>
+          <span className="block text-sm opacity-90">{found.length === 0 ? "You've played every album you own. Impressive." : `Flip through albums you own ${since === "never played" ? "but never played" : `and ${since}`}`}</span>
           {found.length > 0 && <span className="mt-3 block text-xs font-medium opacity-90">{found.length === 1 ? "1 album is waiting" : `${found.length.toLocaleString()} albums are waiting`}</span>}
         </span>
       </button>
@@ -204,8 +206,8 @@ export function CratesCard({ tracks }: { tracks: LocalTrack[] }) {
         <Dialog open onOpenChange={(open) => !open && setAlbums(null)}>
           <DialogContent className="fy-card fy-game flex max-w-2xl flex-col gap-4 overflow-hidden border-0 outline-none" style={tintStyle(null, "orange")} onKeyDown={(e) => !e.ctrlKey && !e.metaKey && e.stopPropagation()}>
             <DialogTitle className="sr-only">Crate digging</DialogTitle>
-            <DialogDescription className="sr-only">Albums in your library that you never played.</DialogDescription>
-            <Crate albums={albums} onClose={() => setAlbums(null)} />
+            <DialogDescription className="sr-only">Albums in your library that you {since}.</DialogDescription>
+            <Crate albums={albums} since={since} onClose={() => setAlbums(null)} />
           </DialogContent>
         </Dialog>
       )}

@@ -191,8 +191,19 @@ export function fillWrong(next: string, wrong: string[], others: readonly string
   return [...wrong, ...more].slice(0, CHOICES - 1);
 }
 
+/** In another order, songs may fit together that didn't before. */
+const GROUP_TRIES = 8;
+
 /** Four songs with one that's clearly ahead: the oldest, or the one that was played most. */
-export function pickGroup(mode: "first" | "plays", pool: LocalTrack[], plays: (t: LocalTrack) => number, used: ReadonlySet<string>, random: () => number): { track: LocalTrack; choices: Answer[] } | null {
+export function pickGroup(...from: Parameters<typeof tryGroup>): ReturnType<typeof tryGroup> {
+  for (let i = 0; i < GROUP_TRIES; i++) {
+    const group = tryGroup(...from);
+    if (group) return group;
+  }
+  return null;
+}
+
+function tryGroup(mode: "first" | "plays", pool: LocalTrack[], plays: (t: LocalTrack) => number, used: ReadonlySet<string>, random: () => number): { track: LocalTrack; choices: Answer[] } | null {
   const valueOf = (t: LocalTrack) => (mode === "first" ? t.year ?? 0 : plays(t));
   const picked: LocalTrack[] = [];
   const taken = new Set<string>();

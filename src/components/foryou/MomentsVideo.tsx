@@ -132,8 +132,8 @@ export function MomentsVideo({ songs, config, onClose }: { songs: Song[]; config
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl">
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent className={cn("max-w-2xl", busy && "[&>button:last-child]:hidden")}>
         <DialogHeader>
           <DialogTitle>Moments as a video</DialogTitle>
           <DialogDescription>
@@ -143,7 +143,7 @@ export function MomentsVideo({ songs, config, onClose }: { songs: Song[]; config
         <div className="grid gap-4 md:grid-cols-2">
           <div className="min-w-0 space-y-2">
             <p className="text-sm text-muted-foreground">{chosen.length} of up to {MOST_IN_VIDEO}, {formatDuration(plan.lengthMs)} long</p>
-            <ul className="max-h-[min(24rem,50vh)] space-y-1 overflow-y-auto">
+            <ul className="-m-1 max-h-[min(24rem,50vh)] space-y-1 overflow-y-auto p-1">
               {songs.map(({ moment, track }) => {
                 const at = chosen.indexOf(moment.id);
                 return (

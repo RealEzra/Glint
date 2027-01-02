@@ -12,6 +12,11 @@ export interface CrateAlbum {
   tracks: LocalTrack[];
 }
 
+const MONTH_MS = 30 * 86_400_000;
+
+/** In the first weeks nearly everything counts as never played, also what someone knows by heart from before. */
+export const knowsLongAgo = (history: readonly { playedAt: number }[], now: number) => history.some((play) => now - play.playedAt > MONTH_MS);
+
 /** One or two songs are a single, which isn't worth digging for. */
 const MIN_TRACKS = 3;
 export const SAMPLE_MS = 15_000;

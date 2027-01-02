@@ -254,6 +254,10 @@ button.fy-game-card:focus-visible {
   padding: 1.25rem;
   cursor: pointer;
 }
+.fy-game-card:disabled {
+  cursor: default;
+  filter: saturate(0.45) brightness(0.85);
+}
 .fy-games {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

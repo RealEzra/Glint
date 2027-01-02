@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bestPart, unplayedAlbums } from "../src/lib/foryou/crates";
+import { bestPart, knowsLongAgo, unplayedAlbums } from "../src/lib/foryou/crates";
 import { addTry, currentStreak, DAILY_STEPS, type DailyRecord, dailyText, isDone, LATELY, NO_RECORD, pickDaily, readDaily, startDaily, triesText } from "../src/lib/foryou/daily";
 import type { LocalTrack } from "../src/lib/local/types";
 
@@ -88,6 +88,13 @@ describe("the crate", () => {
     const fresh = found.find((a) => a.title === "New")!;
     expect(fresh.tracks.map((t) => t.trackNumber)).toEqual([1, 2, 3, 4]);
     expect(unplayedAlbums([...library].reverse(), (t) => (t.path === "/Played/3.mp3" ? 1 : 0), 5).map((a) => a.key)).toEqual(found.map((a) => a.key));
+  });
+
+  test("only says never once the history is a month old", () => {
+    const day = 86_400_000;
+    expect(knowsLongAgo([], 100 * day)).toBe(false);
+    expect(knowsLongAgo([{ playedAt: 80 * day }], 100 * day)).toBe(false);
+    expect(knowsLongAgo([{ playedAt: 60 * day }, { playedAt: 99 * day }], 100 * day)).toBe(true);
   });
 
   test("finds the liveliest part, but not the last one", () => {

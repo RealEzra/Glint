@@ -4,6 +4,7 @@ import { buildDemoHistory, demoSessions } from "../src/lib/demo/demoHistory";
 import { DEMO_LIBRARY, DEMO_TRANSLATIONS, demoCover, getDemoLibraryLyrics, SERVER_ALBUMS, songsOf } from "../src/lib/demo/demoLibrary";
 import { demoDevice, demoLights, nextPreview } from "../src/lib/demo/demoLights";
 import { askDemoServer, DEMO_SERVER, demoDetails } from "../src/lib/demo/demoServer";
+import { canAskPlays } from "../src/lib/foryou/quizRounds";
 import { canRomanize } from "../src/lib/lyrics/romanize";
 
 const NOW = new Date(2026, 11, 27, 15).getTime();
@@ -25,6 +26,14 @@ test("the demo's history is months long, in the past, and never two songs at onc
   });
   const [stream] = demoSessions(NOW);
   expect(plays.filter((p) => p.playedAt >= stream.startedAt && p.playedAt <= stream.endedAt!).length).toBeGreaterThan(5);
+});
+
+test("the demo has enough plays to ask what was played more, and a new library doesn't", () => {
+  const counts = new Map<string, number>();
+  for (const { name, artist } of buildDemoHistory(NOW)) counts.set(`${name}|${artist}`, (counts.get(`${name}|${artist}`) ?? 0) + 1);
+  expect(canAskPlays(DEMO_LIBRARY, (t) => counts.get(`${t.title}|${t.artist}`) ?? 0)).toBe(true);
+  expect(canAskPlays(DEMO_LIBRARY, () => 2)).toBe(false);
+  expect(canAskPlays(DEMO_LIBRARY, () => 0)).toBe(false);
 });
 
 test("the demo's music server answers for everything it lists", () => {
