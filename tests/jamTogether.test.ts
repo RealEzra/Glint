@@ -394,7 +394,7 @@ test("a laptop that was closed for too long comes back into its locked Jam", asy
   room.tick(Date.now() + KEEP_PLACE_MS);
   expect(room.state().members.map((m) => m.name)).toEqual(["Ben"]);
   await until("the Jam again", () => jam().phase === "on");
-  expect(jam().you).not.toBe(you);
+  expect(jam().you).toBe(you);
   // The others see again that they have the song
   await until("the news", () => room.state().members.find((m) => m.id === jam().you)?.has === "yes");
   expect(sounding()).toEqual(["One"]);

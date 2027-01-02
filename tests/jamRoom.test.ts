@@ -199,8 +199,9 @@ test("a lost connection keeps its place for a while, and the host is replaced so
   room.gone(a, T + 60_000);
   room.tick(T + 60_000 + KEEP_PLACE_MS);
   expect(state().members.map((m) => m.id)).toEqual([b]);
-  // Too late, so it's a new place
-  expect(join("A", tokens[0], T + 400_000)).not.toBe(a);
+  // Too late for the place, but it's still the same person
+  expect(join("A", tokens[0], T + 400_000)).toBe(a);
+  expect(state()).toMatchObject({ host: b, members: [{ id: a }, { id: b }] });
 });
 
 test("the next person is the host when the host leaves", () => {
@@ -365,4 +366,49 @@ test("a Jam that was saved before there was an aux goes on, and can still pass i
   woken.handle(a, { type: "settings", change: { aux: true } }, T);
   expect(woken.state().aux).not.toBeNull();
   expect(state().members).toHaveLength(1);
+});
+
+test("someone who was away for long is still the owner of their songs and stars", () => {
+  const { room, ids: [a, b, c], tokens, say, add, state } = open("A", "B", "C");
+  say(a, { type: "settings", change: { aux: true } });
+  add(b, "b1");
+  say(c, { type: "score", id: state().now!.song.id, stars: 4 });
+  say(a, { type: "skip" });
+  add(b, "b2");
+  add(b, "b3");
+  say(c, { type: "score", id: state().now!.song.id, stars: 2 });
+  say(b, { type: "leave" });
+  say(c, { type: "leave" });
+  // The server may have slept meanwhile
+  const woken = JamRoom.restore(JSON.parse(JSON.stringify(room.save())));
+  const back = (name: string, token: string) => woken.join({ type: "join", version: 1, name, token }, T);
+  expect(back("C", tokens[2])).toBe(c);
+  expect(back("B", tokens[1])).toBe(b);
+  expect(woken.state().members.map((m) => m.id)).toEqual([a, b, c]);
+
+  const now = () => woken.state().now!.song;
+  woken.handle(b, { type: "score", id: now().id, stars: 5 }, T);
+  expect(woken.state().aux?.scored).toEqual([c]);
+  // A change of mind, and not a second score or a second song
+  woken.handle(c, { type: "score", id: now().id, stars: 3 }, T);
+  woken.handle(b, { type: "add", song: song("b4"), positionMs: 0 }, T);
+  expect(woken.state().queue.map((s) => s.title)).toEqual(["b4"]);
+  woken.handle(b, { type: "remove", id: woken.state().queue[0].id }, T);
+  expect(woken.state().queue).toEqual([]);
+  woken.handle(a, { type: "skip" }, T);
+  expect(woken.state().aux?.board).toEqual([{ id: b, name: "B", songs: 2, stars: 3.5 }]);
+});
+
+test("people that an older server remembered by their token alone get in as someone new", () => {
+  const { room, ids: [, b], tokens, say } = open("A", "B");
+  say(b, { type: "leave" });
+  const saved = JSON.parse(JSON.stringify(room.save()));
+  saved.known = [tokens[1]];
+  saved.settings.locked = true;
+  const woken = JamRoom.restore(saved);
+  expect(woken.join({ type: "join", version: 1, name: "B", token: tokens[1] }, T)).toBeGreaterThan(b);
+  // From then on they keep it
+  const again = woken.state().members[1].id;
+  woken.handle(again, { type: "leave" }, T);
+  expect(woken.join({ type: "join", version: 1, name: "B", token: tokens[1] }, T)).toBe(again);
 });

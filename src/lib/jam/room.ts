@@ -56,8 +56,8 @@ export interface SavedRoom {
   /** Whose song played last, for taking turns. */
   lastBy: number | null;
   emptySince: number | null;
-  /** Tokens of people who were in the Jam and weren't removed. Jams that began before this existed don't have it. */
-  known?: string[];
+  /** People who were in the Jam and weren't removed. Jams that began before this existed don't have it, or only the tokens. */
+  known?: (string | { token: string; id: number })[];
   /** Only while the aux is passed around. */
   aux?: SavedAux | null;
 }
@@ -85,6 +85,8 @@ export type Out =
   /** Without `to`, it's for everyone. */
   | { to?: number; message: ServerMessage }
   | { close: number; why: CloseReason };
+
+const tokenOf = (known: string | { token: string }) => (typeof known === "string" ? known : known.token);
 
 const newToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -165,12 +167,15 @@ export class JamRoom {
     const { s } = this;
     let member = message.token ? s.members.find((m) => m.token === message.token) : undefined;
     if (!member) {
-      const known = message.token !== undefined && s.known?.includes(message.token) ? message.token : null;
+      const known = message.token === undefined ? undefined : s.known?.find((k) => tokenOf(k) === message.token);
       if (s.settings.locked && !known) return "locked";
       if (s.members.length >= MAX_MEMBERS) return "full";
-      member = { id: s.nextId++, name: this.freeName(message.name), token: known ?? newToken(), goneAt: null, has: "looking" };
-      s.members.push(member);
-      if (known) s.known = s.known?.filter((token) => token !== known);
+      // With the ID they had, so their songs and stars are still theirs
+      const id = typeof known === "object" ? known.id : s.nextId++;
+      member = { id, name: this.freeName(message.name), token: known ? tokenOf(known) : newToken(), goneAt: null, has: "looking" };
+      // In the order of the IDs, which is also the order of turns
+      s.members = [...s.members, member].sort((a, b) => a.id - b.id);
+      if (known) s.known = s.known?.filter((k) => k !== known);
     }
     member.goneAt = null;
     s.emptySince = null;
@@ -418,7 +423,7 @@ export class JamRoom {
   private remove(id: number, now: number, mayReturn = true) {
     const { s } = this;
     const token = this.member(id)?.token;
-    if (token && mayReturn) s.known = [...(s.known ?? []), token].slice(-MAX_KNOWN);
+    if (token && mayReturn) s.known = [...(s.known ?? []), { token, id }].slice(-MAX_KNOWN);
     s.members = s.members.filter((m) => m.id !== id);
     s.votes = s.votes.filter((v) => v !== id);
     if (s.host === id) s.host = this.here()[0]?.id ?? null;
