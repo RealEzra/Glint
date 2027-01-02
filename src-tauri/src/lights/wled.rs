@@ -5,7 +5,7 @@
 use super::{net, Output, Part, Probed, Rgb};
 use reqwest::Client;
 use std::net::{SocketAddr, UdpSocket};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,6 +17,8 @@ const DNRGB: u8 = 4;
 const DRGB_MAX: usize = 490;
 const DNRGB_MAX: usize = 489;
 const MAX_LEDS: usize = 4096;
+/// The colors themselves don't say whether they arrive. After this many questions without an answer, nobody is there.
+const LOST_AFTER: u32 = 3;
 const LOOK_EVERY: Duration = Duration::from_millis(if cfg!(test) { 100 } else { 3000 });
 
 struct Info {
@@ -42,46 +44,62 @@ pub fn probe(address: &str) -> Result<Probed, String> {
     Ok(Probed { parts: vec![Part { id: "all".into(), name: info.name.clone(), leds: info.leds, note: String::new() }], name: info.name })
 }
 
-/// None when WLED doesn't say.
-fn is_on(client: &Client, at: SocketAddr) -> Option<bool> {
-    let answer = net::ask(client, "GET", &format!("http://{at}/json/state"), &[], None).ok()?;
-    answer.body["on"].as_bool().filter(|_| answer.is_ok())
+/// None when WLED doesn't say, and an error when it doesn't answer at all.
+fn is_on(client: &Client, at: SocketAddr) -> Result<Option<bool>, String> {
+    let answer = net::ask(client, "GET", &format!("http://{at}/json/state"), &[], None)?;
+    Ok(answer.body["on"].as_bool().filter(|_| answer.is_ok()))
+}
+
+struct Switch {
+    on: AtomicBool,
+    missed: AtomicU32,
 }
 
 /// Keeps looking whether it's on, on a thread of its own, for as long as the light is in use.
-fn follow_switch(at: SocketAddr) -> Result<Arc<AtomicBool>, String> {
+fn follow_switch(at: SocketAddr) -> Result<Arc<Switch>, String> {
     let client = net::client(net::Trust::Web)?;
     // One that never says is used like one that is on
-    let on = Arc::new(AtomicBool::new(is_on(&client, at).unwrap_or(true)));
-    let theirs = Arc::downgrade(&on);
+    let on = is_on(&client, at).ok().flatten().unwrap_or(true);
+    let switch = Arc::new(Switch { on: on.into(), missed: 0.into() });
+    let theirs = Arc::downgrade(&switch);
     std::thread::spawn(move || loop {
         std::thread::sleep(LOOK_EVERY);
         if theirs.strong_count() == 0 {
             return;
         }
+        let now = is_on(&client, at);
+        let Some(switch) = theirs.upgrade() else { return };
         // Without an answer, the last one still counts, so a lost request doesn't light up a strip that is off
-        if let (Some(now), Some(on)) = (is_on(&client, at), theirs.upgrade()) {
-            on.store(now, Ordering::Relaxed);
+        match now {
+            Ok(now) => {
+                switch.missed.store(0, Ordering::Relaxed);
+                if let Some(now) = now {
+                    switch.on.store(now, Ordering::Relaxed);
+                }
+            }
+            Err(_) => {
+                switch.missed.fetch_add(1, Ordering::Relaxed);
+            }
         }
     });
-    Ok(on)
+    Ok(switch)
 }
 
 pub struct Wled {
     socket: UdpSocket,
     leds: usize,
-    on: Arc<AtomicBool>,
+    switch: Arc<Switch>,
 }
 
 pub fn open(address: &str) -> Result<Wled, String> {
     let info = info(address)?;
     let mut at = net::resolve(address, 80)?;
-    let on = follow_switch(at)?;
+    let switch = follow_switch(at)?;
     at.set_port(info.port);
     let socket = UdpSocket::bind(if at.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" })
         .and_then(|s| s.connect(at).and_then(|()| s.set_nonblocking(true)).map(|()| s))
         .map_err(|e| e.to_string())?;
-    Ok(Wled { socket, leds: info.leds.clamp(1, MAX_LEDS), on })
+    Ok(Wled { socket, leds: info.leds.clamp(1, MAX_LEDS), switch })
 }
 
 fn packets(colors: &[Rgb], timeout: u8) -> Vec<Vec<u8>> {
@@ -113,7 +131,7 @@ impl Output for Wled {
     }
 
     fn show(&mut self, colors: &[Rgb]) -> Result<(), String> {
-        if !self.on.load(Ordering::Relaxed) {
+        if !self.switch.on.load(Ordering::Relaxed) {
             return Ok(());
         }
         for packet in packets(colors, TIMEOUT) {
@@ -123,6 +141,11 @@ impl Output for Wled {
             }
         }
         Ok(())
+    }
+
+    fn problem(&self) -> Option<String> {
+        let lost = self.switch.missed.load(Ordering::Relaxed) >= LOST_AFTER;
+        lost.then(|| "This WLED light doesn't answer. Check that it has power, and that its address is still the same.".into())
     }
 
     fn release(self: Box<Self>) -> Option<std::thread::JoinHandle<()>> {
@@ -183,6 +206,32 @@ mod tests {
         assert!(turn((500, "")));
         // One that never says is used as before
         assert!(lights_up(&mut open(&address).unwrap()));
+    }
+
+    #[test]
+    fn says_when_nobody_answers_any_more() {
+        let lamp = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let port = lamp.local_addr().unwrap().port();
+        let there = Arc::new(AtomicBool::new(true));
+        let theirs = Arc::clone(&there);
+        // Without an answer, the connection just closes
+        let (address, _) = http(move |_| {
+            assert!(theirs.load(Ordering::Relaxed), "unplugged, by a test");
+            (200, format!(r#"{{"ver":"0.15.0","udpport":{port},"on":true,"leds":{{"count":1}}}}"#))
+        });
+        let mut light = open(&address).unwrap();
+        std::thread::sleep(LOOK_EVERY * 5);
+        assert_eq!(light.problem(), None);
+        there.store(false, Ordering::Relaxed);
+        // Windows itself tries a closed address for two seconds
+        for _ in 0..150 {
+            if light.problem().is_none() {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+        assert!(light.problem().is_some_and(|p| p.contains("doesn't answer")));
+        // It's still used, in case it only doesn't answer questions
+        assert!(light.show(&[[1.0; 3]]).is_ok());
     }
 
     #[test]
