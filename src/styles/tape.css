@@ -110,3 +110,65 @@
     bottom: auto;
   }
 }
+
+/* The reels turn while it plays, and fast while it winds. `--left` and `--right` are how much tape is on each. */
+.tape-window[data-wound] > .tape-hub {
+  box-shadow: 0 0 0 calc(7cqw * var(--wound)) #5a4032;
+}
+.tape-window > .tape-hub:first-child {
+  --wound: var(--left);
+}
+.tape-window > .tape-hub:last-child {
+  --wound: var(--right);
+}
+.tape[data-moves] .tape-hub {
+  animation: tape-reel 3s linear infinite;
+}
+.tape[data-moves="on"] .tape-hub {
+  animation-duration: 260ms;
+}
+.tape[data-moves="back"] .tape-hub {
+  animation-duration: 260ms;
+  animation-direction: reverse;
+}
+@keyframes tape-reel {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .tape .tape-hub {
+  animation: none;
+}
+
+.tape-chip {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+.tape-chip:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.tape-chip > .tape {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+}
+.tape-rec {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.tape-rec i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #e5484d;
+  opacity: 0.35;
+}
+.tape-rec i[data-on] {
+  opacity: 1;
+}

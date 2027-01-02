@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState } from "react";
-import { CassetteTape, FileUp, MoreHorizontal, Pencil, Play, Plus, RefreshCw, Share2, Trash2, X } from "lucide-react";
+import { CassetteTape, Circle, FileUp, MoreHorizontal, Pencil, Play, Plus, RefreshCw, Share2, Square, Trash2, X } from "lucide-react";
 import { useTrackFinder } from "@/components/library/useLibrary";
 import { SwitchRow } from "@/components/settings/controls";
 import { Cassette } from "@/components/tape/Cassette";
 import { TapeEditor } from "@/components/tape/TapeEditor";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { isAndroidRuntime } from "@/lib/runtime";
+import { canPlayLocal, isAndroidRuntime } from "@/lib/runtime";
 import { saveFile } from "@/lib/saveFile";
 import { type Mixtape, newTape, readTapeFile, SIDE_NAMES, tapeFile, tapeSongs } from "@/lib/tape/mixtape";
 import { useMessageStore } from "@/store/messageStore";
@@ -16,9 +16,16 @@ const MAX_FILE = 200_000;
 const fileName = (label: string) => `${label.replace(/[^\p{L}\p{N}\p{M}]+/gu, " ").trim().slice(0, 60) || "mixtape"}.glint-tape.json`;
 const fail = (err: unknown) => useMessageStore.getState().showError((err as Error).message);
 
+const RecordDot = () => <Circle className="fill-[#e5484d] text-[#e5484d]" />;
+/** The phone's own player doesn't say exactly where a song was skipped. */
+const canRecordTape = () => canPlayLocal() && !isAndroidRuntime();
+
 /** A tape that was begun and not saved yet. */
 function DraftCard({ tape, onEdit }: { tape: Mixtape; onEdit: () => void }) {
-  const { keepDraft, dropDraft } = useTapeStore.getState();
+  const { keepDraft, dropDraft, record, stopRecording } = useTapeStore.getState();
+  const recording = useTapeStore((s) => s.recording?.id === tape.id);
+  const empty = tape.sides[0].length === 0 ? 0 : tape.sides[1].length === 0 ? 1 : null;
+  const canRecord = canRecordTape();
   const songs = tape.sides.flat().length;
   const name = tape.label.trim() || "your mixtape";
   const discard = () => {
@@ -30,10 +37,15 @@ function DraftCard({ tape, onEdit }: { tape: Mixtape; onEdit: () => void }) {
       <Cassette tape={tape} className="mx-auto w-full max-w-60 opacity-70" />
       <div className="min-w-0 flex-1 text-center">
         {tape.label.trim() && <h3 className="break-words text-sm font-semibold">{tape.label}</h3>}
-        <p className="text-xs text-muted-foreground">Not saved yet, {songs} {songs === 1 ? "song" : "songs"}</p>
+        <p className="text-xs text-muted-foreground">{recording ? "Recording" : "Not saved yet"}, {songs} {songs === 1 ? "song" : "songs"}</p>
       </div>
-      <div className="flex items-center justify-center gap-2">
-        <Button size="sm" className="rounded-full" aria-label={`Go on with ${name}`} onClick={onEdit}><Pencil /> Go on</Button>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {recording ? (
+          <Button size="sm" className="rounded-full" onClick={stopRecording}><Square className="fill-current" /> Stop</Button>
+        ) : (
+          <Button size="sm" className="rounded-full" aria-label={`Go on with ${name}`} onClick={onEdit}><Pencil /> Go on</Button>
+        )}
+        {!recording && canRecord && empty !== null && <Button variant="outline" size="sm" className="rounded-full" onClick={() => record(tape, empty)}><RecordDot /> Record side {SIDE_NAMES[empty]}</Button>}
         <Button variant="ghost" size="icon-sm" className="rounded-full" aria-label={`Discard ${name}`} title="Discard" onClick={discard}><Trash2 /></Button>
       </div>
     </li>
@@ -102,6 +114,11 @@ export function Mixtapes() {
   const [editing, setEditing] = useState<Mixtape | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const make = () => setEditing(newTape(Date.now(), crypto.randomUUID()));
+  const recording = useTapeStore((s) => s.recording !== null);
+  const recordLive = () => {
+    useTapeStore.getState().record(newTape(Date.now(), crypto.randomUUID()), 0);
+    useMessageStore.getState().show("Recording. Everything you play goes on side A, and skipping ends a song there.");
+  };
   const open = async (file: File) => {
     try {
       if (file.size > MAX_FILE) throw new Error("This file isn't a mixtape from Glint.");
@@ -118,6 +135,7 @@ export function Mixtapes() {
         <h2 id="fy-tapes" className="text-lg font-semibold tracking-tight">Mixtapes</h2>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" className="rounded-full" onClick={() => input.current?.click()}><FileUp /> Open a file</Button>
+          {canRecordTape() && <Button variant="outline" size="sm" className="rounded-full" title="Everything you play from now on goes on the tape" disabled={recording} onClick={recordLive}><RecordDot /> Record live</Button>}
           {tapes.length + begun.length > 0 && <Button size="sm" className="rounded-full" onClick={make}><Plus /> New mixtape</Button>}
         </div>
         <input

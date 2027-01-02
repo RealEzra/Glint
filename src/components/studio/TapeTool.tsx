@@ -12,6 +12,7 @@ import type { TapeLook } from "@/lib/studio/tools";
 import { cn, formatDuration, formatLength } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { useTapeStore } from "@/store/tapeStore";
 
 /** How much of the whole tape winds past in a second when the song jumps. */
 const WINDING = 1.1;
@@ -74,8 +75,11 @@ function useSides(calm: boolean) {
 }
 
 function Cassette() {
-  const title = usePlayerStore((s) => s.track?.title);
-  const artist = usePlayerStore((s) => s.track?.artist);
+  // A mixtape brings its own label
+  const mixtape = useTapeStore((s) => (s.deck ? s.tapes.find((t) => t.id === s.deck?.id) : undefined));
+  const song = usePlayerStore((s) => s.track?.title);
+  const title = mixtape ? mixtape.label || "Untitled" : song;
+  const artist = usePlayerStore((s) => (mixtape ? song : s.track?.artist));
   const upNext = usePlayerStore((s) => s.queue[0]);
   const reduced = useReducedMotion();
   const calm = useAppStore((s) => s.animationPreset === "minimal") || reduced;

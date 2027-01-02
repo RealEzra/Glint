@@ -9,6 +9,12 @@ export const TAPE_COLORS = ["#e4572e", "#2e86ab", "#3fa34d", "#f2b134", "#8e5bd0
 export type Side = 0 | 1;
 export const SIDE_NAMES = ["A", "B"] as const;
 
+/** A song on a tape. One that was recorded live can begin later and end sooner. In milliseconds of the song. */
+export interface TapeSong extends TrackRef {
+  fromMs?: number;
+  toMs?: number;
+}
+
 export interface Mixtape {
   id: string;
   label: string;
@@ -16,7 +22,7 @@ export interface Mixtape {
   note: string;
   color: string;
   minutes: TapeMinutes;
-  sides: [TrackRef[], TrackRef[]];
+  sides: [TapeSong[], TapeSong[]];
   createdAt: number;
 }
 
@@ -28,10 +34,11 @@ const SPARE_MS = 60_000;
 const USUAL_MS = 210_000;
 const MAX_SONGS = 60;
 
-const lengthOf = (t: Pick<TrackRef, "durationMs">) => t.durationMs || USUAL_MS;
-export const sideMs = (side: readonly Pick<TrackRef, "durationMs">[]) => side.reduce((sum, t) => sum + lengthOf(t), 0);
+type Long = Pick<TapeSong, "durationMs" | "fromMs" | "toMs">;
+const lengthOf = (t: Long) => Math.max(0, (t.toMs ?? (t.durationMs || USUAL_MS)) - (t.fromMs ?? 0));
+export const sideMs = (side: readonly Long[]) => side.reduce((sum, t) => sum + lengthOf(t), 0);
 export const sideRoom = (minutes: TapeMinutes) => (minutes * 60_000) / 2 + SPARE_MS;
-export const fitsSide = (side: readonly TrackRef[], track: Pick<TrackRef, "durationMs">, minutes: TapeMinutes) =>
+export const fitsSide = (side: readonly TapeSong[], track: Pick<TrackRef, "durationMs">, minutes: TapeMinutes) =>
   side.length < MAX_SONGS && sideMs(side) + lengthOf(track) <= sideRoom(minutes);
 
 export const newTape = (now: number, id: string): Mixtape => ({
@@ -83,7 +90,7 @@ const FORMAT = 1;
 
 /** Only names and lengths. The music and where it lies stay on this device. */
 export function tapeFile({ label, note, color, minutes, sides }: Mixtape): string {
-  const songs = (side: TrackRef[]) => side.map(({ title, artist, album, durationMs }) => ({ title, artist, album, durationMs }));
+  const songs = (side: TapeSong[]) => side.map(({ title, artist, album, durationMs, fromMs, toMs }) => ({ title, artist, album, durationMs, fromMs, toMs }));
   return JSON.stringify({ app: "glint", kind: "mixtape", format: FORMAT, label, note, color, minutes, sides: sides.map(songs) }, null, 2);
 }
 
@@ -91,12 +98,18 @@ type Loose = Record<string, unknown>;
 const isObject = (v: unknown): v is Loose => typeof v === "object" && v !== null && !Array.isArray(v);
 const line = (v: unknown, max: number) => (typeof v === "string" ? [...v.replace(/[\p{C}\s]+/gu, " ").trim()].slice(0, max).join("") : "");
 
-function readSide(v: unknown, paths: boolean): TrackRef[] {
+const place = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : undefined);
+
+function readSide(v: unknown, paths: boolean): TapeSong[] {
   return (Array.isArray(v) ? v : []).filter(isObject).slice(0, MAX_SONGS).flatMap((t) => {
     const title = line(t.title, 300);
     if (!title) return [];
     const durationMs = typeof t.durationMs === "number" && Number.isFinite(t.durationMs) ? Math.max(0, Math.round(t.durationMs)) : 0;
-    return [{ path: paths && typeof t.path === "string" ? t.path : "", title, artist: line(t.artist, 300), album: line(t.album, 300), durationMs }];
+    const [fromMs, toMs] = [place(t.fromMs), place(t.toMs)];
+    return [{
+      path: paths && typeof t.path === "string" ? t.path : "", title, artist: line(t.artist, 300), album: line(t.album, 300), durationMs,
+      ...((toMs ?? (durationMs || Infinity)) > (fromMs ?? 0) && { ...(fromMs && { fromMs }), ...(toMs && { toMs }) }),
+    }];
   });
 }
 

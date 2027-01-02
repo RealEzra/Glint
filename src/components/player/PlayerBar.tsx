@@ -61,6 +61,7 @@ import { cn, formatDuration, formatLength } from "@/lib/utils";
 import { canWake } from "@/store/alarmStore";
 import { type LibraryPage, useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
+import { TapeChip } from "@/components/tape/TapeChip";
 import { useMixStore } from "@/store/mixStore";
 import { canShuffleAndRepeat, usePlayerStore } from "@/store/playerStore";
 import { useAskedWindow, useWindowStore } from "@/store/windowStore";
@@ -254,6 +255,7 @@ export function PlayerBar() {
             <Moon className="h-4 w-4" />
           </Button>
         )}
+        <TapeChip />
         {mixing && (
           <Button aria-label="Two records play. Open Two decks" variant="ghost" size="icon-sm" className="shrink-0 text-primary" onClick={openDecks}>
             <Blend className="h-4 w-4" />
@@ -377,6 +379,7 @@ export function PlayerBar() {
         </div>
 
         <div className="flex items-center justify-end gap-1">
+          <TapeChip className="mr-1.5" />
           {/* Narrow windows only have room for the sleep timer */}
           {anyToolActive && (
             <div className={cn("mr-0.5 items-center gap-1", sleep ? "flex" : "hidden lg:flex")}>

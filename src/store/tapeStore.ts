@@ -3,7 +3,8 @@ import { TrackFinder } from "@/lib/local/playlists";
 import { everyTrack } from "@/lib/local/hiddenCopies";
 import type { LocalTrack } from "@/lib/local/types";
 import { keep } from "@/lib/keep";
-import { type DeckSeen, mergeTapes, type Mixtape, readTapes, type Side, stepDeck, tapeSongs } from "@/lib/tape/mixtape";
+import { type DeckSeen, mergeTapes, type Mixtape, readTapes, type Side, SIDE_NAMES, sideMs, sideRoom, stepDeck, type TapeSong, tapeSongs } from "@/lib/tape/mixtape";
+import { SideRecording } from "@/lib/tape/recording";
 import { useLibraryStore } from "@/store/libraryStore";
 import { useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
@@ -13,6 +14,8 @@ const KEY = "glint_tapes_v1";
 const DRAFTS_KEY = "glint_tape_drafts_v1";
 const AUTO_KEY = "glint_tape_auto";
 const LOOK_MS = 400;
+/** While recording, so little is lost when Glint closes. */
+const KEEP_EVERY_MS = 10_000;
 /** A file from a music server can take a moment to start. */
 const START_MS = 15_000;
 
@@ -40,6 +43,11 @@ interface TapeStore {
   dropDraft: (id: string) => void;
   /** The tape that plays, and whether it waits to be turned over. */
   deck: { id: string; side: Side; waiting: boolean } | null;
+  /** What plays is being recorded onto this side. */
+  recording: { id: string; side: Side; leftMs: number } | null;
+  /** Records everything Glint plays from now on. */
+  record: (tape: Mixtape, side: Side) => void;
+  stopRecording: () => void;
   /** Turns over by itself, as better tape decks did. */
   auto: boolean;
   /** Adds a tape or changes it. These throw when there's no room left to save. */
@@ -49,7 +57,8 @@ interface TapeStore {
   /** Adds tapes from a backup. */
   restore: (saved: Mixtape[]) => void;
   setAuto: (auto: boolean) => void;
-  play: (id: string, side: Side) => Promise<void>;
+  /** Winds to one of its songs first, if there's an `index`. */
+  play: (id: string, side: Side, index?: number) => Promise<void>;
   turnOver: () => void;
   /** Takes the tape out. The music goes on. */
   eject: () => void;
@@ -74,22 +83,46 @@ export const useTapeStore = create<TapeStore>((set, get) => {
     if (get().deck) set({ deck: null });
   };
 
-  const follow = (songs: LocalTrack[]) => {
+  const seenNow = () => {
+    const player = usePlayerStore.getState();
+    return {
+      track: player.localPlaying(),
+      isPlaying: player.isPlaying,
+      positionMs: player.progressMs + (player.isPlaying ? (Date.now() - player.progressUpdatedAt) * player.speed : 0),
+    };
+  };
+
+  let recordTimer = 0;
+  /** Writes down the last song too. */
+  let finish = () => {};
+  const stopRecording = () => {
+    window.clearInterval(recordTimer);
+    if (get().recording) set({ recording: null });
+  };
+
+  const follow = (played: { track: LocalTrack; song: TapeSong }[]) => {
+    const songs = played.map((p) => p.track);
+    /** The last song that was wound to its place. */
+    let placed: string | null = null;
     window.clearInterval(timer);
+    const over = (deck: NonNullable<TapeStore["deck"]>, tape: Mixtape) => {
+      // A repeating queue has begun again by now
+      const player = usePlayerStore.getState();
+      if (player.isPlaying) void player.togglePlay();
+      if (deck.side === 1 || tape.sides[1].length === 0) return eject();
+      if (get().auto) void get().play(deck.id, 1);
+      else set({ deck: { ...deck, waiting: true } });
+    };
     let before: DeckSeen | null = null;
     let begun = false;
     const startedAt = Date.now();
     timer = window.setInterval(() => {
-      const { deck, tapes, auto } = get();
+      const { deck, tapes } = get();
       const tape = tapes.find((t) => t.id === deck?.id);
       if (!deck || !tape) return eject();
       const player = usePlayerStore.getState();
-      const seen: DeckSeen = {
-        path: player.localPlaying()?.path ?? null,
-        isPlaying: player.isPlaying,
-        positionMs: player.progressMs + (player.isPlaying ? (Date.now() - player.progressUpdatedAt) * player.speed : 0),
-        left: Math.max(0, player.localUpNext().length - 1),
-      };
+      const { track, isPlaying, positionMs } = seenNow();
+      const seen: DeckSeen = { path: track?.path ?? null, isPlaying, positionMs, left: Math.max(0, player.localUpNext().length - 1) };
       if (deck.waiting) {
         if (!seen.isPlaying) return;
         // Something else plays now, or the last song once more
@@ -106,12 +139,18 @@ export const useTapeStore = create<TapeStore>((set, get) => {
       const move = stepDeck(songs, before, seen);
       before = seen;
       if (move === "let-go") return eject();
-      if (move === "wait") return;
-      // A repeating queue has begun again by now
-      if (player.isPlaying) void player.togglePlay();
-      if (deck.side === 1 || tape.sides[1].length === 0) return eject();
-      if (auto) void get().play(deck.id, 1);
-      else set({ deck: { ...deck, waiting: true } });
+      if (move === "over") return over(deck, tape);
+      // Songs that were recorded live begin and end where they did then
+      const at = songs.length - 1 - seen.left;
+      const song = songs[at]?.path === seen.path ? played[at].song : null;
+      if (!song) return;
+      if (song.fromMs && placed !== `${at}` && seen.positionMs < song.fromMs) void player.seek(song.fromMs);
+      placed = `${at}`;
+      if (song.toMs && seen.isPlaying && seen.positionMs >= song.toMs - LOOK_MS / 2) {
+        if (seen.left === 0) return over(deck, tape);
+        before = null;
+        player.nextTrack();
+      }
     }, LOOK_MS);
   };
 
@@ -121,6 +160,45 @@ export const useTapeStore = create<TapeStore>((set, get) => {
     keepDraft: (tape) => setDrafts([tape, ...get().drafts.filter((t) => t.id !== tape.id)]),
     dropDraft: (id) => get().drafts.some((t) => t.id === id) && setDrafts(get().drafts.filter((t) => t.id !== id)),
     deck: null,
+    recording: null,
+    record: (tape, side) => {
+      stopRecording();
+      eject();
+      const room = sideRoom(tape.minutes);
+      const recording = new SideRecording(tape.sides[side], room);
+      let count = tape.sides[side].length;
+      let keptAt = Date.now();
+      const keepIt = () => {
+        const songs = recording.songs;
+        count = songs.length;
+        const now = get().drafts.find((t) => t.id === tape.id) ?? tape;
+        get().keepDraft({ ...now, sides: side === 0 ? [songs, now.sides[1]] : [now.sides[0], songs] });
+      };
+      get().keepDraft(tape);
+      set({ recording: { id: tape.id, side, leftMs: room - sideMs(tape.sides[side]) } });
+      recordTimer = window.setInterval(() => {
+        // Someone threw the tape away
+        if (!get().drafts.some((t) => t.id === tape.id)) return stopRecording();
+        const full = recording.hear(seenNow());
+        const { songs } = recording;
+        if (songs.length !== count || full || Date.now() - keptAt > KEEP_EVERY_MS) {
+          keptAt = Date.now();
+          keepIt();
+        }
+        const leftMs = Math.max(0, room - sideMs(songs));
+        // Only what can be seen on the counter
+        if (Math.ceil(leftMs / 1000) !== Math.ceil((get().recording?.leftMs ?? 0) / 1000)) set({ recording: { id: tape.id, side, leftMs } });
+        if (!full) return;
+        stopRecording();
+        useMessageStore.getState().show(`Side ${SIDE_NAMES[side]} is full. ${side === 0 ? "Record side B, or write the label" : "Write the label and save the tape"} under Mixtapes.`);
+      }, LOOK_MS);
+      finish = keepIt;
+    },
+    stopRecording: () => {
+      if (!get().recording) return;
+      finish();
+      stopRecording();
+    },
     auto: loadAuto(),
     save: (tape) => {
       const { tapes } = get();
@@ -139,19 +217,21 @@ export const useTapeStore = create<TapeStore>((set, get) => {
       keep(AUTO_KEY, auto ? "1" : null);
       set({ auto });
     },
-    play: async (id, side) => {
+    play: async (id, side, index = 0) => {
       const tape = get().tapes.find((t) => t.id === id);
       if (!tape) return;
       // The other side would be taken for something else that plays
       window.clearInterval(timer);
       const finder = new TrackFinder(everyTrack(useLibraryStore.getState()), useServerStore.getState().server?.key ?? null);
-      const songs = tapeSongs(tape.sides[side], finder).flatMap((t) => (t ? [t] : []));
+      const songs = tapeSongs(tape.sides[side], finder).flatMap((track, i) => (track ? [{ track, song: tape.sides[side][i], i }] : []));
+      const startIndex = Math.max(0, songs.findIndex((s) => s.i >= index));
       if (songs.length === 0) {
         eject();
         return useMessageStore.getState().show(`None of the songs on side ${side === 0 ? "A" : "B"} are in your library.`);
       }
       set({ deck: { id, side, waiting: false } });
-      await usePlayerStore.getState().playLocalTracks(songs, { startIndex: 0, shuffle: false });
+      stopRecording();
+      await usePlayerStore.getState().playLocalTracks(songs.map((s) => s.track), { startIndex, shuffle: false });
       follow(songs);
     },
     turnOver: () => {

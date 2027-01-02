@@ -44,7 +44,7 @@ function SideList({ tape, side, onChange }: { tape: Mixtape; side: Side; onChang
               <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{i + 1}</span>
               <div className="min-w-0 flex-1 py-1 pl-1.5">
                 <p className={cn("truncate text-sm", !found[i] && "text-muted-foreground line-through")} title={found[i] ? undefined : "Not in your library"}>{song.title}</p>
-                <p className="truncate text-xs text-muted-foreground">{song.artist}</p>
+                <p className="truncate text-xs text-muted-foreground">{song.artist}{(song.fromMs || song.toMs) && `, ${formatDuration(song.fromMs ?? 0)} to ${formatDuration(song.toMs ?? song.durationMs)}`}</p>
               </div>
               <Button variant="ghost" size="icon-sm" aria-label={`Move ${song.title} up`} onClick={() => onChange(moveSong(tape, side, i, -1))}><ArrowUp /></Button>
               <Button variant="ghost" size="icon-sm" aria-label={`Move ${song.title} down`} onClick={() => onChange(moveSong(tape, side, i, 1))}><ArrowDown /></Button>
