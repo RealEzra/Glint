@@ -20,10 +20,10 @@ export function plainTitle(title: string): string {
   return plain || title.trim();
 }
 
-/** Ignores accents, capitals and punctuation, which are often typed differently. */
+/** Ignores accents, capitals and punctuation, which are often typed differently. Vowel signs, as in Hindi and Thai, make another word. */
 export function compact(text: string): string {
   const plain = normalizeText(plainTitle(text));
-  return plain.replace(/[^\p{L}\p{N}]/gu, "") || plain;
+  return plain.replace(/[^\p{L}\p{N}\p{M}]/gu, "") || plain;
 }
 
 /** The main artist, since some players list everyone and others only the first. */

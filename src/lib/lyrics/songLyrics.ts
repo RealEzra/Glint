@@ -32,12 +32,16 @@ export const MAX_SONG_OFFSET_MS = 60_000;
 
 const keyOf = ({ title, artist }: SongName) => `${compact(title)}|${compact(mainArtist(artist))}`;
 
+/** The name that 0.9.0 and older used, which left out the vowel signs of Hindi, Thai and Japanese. */
+const oldKey = (key: string) => key.replace(/\p{M}/gu, "");
+
 const sameLength = (a: number, b: number) => !a || !b || Math.abs(a - b) <= SAME_LENGTH_MS;
 
 export function findSong(all: SongLyricsMap, song: SongName | null | undefined): SongLyrics | null {
   if (!song?.title) return null;
-  const entries = Object.hasOwnProperty.call(all, keyOf(song)) ? all[keyOf(song)] : [];
-  return entries.find((e) => sameLength(e.durationMs, song.durationMs)) ?? null;
+  const key = keyOf(song);
+  const fits = (e: SongLyrics) => sameLength(e.durationMs, song.durationMs);
+  return findList(all, key).find(fits) ?? findList(all, oldKey(key)).find(fits) ?? null;
 }
 
 /** Changes one song. An entry that no longer changes anything is removed. */
@@ -46,10 +50,16 @@ export function changeSong(all: SongLyricsMap, song: SongName, patch: Partial<Pi
   const before = findSong(all, song);
   const next: SongLyrics = { durationMs: Math.round(song.durationMs), offsetMs: 0, lyrics: null, ...before, ...patch };
   next.offsetMs = Math.max(-MAX_SONG_OFFSET_MS, Math.min(MAX_SONG_OFFSET_MS, next.offsetMs));
-  const others = (before ? all[key] : findList(all, key)).filter((e) => e !== before);
-  const { [key]: _, ...rest } = all;
-  const entries = next.offsetMs !== 0 || next.lyrics ? [...others, next] : others;
-  return entries.length > 0 ? { ...rest, [key]: entries } : rest;
+  const changed = { ...all };
+  const put = (name: string, entries: SongLyrics[]) => {
+    if (entries.length > 0) changed[name] = entries;
+    else delete changed[name];
+  };
+  // It moves over from its old name
+  if (oldKey(key) !== key) put(oldKey(key), findList(all, oldKey(key)).filter((e) => e !== before));
+  const others = findList(all, key).filter((e) => e !== before);
+  put(key, next.offsetMs !== 0 || next.lyrics ? [...others, next] : others);
+  return changed;
 }
 
 const findList = (all: SongLyricsMap, key: string) => (Object.hasOwnProperty.call(all, key) ? all[key] : []);
