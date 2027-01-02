@@ -39,11 +39,14 @@ export function toSongWords(song: { title: string; artist: string; durationMs: n
   return { key: wordsKey(song), title, artist, durationMs, lines, times: timed.length > 0 ? timed.map((l) => Math.round(l.timeMs)) : null };
 }
 
+/** One word of this length says enough by itself. */
+const LONG_WORD = 10;
+
 /** Whether it's worth looking through lyrics for this: a few words, or a longer one. Japanese and Chinese say more with less. */
 export function canFindWords(typed: string): boolean {
   const query = plainWords(typed);
   if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u.test(query)) return query.replace(/ /g, "").length >= 3;
-  return query.includes(" ") && query.length >= MIN_LETTERS;
+  return query.length >= (query.includes(" ") ? MIN_LETTERS : LONG_WORD);
 }
 
 interface Ready {

@@ -24,6 +24,8 @@ describe("finding songs by their words", () => {
   test("words begin where they're typed, and one short word is too little", () => {
     expect(titles("ou hear it")).toEqual([]);
     expect(canFindWords("the")).toBe(false);
+    expect(canFindWords("forever")).toBe(false);
+    expect(canFindWords("Supercalifragilistic")).toBe(true);
     expect(canFindWords("a b")).toBe(false);
     expect(titles("water")).toEqual([]);
   });
