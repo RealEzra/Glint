@@ -96,8 +96,11 @@ export function otherSpeed(effects: Pick<Effects, "tempo">, mood: string | null)
 const BREAK_MS = 40 * MINUTE;
 
 /** Whether someone has listened since before midnight and now it's getting light. The history is oldest first. */
-export function madeItToMorning(history: readonly ListeningRecord[], now: Date): boolean {
-  if (now.getHours() < 5 || now.getHours() >= 8) return false;
+export const madeItToMorning = (history: readonly ListeningRecord[], now: Date): boolean =>
+  now.getHours() >= 5 && now.getHours() < 8 && sinceMidnight(history, now);
+
+/** Whether someone listened all the time since before midnight. */
+function sinceMidnight(history: readonly ListeningRecord[], now: Date): boolean {
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   let next = now.getTime();
   for (let i = history.length - 1; i >= 0; i--) {
@@ -110,3 +113,9 @@ export function madeItToMorning(history: readonly ListeningRecord[], now: Date):
   }
   return false;
 }
+
+/* ---- Last call ---- */
+
+/** Bars close about now, the night has been long, and after the next song there's nothing more. */
+export const isLastCall = (history: readonly ListeningRecord[], upcoming: number, now: Date): boolean =>
+  upcoming === 1 && now.getHours() >= 2 && now.getHours() < 4 && sinceMidnight(history, now);

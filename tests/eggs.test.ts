@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ListeningRecord } from "../src/lib/history/types";
-import { AT_45, birthdayText, bringsRainbow, isHalloween, isSilence, justEnded, madeItToMorning, otherSpeed, yearsToday } from "../src/lib/party/eggs";
+import { AT_45, birthdayText, bringsRainbow, isHalloween, isLastCall, isSilence, justEnded, madeItToMorning, otherSpeed, yearsToday } from "../src/lib/party/eggs";
 import { freeSky } from "../src/lib/party/freeSky";
 import { canFind, isShelfFull, SHELF } from "../src/lib/party/shelf";
 import { petNext } from "../src/lib/party/surprises";
@@ -109,4 +109,20 @@ test("pets nap while someone focuses, also with music, and get up for the break"
   expect(petNext("sitting", true, true)?.mood).toBe("napping");
   expect(petNext("napping", true, true)).toBeNull();
   expect(petNext("napping", true, false)?.mood).toBe("waking");
+});
+
+test("last call is deep in a long night, before the last song", () => {
+  const at = (hour: number, minute = 0, day = 9) => new Date(2027, 4, day, hour, minute);
+  const night = (from: Date, to: Date) => {
+    const plays: ListeningRecord[] = [];
+    for (let time = from.getTime(); time < to.getTime(); time += 200_000) plays.push(play(time));
+    return plays;
+  };
+  const long = night(at(23, 0, 8), at(2, 30));
+  expect(isLastCall(long, 1, at(2, 30))).toBe(true);
+  expect(isLastCall(long, 2, at(2, 30))).toBe(false);
+  expect(isLastCall(long, 0, at(2, 30))).toBe(false);
+  expect(isLastCall(night(at(23, 0, 8), at(1, 30)), 1, at(1, 30))).toBe(false);
+  expect(isLastCall(night(at(23, 0, 8), at(4, 10)), 1, at(4, 10))).toBe(false);
+  expect(isLastCall(night(at(0, 30), at(2, 30)), 1, at(2, 30))).toBe(false);
 });

@@ -29,6 +29,8 @@ export const SHELF = [
   { id: "side-c", name: "Side C", met: "On a full mixtape, at the third turn", hint: "Fill a mixtape to the brim, play it, and turn it over more often than makes sense." },
   { id: "ribbon", name: "A ribbon", met: "On a mixtape, on the day that's on its label", hint: "Make a mixtape for someone, and come back in a year." },
   { id: "ears", name: "Ears up", met: "When it's suddenly very loud", hint: "Two of your visitors have sharp ears. Don't scare them too often." },
+  { id: "moon", name: "Full moon", met: "On three nights a month", hint: "One of your visitors is named after this. Look for it at night." },
+  { id: "lastcall", name: "Last call", met: "Between two and four, with one song left", hint: "The night is long, and the queue nearly over. Stay until the bars close." },
   { id: "rainbow", name: "A rainbow", met: "When the rain is over", hint: "What comes after a song about rain?" },
   { id: "halloween", name: "Lights out", met: "On the evening of October 31", hint: "The Ambient player, on the spookiest evening of the year." },
   { id: "birthday", name: "A candle", met: "Each year on the day you began", hint: "Glint remembers the day of your first song." },

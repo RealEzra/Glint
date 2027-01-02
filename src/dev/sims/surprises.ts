@@ -222,6 +222,8 @@ const SHOW: Record<Surprise, Show> = {
     party().callPets("everyone");
     return thenSummon("ears", () => party().sendPetsAway());
   },
+  moon: arrives("moon"),
+  lastcall: arrives("lastcall"),
   rainbow: arrives("rainbow"),
   halloween: arrives("halloween"),
   birthday: arrives("birthday"),

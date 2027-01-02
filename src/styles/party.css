@@ -879,6 +879,100 @@
   animation: sun-rises 720s ease-out both;
 }
 
+/* ---- Last call ---- */
+
+@keyframes lamps-go-up {
+  from { opacity: 0; }
+  /* They flicker once, as old ones do */
+  30% { opacity: 0.5; }
+  36% { opacity: 0.3; }
+}
+.party-lamps {
+  background:
+    radial-gradient(34% 62% at 18% -6%, rgb(255 205 138 / 0.5), rgb(255 170 96 / 0.16) 52%, transparent 78%),
+    radial-gradient(34% 62% at 50% -6%, rgb(255 205 138 / 0.5), rgb(255 170 96 / 0.16) 52%, transparent 78%),
+    radial-gradient(34% 62% at 82% -6%, rgb(255 205 138 / 0.5), rgb(255 170 96 / 0.16) 52%, transparent 78%),
+    rgb(255 190 120 / 0.1);
+  animation: lamps-go-up 5s ease-out;
+  transition: opacity 5.5s ease-in-out;
+}
+.party-lamps[data-lamps="down"] {
+  opacity: 0;
+}
+:root:is([data-motion="minimal"], [data-reduce-motion="true"]) .party-lamps {
+  animation: none;
+}
+
+/* ---- Full moon ---- */
+
+@keyframes moon-crosses {
+  from { transform: translate3d(var(--moon-from), 0, 0); }
+  50% { transform: translate3d(calc((var(--moon-from) + var(--moon-to)) / 2), -1.5vh, 0); }
+  to { transform: translate3d(var(--moon-to), 0, 0); }
+}
+.party-moon {
+  --moon-1: color-mix(in oklab, #fffaf0 88%, var(--primary));
+  --moon-2: color-mix(in oklab, #ece3d0 80%, var(--primary));
+  --moon-3: color-mix(in oklab, #c3b8a6 72%, var(--primary));
+  --moon-sea: color-mix(in oklab, #8f8a86 62%, var(--primary) 24%);
+  position: absolute;
+  left: 0;
+  aspect-ratio: 1;
+  transform: translate3d(var(--moon-from), 0, 0);
+  /* About as long as an album */
+  animation: moon-crosses 2700s linear both, motion-fade-in 6s ease-out;
+}
+/* Its light in the haze around it */
+.party-moon::before {
+  content: "";
+  position: absolute;
+  inset: -55%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, #fff3da 62%, var(--primary)) 0 42%, transparent);
+  opacity: 0.3;
+}
+.moon-face {
+  position: relative;
+  display: block;
+  width: 100%;
+  opacity: 0.94;
+}
+.moon-face g[filter] {
+  opacity: 0.34;
+}
+/* Somebody sits on a hill in front of it, and looks up */
+.party-moon-cat {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  filter: brightness(0);
+  opacity: 0.86;
+}
+.party-moon-cat i {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  top: 84%;
+  height: 60%;
+  border-radius: 50%;
+  background: #000;
+}
+.party-moon-cat svg {
+  position: absolute;
+  left: 34%;
+  bottom: 14%;
+  width: 34%;
+  height: auto;
+  overflow: visible;
+}
+.party-moon-cat .cat-head {
+  transform: rotate(-9deg);
+}
+:root:is([data-motion="minimal"], [data-reduce-motion="true"]) :is(.party-moon, .party-moon *) {
+  animation: none;
+}
+
 /* ---- Luna rides the record ---- */
 
 .party-rider {
@@ -1188,6 +1282,15 @@
 .shelf-picture[data-of="constellation"] { --scene: linear-gradient(#0c1030, #2a2450); }
 .shelf-picture[data-of="worn"] { --scene: linear-gradient(135deg, #7a5a45, #3a2a22); }
 .shelf-picture[data-of="ribbon"] { --scene: linear-gradient(135deg, #5b6d8f, #2c3550); }
+.shelf-picture[data-of="lastcall"] { --scene: linear-gradient(#3a2418, #17100c); }
+.shelf-picture[data-of="moon"] {
+  --scene: linear-gradient(#0e1330, #2b2f58);
+  --moon-1: #fffaf0;
+  --moon-2: #ece3d0;
+  --moon-3: #c3b8a6;
+  --moon-sea: #8f8a86;
+}
+.shelf-picture[data-of="moon"] > svg { inset: 14% auto auto 50%; width: auto; height: 72%; aspect-ratio: 1; margin-left: -27%; }
 .shelf-picture[data-of="rainbow"] { --scene: linear-gradient(#4b6f9c, #a9c3d8); }
 .shelf-picture[data-of="halloween"] { --scene: #060408; }
 .shelf-picture[data-of="birthday"] { --scene: radial-gradient(#6a4526, #1c130d); }
