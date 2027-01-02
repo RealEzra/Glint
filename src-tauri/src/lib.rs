@@ -172,7 +172,8 @@ fn before_quit(app: &AppHandle) {
 }
 
 #[cfg(desktop)]
-#[tauri::command]
+// Looks through folders for the program
+#[tauri::command(async)]
 fn get_soloist_status(app: AppHandle, state: State<'_, SharedSoloist>) -> SoloistStatus {
     state.0.status(&app)
 }
