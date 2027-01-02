@@ -31,6 +31,8 @@ pub struct May {
     pub requests: bool,
     /// Turn the lights on or off.
     pub lights: bool,
+    /// Play with the effects and the pads.
+    pub effects: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -291,7 +293,11 @@ impl Pairing {
         if saved.is_err() {
             // Taking something away always counts right away
             if let Some(device) = inner.file.devices.iter_mut().find(|d| d.id == id) {
-                device.may = May { requests: before.requests && may.requests, lights: before.lights && may.lights };
+                device.may = May {
+                    requests: before.requests && may.requests,
+                    lights: before.lights && may.lights,
+                    effects: before.effects && may.effects,
+                };
             }
         }
         saved
@@ -490,12 +496,16 @@ pub mod tests {
         let (first, second) = (pair(), pair());
         assert_eq!(test.0.may(&first), May::default());
         let id = test.0.info(now).unwrap().devices.last().unwrap().id.clone();
-        let requests = May { requests: true, lights: false };
+        let requests = May { requests: true, ..May::default() };
         test.0.set_may(&id, requests).unwrap();
         assert_eq!([test.0.may(&first), test.0.may(&second), test.0.may("x"), test.0.may("")], [requests, May::default(), May::default(), May::default()]);
         assert_eq!(test.reopen().may(&first), requests);
         // Files from before this
-        let old = test.saved().replace(r#","may":{"requests":true,"lights":false}"#, "").replace(r#","may":{"requests":false,"lights":false}"#, "");
+        let before_effects = test.saved().replace(r#","effects":false"#, "");
+        assert!(!before_effects.contains("effects"));
+        std::fs::write(&test.0.path, &before_effects).unwrap();
+        assert_eq!(test.reopen().may(&first), requests);
+        let old = before_effects.replace(r#","may":{"requests":true,"lights":false}"#, "").replace(r#","may":{"requests":false,"lights":false}"#, "");
         assert!(!old.contains("may"));
         std::fs::write(&test.0.path, old).unwrap();
         let reopened = test.reopen();

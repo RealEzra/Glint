@@ -66,6 +66,11 @@ pub enum RemoteRequest {
     Requests {},
     #[serde(skip_deserializing)]
     AnswerRequest { id: Id, accept: bool },
+    /// A phone as the effects pad. Only host_remote.rs sends these two, for devices with that permission, and says which one it is.
+    #[serde(skip_deserializing)]
+    Effects { from: String, hands: Hands },
+    #[serde(skip_deserializing)]
+    CutPads {},
     /// Guess the song on a TV. quiz.rs asks this, and says who is playing.
     #[serde(skip_deserializing)]
     Quiz { player: Option<String>, screen: bool, action: Option<QuizAction> },
@@ -74,6 +79,55 @@ pub enum RemoteRequest {
     /// A command from a stream's chat. It has its own addresses and key, so phones can't send it here.
     #[serde(skip_deserializing)]
     Stream { command: StreamCommand, user: String, text: String },
+}
+
+/// Everything a phone holds right now, so a lost message never leaves something on.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hands {
+    pub touch: Option<Touch>,
+    /// Holds Build-up.
+    pub build: bool,
+    pub pad: Option<PadTap>,
+}
+
+/// Where a finger is on the pad, in percent: the filter to both sides, and echo or reverb going up.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Touch {
+    x: Percent<-100>,
+    y: Percent<0>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "i32")]
+pub struct Percent<const MIN: i32>(i32);
+
+impl<const MIN: i32> TryFrom<i32> for Percent<MIN> {
+    type Error = &'static str;
+    fn try_from(value: i32) -> Result<Self, Self::Error> {
+        if (MIN..=100).contains(&value) { Ok(Self(value)) } else { Err("not on the pad") }
+    }
+}
+
+/// The pad that was pressed last. Each press has a number of its own, so a quick one counts after the finger is gone.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PadTap {
+    pad: PadNumber,
+    tap: u32,
+    down: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "u8")]
+pub struct PadNumber(u8);
+
+impl TryFrom<u8> for PadNumber {
+    type Error = &'static str;
+    fn try_from(pad: u8) -> Result<Self, Self::Error> {
+        if pad < 8 { Ok(Self(pad)) } else { Err("not a pad") }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -257,6 +311,8 @@ mod tests {
             json!({ "type": "quiz", "player": "device a", "screen": false, "action": null }),
             json!({ "type": "quizCover", "round": 1 }),
             json!({ "type": "answerRequest", "id": "ab12-s3", "accept": true }),
+            json!({ "type": "effects", "from": "a", "hands": { "touch": null, "build": true, "pad": null } }),
+            json!({ "type": "cutPads" }),
             json!({ "type": "delete" }),
             json!([]),
         ] {
