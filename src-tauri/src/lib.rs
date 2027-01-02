@@ -27,6 +27,8 @@ mod home_network;
 mod md5;
 mod media;
 #[cfg(desktop)]
+mod midi;
+#[cfg(desktop)]
 mod output;
 // Android has no server for other screens
 #[cfg_attr(not(desktop), allow(dead_code))]
@@ -675,6 +677,9 @@ pub fn run() {
                 output::allow_output_choice,
                 output::get_output_device,
                 output::listen_to_output,
+                midi::get_midi_inputs,
+                midi::start_midi_input,
+                midi::stop_midi_input,
                 get_soloist_status,
                 download_soloist,
                 start_soloist,

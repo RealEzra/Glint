@@ -1,5 +1,6 @@
 import { type CSSProperties, type PointerEvent, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Infinity as Endless, Keyboard, Magnet, Piano } from "lucide-react";
+import { MidiCheck } from "@/components/studio/MidiCheck";
 import { hasMidi, onMidiNote, useMidiStore } from "@/lib/effects/midiController";
 import { isCovered, isTyping } from "@/lib/playerKeys";
 import { KnockAnswer } from "@/components/party/KnockAnswer";
@@ -275,8 +276,18 @@ function useLetters(
 
 function MidiButton() {
   const { status, names, connect } = useMidiStore();
+  const [checking, setChecking] = useState(false);
   if (!hasMidi()) return null;
-  if (status === "on") return names.length > 0 ? <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"><Piano aria-hidden className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{names[0]}</span></span> : null;
+  if (status === "on") {
+    return (
+      <>
+        <button type="button" className="studio-key min-w-0" aria-label={`MIDI check: ${names[0] ?? "no controller"}`} title="Do keys sound late? Check it here" onClick={() => setChecking(true)}>
+          <Piano aria-hidden /> <span className="truncate">{names[0] ?? "No controller"}</span>
+        </button>
+        {checking && <MidiCheck onClose={() => setChecking(false)} />}
+      </>
+    );
+  }
   return (
     <button type="button" className="studio-key" title="Play on a keyboard that's plugged into your computer" disabled={status === "asking"} onClick={() => void connect()}>
       <Piano aria-hidden /> {status === "refused" ? "MIDI isn't allowed" : "Connect a MIDI keyboard"}

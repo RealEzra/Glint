@@ -2,11 +2,24 @@ import { create } from "zustand";
 import { effectsWork } from "@/lib/effects/available";
 import { pressCut, releaseCut } from "@/lib/effects/cuts";
 import { learnMidi, type MidiKnob, type MidiMap, midiAction, type MidiTarget, readMidi, readMidiMap } from "@/lib/effects/midi";
+import { Channel, invoke } from "@/lib/ipc";
+import { isMainWindow } from "@/lib/runtime";
+import type { MidiMeter } from "@/lib/effects/midiCheck";
 import { useEffectsStore } from "@/store/effectsStore";
 
 const KEY = "glint_midi_v1";
 /** A fast knob sends more messages than anyone can hear. */
 const KNOB_MS = 16;
+
+/** How often to look for controllers that were plugged in or out, where nobody says so. */
+const LOOK_MS = 3000;
+
+/** Glint can also read controllers by itself, past the web page. Only on Windows. */
+export const canReadDirectly = () => isMainWindow() && /Windows/.test(navigator.userAgent);
+
+/** Gets every message while someone looks at the MIDI check. */
+let meter: MidiMeter | null = null;
+export const setMidiMeter = (next: MidiMeter | null) => void (meter = next);
 
 /** Not in the webviews of macOS and Linux. */
 export const hasMidi = () => typeof navigator !== "undefined" && "requestMIDIAccess" in navigator;
@@ -36,6 +49,9 @@ interface MidiStore {
   map: MidiMap;
   /** The control that takes over the next knob or key somebody uses. */
   learning: MidiTarget | null;
+  /** Glint reads the controller by itself. */
+  direct: boolean;
+  setDirect: (direct: boolean) => Promise<void>;
   connect: () => Promise<void>;
   disconnect: () => void;
   learn: (target: MidiTarget | null) => void;
@@ -44,23 +60,26 @@ interface MidiStore {
   restore: (map: MidiMap) => void;
 }
 
-function readSaved(): { on: boolean; map: MidiMap } {
+function readSaved(): { on: boolean; direct: boolean; map: MidiMap } {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {};
-    return { on: saved.on === true, map: readMidiMap(saved.map) };
+    return { on: saved.on === true, direct: saved.direct === true, map: readMidiMap(saved.map) };
   } catch {
-    return { on: false, map: {} };
+    return { on: false, direct: false, map: {} };
   }
 }
 
 export const useMidiStore = create<MidiStore>((set, get) => {
   let access: MIDIAccess | null = null;
+  /** Counts up, so an older way of listening knows that it's over. */
+  let way = 0;
+  let looking = 0;
   let waiting: Partial<Record<MidiKnob, number>> = {};
   let timer = 0;
 
   const save = () => {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ on: get().status === "on", map: get().map }));
+      localStorage.setItem(KEY, JSON.stringify({ on: get().status === "on", direct: get().direct, map: get().map }));
     } catch {
       // It still works until Glint closes
     }
@@ -72,7 +91,12 @@ export const useMidiStore = create<MidiStore>((set, get) => {
     if (effectsWork()) useEffectsStore.getState().setEffects(patch);
   };
   const onMessage = (e: Event) => {
-    const message = readMidi((e as MIDIMessageEvent).data);
+    const { data, timeStamp } = e as MIDIMessageEvent;
+    if (data) receive(data, performance.now() - timeStamp);
+  };
+  const receive = (data: ArrayLike<number>, waited: number) => {
+    meter?.hear(data, waited, performance.now());
+    const message = readMidi(data);
     if (!message) return;
     const { learning, map } = get();
     if (learning) {
@@ -101,9 +125,45 @@ export const useMidiStore = create<MidiStore>((set, get) => {
       input.onmidimessage = onMessage;
       names.push(input.name || "MIDI controller");
     });
+    hasNames(names);
+  };
+  const hasNames = (names: string[]) => {
     // The key to let go may be on the controller that was just unplugged
     if (names.length < get().names.length) useEffectsStore.getState().releaseAll();
     set({ names });
+  };
+  const listenDirectly = async () => {
+    const mine = ++way;
+    const heard = new Channel<[number, number, number, number]>();
+    heard.onmessage = ([status, first, second, at]) => mine === way && receive([status, first, second], Date.now() - at);
+    const names = await invoke<string[]>("start_midi_input", { heard });
+    if (mine !== way) return;
+    hasNames(names);
+    let plugged = (await invoke<string[]>("get_midi_inputs")).join();
+    window.clearInterval(looking);
+    looking = window.setInterval(async () => {
+      const now = (await invoke<string[]>("get_midi_inputs").catch(() => [])).join();
+      if (mine !== way || now === plugged) return;
+      plugged = now;
+      window.clearInterval(looking);
+      void listenDirectly().catch(() => hasNames([]));
+    }, LOOK_MS);
+  };
+  /** Ends either way of listening. */
+  const stop = async () => {
+    way++;
+    window.clearInterval(looking);
+    const before = access;
+    access = null;
+    if (before) before.onstatechange = null;
+    const inputs: MIDIInput[] = [];
+    before?.inputs.forEach((input) => {
+      input.onmidimessage = null;
+      inputs.push(input);
+    });
+    if (!canReadDirectly()) return;
+    // An open one may keep the other way from listening
+    await Promise.allSettled([invoke("stop_midi_input"), ...inputs.map((input) => input.close())]);
   };
 
   return {
@@ -111,9 +171,22 @@ export const useMidiStore = create<MidiStore>((set, get) => {
     names: [],
     map: readSaved().map,
     learning: null,
+    direct: readSaved().direct && canReadDirectly(),
     connect: async () => {
       if (get().status === "asking" || get().status === "on") return;
       set({ status: "asking" });
+      if (get().direct) {
+        try {
+          await listenDirectly();
+          if (get().status !== "asking") return void stop();
+          set({ status: "on" });
+          return save();
+        } catch {
+          // The page's own way may still work
+          await stop();
+          set({ direct: false });
+        }
+      }
       let answer: MIDIAccess;
       try {
         answer = await navigator.requestMIDIAccess();
@@ -130,15 +203,20 @@ export const useMidiStore = create<MidiStore>((set, get) => {
       save();
     },
     disconnect: () => {
-      access?.inputs.forEach((input) => (input.onmidimessage = null));
-      if (access) access.onstatechange = null;
-      access = null;
+      void stop();
       window.clearTimeout(timer);
       timer = 0;
       waiting = {};
       useEffectsStore.getState().releaseAll();
       set({ status: "off", names: [], learning: null });
       save();
+    },
+    setDirect: async (direct) => {
+      if (direct === get().direct) return;
+      if (get().status === "on") get().disconnect();
+      await stop();
+      set({ direct });
+      await get().connect();
     },
     learn: (learning) => {
       useEffectsStore.getState().releaseAll();
@@ -161,8 +239,8 @@ export const useMidiStore = create<MidiStore>((set, get) => {
 export async function reconnectMidi() {
   if (!hasMidi() || !readSaved().on) return;
   try {
-    const { state } = await navigator.permissions.query({ name: "midi" as PermissionName });
-    if (state === "granted") await useMidiStore.getState().connect();
+    const { direct } = useMidiStore.getState();
+    if (direct || (await navigator.permissions.query({ name: "midi" as PermissionName })).state === "granted") await useMidiStore.getState().connect();
   } catch {
     // The button is still there
   }
