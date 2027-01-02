@@ -995,6 +995,8 @@
 .shelf-picture[data-of="hidden"] { --scene: linear-gradient(#14161f, #2c2f45); }
 .shelf-picture[data-of="silence"] { --scene: linear-gradient(#f3efe6, #ded7c8); }
 .shelf-picture[data-of="rider"] { --scene: linear-gradient(135deg, #4a3a30, #251d19); }
+.shelf-picture[data-of="crate"] { --scene: linear-gradient(#6b4a33, #2c1b11); }
+.shelf-picture[data-of="crate"] > svg:nth-child(2) { inset: 2% auto auto 30%; width: 46%; height: auto; }
 .shelf-picture[data-of="rainbow"] { --scene: linear-gradient(#4b6f9c, #a9c3d8); }
 .shelf-picture[data-of="halloween"] { --scene: #060408; }
 .shelf-picture[data-of="birthday"] { --scene: radial-gradient(#6a4526, #1c130d); }

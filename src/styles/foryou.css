@@ -529,7 +529,33 @@ button.fy-game-card:focus-visible {
     transform: translateX(46%) rotate(360deg);
   }
 }
-:root:is([data-reduce-motion="true"], [data-motion="minimal"]) :is(.fy-sleeve, .fy-sleeve-record) {
+/* Luna between two records. From the side, only her ears can be seen. */
+.fy-cat {
+  --side: clamp(-1, var(--place), 1);
+  position: absolute;
+  bottom: 15%;
+  left: calc(50% - var(--sleeve) * 0.46);
+  width: calc(var(--sleeve) * 0.92);
+  transform: translateX(calc(var(--side) * var(--sleeve) * 0.5 + var(--place) * var(--sleeve) * 0.13));
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+.fy-cat > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  transform-origin: 50% 100%;
+}
+.fy-cat[data-ears] {
+  top: 2.5%;
+  bottom: auto;
+  left: calc(50% - var(--sleeve) * 0.16);
+  width: calc(var(--sleeve) * 0.32);
+}
+.fy-cat[data-waking] > svg {
+  animation: cat-stretch 1400ms ease-in-out;
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) :is(.fy-sleeve, .fy-sleeve-record, .fy-cat, .fy-cat *) {
   transition: none;
   animation: none;
 }

@@ -20,6 +20,7 @@ export const SHELF = [
   { id: "hidden", name: "A hidden track", met: "A few minutes after the last song", hint: "Old CDs sometimes went on after the last song. Leave the Ambient player open." },
   { id: "silence", name: "4′33″", met: "Everything holds still for it", hint: "John Cage wrote a piece in which nobody plays." },
   { id: "rider", name: "Luna takes a ride", met: "On the Vinyl Card, when she's here", hint: "Someone with four paws likes the Vinyl Card layout." },
+  { id: "crate", name: "The cat in the crate", met: "Sleeps between two records, now and then", hint: "Crate digging turns up more than records." },
   { id: "rainbow", name: "A rainbow", met: "When the rain is over", hint: "What comes after a song about rain?" },
   { id: "halloween", name: "Lights out", met: "On the evening of October 31", hint: "The Ambient player, on the spookiest evening of the year." },
   { id: "birthday", name: "A candle", met: "Each year on the day you began", hint: "Glint remembers the day of your first song." },

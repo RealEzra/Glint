@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { BunniesSitting } from "@/components/party/Bunnies";
 import { Ball } from "@/components/party/DiscoBall";
-import { LunaSitting, LunaSleeping } from "@/components/party/Luna";
+import { LunaPeeking, LunaSitting, LunaSleeping } from "@/components/party/Luna";
 import { METALS } from "@/components/shared/VinylRecord";
 import { usePartyStore } from "@/lib/party/partyStore";
 import type { Surprise } from "@/lib/party/shelf";
@@ -203,6 +203,21 @@ function Rider() {
   );
 }
 
+function InTheCrate() {
+  return (
+    <>
+      <Scene><rect x="9" y="17" width="40" height="40" rx="2" fill="#d9825b" transform="rotate(-5 29 37)" /></Scene>
+      <LunaPeeking />
+      <Scene>
+        <rect x="40" y="25" width="38" height="38" rx="2" fill="#4f7f93" transform="rotate(4 59 44)" />
+        <circle cx="60" cy="43" r="9" fill="#f0d8a8" />
+        <path d="M0 54h96v18H0z" fill="#3b2415" />
+        <path d="M0 54h96" stroke="#fff" strokeOpacity="0.2" />
+      </Scene>
+    </>
+  );
+}
+
 function RainbowOver() {
   return (
     <Scene>
@@ -274,6 +289,7 @@ const PICTURES: Record<Surprise, () => ReactNode> = {
   hidden: MusicBox,
   silence: Silence,
   rider: Rider,
+  crate: InTheCrate,
   rainbow: RainbowOver,
   halloween: EyesInTheDark,
   birthday: BirthdayCandle,

@@ -1,4 +1,4 @@
-import { ambient, hurrySunrise, lend, openStudio } from "@/dev/sims/show";
+import { ambient, hurrySunrise, lend, openStudio, page, until } from "@/dev/sims/show";
 import { ensureSong, playMadeUp } from "@/dev/sims/song";
 import type { Sim } from "@/dev/sims/types";
 import { moveCalendar } from "@/lib/clock";
@@ -10,6 +10,7 @@ import { summon } from "@/lib/party/summon";
 import { type AppPrefs, useAppStore } from "@/store/appStore";
 import { useEffectsStore } from "@/store/effectsStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { useWindowStore } from "@/store/windowStore";
 
 const app = useAppStore.getState;
 const party = usePartyStore.getState;
@@ -151,6 +152,16 @@ const SHOW: Record<Surprise, Show> = {
       party().sendPetsAway();
       back();
     };
+  },
+  crate: async () => {
+    ensureSong();
+    const back = () => page({ type: "home" });
+    page({ type: "foryou" });
+    await settle();
+    useWindowStore.getState().ask("crate");
+    if (await until(() => document.querySelector(".fy-crate"), 2500)) return thenSummon("crate", back);
+    back();
+    throw new Error("The crate is empty. It needs whole albums that were never played.");
   },
   rainbow: arrives("rainbow"),
   halloween: arrives("halloween"),
