@@ -19,6 +19,7 @@ import { count, HEADER_COVER, PageHeader, PlayButtons, totalTime } from "@/compo
 import { SmartPlaylistDialog } from "@/components/library/SmartPlaylistDialog";
 import { SongList, type SongEntry } from "@/components/library/SongList";
 import { SongMenu } from "@/components/library/SongMenu";
+import { type PlaylistRow, useAllPlaylists } from "@/components/library/useAllPlaylists";
 import { useTrackFinder } from "@/components/library/useLibrary";
 import { useRatings } from "@/components/library/useRatings";
 import { useSmartSongs } from "@/components/library/useSmartSongs";
@@ -605,27 +606,6 @@ function GroupPage({ group, kind, onNewPlaylist }: { group: LibraryGroup | undef
       <h2 className="pt-2 text-base font-bold tracking-tight">Songs</h2>
       <SongList songs={entries} onNewPlaylist={onNewPlaylist} />
     </CoverPage>
-  );
-}
-
-interface PlaylistRow {
-  /** Null for favorites. */
-  id: string | null;
-  name: string;
-  tracks: TrackRef[];
-  smart?: boolean;
-}
-
-function useAllPlaylists(): PlaylistRow[] {
-  const favorites = useLibraryStore((s) => s.favorites);
-  const playlists = useLibraryStore((s) => s.playlists);
-  const findSongs = useSmartSongs();
-  return useMemo(
-    () => [
-      { id: null, name: "Favorites", tracks: favorites },
-      ...playlists.map(({ id, name, tracks, rules }) => ({ id, name, tracks: rules ? findSongs(rules) : tracks, smart: Boolean(rules) })),
-    ],
-    [favorites, playlists, findSongs]
   );
 }
 

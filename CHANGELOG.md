@@ -21,6 +21,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - Record what you play in Keys, up to 5 minutes, only you or together with the song, and save it as a sound file
 - Sort your library by file type or file size
 - Roles in a Jam: the DJ's effects are heard by everyone, a co-host controls the music and the queue, and a listener only listens. The host can also let everyone change the effects
+- Add a whole album, folder or playlist to a Jam
 
 ### Fixed
 - A new loop in **Keys** no longer skips its first note the first time it repeats.

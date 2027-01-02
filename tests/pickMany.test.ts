@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { findCopy } from "../src/lib/jam/match";
-import { inFileOrder, lengthNote, roomFor, tick } from "../src/lib/jam/pickMany";
+import { addLabel, inFileOrder, lengthNote, roomFor, tick } from "../src/lib/jam/pickMany";
 import type { LocalTrack } from "../src/lib/local/types";
 
 const track = (path: string, title: string, durationMs = 100_000) => ({ path, title, artist: "Unknown Artist", album: "", durationMs }) as LocalTrack;
@@ -41,4 +41,10 @@ test("says when the own copy is longer or shorter", () => {
   expect(lengthNote(0, 100_000)).toBe(null);
   expect(lengthNote(102_000, 100_000)).toContain("2 seconds longer");
   expect(lengthNote(99_000, 100_000)).toContain("1 second shorter");
+});
+
+test("the button says how many songs will be added", () => {
+  expect([addLabel(1, 30), addLabel(12, 30), addLabel(30, 30), addLabel(42, 18), addLabel(5, 1)]).toEqual([
+    "Add the song", "Add all 12 songs", "Add all 30 songs", "Add the first 18 of 42 songs", "Add the first of 5 songs",
+  ]);
 });

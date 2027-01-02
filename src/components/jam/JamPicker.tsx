@@ -1,6 +1,8 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import { Check, FolderOpen, Music, Plus } from "lucide-react";
-import { LocalCover } from "@/components/library/LocalCover";
+import { JamPickMany, type PickKind } from "@/components/jam/JamPickMany";
+import { JamPickSong } from "@/components/jam/JamPickSong";
+import { Segmented } from "@/components/settings/controls";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -8,16 +10,23 @@ import { fitsTheme, themeText } from "@/lib/jam/duel";
 import { isSameSong } from "@/lib/jam/match";
 import { toShared } from "@/lib/jam/player";
 import { type JamSong, readSong } from "@/lib/jam/protocol";
+import { isFilePath } from "@/lib/local/folders";
 import type { LocalTrack } from "@/lib/local/types";
 import { buildSearchIndex, searchLibrary } from "@/lib/search";
 import { isMainWindow } from "@/lib/runtime";
-import { formatDuration } from "@/lib/utils";
 import { useJamStore } from "@/store/jamStore";
 import { useLibraryStore } from "@/store/libraryStore";
 import { useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 const SHOWN = 40;
+
+const TABS: { id: "songs" | PickKind; label: string }[] = [
+  { id: "songs", label: "Songs" },
+  { id: "albums", label: "Albums" },
+  { id: "folders", label: "Folders" },
+  { id: "playlists", label: "Playlists" },
+];
 
 /** Something else that plays here, such as in another app, which the library can't offer. */
 function PlayingNow() {
@@ -78,6 +87,11 @@ export function JamPicker({ onClose, duel }: { onClose: () => void; duel?: DuelP
   const tracks = useMemo(() => (theme === undefined ? all : all.filter((t) => fitsTheme(theme, t) && readSong(toShared(t)))), [all, theme]);
   const add = useJamStore((s) => s.add);
   const aux = useJamStore((s) => s.aux !== null);
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("songs");
+  // Everyone picks one song then
+  const many = !duel && !aux;
+  const hasFolders = useMemo(() => many && tracks.some((t) => isFilePath(t.path)), [many, tracks]);
+  const kind = many && tab !== "songs" ? tab : null;
   const [typed, setTyped] = useState("");
   const query = useDeferredValue(typed);
   const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
@@ -95,6 +109,10 @@ export function JamPicker({ onClose, duel }: { onClose: () => void; duel?: DuelP
     if (aux) return onClose();
     setAdded((before) => new Set(before).add(track.path));
   };
+  const addMany = (key: string, some: LocalTrack[]) => {
+    add(some);
+    setAdded((before) => new Set(before).add(key));
+  };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="flex max-h-[min(40rem,calc(100dvh-2rem))] flex-col overflow-hidden">
@@ -106,23 +124,12 @@ export function JamPicker({ onClose, duel }: { onClose: () => void; duel?: DuelP
         {!duel && isMainWindow() && <FromComputer onChosen={onClose} />}
         {tracks.length > 0 ? (
           <>
+            {many && <Segmented label="What to add" options={TABS.filter((t) => t.id !== "folders" || hasFolders)} value={tab} onChange={setTab} />}
             <Input autoFocus value={typed} maxLength={200} placeholder="Search your library" aria-label="Search your library" className="shrink-0" onChange={(e) => setTyped(e.target.value)} />
-            <ul className="-mx-2 min-h-0 flex-1 overflow-y-auto" aria-label={query.trim() ? "Found songs" : "Newest songs"}>
-              {found.map((track) => (
-                <li key={track.path} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-accent/50">
-                  <LocalCover track={track} className="h-10 w-10 rounded-md" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{track.title}</p>
-                    <p className="truncate text-xs text-muted-foreground">{track.artist}</p>
-                  </div>
-                  <span className="text-xs tabular-nums text-muted-foreground">{formatDuration(track.durationMs)}</span>
-                  <Button variant="ghost" size="icon-sm" className="rounded-full" aria-label={added.has(track.path) ? `Add ${track.title} again` : `Add ${track.title}`} onClick={() => addOne(track)}>
-                    {added.has(track.path) ? <Check className="text-primary" /> : <Plus />}
-                  </Button>
-                </li>
-              ))}
+            {kind ? <JamPickMany key={kind} kind={kind} tracks={tracks} query={query} added={added} onAdd={addMany} /> : <ul className="-mx-2 min-h-0 flex-1 overflow-y-auto" aria-label={query.trim() ? "Found songs" : "Newest songs"}>
+              {found.map((track) => <JamPickSong key={track.path} track={track} added={added.has(track.path)} onAdd={() => addOne(track)} />)}
               {found.length === 0 && <li className="px-2 py-6 text-center text-sm text-muted-foreground">No songs found</li>}
-            </ul>
+            </ul>}
           </>
         ) : (
           <p className="text-sm text-muted-foreground">{duel && all.length > 0 ? "No song in your library fits. You can call the duel off." : "Your library in Glint is empty. Add a music folder there, or play a song in another app and add it here."}</p>

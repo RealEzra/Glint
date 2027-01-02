@@ -9,6 +9,12 @@ export function roomFor(queue: readonly Pick<JamEntry, "by">[], you: number | nu
   return Math.max(0, Math.min(MAX_QUEUE - queue.length, MAX_QUEUE_EACH - own) - waiting);
 }
 
+/** What the button says that adds a whole album or playlist, so nobody is surprised afterwards. */
+export function addLabel(songs: number, room: number): string {
+  if (songs <= room) return songs === 1 ? "Add the song" : `Add all ${songs} songs`;
+  return room === 1 ? `Add the first of ${songs} songs` : `Add the first ${room} of ${songs} songs`;
+}
+
 /** As a folder shows them, with "2" before "10". */
 export const inFileOrder = (tracks: readonly LocalTrack[]): LocalTrack[] => [...tracks].sort((a, b) => compareText(a.path, b.path));
 
