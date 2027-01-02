@@ -11,6 +11,7 @@ import {
   cleanName,
   type ClientMessage,
   DEFAULT_SETTINGS,
+  djOf,
   isCode,
   type JamSong,
   type JamState,
@@ -77,7 +78,7 @@ export interface ShownReaction {
   reaction: Reaction;
 }
 
-const EMPTY: JamState = { members: [], host: null, queue: [], now: null, votes: [], votesNeeded: 1, settings: DEFAULT_SETTINGS, aux: null, duel: undefined };
+const EMPTY: JamState = { members: [], host: null, queue: [], now: null, votes: [], votesNeeded: 1, settings: DEFAULT_SETTINGS, aux: null, duel: undefined, effects: undefined };
 const NOT_FOLLOWING: FollowState = { songId: null, has: "looking", source: null, following: "jam" };
 
 export type JamPhase = "off" | "joining" | "on" | "reconnecting";
@@ -149,6 +150,8 @@ interface JamStore extends JamState {
   pretend: (code: string, open: () => JamSocket, starts: boolean) => void;
   playBefore: () => void;
   setOnDiscord: (on: boolean) => void;
+  /** The DJ holds the song still or turns it back, so it's nowhere near its place. */
+  rests: (on: boolean) => void;
   /** Where the Jam's song is right now, in milliseconds. */
   position: () => number;
   /** How long it is until a moment in the server's time, in milliseconds. */
@@ -174,11 +177,24 @@ function write(storage: "localStorage" | "sessionStorage", key: string, value: s
 
 export const isJamOn = (s: Pick<JamStore, "phase">) => s.phase === "on" || s.phase === "reconnecting";
 export const isHost = (s: Pick<JamStore, "you" | "host">) => s.you !== null && s.you === s.host;
+const roleOf = (s: Pick<JamStore, "you" | "members">) => s.members.find((m) => m.id === s.you)?.role;
+/** The host, and who the host made a co-host. */
+export const helpsHost = (s: Pick<JamStore, "you" | "host" | "members">) => isHost(s) || roleOf(s) === "cohost";
 /** Each person's songs play in turn, so nobody can move them. */
 export const inTurn = (s: Pick<JamStore, "settings">) => s.settings.turns || Boolean(s.settings.aux);
 /** Whether this person may pause, skip and seek for everyone. */
-export const hasControls = (s: Pick<JamStore, "you" | "host" | "settings">) => isHost(s) || s.settings.everyoneControls;
-export const canAdd = (s: Pick<JamStore, "you" | "host" | "settings">) => isHost(s) || !s.settings.hostAdds;
+export const hasControls = (s: Pick<JamStore, "you" | "host" | "settings" | "members">) => helpsHost(s) || s.settings.everyoneControls;
+export const canAdd = (s: Pick<JamStore, "you" | "host" | "settings" | "members">) => helpsHost(s) || (!s.settings.hostAdds && roleOf(s) !== "listener");
+/** Whether this person's effects are for everyone. */
+export const isDj = (s: Pick<JamStore, "you" | "host" | "settings" | "members" | "now">) => s.you !== null && djOf(s) === s.you;
+export const hasEffects = (s: JamStore) => isDj(s) || s.settings.everyoneEffects;
+/** In a Jam where someone else has the effects. */
+export const effectsLocked = (s: JamStore) => s.effects !== undefined && isJamOn(s) && !hasEffects(s);
+/** Null without a Jam, or in one whose server doesn't know about it. */
+export const djName = (s: JamStore): string | null => {
+  const dj = s.effects && isJamOn(s) ? djOf(s) : null;
+  return s.members.find((m) => m.id === dj)?.name ?? null;
+};
 
 /** The server takes 30 messages at once, and then 5 a second. This leaves room for everything else. */
 const ADD_AT_ONCE = 10;
@@ -251,6 +267,8 @@ export const useJamStore = create<JamStore>((set, get) => {
     say(adding.done);
     stopAdding();
   };
+
+  const cantAdd = () => (roleOf(get()) === "listener" ? "You're a listener in this Jam, so you can't add songs. The host can change that." : "Only the host adds songs to this Jam.");
 
   const onlyHost = () => say("Only the host can do that. You can vote to skip the song.");
 
@@ -424,6 +442,15 @@ export const useJamStore = create<JamStore>((set, get) => {
       else if (left.length > 0) say(`${left.map((m) => m.name).join(" and ")} left the Jam`);
     }
     if (after.host !== undefined && after.host === you && before.host !== null && before.host !== you) say("You're the host of this Jam now");
+    else if (before.effects && before.members.length > 0) {
+      const now = { ...before, ...after };
+      const dj = djOf(now);
+      if (dj !== null && dj !== djOf(before)) {
+        if (dj === you) say("You're the DJ now. Everyone hears your effects.");
+        // In turns it changes with every song
+        else if (!inTurn(now)) say(`${now.members.find((m) => m.id === dj)?.name ?? "Someone else"} is the DJ now`);
+      }
+    }
     const { duel } = after;
     if (duel && duel.phase !== before.duel?.phase && you !== null) {
       const mine = duel.by.includes(you);
@@ -629,7 +656,7 @@ export const useJamStore = create<JamStore>((set, get) => {
     send,
 
     add: (tracks) => {
-      if (!canAdd(get())) return say("Only the host adds songs to this Jam.");
+      if (!canAdd(get())) return say(cantAdd());
       // The server says nothing about songs that it doesn't take
       const all = tracks.map(toShared).filter(readSong);
       const { queue, you, settings } = get();
@@ -651,7 +678,7 @@ export const useJamStore = create<JamStore>((set, get) => {
 
     openFiles: async (paths) => {
       if (!canAdd(get())) {
-        say("Only the host adds songs to this Jam.");
+        say(cantAdd());
         return null;
       }
       try {
@@ -696,6 +723,7 @@ export const useJamStore = create<JamStore>((set, get) => {
     },
     dropReaction: (id) => set((s) => ({ reactions: s.reactions.filter((r) => r.id !== id) })),
     rejoin: () => follower?.rejoin(serverTime()),
+    rests: (on) => follower?.rests(on),
 
     playBefore: () => {
       const { before } = get();

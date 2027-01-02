@@ -7,10 +7,10 @@ import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { JamEntry } from "@/lib/jam/protocol";
 import { formatDuration } from "@/lib/utils";
-import { canAdd, hasControls, inTurn, isHost, useJamStore } from "@/store/jamStore";
+import { canAdd, hasControls, inTurn, helpsHost, useJamStore } from "@/store/jamStore";
 
 function QueueRow({ song, index, count }: { song: JamEntry; index: number; count: number }) {
-  const host = useJamStore(isHost);
+  const host = useJamStore(helpsHost);
   const controls = useJamStore(hasControls);
   const turns = useJamStore(inTurn);
   const mine = useJamStore((s) => s.you === song.by);

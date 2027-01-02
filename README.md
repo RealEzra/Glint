@@ -148,11 +148,13 @@ While Glint plays your own music, open **Effects** in the player. Hold the keys 
 
 Open **Jam**, start one, and send your friends the link or the code. Everyone needs Glint. The Jam never sends the music itself: each person plays the song from their own library, their music server, or Spotify (with [Soloist](#spotify-soloist)), and Glint shows who doesn't have it.
 
+The host can give people a role in the list of people: the **DJ** has the effects, and everyone hears them. A **co-host** controls the music and the queue, and a **listener** adds no songs. Without a DJ, the host has the effects, or with **Take turns as DJ** whoever's song plays. **Everyone changes the effects** opens them to all. You hear effects when Glint plays the song itself on a computer.
+
 If you have a music server, you can add a guest account on it to the link, under the Jam's **Options**. Friends on a computer then hear songs they don't have from there, for as long as the Jam goes on. Make an account just for this and never use your own: its password is in the link, and it works until you change it on your server.
 
 With **Pass the aux**, everyone picks one song at a time, in turn, and the others score it. The host turns it on.
 
-The names you choose, the songs in the Jam, votes, scores, and reactions go through Glint's server on Cloudflare. They're deleted when the Jam ends, which is 10 minutes after everyone has left or after 24 hours. Anyone with the link can join, up to 16 people, until the host locks the Jam. People who were in it before can still come back, unless the host removed them.
+The names you choose, the songs in the Jam, votes, scores, reactions, roles, and the DJ's effects go through Glint's server on Cloudflare. They're deleted when the Jam ends, which is 10 minutes after everyone has left or after 24 hours. Anyone with the link can join, up to 16 people, until the host locks the Jam. People who were in it before can still come back, unless the host removed them.
 
 When it's over, choose **Keep the songs** to save the ones you have as a playlist.
 

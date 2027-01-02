@@ -10,7 +10,7 @@ const isPlaylistFile = (path: string) => /\.m3u8?$/i.test(path);
 /** Plays audio files and folders dropped anywhere on the window, or adds them to the Jam. Desktop main window only. */
 export function FileDrop() {
   const [dropping, setDropping] = useState(false);
-  const what = useJamStore((s) => (!isJamOn(s) ? "Drop to play" : canAdd(s) ? "Drop to add to the Jam" : "Only the host adds songs to this Jam"));
+  const what = useJamStore((s) => (!isJamOn(s) ? "Drop to play" : canAdd(s) ? "Drop to add to the Jam" : "You can't add songs to this Jam"));
 
   useEffect(() => {
     let cancelled = false;

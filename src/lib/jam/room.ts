@@ -1,14 +1,17 @@
 /** One Jam: who's in it, what plays and what comes next. It knows nothing about connections, so tests and the demo can use it too. */
+import { type EffectsChange, type JamEffects, movesSong } from "./jamEffects";
 import { PICK_MS, RESULT_MS, samePick, type SavedDuel, showDuel, VOTE_MS, winnersOf } from "./duel";
 import {
   type ClientMessage,
   type CloseReason,
   DEFAULT_SETTINGS,
+  djOf,
   type HasSong,
   JAM_VERSION,
   type JamAux,
   type JamEntry,
   type JamPlaying,
+  type JamRole,
   type JamSettings,
   type JamState,
   MAX_MEMBERS,
@@ -41,6 +44,7 @@ interface Member {
   goneAt: number | null;
   has: HasSong;
   duels?: boolean;
+  role?: JamRole;
 }
 
 /** What's kept while the server sleeps. */
@@ -63,6 +67,9 @@ export interface SavedRoom {
   /** Only while the aux is passed around. */
   aux?: SavedAux | null;
   duel?: SavedDuel | null;
+  /** Jams that began before this existed don't have it. */
+  effects?: EffectsChange;
+  held?: JamEffects["held"];
 }
 
 interface SavedAux {
@@ -153,7 +160,7 @@ export class JamRoom {
   state(): JamState {
     const { members, host, now, votes, settings } = this.s;
     return {
-      members: members.map(({ id, name, goneAt, has, duels }) => ({ id, name, here: goneAt === null, has, duels: Boolean(duels) })),
+      members: members.map(({ id, name, goneAt, has, duels, role }) => ({ id, name, here: goneAt === null, has, duels: Boolean(duels), ...(role && { role }) })),
       host,
       queue: this.upcoming(),
       now,
@@ -163,6 +170,7 @@ export class JamRoom {
       settings: { ...DEFAULT_SETTINGS, ...settings },
       aux: this.s.aux ? showAux(this.s.aux) : null,
       duel: this.s.duel ? showDuel(this.s.duel) : null,
+      effects: { on: this.s.effects ?? {}, held: this.s.held ?? null },
     };
   }
 
@@ -201,6 +209,7 @@ export class JamRoom {
     if (!member || member.goneAt !== null) return;
     member.goneAt = now;
     this.touch("members");
+    this.letGo(id);
     this.afterLeaving(now);
   }
 
@@ -210,7 +219,9 @@ export class JamRoom {
     if (!member || this.ended) return;
     const { s } = this;
     const isHost = s.host === id;
-    const controls = isHost || s.settings.everyoneControls;
+    const helps = isHost || member.role === "cohost";
+    const controls = helps || s.settings.everyoneControls;
+    const isDj = djOf(this.state()) === id;
     const refuse = (why: Refusal) => void this.out.push({ to: id, message: { type: "refused", why } });
 
     switch (message.type) {
@@ -223,7 +234,7 @@ export class JamRoom {
       case "react":
         return void this.out.push({ message: { type: "reaction", by: id, reaction: message.reaction } });
       case "add": {
-        if (s.settings.hostAdds && !isHost) return refuse("not-allowed");
+        if (!helps && (s.settings.hostAdds || member.role === "listener")) return refuse("not-allowed");
         const pick = s.settings.aux ? s.queue.findIndex((song) => song.by === id && !song.duel) : -1;
         if (pick >= 0) {
           // One song each, so this is a change of mind
@@ -240,13 +251,13 @@ export class JamRoom {
       case "remove": {
         const song = s.queue.find((q) => q.id === message.id);
         if (!song) return;
-        if (!isHost && song.by !== id) return refuse("not-allowed");
+        if (!helps && song.by !== id) return refuse("not-allowed");
         s.queue = s.queue.filter((q) => q !== song);
         return this.touch("queue");
       }
       case "move": {
         // Whose turn it is decides the order then
-        if (!isHost || this.inTurn()) return refuse("not-allowed");
+        if (!helps || this.inTurn()) return refuse("not-allowed");
         const song = s.queue.find((q) => q.id === message.id);
         if (!song) return;
         const rest = s.queue.filter((q) => q !== song);
@@ -319,7 +330,8 @@ export class JamRoom {
         s.duel = null;
         return this.touch("duel");
       case "settings": {
-        if (!isHost) return refuse("not-allowed");
+        // Who has the effects may also share them
+        if (!isHost && !(isDj && Object.keys(message.change).every((key) => key === "everyoneEffects"))) return refuse("not-allowed");
         s.settings = { ...s.settings, ...message.change };
         // With only the host's songs, there are no turns to take
         if (message.change.aux) Object.assign(s.settings, { hostAdds: false, turns: false });
@@ -335,7 +347,36 @@ export class JamRoom {
         if (!isHost) return refuse("not-allowed");
         if (this.member(message.member)?.goneAt !== null) return;
         s.host = message.member;
+        this.setRole(message.member, this.member(message.member)?.role === "dj" ? "dj" : null);
         return this.touch("host");
+      case "role":
+        // The host can do all of it anyway, and only hands the effects to someone
+        if (!isHost || (message.member === id && message.role !== "dj" && message.role !== null)) return refuse("not-allowed");
+        return this.setRole(message.member, message.role);
+      case "effects": {
+        if (!isDj && !s.settings.everyoneEffects) return refuse("not-allowed");
+        s.effects = { ...s.effects, ...message.change };
+        this.touch("effects");
+        const rate = s.effects.tempo ?? 1;
+        if (!s.now || (s.now.rate ?? 1) === rate) return;
+        s.now = { ...s.now, rate, positionMs: positionAt(s.now, now), at: now };
+        return this.touch("now");
+      }
+      case "hold": {
+        if (message.effect) {
+          if (!isDj && !s.settings.everyoneEffects) return refuse("not-allowed");
+          s.held = { by: id, effect: message.effect };
+          return this.touch("effects");
+        }
+        // Someone else may have taken over
+        if (s.held?.by !== id) return;
+        const moved = movesSong(s.held.effect);
+        this.letGo(id);
+        if (!moved || message.positionMs === undefined || !s.now) return;
+        // Both only ever fall behind
+        s.now = { ...s.now, positionMs: Math.min(message.positionMs, positionAt(s.now, now)), at: now };
+        return this.touch("now");
+      }
       case "kick":
         if (!isHost || message.member === id) return refuse("not-allowed");
         if (!this.member(message.member)) return;
@@ -437,6 +478,22 @@ export class JamRoom {
     for (const part of parts) this.dirty.add(part);
   }
 
+  /** There's one DJ at a time. */
+  private setRole(id: number, role: JamRole | null) {
+    for (const m of this.s.members) {
+      if (m.id === id) m.role = role ?? undefined;
+      else if (role === "dj" && m.role === "dj") m.role = undefined;
+    }
+    this.touch("members");
+  }
+
+  /** An effect doesn't stay held by someone who's gone. */
+  private letGo(id: number) {
+    if (this.s.held?.by !== id) return;
+    this.s.held = null;
+    this.touch("effects");
+  }
+
   /** Two people can't have the same name, or one could pass for the other. */
   private freeName(name: string): string {
     const taken = new Set(this.s.members.map((m) => m.name.toLowerCase()));
@@ -449,7 +506,7 @@ export class JamRoom {
 
   private songEnd(): number | null {
     const { now } = this.s;
-    return now?.playing ? now.at + now.song.durationMs - now.positionMs : null;
+    return now?.playing ? now.at + (now.song.durationMs - now.positionMs) / (now.rate ?? 1) : null;
   }
 
   private next(now: number, positionMs = 0) {
@@ -466,7 +523,8 @@ export class JamRoom {
     this.countScores();
     s.queue = s.queue.filter((q) => q !== song);
     // Someone who starts a Jam with the song they're playing shouldn't hear a gap
-    s.now = { song, playing: true, positionMs, at: positionMs > 0 ? now : now + GAP_MS };
+    const rate = s.effects?.tempo ?? 1;
+    s.now = { song, playing: true, positionMs, at: positionMs > 0 ? now : now + GAP_MS, ...(rate !== 1 && { rate }) };
     if (!song.duel) s.lastBy = song.by;
     this.newSong();
   }
@@ -503,6 +561,7 @@ export class JamRoom {
     const { s } = this;
     const token = this.member(id)?.token;
     if (token && mayReturn) s.known = [...(s.known ?? []), { token, id }].slice(-MAX_KNOWN);
+    this.letGo(id);
     s.members = s.members.filter((m) => m.id !== id);
     s.votes = s.votes.filter((v) => v !== id);
     if (s.host === id) s.host = this.here()[0]?.id ?? null;

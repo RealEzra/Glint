@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
-import { ExternalLink, Pause, Play, Plus, SkipForward, ThumbsDown } from "lucide-react";
+import { Disc3, ExternalLink, Pause, Play, Plus, SkipForward, ThumbsDown } from "lucide-react";
 import { JamCover } from "@/components/jam/JamCover";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { isGlintCopy } from "@/lib/jam/follow";
+import { changesIn, NO_SHARED } from "@/lib/jam/jamEffects";
 import { lengthNote } from "@/lib/jam/pickMany";
 import { type JamSong, REACTIONS } from "@/lib/jam/protocol";
 import { openExternalUrl } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { useEffectsStore } from "@/store/effectsStore";
-import { hasControls, SOURCE_NAMES, useJamStore } from "@/store/jamStore";
+import { djName, hasControls, isDj, SOURCE_NAMES, useJamStore } from "@/store/jamStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 const spotifyPage = ({ spotify, title, artist }: JamSong) =>
@@ -41,6 +43,8 @@ function OwnStatus({ song }: { song: JamSong }) {
   const paused = useJamStore((s) => s.now?.playing === false);
   const rejoin = useJamStore((s) => s.rejoin);
   const speed = usePlayerStore((s) => s.speed);
+  const rate = useJamStore((s) => s.now?.rate ?? 1);
+  const shared = useJamStore((s) => s.effects !== undefined);
   const ownMs = usePlayerStore((s) => s.track?.durationMs ?? 0);
   const row = "flex flex-wrap items-center gap-x-3 gap-y-2 text-sm";
   if (following !== "jam") {
@@ -60,7 +64,11 @@ function OwnStatus({ song }: { song: JamSong }) {
       </div>
     );
   }
-  if (speed !== 1 && !paused) {
+  // Only Glint's own player can do what the DJ does
+  if (shared && !isGlintCopy(source) && rate !== 1 && !paused) {
+    return <p className={cn(row, "text-muted-foreground")}>The DJ changed the speed. {source === "spotify" ? "Spotify" : "The other app"} can't follow, so you're not at the same place as the others.</p>;
+  }
+  if (!shared && speed !== 1 && !paused) {
     const normal = () => {
       useAppStore.getState().setPlaybackSpeed(1);
       useEffectsStore.getState().setEffects({ tempo: 1 });
@@ -75,6 +83,23 @@ function OwnStatus({ song }: { song: JamSong }) {
   // Without tags only the file's name says what it is, and people export a song again under the same one
   const other = !song.artist && has === "yes" ? lengthNote(ownMs, song.durationMs) : null;
   return <p className={cn(row, "text-muted-foreground")}>{other ?? (paused ? "Paused for everyone" : `Together with the others, from ${SOURCE_NAMES[source ?? "library"]}`)}</p>;
+}
+
+/** Who has the effects, and what this person can't hear of them. */
+function Dj() {
+  const name = useJamStore(djName);
+  const you = useJamStore(isDj);
+  const everyone = useJamStore((s) => s.settings.everyoneEffects);
+  const on = useJamStore((s) => s.effects !== undefined && Object.keys(changesIn(NO_SHARED, { ...NO_SHARED, ...s.effects.on })).length > 0);
+  const deaf = useJamStore((s) => s.follow.has === "yes" && s.follow.following === "jam" && !isGlintCopy(s.follow.source));
+  if (name === null) return null;
+  return (
+    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <Disc3 aria-hidden className={cn("h-3.5 w-3.5 shrink-0", on && "text-primary")} />
+      {everyone ? "Anyone can change the effects, for everyone" : you ? "You're the DJ, so everyone hears your effects" : `${name} is the DJ${on ? ", with effects on" : ""}`}
+      {deaf && on && ". You only hear them when Glint plays the song itself"}
+    </p>
+  );
 }
 
 function Reactions() {
@@ -126,7 +151,10 @@ export function JamNow({ onAdd }: { onAdd: (() => void) | null }) {
         </div>
       </div>
       <JamProgress durationMs={song.durationMs} />
-      <OwnStatus song={song} />
+      <div className="space-y-1.5">
+        <OwnStatus song={song} />
+        <Dj />
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           {controls && (

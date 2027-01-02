@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import type { JamSettings } from "@/lib/jam/protocol";
 import { isMainWindow } from "@/lib/runtime";
 import { useAppStore } from "@/store/appStore";
-import { isHost, useJamStore } from "@/store/jamStore";
+import { isDj, isHost, useJamStore } from "@/store/jamStore";
 import { canUseServer } from "@/store/serverStore";
 
 /** Anyone in the Jam can put it on their own profile, since anyone can share the link too. */
@@ -42,9 +42,10 @@ function DiscordOption() {
 
 /** Only Jam servers that know a setting say what it is. */
 const RULES: { key: keyof JamSettings; label: string; desc: string }[] = [
-  { key: "turns", label: "Take turns as DJ", desc: "Each person's next song plays in turn." },
+  { key: "turns", label: "Take turns as DJ", desc: "Each person's next song plays in turn, and its effects are up to them unless you chose a DJ." },
   { key: "aux", label: "Pass the aux", desc: "Everyone picks one song at a time, in turn, and the others score it." },
   { key: "everyoneControls", label: "Everyone controls the music", desc: "Anyone can pause, skip and jump around, not just you." },
+  { key: "everyoneEffects", label: "Everyone changes the effects", desc: "Anyone can change them for everyone, not just the DJ." },
   { key: "hostAdds", label: "Only you add songs", desc: "The others can still vote to skip." },
   { key: "locked", label: "Lock the Jam", desc: "Nobody new can join, even with the link." },
 ];
@@ -53,12 +54,15 @@ export function JamOptions() {
   const host = useJamStore(isHost);
   const settings = useJamStore((s) => s.settings);
   const send = useJamStore((s) => s.send);
+  const dj = useJamStore((s) => s.effects !== undefined && isDj(s));
   const discord = isMainWindow();
-  if (!host && !discord) return null;
+  if (!host && !dj && !discord) return null;
+  // The DJ may share the effects, and the rest is up to the host
+  const rules = host ? RULES : dj ? RULES.filter(({ key }) => key === "everyoneEffects") : [];
   return (
     <Card className="space-y-4 p-4 sm:p-5">
       <h2 className="font-semibold">Options</h2>
-      {host && RULES.filter(({ key }) => settings[key] !== undefined).map(({ key, label, desc }) => (
+      {rules.filter(({ key }) => settings[key] !== undefined).map(({ key, label, desc }) => (
         <SwitchRow key={key} label={label} desc={desc} checked={settings[key]} onChange={(on) => send({ type: "settings", change: { [key]: on } })} />
       ))}
       {host && canUseServer() && <ShareServer />}

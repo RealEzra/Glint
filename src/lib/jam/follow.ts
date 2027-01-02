@@ -12,7 +12,7 @@ const ENDING_MS = 2500;
 
 export interface Look {
   /** Where everyone should be. */
-  room: { playing: boolean; positionMs: number };
+  room: { playing: boolean; positionMs: number; rate?: number };
   /** Where this player is. */
   mine: { playing: boolean; positionMs: number; durationMs: number; speed?: number };
   now: number;
@@ -38,8 +38,8 @@ export function nextStep({ room, mine, now, toldAt, settled, fixedAt, misses }: 
     return room.playing ? "play" : "pause";
   }
   if (!room.playing || ending) return "ok";
-  // At another speed it would jump all the time. The Jam page offers to go back to normal.
-  if ((mine.speed ?? 1) !== 1) return "ok";
+  // At another speed than everyone it would jump all the time. The Jam page offers to go back.
+  if (Math.abs((mine.speed ?? 1) - (room.rate ?? 1)) > 0.005) return "ok";
   if (Math.abs(mine.positionMs - room.positionMs) <= DRIFT_MS) return "ok";
   // A player that keeps landing elsewhere is left alone for longer each time
   return now - fixedAt < COOL_DOWN_MS * 2 ** Math.min(misses, 3) ? "wait" : "seek";
@@ -113,6 +113,8 @@ export class JamFollower<C extends Copy> {
   private changedSince: number | null = null;
   private seeking = false;
   private stopped = false;
+  /** Someone holds the record still or turns it back. */
+  private resting = false;
   /** How far the server's time is ahead of this computer's. */
   private skew = 0;
 
@@ -135,7 +137,7 @@ export class JamFollower<C extends Copy> {
       this.expectChange();
       this.set({ songId: now?.song.id ?? null, has: "looking", source: null });
       if (now) void this.search(now.song);
-    } else if (now && before && (now.playing !== before.playing || now.at !== before.at)) {
+    } else if (now && before && (now.playing !== before.playing || now.at !== before.at || now.rate !== before.rate)) {
       this.expectChange();
     }
     this.align(time);
@@ -145,10 +147,10 @@ export class JamFollower<C extends Copy> {
   align(time: number, clock = Date.now()) {
     const { now, copy, player } = this;
     this.skew = time - clock;
-    if (this.stopped || this.loading || this.seeking) return;
+    if (this.stopped || this.loading || this.seeking || this.resting) return;
     this.stopStray(clock);
     if (!now || !copy) return;
-    const room = { playing: now.playing, positionMs: positionAt(now, time) };
+    const room = { playing: now.playing, positionMs: positionAt(now, time), rate: now.rate };
     if (this.state.following === "own") return;
     if (this.state.following === "paused") {
       // Pressing play is enough to come back
@@ -220,6 +222,13 @@ export class JamFollower<C extends Copy> {
     this.fixedAt = Date.now();
     // The next song may have come on meanwhile
     this.align(Date.now() + this.skew);
+  }
+
+  /** While the song itself is held or turned back, it's nowhere near its place. */
+  rests(on: boolean) {
+    if (this.resting === on) return;
+    this.resting = on;
+    if (!on) this.expectChange();
   }
 
   /** The person paused only for themselves. */

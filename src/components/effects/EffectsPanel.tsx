@@ -19,6 +19,7 @@ import { useEffectPrefs } from "@/lib/effects/prefs";
 import { anyEffect, type Effects, MOODS, NO_EFFECTS } from "@/lib/local/effects";
 import { useAppStore } from "@/store/appStore";
 import { useEffectsStore } from "@/store/effectsStore";
+import { djName, effectsLocked, useJamStore } from "@/store/jamStore";
 
 interface EffectsPanelProps {
   open: boolean;
@@ -36,6 +37,7 @@ export function EffectsPanel({ open, onClose, placement }: EffectsPanelProps) {
   useEffect(() => () => close.current(), []);
 
   const [walking, setWalking] = useState(false);
+  const locked = useJamStore(effectsLocked);
 
   return (
     <PlayerPanel label="Effects" open={open} onClose={onClose} placement={placement}>
@@ -44,22 +46,27 @@ export function EffectsPanel({ open, onClose, placement }: EffectsPanelProps) {
         <div className="fx" hidden={walking}>
           <Header onClose={onClose} />
           <div className="fx-body">
-            <div className="fx-deck">
-              <Filter />
-              <Pad />
+            <WhoseEffects />
+            <div className={lockedClass(locked)} inert={locked}>
+              <div className="fx-deck">
+                <Filter />
+                <Pad />
+              </div>
+              <LookAhead visible={open && !walking} />
+              <section aria-labelledby="fx-hold-title">
+                <h3 id="fx-hold-title" className="fx-heading">Hold <span>or keep 1 to 7 pressed</span></h3>
+                <HoldButtons visible={open} />
+              </section>
+              <section aria-labelledby="fx-cut-title">
+                <h3 id="fx-cut-title" className="fx-heading">Take out <span>tap, or hold for a moment</span></h3>
+                <CutButtons />
+              </section>
             </div>
-            <LookAhead visible={open && !walking} />
-            <section aria-labelledby="fx-hold-title">
-              <h3 id="fx-hold-title" className="fx-heading">Hold <span>or keep 1 to 7 pressed</span></h3>
-              <HoldButtons visible={open} />
-            </section>
-            <section aria-labelledby="fx-cut-title">
-              <h3 id="fx-cut-title" className="fx-heading">Take out <span>tap, or hold for a moment</span></h3>
-              <CutButtons />
-            </section>
             <WalkButton onClick={() => setWalking(true)} />
-            <Moods />
-            <Amounts />
+            <div className={lockedClass(locked)} inert={locked}>
+              <Moods />
+              <Amounts />
+            </div>
             <Karaoke onClose={onClose} />
             <AlsoOn />
             {hasMidi() && <MidiOptions visible={open} />}
@@ -69,6 +76,16 @@ export function EffectsPanel({ open, onClose, placement }: EffectsPanelProps) {
       </InPanel.Provider>
     </PlayerPanel>
   );
+}
+
+const lockedClass = (locked: boolean) => (locked ? "fx-part opacity-40" : "fx-part");
+
+/** In a Jam the effects are for everyone, and not everyone may change them. */
+function WhoseEffects() {
+  const dj = useJamStore(djName);
+  const locked = useJamStore(effectsLocked);
+  if (dj === null) return null;
+  return <p role="status" className="text-xs text-muted-foreground">{locked ? `${dj} is the DJ of this Jam. You hear their effects, and only they can change them.` : "Everyone in the Jam hears what you change here. Quieter vocals are only for you."}</p>;
 }
 
 function Header({ onClose }: { onClose: () => void }) {

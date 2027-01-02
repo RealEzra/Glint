@@ -2,7 +2,9 @@
  * What Glint and the Jam server say to each other. Both use this file, so neither has imports from the app.
  * A song is only described here. Its sound never leaves anyone's computer.
  */
+import type { HoldEffect } from "../local/effects";
 import { type DuelTheme, isDuelTheme } from "./duel";
+import { type EffectsChange, type JamEffects, readEffects, readHold } from "./jamEffects";
 
 export const JAM_VERSION = 1;
 export const MAX_MEMBERS = 16;
@@ -40,6 +42,10 @@ export interface JamEntry extends JamSong {
 
 export type HasSong = "looking" | "yes" | "no";
 
+/** What the host lets someone do. The DJ has the effects, a co-host the music and the queue, and a listener adds no songs. */
+export const ROLES = ["dj", "cohost", "listener"] as const;
+export type JamRole = (typeof ROLES)[number];
+
 export interface JamMember {
   id: number;
   name: string;
@@ -49,6 +55,7 @@ export interface JamMember {
   has: HasSong;
   /** Their Glint knows song duels. */
   duels?: boolean;
+  role?: JamRole;
 }
 
 export interface JamPlaying {
@@ -57,6 +64,8 @@ export interface JamPlaying {
   /** Where the song was at `at`, in the server's time. */
   positionMs: number;
   at: number;
+  /** How fast the DJ lets it run. 1 when it's missing. */
+  rate?: number;
 }
 
 export interface JamSettings {
@@ -70,9 +79,11 @@ export interface JamSettings {
   turns: boolean;
   /** Pass the aux: everyone picks one song at a time, in turn, and the others score it. Jam servers from before 2027 don't send it. */
   aux: boolean;
+  /** Everyone can change the effects, not only the DJ. Jam servers from before Jam roles don't send it. */
+  everyoneEffects: boolean;
 }
 
-export const DEFAULT_SETTINGS: JamSettings = { locked: false, hostAdds: false, everyoneControls: false, turns: false, aux: false };
+export const DEFAULT_SETTINGS: JamSettings = { locked: false, hostAdds: false, everyoneControls: false, turns: false, aux: false, everyoneEffects: false };
 
 export const MOST_STARS = 5;
 
@@ -125,6 +136,16 @@ export interface JamState {
   aux: JamAux | null;
   /** Null when there's none. Jam servers from before song duels don't send it. */
   duel?: JamDuel | null;
+  /** Jam servers from before Jam roles don't send it, and then everyone has their own effects. */
+  effects?: JamEffects;
+}
+
+/** Whose effects everyone hears: who has that role, or whose turn it is, or else the host. */
+export function djOf({ members, host, now, settings }: Pick<JamState, "members" | "host" | "now" | "settings">): number | null {
+  const chosen = members.find((m) => m.role === "dj" && m.here);
+  if (chosen) return chosen.id;
+  const turn = settings.turns || settings.aux ? members.find((m) => m.id === now?.song.by && m.here) : undefined;
+  return turn?.id ?? host;
 }
 
 export type ClientMessage =
@@ -149,6 +170,10 @@ export type ClientMessage =
   | { type: "duelEnd" }
   | { type: "settings"; change: Partial<JamSettings> }
   | { type: "host"; member: number }
+  | { type: "role"; member: number; role: JamRole | null }
+  | { type: "effects"; change: EffectsChange }
+  /** Null lets go. When the song is somewhere else because of it, that comes along. */
+  | { type: "hold"; effect: HoldEffect | null; positionMs?: number }
   | { type: "kick"; member: number }
   | { type: "end" };
 
@@ -327,6 +352,20 @@ export function readClientMessage(data: unknown): ClientMessage | null {
       const change = readSettings(from.change);
       return change && { type, change };
     }
+    case "role": {
+      const role = from.role === null ? null : ROLES.find((r) => r === from.role);
+      return isWhole(from.member) && role !== undefined ? { type, member: from.member, role } : null;
+    }
+    case "effects": {
+      const change = readEffects(from.change);
+      return change && { type, change };
+    }
+    case "hold": {
+      const { positionMs } = from;
+      const effect = readHold(from.effect);
+      if ((from.effect !== null && !effect) || (positionMs !== undefined && !isTime(positionMs))) return null;
+      return positionMs === undefined ? { type, effect } : { type, effect, positionMs };
+    }
     case "host":
     case "kick":
       return isWhole(from.member) ? { type, member: from.member } : null;
@@ -337,6 +376,6 @@ export function readClientMessage(data: unknown): ClientMessage | null {
 
 /** Where the song is at a moment in the server's time. */
 export function positionAt(now: JamPlaying, time: number): number {
-  const ms = now.playing ? now.positionMs + (time - now.at) : now.positionMs;
+  const ms = now.playing ? now.positionMs + (time - now.at) * (now.rate ?? 1) : now.positionMs;
   return Math.max(0, Math.min(now.song.durationMs, ms));
 }

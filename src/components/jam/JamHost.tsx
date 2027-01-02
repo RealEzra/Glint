@@ -5,6 +5,7 @@ import { JamReactions } from "@/components/jam/JamReactions";
 import { useCopyLink } from "@/components/jam/useCopyLink";
 import { Button } from "@/components/ui/button";
 import { showCode } from "@/lib/jam/protocol";
+import { watchJamEffects } from "@/lib/jam/shareEffects";
 import { useAppStore } from "@/store/appStore";
 import { notePlayedSongs } from "@/store/jamPlayedStore";
 import { isJamOn, useJamStore } from "@/store/jamStore";
@@ -51,6 +52,7 @@ export function JamHost() {
   const surprises = useAppStore((s) => s.surprises);
   const onItsPage = useAppStore((s) => s.route.type === "jam");
   useEffect(notePlayedSongs, []);
+  useEffect(watchJamEffects, []);
   useEffect(() => useJamStore.getState().resume(), []);
   if (!on) return null;
   return (
