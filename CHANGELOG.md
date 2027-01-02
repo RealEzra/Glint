@@ -4,6 +4,9 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 
 ## Unreleased
 
+### New
+- **Keep your sentences:** save what you lined up in **Play the lyrics** with the song, or choose **Put on a pad** and throw it into the music from the Studio's remix pads. The words you picked also wait for you when the next song starts.
+
 ### Improved
 - **Mixtapes:** a tape you begin is kept as a draft until you save it, and its whole label can be read on its card.
 - **Type along:** letters count right away on phone keyboards too.

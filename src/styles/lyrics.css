@@ -206,6 +206,16 @@
 .play-row button:last-child:hover {
   opacity: 1;
 }
+.play-saved button:first-child {
+  cursor: pointer;
+  touch-action: auto;
+}
+.play-saved small {
+  margin-left: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  opacity: 0.75;
+}
 .play-row svg {
   width: 0.8125rem;
   height: 0.8125rem;

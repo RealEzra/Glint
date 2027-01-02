@@ -1,5 +1,6 @@
 import { type Effects, HOLD_EFFECTS, type HoldEffect, NO_EFFECTS } from "@/lib/local/effects";
-import { PAD_BEATS, type PadBeats, PADS } from "@/lib/local/padBoard";
+import { PAD_BEATS, type PadBeats, PADS, type PadWords } from "@/lib/local/padBoard";
+import { readWords } from "@/lib/lyrics/sentences";
 import { readWalk } from "@/lib/local/walk";
 import type { TrackRef } from "@/lib/local/playlists";
 
@@ -11,6 +12,8 @@ export interface RemixCut {
   start: number;
   each: number;
   beats: PadBeats;
+  /** Sentences that were on pads. */
+  words?: PadWords[];
 }
 
 /** Something that changed the sound. `at` is the place in the song, in milliseconds. */
@@ -236,7 +239,13 @@ function readMove(m: unknown): RemixMove[] {
   if (isObject(m.cut)) {
     const { start, each } = m.cut;
     const beats = PAD_BEATS.find((b) => b === (m.cut as Record<string, unknown>).beats);
-    if (isNumber(start) && start >= 0 && isNumber(each) && each > 0.05 && each < 5 && beats) return [{ at, cut: { start, each, beats } }];
+    if (isNumber(start) && start >= 0 && isNumber(each) && each > 0.05 && each < 5 && beats) {
+      const words = (Array.isArray(m.cut.words) ? m.cut.words : []).slice(0, PADS).flatMap((w: unknown): PadWords[] => {
+        const pieces = isObject(w) && isPad(w.pad) && readWords(w.pieces);
+        return pieces ? [{ pad: w.pad as number, text: text(w.text), pieces, onBeat: w.onBeat === true }] : [];
+      });
+      return [{ at, cut: { start, each, beats, ...(words.length > 0 && { words }) } }];
+    }
   }
   return [];
 }

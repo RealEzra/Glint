@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { joinPieces, layOut } from "../src/lib/local/wordBoard";
+import { joinPieces, layOut } from "../src/lib/local/joinPieces";
 import { moveInRow, sungLines } from "../src/lib/lyrics/pieces";
 
 const piece = (start: number, seconds: number) => ({ start, end: start + seconds });

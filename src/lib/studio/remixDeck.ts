@@ -104,9 +104,9 @@ function save(track: LocalTrack, recording: RemixRecording, atMs: number, tell: 
 async function cutAgain(board: PadBoard, moves: RemixMove[], still: () => boolean) {
   const cuts = new Map<string, RemixCut>();
   for (const move of moves) if ("cut" in move) cuts.set(JSON.stringify(move.cut), move.cut);
-  for (const { beats, start, each } of [...cuts.values()].reverse()) {
+  for (const { beats, start, each, words } of [...cuts.values()].reverse()) {
     if (!still()) return;
-    await board.cut(beats, { start, each });
+    await board.cut(beats, { start, each }, words);
   }
 }
 

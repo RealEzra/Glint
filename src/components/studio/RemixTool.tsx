@@ -2,15 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, Repeat, Rewind, Scissors, Timer } from "lucide-react";
 import { LunaAtPads } from "@/components/party/LunaAtPads";
 import { RemixList } from "@/components/studio/RemixList";
+import { useOfThisSong } from "@/components/studio/useOfThisSong";
 import { PAD_BEATS, type PadBeats, type PadCut, PADS } from "@/lib/local/padBoard";
+import { PAD_KEYS } from "@/lib/local/pads";
+import { padWords } from "@/lib/lyrics/sentences";
 import { isCovered, isTyping } from "@/lib/playerKeys";
 import { stopRemix } from "@/lib/studio/remixDeck";
 import { useStudioStore } from "@/lib/studio/studioStore";
 import { useAppStore } from "@/store/appStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { useSentenceStore } from "@/store/sentenceStore";
 
-/** Next to each other for the right hand, while the left one can hold effects with the numbers. */
-const KEYS = [..."tyuighjk"];
 const BEATS: Record<PadBeats, string> = { 0.5: "½", 1: "1", 2: "2" };
 
 const pads = () => usePlayerStore.getState().pads();
@@ -23,6 +25,7 @@ const release = (pad: number) => pads()?.release(pad);
 export function RemixTool() {
   const { padBeats, padsRepeat, padsBackwards, padsOnBeat, change } = useStudioStore();
   const song = usePlayerStore((s) => s.track?.id);
+  const sentences = useOfThisSong(useSentenceStore((s) => s.sentences));
   const covered = useAppStore((s) => s.ambientOpen);
   const [cut, setCut] = useState<PadCut | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,7 +53,7 @@ export function RemixTool() {
     setBusy(true);
     setProblem("");
     const { track } = usePlayerStore.getState();
-    const made = await pads()?.cut(beats, part);
+    const made = await pads()?.cut(beats, part, padWords(sentences));
     setBusy(false);
     if (track?.id !== usePlayerStore.getState().track?.id) return;
     if (made === "too-long") setProblem("This song is too long for the pads. They take songs of up to 12 minutes.");
@@ -63,7 +66,7 @@ export function RemixTool() {
     <div className="flex h-full flex-col gap-3">
       <div role="group" aria-label="Pads" className="studio-pads">
         {Array.from({ length: PADS }, (_, i) => (
-          <Pad key={i} pad={i} shape={cut?.shapes[i]} lit={lit === i} backwards={padsBackwards} ready={ready} />
+          <Pad key={i} pad={i} shape={cut?.shapes[i]} says={cut?.words?.find((w) => w.pad === i)?.text} lit={lit === i} backwards={padsBackwards} ready={ready} />
         ))}
         {cut && <LunaAtPads busy={lit !== null || busy} />}
         {!cut && (
@@ -113,12 +116,14 @@ export function RemixTool() {
 interface PadProps {
   pad: number;
   shape: number[] | undefined;
+  /** The sentence that's on it. */
+  says: string | undefined;
   lit: boolean;
   backwards: boolean;
   ready: boolean;
 }
 
-function Pad({ pad, shape, lit, backwards, ready }: PadProps) {
+function Pad({ pad, shape, says, lit, backwards, ready }: PadProps) {
   const down = useRef(false);
   const letGo = () => {
     if (!down.current) return;
@@ -136,8 +141,9 @@ function Pad({ pad, shape, lit, backwards, ready }: PadProps) {
       className="studio-pad"
       data-lit={lit || undefined}
       disabled={!ready}
-      aria-label={`Pad ${pad + 1}`}
-      aria-keyshortcuts={KEYS[pad].toUpperCase()}
+      aria-label={says ? `Pad ${pad + 1}: ${says}` : `Pad ${pad + 1}`}
+      title={says}
+      aria-keyshortcuts={PAD_KEYS[pad].toUpperCase()}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -161,7 +167,8 @@ function Pad({ pad, shape, lit, backwards, ready }: PadProps) {
           <path d={shape.map((peak, i) => `M${i + 0.5} ${10 - Math.max(0.4, peak * 9)}V${10 + Math.max(0.4, peak * 9)}`).join("")} />
         </svg>
       )}
-      <kbd aria-hidden>{KEYS[pad].toUpperCase()}</kbd>
+      {says && <span aria-hidden className="studio-pad-words">{says}</span>}
+      <kbd aria-hidden>{PAD_KEYS[pad].toUpperCase()}</kbd>
     </button>
   );
 }
@@ -172,7 +179,7 @@ function usePadKeys(on: boolean) {
     const down = new Map<string, number>();
     const onDown = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target) || isCovered()) return;
-      const pad = KEYS.indexOf(e.key.toLowerCase());
+      const pad = PAD_KEYS.indexOf(e.key.toLowerCase());
       if (pad < 0) return;
       e.preventDefault();
       down.set(e.code, pad);

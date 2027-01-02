@@ -1145,6 +1145,16 @@
   font-weight: 600;
 }
 
+.studio-pad-words {
+  position: absolute;
+  inset: auto 0.4rem 0.3rem;
+  overflow: hidden;
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .studio-pad:active:not(:disabled) {
   translate: 0 2px;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), 0 1px 0 rgb(0 0 0 / 0.42);

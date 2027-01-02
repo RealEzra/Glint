@@ -1,4 +1,4 @@
-import type { Piece } from "@/lib/local/wordBoard";
+import type { Piece } from "@/lib/local/joinPieces";
 import type { LyricLine } from "@/lib/lyrics/lrclib";
 import { buildTimeline, seekTarget } from "@/lib/lyrics/timeline";
 import { sungWords } from "@/lib/lyrics/words";

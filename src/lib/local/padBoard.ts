@@ -1,10 +1,12 @@
 import { findBeat, onsetsOf } from "@/lib/local/beatMatch";
 import { beatMs } from "@/lib/local/effects";
 import type { Deck } from "@/lib/local/deck";
+import { makeSentence, type Piece } from "@/lib/local/joinPieces";
+import { PADS } from "@/lib/local/pads";
 import { SongSound } from "@/lib/local/songSound";
 import type { PlayingPad, SoundRack } from "@/lib/local/soundRack";
 
-export const PADS = 8;
+export { PADS };
 /** How many beats one pad can hold. */
 export const PAD_BEATS = [0.5, 1, 2] as const;
 export type PadBeats = (typeof PAD_BEATS)[number];
@@ -24,6 +26,14 @@ export const REST_MS = 2500;
 /** How many cuts of one song stay in memory. */
 const MOST_CUTS = 16;
 
+/** A sentence of sung words that takes the place of one piece. */
+export interface PadWords {
+  pad: number;
+  text: string;
+  pieces: Piece[];
+  onBeat: boolean;
+}
+
 export interface PadCut {
   /** Where the first pad starts, in seconds of the song. */
   start: number;
@@ -32,7 +42,9 @@ export interface PadCut {
   beats: PadBeats;
   /** How loud each piece of each pad is, from 0 to 1. */
   shapes: number[][];
+  words?: PadWords[];
 }
+type CutPlan = Pick<PadCut, "start" | "each" | "beats" | "words">;
 
 export const wrap = (value: number, period: number) => ((value % period) + period) % period;
 
@@ -83,7 +95,7 @@ export interface PadOptions {
 
 /** What's heard of the pads. `at` is the place in the song, in milliseconds. */
 export type PadMove = { at: number } & (
-  | { cut: Pick<PadCut, "start" | "each" | "beats"> }
+  | { cut: CutPlan }
   | { pad: number; repeat: boolean; backwards: boolean }
   | { up: number }
 );
@@ -130,17 +142,17 @@ export class PadBoard {
   }
 
   /** What's on the pads. */
-  get cutNow(): Pick<PadCut, "start" | "each" | "beats"> | null {
+  get cutNow(): CutPlan | null {
     if (!this.pieces) return null;
-    const { start, each, beats } = this.pieces.cut;
-    return { start, each, beats };
+    const { start, each, beats, words } = this.pieces.cut;
+    return { start, each, beats, ...(words && { words }) };
   }
 
   /**
    * Cuts what was just heard, or the part from a place on. Without `each`, pads are as long as the song's beats say.
-   * Null when the song can't be read, or something newer came.
+   * Sentences go on top of their pads. Null when the song can't be read, or something newer came.
    */
-  async cut(beats: PadBeats, part?: { start: number; each?: number }): Promise<PadCut | "too-long" | null> {
+  async cut(beats: PadBeats, part?: { start: number; each?: number }, words: PadWords[] = []): Promise<PadCut | "too-long" | null> {
     const start = part?.start;
     const { host } = this;
     const turn = ++this.turn;
@@ -157,7 +169,14 @@ export class PadBoard {
     const all = mono(sound, cut.start, cut.each * PADS);
     const piece = (i: number, backwards: boolean) => copyPiece(rack.context, sound, cut.start + i * cut.each, cut.each, backwards);
     const both = [false, true].map((backwards) => Array.from({ length: PADS }, (_, i) => piece(i, backwards)));
-    const pieces: Pieces = { path, bpm, beatAt, cut: { ...cut, beats, shapes: shapesOf(all, PADS, BARS) }, forwards: both[0], backwards: both[1] };
+    const shapes = shapesOf(all, PADS, BARS);
+    for (const { pad, pieces, onBeat } of words) {
+      const { joined } = makeSentence(sound, pieces, onBeat ? 60 / bpm : null, (length) => rack.context.createBuffer(sound.numberOfChannels, length, sound.sampleRate));
+      both[0][pad] = joined;
+      both[1][pad] = copyPiece(rack.context, joined, 0, joined.duration, true);
+      [shapes[pad]] = shapesOf(mono(joined, 0, joined.duration), 1, BARS);
+    }
+    const pieces: Pieces = { path, bpm, beatAt, cut: { ...cut, beats, shapes, ...(words.length > 0 && { words }) }, forwards: both[0], backwards: both[1] };
     this.earlier.set(keyOf(pieces.cut), pieces);
     for (const key of this.earlier.keys()) if (this.earlier.size > MOST_CUTS) this.earlier.delete(key);
     this.put(pieces);
@@ -166,7 +185,7 @@ export class PadBoard {
   }
 
   /** Goes back to an earlier cut right away. */
-  use(cut: Pick<PadCut, "start" | "each">) {
+  use(cut: Omit<CutPlan, "beats">) {
     const pieces = this.earlier.get(keyOf(cut));
     if (pieces && pieces !== this.pieces) this.put(pieces);
   }
@@ -239,7 +258,7 @@ export class PadBoard {
   }
 }
 
-const keyOf = ({ start, each }: Pick<PadCut, "start" | "each">) => `${start.toFixed(4)} ${each.toFixed(4)}`;
+const keyOf = ({ start, each, words }: Omit<CutPlan, "beats">) => `${start.toFixed(4)} ${each.toFixed(4)} ${JSON.stringify(words ?? [])}`;
 
 function mono(sound: AudioBuffer, start: number, seconds: number): Float32Array {
   const from = Math.max(0, Math.round(start * sound.sampleRate));

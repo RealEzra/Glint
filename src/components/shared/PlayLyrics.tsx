@@ -1,18 +1,25 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Play, Repeat, Square, Timer, Trash2, X } from "lucide-react";
+import { Bookmark, Check, Grid2x2, Play, Repeat, Square, Timer, Trash2, X } from "lucide-react";
+import { tryTo, useOfThisSong } from "@/components/studio/useOfThisSong";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useLyrics } from "@/hooks/useLyrics";
 import { useEffectsWork } from "@/lib/effects/available";
-import { itemAt } from "@/lib/lyrics/timeline";
+import { PAD_KEYS } from "@/lib/local/pads";
 import { moveInRow, type SungPiece, sungLines } from "@/lib/lyrics/pieces";
+import { MOST_WORDS, sameWords, type Sentence, sentenceText, type SentenceWord } from "@/lib/lyrics/sentences";
+import { itemAt } from "@/lib/lyrics/timeline";
 import { useAppStore } from "@/store/appStore";
+import { useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { useSentenceStore } from "@/store/sentenceStore";
 
-/** More doesn't fit, and nobody would remember the start. */
-const MOST = 32;
+/** What was lined up for each song, until Glint closes. The next song can start before someone is done. */
+const rows = new Map<string, SentenceWord[]>();
+const MOST_ROWS = 50;
 const board = () => usePlayerStore.getState().words();
 
-type Picked = SungPiece & { key: number };
+type Picked = SentenceWord & { key: number };
 
 /** Whether the lyrics of this song can be played, and whether they are. It ends with the song. */
 export function usePlayLyrics() {
@@ -33,13 +40,23 @@ export function PlayLyrics({ onEnd }: { onEnd: () => void }) {
   const lines = useMemo(() => sungLines(data?.syncedLines ?? [], track?.durationMs ?? 0, offsetMs), [data, track?.durationMs, offsetMs]);
   const exact = lines.some((l) => l.exact);
 
-  const [row, setRow] = useState<Picked[]>([]);
+  const nextKey = useRef(0);
+  const pick = (words: SentenceWord[]): Picked[] => words.map(({ text, space, start, end }) => ({ text, space, start, end, key: nextKey.current++ }));
+  const [row, setRow] = useState<Picked[]>(() => pick(rows.get(track?.id ?? "") ?? []));
+  const song = useRef(track?.id);
+  useEffect(() => {
+    if (!song.current) return;
+    rows.delete(song.current);
+    if (row.length > 0) rows.set(song.current, row);
+    if (rows.size > MOST_ROWS) rows.delete(rows.keys().next().value!);
+  }, [row]);
+  const saved = useOfThisSong(useSentenceStore((s) => s.sentences));
+  const same = saved.find((s) => sameWords(s.words, row));
   const [onBeat, setOnBeat] = useState(true);
   const [repeat, setRepeat] = useState(false);
   const [problem, setProblem] = useState("");
   /** What's heard: the row, or one piece of the lyrics or the row. */
   const [playing, setPlaying] = useState<{ what: "row" | string; piece: number | null } | null>(null);
-  const nextKey = useRef(0);
 
   useEffect(() => {
     const words = board();
@@ -56,7 +73,7 @@ export function PlayLyrics({ onEnd }: { onEnd: () => void }) {
     };
   }, []);
 
-  const play = async (pieces: SungPiece[], what: string, options?: { onBeat: boolean; repeat: boolean }) => {
+  const play = async (pieces: SentenceWord[], what: string, options?: { onBeat: boolean; repeat: boolean }) => {
     if (pieces.length === 0) return;
     // The one before it ends first, and would take the light with it
     board()?.stop();
@@ -65,7 +82,7 @@ export function PlayLyrics({ onEnd }: { onEnd: () => void }) {
   };
   const add = (piece: SungPiece) => {
     void play([piece], piece.id);
-    setRow((all) => (all.length < MOST ? [...all, { ...piece, key: nextKey.current++ }] : all));
+    setRow((all) => (all.length < MOST_WORDS ? [...all, ...pick([piece])] : all));
   };
   const change = (next: Picked[]) => {
     if (playing?.what === "row") board()?.stop();
@@ -73,6 +90,28 @@ export function PlayLyrics({ onEnd }: { onEnd: () => void }) {
   };
   const playRow = (options = { onBeat, repeat }) => void play(row, "row", options);
   const rowPlays = playing?.what === "row";
+
+  const save = (): Sentence | null => {
+    const local = usePlayerStore.getState().localPlaying();
+    return same ?? (local && useSentenceStore.getState().add(local, row, onBeat));
+  };
+  const putOnPad = (pad: number) => tryTo(() => {
+    const mine = save();
+    if (!mine) return;
+    const off = mine.pad === pad;
+    useSentenceStore.getState().putOnPad(mine.id, off ? null : pad, saved);
+    useMessageStore.getState().show(off ? `Pad ${pad + 1} has its piece of the song back` : `Your sentence is on pad ${pad + 1} in the Studio, key ${PAD_KEYS[pad].toUpperCase()}`);
+  });
+  const load = (sentence: Sentence) => {
+    const words = pick(sentence.words);
+    setRow(words);
+    setOnBeat(sentence.onBeat);
+    void play(words, "row", { onBeat: sentence.onBeat, repeat });
+  };
+  const remove = (sentence: Sentence) => tryTo(() => {
+    const undo = useSentenceStore.getState().remove(sentence.id);
+    useMessageStore.getState().show("Removed your sentence", { undo: () => tryTo(undo) });
+  });
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -113,6 +152,8 @@ export function PlayLyrics({ onEnd }: { onEnd: () => void }) {
       <section aria-label="Your sentence" className="play-tray mx-auto mb-4 w-[calc(100%-2.5rem)] max-w-[59rem]">
         {row.length > 0 ? (
           <Row row={row} lit={rowPlays ? playing.piece : null} onChange={change} onPlay={(piece) => void play([piece], `row-${piece.key}`)} />
+        ) : saved.length > 0 && !problem ? (
+          <Saved sentences={saved} onLoad={load} onRemove={remove} />
         ) : (
           <p role="status" className="px-1 py-2 text-sm text-foreground/80">
             {problem || (exact ? "Click words to hear them. They line up here, so you can make the singer say something new." : "Click lines to hear them. They line up here, so you can put the song in a new order.")}
@@ -130,10 +171,49 @@ export function PlayLyrics({ onEnd }: { onEnd: () => void }) {
             setRepeat(!repeat);
             if (rowPlays) playRow({ onBeat, repeat: !repeat });
           }}><Repeat /> Repeat</Button>
-          <Button size="sm" variant="ghost" className="ml-auto rounded-full" disabled={row.length === 0} onClick={() => change([])}><Trash2 /> Clear</Button>
+          <Button size="sm" variant="ghost" className="ml-auto rounded-full" disabled={row.length === 0 || Boolean(same)} title="Keep this sentence with the song" onClick={() => tryTo(() => void save())}>
+            {same ? <><Check /> Saved</> : <><Bookmark /> Save</>}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="ghost" className="rounded-full" disabled={row.length === 0} title="Throw it into the song with one key of the remix pads"><Grid2x2 /> {same && same.pad !== null ? `Pad ${same.pad + 1}` : "Put on a pad"}</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {PAD_KEYS.map((key, pad) => {
+                const there = saved.find((s) => s.pad === pad);
+                return (
+                  <DropdownMenuItem key={key} onSelect={() => putOnPad(pad)}>
+                    {there && there === same ? <Check /> : <span aria-hidden className="w-4 text-center text-xs text-muted-foreground">{key.toUpperCase()}</span>}
+                    <span className="max-w-56 truncate">Pad {pad + 1}{there && there !== same && `: ${sentenceText(there.words)}`}</span>
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button size="sm" variant="ghost" className="rounded-full" disabled={row.length === 0} onClick={() => change([])}><Trash2 /> Clear</Button>
           <Button size="sm" variant="ghost" className="rounded-full" onClick={onEnd}><X /> Done</Button>
         </div>
       </section>
+    </div>
+  );
+}
+
+/** The sentences of this song, while none is being made. */
+function Saved({ sentences, onLoad, onRemove }: { sentences: Sentence[]; onLoad: (sentence: Sentence) => void; onRemove: (sentence: Sentence) => void }) {
+  return (
+    <div>
+      <p className="mb-1.5 px-1 text-xs text-foreground/80">Your sentences. Click words above to make another one.</p>
+      <ul aria-label="Your sentences" className="play-row play-saved">
+        {sentences.map((sentence) => {
+          const text = sentenceText(sentence.words);
+          return (
+            <li key={sentence.id}>
+              <button type="button" title={text} onClick={() => onLoad(sentence)}>{text}{sentence.pad !== null && <small>Pad {sentence.pad + 1}</small>}</button>
+              <button type="button" aria-label={`Remove ${text}`} onClick={() => onRemove(sentence)}><X aria-hidden /></button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

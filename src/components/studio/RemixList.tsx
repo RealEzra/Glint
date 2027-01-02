@@ -1,35 +1,19 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Circle, LoaderCircle, Pencil, Play, Square, Trash2 } from "lucide-react";
-import { useTrackFinder } from "@/components/library/useLibrary";
+import { tryTo, useOfThisSong } from "@/components/studio/useOfThisSong";
 import { pictureOf, type Remix, type RemixTake } from "@/lib/studio/remix";
 import { playRemix, recordRemix, stopRemix, useRemixDeck } from "@/lib/studio/remixDeck";
 import { formatDuration } from "@/lib/utils";
-import { libraryCopy } from "@/store/djStore";
 import { useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { useRemixStore } from "@/store/remixStore";
 
 const LONGEST_NAME = 60;
 
-/** Hands a problem to the person instead of the console. */
-function tryTo(then: () => void) {
-  try {
-    then();
-  } catch (e) {
-    useMessageStore.getState().showError((e as Error).message);
-  }
-}
-
 /** Records what someone does to the song, and plays it again. */
 export function RemixList() {
-  const track = usePlayerStore((s) => s.track);
-  const saved = useRemixStore((s) => s.remixes);
   const { mode, id } = useRemixDeck();
-  const finder = useTrackFinder();
-  const remixes = useMemo(() => {
-    const path = saved.length > 0 && libraryCopy(track, finder)?.path;
-    return path ? saved.filter((r) => r.path === path || finder.find(r)?.path === path) : [];
-  }, [saved, track, finder]);
+  const remixes = useOfThisSong(useRemixStore((s) => s.remixes));
   const recording = mode === "recording";
 
   return (
