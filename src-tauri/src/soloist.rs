@@ -129,6 +129,11 @@ fn resolve_binary_path(app: &AppHandle) -> Option<PathBuf> {
     None
 }
 
+/// Glint shows what Soloist says, and keeps it for bug reports in the dev tools. The key has no place in there.
+fn without_key(line: &str, key: &str) -> String {
+    if key.is_empty() { line.to_string() } else { line.replace(key, "(key)") }
+}
+
 fn push_log(logs: &Arc<Mutex<VecDeque<String>>>, line: String) {
     if let Ok(mut guard) = logs.lock() {
         if guard.len() >= MAX_LOG_LINES {
@@ -426,11 +431,12 @@ impl SoloistManager {
 
         if let Some(stdout) = child.stdout.take() {
             let logs_ref = Arc::clone(&self.logs);
+            let key = key.clone();
             std::thread::spawn(move || {
                 let reader = BufReader::new(stdout);
                 for line in reader.lines().flatten() {
                     if !line.trim().is_empty() {
-                        push_log(&logs_ref, line);
+                        push_log(&logs_ref, without_key(&line, &key));
                     }
                 }
             });
@@ -443,6 +449,7 @@ impl SoloistManager {
                 let reader = BufReader::new(stderr);
                 for line in reader.lines().flatten() {
                     if !line.trim().is_empty() {
+                        let line = without_key(&line, &key);
                         if line.to_lowercase().contains("error")
                             || line.to_lowercase().contains("expired")
                         {
@@ -467,6 +474,17 @@ impl SoloistManager {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_key_is_never_in_what_soloist_says() {
+        let key = "spak_madeup_0123456789";
+        for line in ["args: --api-key spak_madeup_0123456789 --ws x", "error: invalid key 'spak_madeup_0123456789'", "spak_madeup_0123456789spak_madeup_0123456789"] {
+            let shown = without_key(line, key);
+            assert!(!shown.contains("madeup") && shown.contains("(key)"), "{shown}");
+        }
+        assert_eq!(without_key("Connected", key), "Connected");
+        assert_eq!(without_key("Connected", ""), "Connected");
+    }
 
     #[test]
     fn downloads_only_from_encrypted_addresses() {

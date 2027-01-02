@@ -26,6 +26,8 @@ export function hideInText(text: string): string {
     .replace(/\b(Bearer|Basic|Token)\s+[\w.~+/=-]{6,}/gi, `$1 ${HIDDEN}`)
     .replace(/(:\/\/)[^\s/@]+@/g, `$1${HIDDEN}@`)
     .replace(/(#(?:pair|guest|key)=)[^\s"'&]+/gi, `$1${HIDDEN}`)
+    .replace(/\bspak_\w+/gi, HIDDEN)
+    .replace(/(--api-key[\s=]+"?)[^\s"]+/gi, `$1${HIDDEN}`)
     .replace(/([?&](?:u|p|t|s|k|key|token|password|apikey|api_key|code|secret)=)[^\s"'&#]+/gi, `$1${HIDDEN}`)
     .replace(/("?\b(?:password|passwd|token|secret|api[_-]?key|stream[_-]?key|authorization)\b"?\s*[:=]\s*"?)[^\s",}]+/gi, `$1${HIDDEN}`);
 }
