@@ -36,6 +36,8 @@ interface LibraryStore extends LibraryData, SplitLibrary, PlaylistFile {
   init: () => Promise<void>;
   refresh: () => Promise<void>;
   addFolders: () => Promise<void>;
+  /** A folder that Glint made. */
+  addFolder: (path: string) => Promise<void>;
   removeFolder: (path: string) => Promise<void>;
   requestAndroidAccess: () => void;
   setIncludeShort: (include: boolean) => void;
@@ -228,6 +230,8 @@ export const useLibraryStore = create<LibraryStore>((set, get) => {
         fail(err);
       }
     },
+
+    addFolder: (path) => scan("library_add_folders", { paths: [path] }),
 
     removeFolder: (path) => scan("library_remove_folder", { path }),
 

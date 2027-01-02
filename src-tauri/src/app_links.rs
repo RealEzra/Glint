@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_deep_link::DeepLinkExt;
 
-const EVENT: &str = "app-link";
+pub const EVENT: &str = "app-link";
 /// A mixtape in a link has at most 8,000 characters.
 const MAX_LINK: usize = 9_000;
 

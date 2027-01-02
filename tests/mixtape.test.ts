@@ -3,7 +3,7 @@ import { djSong, rankEnergy } from "../src/lib/foryou/smartDj";
 import { evenly, songsAlong, starAt, starMap } from "../src/lib/foryou/starMap";
 import { TrackFinder } from "../src/lib/local/playlists";
 import type { LocalTrack } from "../src/lib/local/types";
-import { type DeckSeen, fillTape, mergeTapes, moveSong, newTape, readTapeFile, readTapes, sideMs, sideRoom, stepDeck, tapeFile, tapeSongs, wearOf } from "../src/lib/tape/mixtape";
+import { type DeckSeen, fillTape, mergeTapes, moveSong, newTape, readTapeFile, readTapes, sideMs, sideRoom, stepDeck, tapeFile, tapeSongs, wearOf, withFiles } from "../src/lib/tape/mixtape";
 
 const track = (n: number, more: Partial<LocalTrack> = {}): LocalTrack => ({ path: `/${n}.mp3`, title: `Song ${n}`, artist: `Artist ${n}`, album: `Album ${n}`, durationMs: 240_000, ...more });
 const songs = Array.from({ length: 40 }, (_, i) => track(i));
@@ -39,7 +39,23 @@ describe("a mixtape", () => {
     const read = readTapeFile(file, 9, "b");
     expect(read).toMatchObject({ id: "b", label: "Summer", minutes: 60, createdAt: 9 });
     const theirs = new TrackFinder([track(1, { path: "D:/x.flac", durationMs: 241_000 })]);
-    expect(tapeSongs(read.sides[0], theirs).map((t) => t?.path ?? null)).toEqual([null, "D:/x.flac", null, null, null, null, null]);
+    expect(tapeSongs(read.sides[0], theirs, new Set()).map((t) => t?.path ?? null)).toEqual([null, "D:/x.flac", null, null, null, null, null]);
+  });
+
+  test("songs that came with it play from there, and the rest from the library", () => {
+    const own = "C:/Glint/tapes/x/01.mp3";
+    const start = tape();
+    const [a, b] = start.sides;
+    const got = withFiles(start, [own, null, ...a.slice(2).map(() => null), "C:/b.mp3"]);
+    expect(got.sides[0][0]).toEqual({ ...a[0], path: own });
+    expect(got.sides[0][1]).toEqual(a[1]);
+    if (b.length > 0) expect(got.sides[1][0].path).toBe("C:/b.mp3");
+    const library = new TrackFinder([track(0), track(1)]);
+    expect(tapeSongs(got.sides[0], library, new Set([own])).slice(0, 2).map((t) => t?.path)).toEqual([own, track(1).path]);
+    // Once the file is gone, a copy in the library does too
+    expect(tapeSongs(got.sides[0], library, new Set())[0]?.path).toBe(track(0).path);
+    // Where the music lies stays here
+    expect(tapeFile(got)).not.toContain("tapes/x");
   });
 
   test("other files are refused in plain words", () => {

@@ -93,8 +93,12 @@ impl Library {
         Ok(next)
     }
 
-    /// Whether the page may read this file: it's in the library, or the user opened it.
-    fn allows(&self, app: &AppHandle, path: &str) -> bool {
+    /// Whether the page may read this file: it's in the library, came with a mixtape, or the user opened it.
+    pub(crate) fn allows(&self, app: &AppHandle, path: &str) -> bool {
+        #[cfg(desktop)]
+        if crate::tape_music::is_one(app, path) {
+            return true;
+        }
         if self.opened.lock().is_ok_and(|o| o.contains(path)) {
             return true;
         }

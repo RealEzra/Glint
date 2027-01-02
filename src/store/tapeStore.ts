@@ -6,6 +6,7 @@ import { keep } from "@/lib/keep";
 import { type DeckSeen, mergeTapes, type Mixtape, readTapes, type Side, SIDE_NAMES, sideMs, sideRoom, stepDeck, type TapeSong, tapeSongs } from "@/lib/tape/mixtape";
 import { isBrimful, songForC, TURNS_TO_C } from "@/lib/tape/sideC";
 import { SideRecording } from "@/lib/tape/recording";
+import { forgetTapeMusic, listTapeMusic } from "@/lib/tape/tapeMusic";
 import { useAppStore } from "@/store/appStore";
 import { useLibraryStore } from "@/store/libraryStore";
 import { useMessageStore } from "@/store/messageStore";
@@ -59,6 +60,11 @@ interface TapeStore {
   /** Adds tapes from a backup. */
   restore: (saved: Mixtape[]) => void;
   setAuto: (auto: boolean) => void;
+  /** Songs that came with tapes and aren't in the library. */
+  files: ReadonlySet<string>;
+  /** Looks for them, only the first time. */
+  findFiles: () => Promise<void>;
+  addFiles: (paths: string[]) => void;
   /** Winds to one of its songs first, if there's an `index`. */
   play: (id: string, side: Side, index?: number) => Promise<void>;
   turnOver: () => void;
@@ -68,6 +74,7 @@ interface TapeStore {
 
 export const useTapeStore = create<TapeStore>((set, get) => {
   let timer = 0;
+  let finding: Promise<void> | null = null;
   const store = (tapes: Mixtape[]) => {
     try {
       localStorage.setItem(KEY, JSON.stringify(tapes));
@@ -222,21 +229,34 @@ export const useTapeStore = create<TapeStore>((set, get) => {
       get().dropDraft(id);
       if (get().deck?.id === id) eject();
       store(get().tapes.filter((t) => t.id !== id));
-      return () => store(mergeTapes(get().tapes, gone));
+      const hasFiles = gone.some((t) => t.sides.flat().some((s) => get().files.has(s.path)));
+      // One after the other, or taking it back quickly could come first
+      const forgotten = hasFiles ? forgetTapeMusic(id, true).catch(() => {}) : null;
+      return () => {
+        store(mergeTapes(get().tapes, gone));
+        void forgotten?.then(() => forgetTapeMusic(id, false)).catch(() => {});
+      };
     },
     restore: (saved) => store(mergeTapes(get().tapes, saved)),
     setAuto: (auto) => {
       keep(AUTO_KEY, auto ? "1" : null);
       set({ auto });
     },
+    files: new Set(),
+    findFiles: () =>
+      (finding ??= listTapeMusic().then((paths) => get().addFiles(paths)).catch((err) => console.warn("The songs of mixtapes weren't found:", err))),
+    addFiles: (paths) => {
+      if (paths.length > 0) set({ files: new Set([...get().files, ...paths]) });
+    },
     play: async (id, side, index = 0) => {
+      await get().findFiles();
       const tape = get().tapes.find((t) => t.id === id);
       if (!tape) return;
       // The other side would be taken for something else that plays
       window.clearInterval(timer);
       if (get().deck?.id !== id) turns = 0;
       const finder = new TrackFinder(everyTrack(useLibraryStore.getState()), useServerStore.getState().server?.key ?? null);
-      const songs = tapeSongs(tape.sides[side], finder).flatMap((track, i) => (track ? [{ track, song: tape.sides[side][i], i }] : []));
+      const songs = tapeSongs(tape.sides[side], finder, get().files).flatMap((track, i) => (track ? [{ track, song: tape.sides[side][i], i }] : []));
       const startIndex = Math.max(0, songs.findIndex((s) => s.i >= index));
       if (songs.length === 0) {
         eject();

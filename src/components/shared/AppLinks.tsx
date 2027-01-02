@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { Cassette } from "@/components/tape/Cassette";
+import { KeepWithMusic } from "@/components/tape/TapeMusic";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { readAppLink } from "@/lib/appLink";
 import { invoke, listen } from "@/lib/ipc";
 import type { Mixtape } from "@/lib/tape/mixtape";
 import { readTapeData } from "@/lib/tape/tapeLink";
+import { type ChosenTape, takeOpenedTape } from "@/lib/tape/tapeMusic";
 import { useAppStore } from "@/store/appStore";
 import { useJamStore } from "@/store/jamStore";
 import { useMessageStore } from "@/store/messageStore";
@@ -17,13 +19,26 @@ function show(type: "jam" | "foryou") {
   navigate({ type });
 }
 
-/** Answers links that open Glint. Any website can have one, so nothing happens before someone says yes. */
+/** Answers links and mixtape files that open Glint. Any website can have one, so nothing happens before someone says yes. */
 export function AppLinks() {
   const [tape, setTape] = useState<Mixtape | null>(null);
+  const [chosen, setChosen] = useState<ChosenTape | null>(null);
 
   useEffect(() => {
     let gone = false;
+    const lookForFile = async () => {
+      try {
+        const opened = await takeOpenedTape();
+        if (!opened || gone) return;
+        // The newest one counts, and a file can also be without music
+        setTape(opened.songs > 0 ? null : opened.tape);
+        setChosen(opened.songs > 0 ? opened : null);
+      } catch (err) {
+        useMessageStore.getState().showError((err as Error).message);
+      }
+    };
     const look = async () => {
+      void lookForFile();
       const link = readAppLink(await invoke<string | null>("take_app_link").catch(() => null));
       if (!link || gone) return;
       const { showError } = useMessageStore.getState();
@@ -49,6 +64,7 @@ export function AppLinks() {
     };
   }, []);
 
+  if (chosen) return <KeepWithMusic key={chosen.tape.id} chosen={chosen} onKept={() => show("foryou")} onClose={() => setChosen(null)} />;
   if (!tape) return null;
   const songs = tape.sides.flat().length;
   return (

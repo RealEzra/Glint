@@ -57,6 +57,27 @@
       "icons/icon.ico",
       "icons/icon.png"
     ],
+    "fileAssociations": [
+      {
+        "ext": ["glinttape"],
+        "name": "Glint mixtape",
+        "description": "Glint mixtape",
+        "role": "Viewer",
+        "mimeType": "application/x-glint-tape",
+        "exportedType": {
+          "identifier": "com.ezra.glint.mixtape",
+          "conformsTo": ["public.data"]
+        }
+      }
+    ],
+    "linux": {
+      "deb": {
+        "files": { "/usr/share/mime/packages/glint.xml": "linux/glint-mime.xml" }
+      },
+      "rpm": {
+        "files": { "/usr/share/mime/packages/glint.xml": "linux/glint-mime.xml" }
+      }
+    },
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",

@@ -61,6 +61,8 @@ mod sylt;
 #[cfg(target_os = "windows")]
 mod taskbar_icon;
 #[cfg(desktop)]
+mod tape_music;
+#[cfg(desktop)]
 mod wake;
 #[cfg(desktop)]
 mod soloist;
@@ -603,7 +605,10 @@ pub fn run() {
         let builder = if tauri::is_dev() {
             builder
         } else {
-            builder.plugin(tauri_plugin_single_instance::init(|app, _, _| widget::show_main(app)))
+            builder.plugin(tauri_plugin_single_instance::init(|app, args, folder| {
+                widget::show_main(app);
+                tape_music::open(app, args.into_iter().skip(1), std::path::Path::new(&folder));
+            }))
         };
         builder
             .plugin(tauri_plugin_deep_link::init())
@@ -615,6 +620,7 @@ pub fn run() {
             .on_window_event(widget::on_main_window_event)
             .manage(library::SharedLibrary(Arc::default()))
             .manage(subsonic::MusicServer::default())
+            .manage(tape_music::ChosenTape::default())
             .register_asynchronous_uri_scheme_protocol(subsonic::SCHEME, subsonic::serve)
             .invoke_handler(tauri::generate_handler![
                 app_links::take_app_link,
@@ -732,6 +738,12 @@ pub fn run() {
                 lrclib::get_lyrics_puzzle,
                 lrclib::publish_lyrics,
                 translate::translate_lyrics,
+                tape_music::save_tape_with_music,
+                tape_music::pick_tape_file,
+                tape_music::take_tape_file,
+                tape_music::keep_tape_music,
+                tape_music::list_tape_music,
+                tape_music::forget_tape_music,
                 subsonic::get_music_server,
                 subsonic::test_music_server,
                 subsonic::connect_music_server,
@@ -773,6 +785,7 @@ pub fn run() {
                 devtools::start(app.handle());
                 start_color::apply(app.handle());
                 app_links::start(app.handle());
+                tape_music::open(app.handle(), std::env::args_os().skip(1).filter_map(|a| a.into_string().ok()), &std::env::current_dir().unwrap_or_default());
                 let paired_devices = devtools::data_dir(app.handle())?.join("paired-devices.json");
                 let pairing = Arc::new(pairing::Pairing::new(paired_devices));
                 app.manage(Arc::clone(&pairing));
@@ -901,6 +914,13 @@ pub fn run() {
             #[cfg(desktop)]
             if let tauri::RunEvent::Exit = _event {
                 before_quit(_app);
+            }
+            // A mixtape that was opened in the Finder
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &_event {
+                if tape_music::open(_app, urls.iter().map(ToString::to_string), std::path::Path::new("/")) {
+                    widget::show_main(_app);
+                }
             }
             // Clicking the Dock icon while the window is hidden
             #[cfg(target_os = "macos")]

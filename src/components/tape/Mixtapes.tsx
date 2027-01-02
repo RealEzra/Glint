@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from "react";
-import { CassetteTape, Circle, FileUp, Link, MoreHorizontal, Pencil, Play, Plus, RefreshCw, Share2, Square, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CassetteTape, Circle, FileMusic, FileUp, Link, MoreHorizontal, Pencil, Play, Plus, RefreshCw, Share2, Square, Trash2, X } from "lucide-react";
 import { useTrackFinder } from "@/components/library/useLibrary";
 import { SwitchRow } from "@/components/settings/controls";
 import { Cassette } from "@/components/tape/Cassette";
 import { Ribbon } from "@/components/tape/Ribbon";
 import { TapeEditor } from "@/components/tape/TapeEditor";
+import { GiveWithMusic, KeepWithMusic } from "@/components/tape/TapeMusic";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToday } from "@/hooks/useToday";
@@ -14,13 +15,15 @@ import { saveFile } from "@/lib/saveFile";
 import { type Mixtape, newTape, readTapeFile, SIDE_NAMES, tapeFile, tapeSongs } from "@/lib/tape/mixtape";
 import { occasionOf } from "@/lib/tape/occasion";
 import { tapeLink } from "@/lib/tape/tapeLink";
+import { canKeepTapeMusic, type ChosenTape, pickTape } from "@/lib/tape/tapeMusic";
+import { isServerPath } from "@/lib/server/serverSong";
 import { useAppStore } from "@/store/appStore";
 import { useMessageStore } from "@/store/messageStore";
 import { useTapeStore } from "@/store/tapeStore";
 import { useAskedWindow } from "@/store/windowStore";
 
 const MAX_FILE = 200_000;
-const fileName = (label: string) => `${label.replace(/[^\p{L}\p{N}\p{M}]+/gu, " ").trim().slice(0, 60) || "mixtape"}.glint-tape.json`;
+const fileName = (label: string, ending: string) => `${label.replace(/[^\p{L}\p{N}\p{M}]+/gu, " ").trim().slice(0, 60) || "mixtape"}.${ending}`;
 const fail = (err: unknown) => useMessageStore.getState().showError((err as Error).message);
 
 const RecordDot = () => <Circle className="fill-[#e5484d] text-[#e5484d]" />;
@@ -66,10 +69,14 @@ function TapeCard({ tape, occasion, onEdit }: { tape: Mixtape; occasion: string 
   const hasDraft = useTapeStore((s) => s.drafts.some((t) => t.id === tape.id));
   const { play, remove, turnOver, eject } = useTapeStore.getState();
   const songs = tape.sides.flat();
-  const here = useMemo(() => tapeSongs(tape.sides.flat(), finder).filter(Boolean).length, [tape, finder]);
+  const files = useTapeStore((s) => s.files);
+  const found = useMemo(() => tapeSongs(tape.sides.flat(), finder, files), [tape, finder, files]);
+  const here = found.filter(Boolean).length;
+  const paths = found.map((t) => (t && !isServerPath(t.path) ? t.path : null));
+  const [giving, setGiving] = useState(false);
   const share = async () => {
     try {
-      if (await saveFile(fileName(tape.label), tapeFile(tape))) useMessageStore.getState().show("Mixtape saved as a file. Send it to someone with Glint, who hears it with their own copies of the songs.");
+      if (await saveFile(fileName(tape.label, "glint-tape.json"), tapeFile(tape))) useMessageStore.getState().show("Mixtape saved as a file. Send it to someone with Glint, who hears it with their own copies of the songs.");
     } catch {
       useMessageStore.getState().showError("The file wasn't saved. Try another folder.");
     }
@@ -103,7 +110,7 @@ function TapeCard({ tape, occasion, onEdit }: { tape: Mixtape; occasion: string 
         <h3 className="break-words text-sm font-semibold">{tape.label || "Untitled"}</h3>
         {occasion && <p className="text-xs font-medium text-primary">{occasion}</p>}
         {tape.note && <p className="line-clamp-2 text-sm italic">“{tape.note}”</p>}
-        <p className="text-xs text-muted-foreground">{songs.length} {songs.length === 1 ? "song" : "songs"}{here < songs.length && `, ${here} in your library`}</p>
+        <p className="text-xs text-muted-foreground">{songs.length} {songs.length === 1 ? "song" : "songs"}{here < songs.length && `, ${here} on this device`}</p>
         {hasDraft && <p className="text-xs text-primary">Has changes that aren't saved yet</p>}
       </div>
       <div className="flex items-center justify-center gap-2">
@@ -121,10 +128,12 @@ function TapeCard({ tape, occasion, onEdit }: { tape: Mixtape; occasion: string 
             <DropdownMenuItem onSelect={() => window.setTimeout(onEdit)}><Pencil /> Change it</DropdownMenuItem>
             {songs.length > 0 && <DropdownMenuItem onSelect={() => void copyLink()}><Link /> Copy a link to share</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => void share()}><Share2 /> Save as a file to share</DropdownMenuItem>
+            {canKeepTapeMusic() && paths.some(Boolean) && <DropdownMenuItem onSelect={() => window.setTimeout(() => setGiving(true))}><FileMusic /> Save with the music</DropdownMenuItem>}
             <DropdownMenuItem onSelect={deleteIt}><Trash2 /> Delete</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {giving && <GiveWithMusic tape={tape} name={fileName(tape.label, "glinttape")} paths={paths} onClose={() => setGiving(false)} />}
     </li>
   );
 }
@@ -150,12 +159,27 @@ export function Mixtapes() {
     useMessageStore.getState().show("Recording. Everything you play goes on side A, and skipping ends a song there.");
   };
   useAskedWindow({ tape: make });
+  useEffect(() => void useTapeStore.getState().findFiles(), []);
+  const [chosen, setChosen] = useState<ChosenTape | null>(null);
+  const keep = (tape: Mixtape) => {
+    useTapeStore.getState().save(tape);
+    useMessageStore.getState().show(`Opened the mixtape “${tape.label || "Untitled"}”`);
+  };
+  const choose = async () => {
+    if (!canKeepTapeMusic()) return input.current?.click();
+    try {
+      const picked = await pickTape();
+      if (!picked) return;
+      if (picked.songs > 0) setChosen(picked);
+      else keep(picked.tape);
+    } catch (err) {
+      fail(err);
+    }
+  };
   const open = async (file: File) => {
     try {
       if (file.size > MAX_FILE) throw new Error("This file isn't a mixtape from Glint.");
-      const tape = readTapeFile(await file.text(), Date.now(), crypto.randomUUID());
-      useTapeStore.getState().save(tape);
-      useMessageStore.getState().show(`Opened the mixtape “${tape.label || "Untitled"}”`);
+      keep(readTapeFile(await file.text(), Date.now(), crypto.randomUUID()));
     } catch (err) {
       fail(err);
     }
@@ -165,7 +189,7 @@ export function Mixtapes() {
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 px-1">
         <h2 id="fy-tapes" className="text-lg font-semibold tracking-tight">Mixtapes</h2>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" className="rounded-full" onClick={() => input.current?.click()}><FileUp /> Open a file</Button>
+          <Button variant="outline" size="sm" className="rounded-full" onClick={() => void choose()}><FileUp /> Open a file</Button>
           {canRecordTape() && <Button variant="outline" size="sm" className="rounded-full" title="Everything you play from now on goes on the tape" disabled={recording} onClick={recordLive}><RecordDot /> Record live</Button>}
           {tapes.length + begun.length > 0 && <Button size="sm" className="rounded-full" onClick={make}><Plus /> New mixtape</Button>}
         </div>
@@ -187,7 +211,7 @@ export function Mixtapes() {
           <CassetteTape aria-hidden className="h-7 w-7 shrink-0 text-primary" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">Make someone a mixtape</p>
-            <p className="text-sm text-muted-foreground">Fill both sides of a 60 or 90 minute tape, write the label, and turn it over halfway. You can share it as a link or a file, without the music.</p>
+            <p className="text-sm text-muted-foreground">Fill both sides of a 60 or 90 minute tape, write the label, and turn it over halfway. {canKeepTapeMusic() ? "You can share it as a link, or as a file with the music in it." : "You can share it as a link or a file, without the music."}</p>
           </div>
           <Button size="sm" className="rounded-full" onClick={make}><Plus /> New mixtape</Button>
         </div>
@@ -201,6 +225,7 @@ export function Mixtapes() {
           <div className="max-w-md px-1"><SwitchRow label="Turn over by itself" desc="Side B starts on its own, without anyone turning the tape." checked={auto} onChange={useTapeStore.getState().setAuto} /></div>
         </>
       )}
+      {chosen && <KeepWithMusic chosen={chosen} onClose={() => setChosen(null)} />}
       {editing && <TapeEditor start={editing} onClose={() => setEditing(null)} onReopen={setEditing} />}
     </section>
   );

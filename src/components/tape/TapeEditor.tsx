@@ -21,8 +21,9 @@ import { useTapeStore } from "@/store/tapeStore";
 
 function SideList({ tape, side, onChange }: { tape: Mixtape; side: Side; onChange: (tape: Mixtape) => void }) {
   const finder = useTrackFinder();
+  const files = useTapeStore((s) => s.files);
   const songs = tape.sides[side];
-  const found = useMemo(() => tapeSongs(songs, finder), [songs, finder]);
+  const found = useMemo(() => tapeSongs(songs, finder, files), [songs, finder, files]);
   const used = sideMs(songs);
   const room = sideRoom(tape.minutes);
   const remove = (index: number) => {

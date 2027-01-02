@@ -167,12 +167,22 @@ export function mergeTapes(current: Mixtape[], saved: Mixtape[]): Mixtape[] {
   return [...current, ...saved.filter((t) => !known.has(t.id))].sort((a, b) => b.createdAt - a.createdAt);
 }
 
-/** The library's copy of each song. Tapes from someone else only know names, so those are looked up by name. */
-export const tapeSongs = (side: readonly TrackRef[], finder: TrackFinder): (LocalTrack | null)[] =>
+/**
+ * The copy of each song: the one that came with the tape, whose paths are in `files`, or the library's. Tapes from someone
+ * else may only know names, so those are looked up by name.
+ */
+export const tapeSongs = (side: readonly TrackRef[], finder: TrackFinder, files: ReadonlySet<string>): (LocalTrack | null)[] =>
   side.map((ref) => {
+    if (files.has(ref.path)) return { path: ref.path, title: ref.title, artist: ref.artist, album: ref.album, durationMs: ref.durationMs };
     const track = (ref.path ? finder.find(ref) : null) ?? finder.findSong(ref.title, ref.artist, ref.durationMs);
     return track && !track.missing ? track : null;
   });
+
+/** Puts the files that came with a tape in their places. They're in the order of its songs, side A first. */
+export function withFiles(tape: Mixtape, files: readonly (string | null)[]): Mixtape {
+  const put = (side: TapeSong[], from: number) => side.map((song, i) => ({ ...song, path: files[from + i] ?? song.path }));
+  return { ...tape, sides: [put(tape.sides[0], 0), put(tape.sides[1], tape.sides[0].length)] };
+}
 
 // ---- Playing it ----
 
