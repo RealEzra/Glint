@@ -1,16 +1,14 @@
 import { create } from "zustand";
 import type { QuizMode } from "@/lib/foryou/quiz";
+import { type QuizBest, type QuizBests, readQuizBests } from "@/lib/foryou/quizBests";
+import { type Missed, noteAnswer, readMissed } from "@/lib/foryou/quizMissed";
 
 const KEY = "glint_foryou_v1";
 
-export interface QuizBest {
-  points: number;
-  right: number;
-  rounds: number;
-}
-
 interface Saved {
-  best: Partial<Record<QuizMode, QuizBest>>;
+  best: QuizBests;
+  /** Songs that were wrong, which are asked again after some days. */
+  missed: Missed[];
   /** The Monday of the last recap that was closed on Home. */
   closedRecap: number;
   /** Smart DJ asked about transitions once. */
@@ -25,15 +23,9 @@ function load(): Saved {
   } catch {
     // Starts fresh
   }
-  const best: Saved["best"] = {};
-  const games = (saved.best ?? {}) as Record<string, Partial<QuizBest> | null>;
-  for (const mode of ["sound", "lyrics", "cover", "finish", "first", "plays"] as const) {
-    const game = games[mode];
-    const numbers = [game?.points, game?.right, game?.rounds];
-    if (numbers.every((n) => typeof n === "number" && Number.isFinite(n))) best[mode] = game as QuizBest;
-  }
   return {
-    best,
+    best: readQuizBests(saved.best),
+    missed: readMissed(saved.missed),
     closedRecap: typeof saved.closedRecap === "number" ? saved.closedRecap : 0,
     askedTransitions: saved.askedTransitions === true,
   };
@@ -42,6 +34,8 @@ function load(): Saved {
 interface ForYouStore extends Saved {
   /** Keeps a game's result if it's the best one. Returns whether it was. */
   finishQuiz: (mode: QuizMode, result: QuizBest) => boolean;
+  /** Remembers a wrong answer, or forgets it once it was right. */
+  noteAnswer: (mode: QuizMode, song: string, right: boolean) => void;
   closeRecap: (monday: number) => void;
   setAskedTransitions: () => void;
 }
@@ -50,9 +44,9 @@ interface ForYouStore extends Saved {
 export const useForYouStore = create<ForYouStore>((set, get) => {
   const save = (change: Partial<Saved>) => {
     set(change);
-    const { best, closedRecap, askedTransitions } = get();
+    const { best, missed, closedRecap, askedTransitions } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ best, closedRecap, askedTransitions }));
+      localStorage.setItem(KEY, JSON.stringify({ best, missed, closedRecap, askedTransitions }));
     } catch {
       // It lasts until Glint is closed
     }
@@ -65,7 +59,14 @@ export const useForYouStore = create<ForYouStore>((set, get) => {
       save({ best: { ...best, [mode]: result } });
       return true;
     },
+    noteAnswer: (mode, song, right) => {
+      const missed = noteAnswer(get().missed, mode, song, right, Date.now());
+      if (missed !== get().missed) save({ missed });
+    },
     closeRecap: (closedRecap) => save({ closedRecap }),
     setAskedTransitions: () => save({ askedTransitions: true }),
   };
 });
+
+/** Looks again at what's saved, after a backup came back. */
+export const reloadForYou = () => useForYouStore.setState(load());

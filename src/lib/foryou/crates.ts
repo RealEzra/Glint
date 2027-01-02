@@ -18,6 +18,17 @@ export const SAMPLE_MS = 15_000;
 /** Most songs have got going by then. */
 const USUAL_PART = 0.35;
 
+/** Whether there's any whole album, played or not. */
+export function ownsAlbums(tracks: readonly LocalTrack[]): boolean {
+  const songs = new Map<string, number>();
+  return tracks.some((track) => {
+    const key = track.missing ? "" : albumKey(track);
+    if (!key) return false;
+    songs.set(key, (songs.get(key) ?? 0) + 1);
+    return songs.get(key)! >= MIN_TRACKS;
+  });
+}
+
 /** Whole albums that are in the library but were never played, in another order each day. */
 export function unplayedAlbums(tracks: readonly LocalTrack[], plays: (t: LocalTrack) => number, day: number): CrateAlbum[] {
   const albums = new Map<string, LocalTrack[]>();

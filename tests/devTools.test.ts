@@ -33,7 +33,7 @@ describe("a release", () => {
 
 describe("secrets", () => {
   test("are hidden by their name", () => {
-    for (const name of ["password", "userPassword", "token", "access_token", "apiKey", "streamKey", "Authorization", "salt", "pin"]) expect(isSecretName(name)).toBe(true);
+    for (const name of ["password", "userPassword", "token", "access_token", "apiKey", "streamKey", "Authorization", "salt", "pin", "hue-application-key", "clientkey", "applicationKey", "pairingCode"]) expect(isSecretName(name)).toBe(true);
     for (const name of ["key", "author", "title", "keyName", "pinned", "passes", "tokenless"]) expect(isSecretName(name)).toBe(false);
     expect(redact({ typed: { address: "http://nas", password: "hunter2", user: "jo" } })).toEqual({ typed: { address: "http://nas", password: "•••", user: "jo" } });
     // An empty one says something about the bug
@@ -47,6 +47,14 @@ describe("secrets", () => {
     ];
     for (const text of secrets) expect(hideInText(text)).not.toMatch(/1234-abcd|abcdefghijk|hunter2|QWERTY12|26719a|c19b2d/);
     expect(hideInText(secrets[4])).toContain("id=4");
+    const more = ["https://x/?access_token=SECRET1", "https://x/?auth=SECRET1", "https://x/#access_token=SECRET1", '{"userToken":"SECRET1"}', "accessToken: SECRET1", "http://192.168.1.9/api/SECRET1abcdefghijklmnop/lights", "http://192.168.1.9:16021/api/v1/SECRET1abcdefghijklmnop/state"];
+    for (const text of more) expect(hideInText(text)).not.toContain("SECRET1");
+    for (const text of ["http://127.0.0.1:4190/api/set-song-requests", "the author: someone", "/api/state"]) expect(hideInText(text)).toBe(text);
+  });
+
+  test("addresses and headers stay useful", () => {
+    expect(redact(new URL("https://lrclib.net/api/get?token=abc&id=4"))).toBe("https://lrclib.net/api/get?token=•••&id=4");
+    expect(redact(new Headers({ "Content-Type": "text/plain", Authorization: "x y" }))).toEqual({ "content-type": "text/plain", authorization: "•••" });
   });
 
   test("are hidden in answers that are one themselves", () => {

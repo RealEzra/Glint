@@ -1,6 +1,6 @@
 import { type ReactNode, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
-  AlarmClock, BarChart3, Bug, Copy, Disc3, FolderPlus, GraduationCap, Heart, Home, Images, Keyboard, Library, ListEnd, ListMusic, ListPlus, ListStart, type LucideIcon, Maximize2, Mic2, Moon, Pause,
+  AlarmClock, BarChart3, Bug, Copy, Disc3, ExternalLink, FolderPlus, GraduationCap, Heart, Home, Images, Keyboard, Library, ListEnd, ListMusic, ListPlus, ListStart, type LucideIcon, Maximize2, Mic2, Moon, Pause,
   PencilLine, PictureInPicture2, Play, Repeat, ScrollText, Search, Server, Settings, Share2, Shuffle, SkipBack, SkipForward, StickyNote, Sun, Timer, Tv, Volume2, VolumeX, Wand2, SlidersVertical, Sparkles, Users, Cat, PartyPopper, PawPrint, Rabbit,
 } from "lucide-react";
 import { useDevPanel } from "@/components/dev/devPanelStore";
@@ -20,7 +20,7 @@ import { useEffectsWork } from "@/lib/effects/available";
 import { albumKey, byAlbumOrder, normalizeText } from "@/lib/local/libraryIndex";
 import type { LocalTrack } from "@/lib/local/types";
 import { playFrom } from "@/lib/local/playFrom";
-import { findWords } from "@/lib/lyrics/findWords";
+import { findWords, prepareWords } from "@/lib/lyrics/findWords";
 import { allWords, loadWords, readLibraryWords, useWordStore } from "@/lib/lyrics/wordStore";
 import { canPlayLocal, isAndroidRuntime, isMac, isMainWindow } from "@/lib/runtime";
 import { revealSoon } from "@/lib/revealSetting";
@@ -39,7 +39,7 @@ import { useSearchStore } from "@/store/searchStore";
 import { useServerStore } from "@/store/serverStore";
 import { type AskedWindow, useWindowStore } from "@/store/windowStore";
 
-const MOST = { songs: 6, words: 5, groups: 4, playlists: 3, commands: 4, looks: 3, settings: 5, recent: 5 };
+const MOST = { songs: 6, words: 5, elsewhere: 3, groups: 4, playlists: 3, commands: 4, looks: 3, settings: 5, recent: 5 };
 
 interface Item {
   id: string;
@@ -232,8 +232,17 @@ function useFind(onShowShortcuts: () => void): (typed: string) => Group[] {
   // Lyrics are only read once someone searches. Songs that are found meanwhile show up by themselves.
   const wordsVersion = useWordStore((s) => s.version);
   useEffect(() => {
-    if (canPlayLocal()) void loadWords().then(() => readLibraryWords(useLibraryStore.getState().tracks));
+    if (!canPlayLocal()) return;
+    let closed = false;
+    void loadWords()
+      .then(() => prepareWords(allWords(), () => new Promise((done) => (window.requestIdleCallback ?? setTimeout)(() => done(null))), () => closed))
+      .then(() => readLibraryWords(useLibraryStore.getState().tracks));
+    return () => void (closed = true);
   }, []);
+  const replay = useReplay();
+  // It's another function each time, and the results needn't be made again for that
+  const latestReplay = useRef(replay);
+  useEffect(() => void (latestReplay.current = replay));
 
   const playsOwnSongs = useOwnSound();
   const foundParty = useAppStore((s) => s.partyFound);
@@ -283,16 +292,27 @@ function useFind(onShowShortcuts: () => void): (typed: string) => Group[] {
         return [{ name: "Played lately", items: recent }, { name: "Suggestions", items: suggested }].filter((g) => g.items.length > 0);
       }
       const found = searchLibrary(indexOf(library), typed, MOST);
-      const sung = library.length === 0 ? [] : findWords(allWords(), typed, MOST.words * 3).flatMap(({ song, line, timeMs }): Item[] => {
+      const inLibrary = (song: { title: string; artist: string; durationMs: number }) => {
         const track = finder.findSong(song.title, song.artist, song.durationMs);
-        if (!track || track.missing || found.songs.includes(track)) return [];
+        return track && !track.missing ? track : null;
+      };
+      const sungBy = library.length === 0 ? [] : findWords(allWords(), typed, MOST.words + found.songs.length, (song) => inLibrary(song) !== null);
+      const sung = sungBy.flatMap(({ song, line, timeMs }): Item[] => {
+        const track = inLibrary(song);
+        if (!track || found.songs.includes(track)) return [];
         return [{ id: `words-${track.path}`, name: track.title, detail: `“${line}” · ${track.artist}`, art: cover(track), run: () => playLine(track, tracks, timeMs), queue: (where) => void queueSong(track, where) }];
       }).slice(0, MOST.words);
+      // "What was that song?" can also be about one that another app played
+      const elsewhere = sungBy.length > 0 ? [] : findWords(allWords(), typed, MOST.elsewhere, (song) => inLibrary(song) === null).map(({ song, line }): Item => ({
+        id: `heard-${song.key}`, name: song.title, detail: `“${line}” · ${song.artist}`, art: icon(ExternalLink),
+        run: () => latestReplay.current({ ...song, trackId: "", name: song.title }).run(),
+      }));
       const groups: Group[] = [
         { name: "Songs", items: found.songs.map((t) => ({ id: `song-${t.path}`, name: t.title, detail: [t.artist, t.album].filter(Boolean).join(" · "), art: cover(t), run: () => playSong(t, tracks), queue: t.missing ? undefined : (where) => void queueSong(t, where) })) },
         { name: "Albums", items: found.albums.map((a) => group(a, "album")) },
         { name: "Artists", items: found.artists.map((a) => group(a, "artist")) },
         { name: "In the lyrics", items: sung },
+        { name: "In songs you heard elsewhere", items: elsewhere },
         { name: "Playlists", items: searchNamed(lists, typed, MOST.playlists) },
         { name: "Pages", items: searchNamed(pages, typed, MOST.commands) },
         { name: "Actions", items: [...secretActions(query), ...searchNamed(actions, typed, MOST.commands)] },

@@ -5,7 +5,7 @@ import { LocalCover } from "@/components/library/LocalCover";
 import { useTrackFinder } from "@/components/library/useLibrary";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useToday } from "@/hooks/useToday";
-import { bestPart, type CrateAlbum, firstSample, SAMPLE_MS, unplayedAlbums } from "@/lib/foryou/crates";
+import { bestPart, type CrateAlbum, firstSample, ownsAlbums, SAMPLE_MS, unplayedAlbums } from "@/lib/foryou/crates";
 import { SnippetPlayer, type SnippetState } from "@/lib/foryou/snippetPlayer";
 import { barsOf } from "@/lib/local/measured";
 import { countPlays } from "@/lib/local/smartPlaylists";
@@ -185,6 +185,7 @@ function Crate({ albums, onClose }: { albums: CrateAlbum[]; onClose: () => void 
 /** Albums that were added and then forgotten, to flip through like in a record store. */
 export function CratesCard({ tracks }: { tracks: LocalTrack[] }) {
   const found = useCrate(tracks);
+  const owns = useMemo(() => found.length > 0 || ownsAlbums(tracks), [found, tracks]);
   // Playing one takes it out of the crate, but not while someone is still looking
   const [albums, setAlbums] = useState<CrateAlbum[] | null>(null);
   const tint = useTint(useTrackCover(found[0]?.tracks[0]), "orange");
@@ -194,7 +195,7 @@ export function CratesCard({ tracks }: { tracks: LocalTrack[] }) {
         <Disc3 aria-hidden className="fy-game-icon" />
         <span className="relative min-w-0 text-left">
           <span className="block text-lg font-bold">Crate digging</span>
-          <span className="block text-sm opacity-90">{found.length === 0 ? "You've played every album you own. Impressive." : "Flip through albums you own but never played"}</span>
+          <span className="block text-sm opacity-90">{found.length === 0 ? (owns ? "You've played every album you own. Impressive." : "For whole albums you never played. Your library only has single songs so far.") : "Flip through albums you own but never played"}</span>
           {found.length > 0 && <span className="mt-3 block text-xs font-medium opacity-90">{found.length === 1 ? "1 album is waiting" : `${found.length.toLocaleString()} albums are waiting`}</span>}
         </span>
       </button>

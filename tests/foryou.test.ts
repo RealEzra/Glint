@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { findMemories, memoriesFor } from "../src/lib/foryou/memories";
 import { fitMoment, mergeMoments, type Moment, momentAround, readMoments } from "../src/lib/foryou/moments";
 import { allAnswers, answerFor, fillWrong, makeChoices, pickCandidates, pickFinish, pickGroup, pickLines, pointsFor, sameAnswer, suggest } from "../src/lib/foryou/quiz";
+import { prepareRounds } from "../src/lib/foryou/quizRounds";
 import { seeded } from "../src/lib/foryou/random";
 import { type ReelMove, type ReelPart, type ReelSeen, type ReelState, startReel, stepReel } from "../src/lib/foryou/reel";
 import { arcTarget, djSong, type DjSong, guessEnergy, keyClash, planMinutes, planQueue, rankEnergy, swapSong, tempoClash, wheelName, wheelPlace } from "../src/lib/foryou/smartDj";
@@ -420,4 +421,21 @@ describe("more quiz rounds", () => {
       expect(plays(group.track)).toBe(counts[3]);
     }
   });
+});
+
+test("finishing a lyric works in languages without spaces", () => {
+  const lyrics = ["夜に駆けてゆくように", "沈むように溶けてゆく", "二人だけの空が広がる", "さよならだけだった", "その一言で全てが分かった", "日が沈み出した空と君の姿"].join("\n");
+  const found = pickFinish(lyrics, seeded(2))!;
+  expect(lyrics.split("\n")[lyrics.split("\n").indexOf(found.lines[2]) + 1]).toBe(found.next);
+  // One word is still too little
+  expect(pickFinish(Array.from({ length: 8 }, (_, i) => `夜${i}`).join("\n"), seeded(2))).toBeNull();
+});
+
+test("the lyric games know every song whose words are kept for search", async () => {
+  const tracks = Array.from({ length: 12 }, (_, i) => track(i));
+  const lines = (n: number) => Array.from({ length: 8 }, (_, i) => `song ${n} sings line ${i}`);
+  const sources = { tracks, plays: () => 1, songLyrics: {}, seenLyrics: new Map(), playing: null };
+  const play = (knownWords: (t: LocalTrack) => string[] | null) => prepareRounds("finish", { ...sources, knownWords }, seeded(3), () => {}, () => false);
+  expect(await play(() => null)).toHaveLength(0);
+  expect(await play((t) => lines(tracks.indexOf(t)))).toHaveLength(10);
 });

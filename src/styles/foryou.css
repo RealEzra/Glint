@@ -487,6 +487,14 @@ button.fy-game-card:focus-visible {
 
 /* ---- Music map ---- */
 
+.fy-sung {
+  background: rgb(0 0 0 / 0.18);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.fy-sung[data-on] {
+  background: rgb(255 255 255 / 0.24);
+}
+
 .fy-game.fy-night {
   --fy-1: #16204a;
   --fy-2: #080a1c;

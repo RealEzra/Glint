@@ -47,7 +47,7 @@ export function BackupCard() {
       <SettingRow
         id="setting-backup"
         label="Save a backup"
-        desc={<span role="status">{saveStatus ?? "Puts your settings, playlists, favorites, stars, notes, changed lyrics and listening history in one file. Music files, Soloist and ListenBrainz logins, and whether Glint uses Discord or looks up credits online aren't included."}</span>}
+        desc={<span role="status">{saveStatus ?? "Puts your settings, playlists, favorites, stars, notes, changed lyrics, best results, alarm and listening history in one file. Music files, Soloist and ListenBrainz logins, and whether Glint uses Discord or looks up credits online aren't included."}</span>}
       >
         <Button variant="outline" size="sm" className="shrink-0" onClick={() => void save()} disabled={saving}>
           {saving ? <Loader2 className="animate-spin" /> : <Save />} Save

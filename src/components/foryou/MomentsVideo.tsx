@@ -31,7 +31,7 @@ interface Song {
 }
 
 /** Songs whose file can be read here. */
-export const canFilm = ({ track }: Song) => canMeasure(track);
+export const canFilm = ({ track }: Pick<Song, "track">) => canMeasure(track);
 
 async function loadImage(track: LocalTrack): Promise<HTMLImageElement | null> {
   const url = await loadSharpCover(track).catch(() => null);
@@ -47,8 +47,8 @@ const pictureOf = ({ moment }: Song, cover: HTMLImageElement | null, bars: numbe
 });
 
 /** Choose moments, see how it looks, and save them as one video with their music. */
-export function MomentsVideo({ songs, config, onClose }: { songs: Song[]; config: VideoEncoderConfig; onClose: () => void }) {
-  const [chosen, setChosen] = useState<string[]>(() => songs.slice(0, FIRST_CHOSEN).map((s) => s.moment.id));
+export function MomentsVideo({ songs, config, title = "Moments as a video", firstChosen = FIRST_CHOSEN, onClose }: { songs: Song[]; config: VideoEncoderConfig; title?: string; firstChosen?: number; onClose: () => void }) {
+  const [chosen, setChosen] = useState<string[]>(() => songs.slice(0, firstChosen).map((s) => s.moment.id));
   const [covers, setCovers] = useState<ReadonlyMap<string, HTMLImageElement | null>>(new Map());
   const [hasSound, setHasSound] = useState<boolean | null>(null);
   const [made, setMade] = useState<number | null>(null);
@@ -135,7 +135,7 @@ export function MomentsVideo({ songs, config, onClose }: { songs: Song[]; config
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Moments as a video</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             {hasSound === false ? "Your moments one after another. This computer can't put sound into a video, so it will be silent." : "Your moments one after another, with their music."}
           </DialogDescription>

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bestPart, unplayedAlbums } from "../src/lib/foryou/crates";
+import { bestPart, ownsAlbums, unplayedAlbums } from "../src/lib/foryou/crates";
 import { addTry, currentStreak, DAILY_STEPS, type DailyRecord, dailyText, isDone, NO_RECORD, pickDaily, readDaily, startDaily } from "../src/lib/foryou/daily";
 import type { LocalTrack } from "../src/lib/local/types";
 
@@ -73,4 +73,11 @@ describe("the crate", () => {
     expect(at).toBeLessThan(0.7);
     expect(bestPart(null, 200_000)).toBe(0.35);
   });
+});
+
+test("a library of singles has no albums that could all be played", () => {
+  const single = Array.from({ length: 5 }, (_, i) => track(i));
+  expect(ownsAlbums(single)).toBe(false);
+  expect(ownsAlbums([0, 1, 2].map((i) => track(i, { album: "Whole", albumArtist: "A" })))).toBe(true);
+  expect(ownsAlbums([0, 1, 2].map((i) => track(i, { album: "Whole", albumArtist: "A", missing: true })))).toBe(false);
 });

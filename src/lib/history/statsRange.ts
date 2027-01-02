@@ -1,9 +1,12 @@
+import { AlbumGroups, ArtistGroups } from "@/lib/history/groups";
 import { type ListeningRecord, playedMs } from "@/lib/history/types";
 
 export type StatsRange = { kind: "7d" | "30d" | "year" | "all" } | { kind: "custom"; from: number; to: number };
 export type StatsSort = "plays" | "ms";
 
 export interface TrackMetadataLookup {
+  album?: string;
+  albumArtist?: string;
   genre?: string;
   year?: number;
   bpm?: number;
@@ -279,16 +282,23 @@ const NOTE_SEMITONE: Record<string, number> = {
 const MAJOR_CAMELOT = ["8B", "3B", "10B", "5B", "12B", "7B", "2B", "9B", "4B", "11B", "6B", "1B"] as const;
 const MINOR_CAMELOT = ["5A", "12A", "7A", "2A", "9A", "4A", "11A", "6A", "1A", "8A", "3A", "10A"] as const;
 
-/** Maps standard musical keys (e.g. "C minor", "Cm", "F# major", "A", "Eb min", "Bb") or Camelot codes to Camelot wheel + mode. */
+/** Maps standard musical keys (e.g. "C minor", "Cm", "F# major", "A-flat", "Eb min", "Bb"), Open Key or Camelot codes to Camelot wheel + mode. */
 export function keyToCamelot(key?: string): { camelot: string; mode: "major" | "minor" } | null {
   if (!key) return null;
-  const cleaned = key.trim().replace(/♯/g, "#").replace(/♭/g, "b");
+  const cleaned = key.trim().replace(/♯|[\s-]*sharp\b/gi, "#").replace(/♭|[\s-]*flat\b/gi, "b");
   if (!cleaned) return null;
 
   const camelotMatch = cleaned.match(/^(1[0-2]|[1-9])([ab])$/i);
   if (camelotMatch) {
     const letter = camelotMatch[2].toUpperCase();
     return { camelot: `${camelotMatch[1]}${letter}`, mode: letter === "A" ? "minor" : "major" };
+  }
+
+  // Open Key, as Traktor writes it: 1m is A minor, and 1d is C major
+  const openKey = cleaned.match(/^0?(1[0-2]|[1-9])([md])$/i);
+  if (openKey) {
+    const minor = openKey[2].toLowerCase() === "m";
+    return { camelot: `${((Number(openKey[1]) + 6) % 12) + 1}${minor ? "A" : "B"}`, mode: minor ? "minor" : "major" };
   }
 
   const match = cleaned.match(/^([a-g])([#b]?)\s*(maj(?:or)?|min(?:or)?|m)?$/i);
@@ -405,6 +415,7 @@ const TOP = 8;
 const RECENT = 10;
 /** A new history still gets a chart with some room. */
 const MIN_ALL_DAYS = 14;
+const FIRST_CHART_DAY = Date.UTC(2000, 0, 1) / DAY_MS;
 
 interface Counted {
   plays: number;
@@ -556,7 +567,8 @@ export function statsFor(history: readonly ListeningRecord[], range: StatsRange,
 
   const songs = new Map<string, TopTrackStat>();
   const artists = new Map<string, TopArtistStat>();
-  const albums = new Map<string, TopAlbumStat>();
+  const groups = new ArtistGroups(history);
+  const albumGroups = new AlbumGroups(groups);
   const perDay = new Map<number, DayBucket>();
   const byHour = new Array<number>(24).fill(0);
   const byWeekday = new Array<number>(7).fill(0);
@@ -620,13 +632,14 @@ export function statsFor(history: readonly ListeningRecord[], range: StatsRange,
     if (play.playedAt < start) {
       if (priorTrackIds) {
         priorTrackIds.add(play.trackId);
-        const artistKey = play.artist?.trim().toLowerCase();
-        if (artistKey) priorArtistKeys!.add(artistKey);
+        const artist = groups.of(play.artist);
+        if (artist) priorArtistKeys!.add(artist.key);
       }
       if (priorStart !== null && play.playedAt >= priorStart && play.playedAt < priorEnd!) {
         priorPlays++;
         priorMs += playedMs(play);
-        if (play.artist?.trim()) priorArtists!.add(play.artist.trim().toLowerCase());
+        const artist = groups.of(play.artist);
+        if (artist) priorArtists!.add(artist.key);
       }
       continue;
     }
@@ -656,7 +669,7 @@ export function statsFor(history: readonly ListeningRecord[], range: StatsRange,
     // Metadata resolution (record first, optional trackLookup fallback)
     const needsLookup =
       trackLookup !== undefined &&
-      (!play.genre || play.year === undefined || play.bpm === undefined || !play.key);
+      (!play.genre || play.year === undefined || play.bpm === undefined || !play.key || Boolean(albumName && !play.albumArtist));
     const fallback = needsLookup ? trackLookup!(play) : undefined;
 
     const rawGenre = play.genre || fallback?.genre;
@@ -755,29 +768,19 @@ export function statsFor(history: readonly ListeningRecord[], range: StatsRange,
     }
 
     // Some apps don't say who is playing
-    if (play.artist?.trim()) {
-      const artistKey = play.artist.trim().toLowerCase();
-      const artist = artists.get(artistKey);
+    const group = groups.of(play.artist);
+    if (group) {
+      const artist = artists.get(group.key);
       if (artist) {
         artist.plays++;
         artist.ms += ms;
       } else {
-        artists.set(artistKey, { name: play.artist, plays: 1, ms });
+        artists.set(group.key, { name: group.name, plays: 1, ms });
       }
     }
-
-    if (albumName) {
-      const albumArtist = play.artist?.trim() || "Unknown Artist";
-      const albumKey = `${albumName.toLowerCase()}::${albumArtist.toLowerCase()}`;
-      const album = albums.get(albumKey);
-      if (album) {
-        album.plays++;
-        album.ms += ms;
-        album.albumArt ||= play.albumArt;
-      } else {
-        albums.set(albumKey, { name: albumName, artist: albumArtist, albumArt: play.albumArt, plays: 1, ms });
-      }
-    }
+    // The same song can be on several albums
+    const isSameAlbum = albumName !== undefined && fallback?.album?.trim().toLowerCase() === albumName.toLowerCase();
+    albumGroups.add(play, play.albumArtist ?? (isSameAlbum ? fallback?.albumArtist : undefined), ms);
 
     const date = new Date(play.playedAt);
     const hour = date.getHours();
@@ -788,7 +791,8 @@ export function statsFor(history: readonly ListeningRecord[], range: StatsRange,
     dayHourMsMatrix[weekday][hour] += ms;
 
     const day = dayOf(date);
-    firstDay = Math.min(firstDay, day);
+    // A computer with an empty clock battery is in 1970. Such a play counts, but the chart doesn't begin there.
+    if (day >= FIRST_CHART_DAY) firstDay = Math.min(firstDay, day);
     const played = perDay.get(day);
     if (played) {
       played.plays++;
@@ -805,6 +809,7 @@ export function statsFor(history: readonly ListeningRecord[], range: StatsRange,
     if (recent.length > recentLimit * 8 + 100) recent = newest(recent, recentLimit);
   }
   recent = newest(recent, recentLimit);
+  const albums: TopAlbumStat[] = albumGroups.all();
 
   // Peak 7×24 listening window
   let peakWindow: PeakWindow | null = null;
@@ -837,9 +842,9 @@ export function statsFor(history: readonly ListeningRecord[], range: StatsRange,
 
     let artistPlaysTotal = 0;
     let newArtistPlays = 0;
-    for (const artist of artists.values()) {
+    for (const [key, artist] of artists) {
       artistPlaysTotal += artist.plays;
-      if (!priorArtistKeys!.has(artist.name.trim().toLowerCase())) {
+      if (!priorArtistKeys!.has(key)) {
         newArtistsCount++;
         newArtistPlays += artist.plays;
       }
@@ -934,7 +939,7 @@ export function statsFor(history: readonly ListeningRecord[], range: StatsRange,
     totalPlays,
     uniqueTracks: songs.size,
     uniqueArtists: artists.size,
-    uniqueAlbums: albums.size,
+    uniqueAlbums: albums.length,
     activeDaysCount: perDay.size,
     dailyAvgMinutes,
     // A streak up to today says little about a week or a month that was picked
@@ -952,7 +957,7 @@ export function statsFor(history: readonly ListeningRecord[], range: StatsRange,
     peakWindow,
     topTracks: sortMost(songs.values(), limit, sortBy),
     topArtists: sortMost(artists.values(), limit, sortBy),
-    topAlbums: sortMost(albums.values(), limit, sortBy),
+    topAlbums: sortMost(albums, limit, sortBy),
     topGenres,
     sourceBreakdown,
     decades,
@@ -1004,7 +1009,8 @@ export function summarizeTrack(records: readonly ListeningRecord[], trackId: str
 
 /** Detailed breakdown for a single artist across the supplied records. */
 export function summarizeArtist(records: readonly ListeningRecord[], artistKey: string): ArtistSummary {
-  const needle = artistKey.trim().toLowerCase();
+  const groups = new ArtistGroups(records);
+  const needle = groups.of(artistKey)?.key;
   let canonicalName = artistKey.trim();
   let totalPlays = 0;
   let totalMs = 0;
@@ -1018,8 +1024,9 @@ export function summarizeArtist(records: readonly ListeningRecord[], artistKey: 
   const days = new Map<number, { plays: number; ms: number }>();
 
   for (const play of records) {
-    if (!play.artist || play.artist.trim().toLowerCase() !== needle) continue;
-    if (totalPlays === 0) canonicalName = play.artist.trim();
+    const group = groups.of(play.artist);
+    if (!group || group.key !== needle) continue;
+    if (totalPlays === 0) canonicalName = group.name;
 
     const ms = playedMs(play);
     totalPlays++;

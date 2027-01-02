@@ -209,7 +209,7 @@ describe("a whole game", () => {
     }
     const end = quiz.look("Ben", false);
     expect(end).toMatchObject({ phase: "end", choices: [], right: null, leftMs: 0, yourChoice: null });
-    expect(end.players.map((p) => p.score)).toEqual([1000, 500]);
+    expect(end.players.map((p) => p.score)).toEqual([1100, 500]);
     expect(end.players.every((p) => !p.answered)).toBe(true);
 
     await quiz.act(null, { type: "start" });

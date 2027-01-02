@@ -39,6 +39,7 @@ function findLocalTrack(song: CompanionTrack): LocalTrack | undefined {
 }
 
 function lookupTrackMeta(song: CompanionTrack): {
+  albumArtist?: string;
   genre?: string;
   year?: number;
   bpm?: number;
@@ -72,7 +73,9 @@ function lookupTrackMeta(song: CompanionTrack): {
   const formatPath = local ? (!local.onServer ? local.path : undefined) : song.queueUid;
   const format = extractFormat(formatPath);
 
+  const albumArtist = local?.albumArtist?.trim();
   return {
+    ...(albumArtist && albumArtist !== song.artist.trim() && { albumArtist }),
     ...(genre && { genre }),
     ...(year !== undefined && { year }),
     ...(bpm !== undefined && { bpm }),

@@ -1,5 +1,6 @@
 import { getDemoLibraryLyrics } from "@/lib/demo/demoLibrary";
-import { type Answer, answerFor, canAsk, fillWrong, makeChoices, pickCandidates, pickFinish, pickGroup, pickLines, type QuizMode, ROUNDS } from "@/lib/foryou/quiz";
+import { knowsFirst, pickMonths } from "@/lib/foryou/firstHeard";
+import { type Answer, answerFor, askedKey, canAsk, fillWrong, makeChoices, pickCandidates, pickFinish, pickGroup, pickLines, type QuizMode, ROUNDS } from "@/lib/foryou/quiz";
 import { shuffled } from "@/lib/foryou/random";
 import { loadLocalCover } from "@/lib/local/covers";
 import { normalizeText } from "@/lib/local/libraryIndex";
@@ -21,6 +22,8 @@ export interface QuizRound {
   cover?: string;
   /** For "sound": how far into the song the snippet begins, from 0 to 1. */
   at?: number;
+  /** It was wrong in an earlier game. */
+  again?: boolean;
 }
 
 /** What would be right. */
@@ -33,6 +36,12 @@ export interface QuizSources {
   songLyrics: SongLyricsMap;
   /** Lyrics from LRCLIB that were shown before, by `lyricsKey`. Nothing new is asked for. */
   seenLyrics: Map<string, LyricsResult>;
+  /** Words that are kept for search, which knows more songs than were shown lately. */
+  knownWords: (t: LocalTrack) => readonly string[] | null;
+  /** For "since": when a song was played first, and when the history begins. */
+  first?: { at: (t: LocalTrack) => number | undefined; since: number; now: number };
+  /** Songs that were wrong a while ago, by `askedKey`. A few of them come back. */
+  again?: ReadonlySet<string>;
   /** The song that's on now, which would be too easy. */
   playing: { title: string; artist: string } | null;
 }
@@ -43,14 +52,16 @@ const AT_ONCE = 6;
 /** Most songs have no lyrics in many libraries, so it stops looking at some point. */
 const MAX_READ = 400;
 const MAX_WAIT_MS = 12_000;
+/** So a game is still mostly new. */
+const MOST_AGAIN = 3;
 
-async function lyricsOf(track: LocalTrack, { songLyrics, seenLyrics }: QuizSources): Promise<string | null> {
+async function lyricsOf(track: LocalTrack, { songLyrics, seenLyrics, knownWords }: QuizSources): Promise<string | null> {
   const words = (l: LyricsResult | null | undefined) =>
     !l || l.instrumental ? null : l.syncedLines.length > 0 ? l.syncedLines.map((line) => line.text).join("\n") : l.plainLyrics;
   const chosen = findSong(songLyrics, track)?.lyrics;
   if (chosen) return words(readChosen(chosen));
   if (isDemoMode()) return words(getDemoLibraryLyrics(track.title, track.artist));
-  const seen = words(seenLyrics.get(lyricsKey(track.title, track.artist)));
+  const seen = words(seenLyrics.get(lyricsKey(track.title, track.artist))) ?? knownWords(track)?.join("\n") ?? null;
   if (seen || !canReadSongFiles()) return seen;
   return words(readLocalLyrics(await readSongLyrics(track.path)));
 }
@@ -59,9 +70,24 @@ async function lyricsOf(track: LocalTrack, { songLyrics, seenLyrics }: QuizSourc
 export async function prepareRounds(
   mode: QuizMode, sources: QuizSources, random: () => number, onFound: (count: number) => void, cancelled: () => boolean
 ): Promise<QuizRound[]> {
+  const rounds = await findRounds(mode, sources, random, onFound, cancelled);
+  const { again } = sources;
+  if (!again?.size || mode === "first" || mode === "plays") return rounds;
+  // They were looked for first, so they'd all be at the start
+  const marked = rounds.map((r) => (again.has(askedKey(r.track, mode)) ? { ...r, again: true } : r));
+  return [...shuffled(marked.slice(0, ROUNDS), random), ...marked.slice(ROUNDS)];
+}
+
+async function findRounds(
+  mode: QuizMode, sources: QuizSources, random: () => number, onFound: (count: number) => void, cancelled: () => boolean
+): Promise<QuizRound[]> {
   const { tracks, plays, playing } = sources;
   const playingKey = playing && lyricsKey(playing.title, playing.artist);
   let candidates = pickCandidates(tracks, mode, plays, random).filter((t) => lyricsKey(t.title, t.artist) !== playingKey);
+  if (sources.again?.size) {
+    const due = candidates.filter((t) => sources.again!.has(askedKey(t, mode)));
+    candidates = [...due.slice(0, MOST_AGAIN), ...candidates.filter((t) => !due.includes(t))];
+  }
   const pool = tracks.filter((t) => canAsk(t, mode));
   const round = (track: LocalTrack, extra: Partial<QuizRound>): QuizRound => ({ track, choices: makeChoices(track, mode, pool, random), ...extra });
   const usable = (rounds: QuizRound[]) => rounds.filter((r) => r.choices.length > 1);
@@ -83,11 +109,22 @@ export async function prepareRounds(
     return groups;
   }
 
+  if (mode === "since") {
+    const { first } = sources;
+    if (!first) return [];
+    return candidates.flatMap((track): QuizRound[] => {
+      const at = first.at(track);
+      const months = plays(track) > 1 && knowsFirst(at, first.since, first.now) ? pickMonths(track, at, first.since, first.now, random) : null;
+      return months ? [{ track, ...months }] : [];
+    }).slice(0, ROUNDS);
+  }
+
   const needsWords = mode === "lyrics" || mode === "finish";
   if (needsWords) {
     // Ones that surely have lyrics don't need their file read
-    const sure = (t: LocalTrack) => Boolean(findSong(sources.songLyrics, t)?.lyrics) || sources.seenLyrics.has(lyricsKey(t.title, t.artist));
-    candidates = [...candidates.filter(sure), ...candidates.filter((t) => !sure(t))];
+    const sure = (t: LocalTrack) => Boolean(findSong(sources.songLyrics, t)?.lyrics) || sources.seenLyrics.has(lyricsKey(t.title, t.artist)) || sources.knownWords(t) !== null;
+    const first = (t: LocalTrack) => sure(t) || Boolean(sources.again?.has(askedKey(t, mode)));
+    candidates = [...candidates.filter(first), ...candidates.filter((t) => !first(t))];
   }
 
   const rounds: QuizRound[] = [];

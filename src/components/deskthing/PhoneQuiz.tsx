@@ -7,7 +7,7 @@ import { useKeepAwake } from "@/hooks/useKeepAwake";
 import { followQuiz, LETTERS, ranking, useQuizStore, useSecondsLeft } from "@/lib/companion/quiz";
 import { keep } from "@/lib/keep";
 import { playerColor } from "@/lib/quiz/colors";
-import { NAME_LENGTH, PARTY_QUESTIONS, type QuizView } from "@/lib/quiz/party";
+import { countsDouble, NAME_LENGTH, PARTY_QUESTIONS, type QuizView } from "@/lib/quiz/party";
 import { isTauriRuntime } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 
@@ -72,7 +72,7 @@ function Answers({ view }: { view: QuizView }) {
   return (
     <>
       <div className="flex items-center justify-between gap-3 text-sm">
-        <span className="text-muted-foreground">{view.round} of {view.rounds}</span>
+        <span className="text-muted-foreground">{countsDouble(view) ? "Last round, double points" : `${view.round} of ${view.rounds}`}</span>
         <span className="font-semibold tabular-nums">{me?.score ?? 0} points</span>
       </div>
       <p role="status" className="min-h-14 text-center text-lg font-bold">

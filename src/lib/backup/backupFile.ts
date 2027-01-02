@@ -1,12 +1,21 @@
 import { version as appVersion } from "../../../package.json";
 import { type Backup, type BackupData, createBackup } from "@/lib/backup/backup";
+import { collectOwnData, type OwnData, restoreResults } from "@/lib/backup/ownData";
+import { isCalendarMoved } from "@/lib/clock";
+import { useMidiStore } from "@/lib/effects/midiController";
 import { loadHistory } from "@/lib/history/historyDb";
 import { localDayKey } from "@/lib/history/types";
 import { isFull } from "@/lib/keep";
+import { saveEqualizer, savedOutputs } from "@/lib/local/savedOutputs";
+import { reallyFound, restoreFound, usePartyStore } from "@/lib/party/partyStore";
 import { canPlayLocal, isDemoMode } from "@/lib/runtime";
 import { saveFile } from "@/lib/saveFile";
+import { useStudioStore } from "@/lib/studio/studioStore";
+import { reloadAlarm } from "@/store/alarmStore";
 import { useAppStore } from "@/store/appStore";
+import { reloadDaily } from "@/store/dailyStore";
 import { useExtrasStore } from "@/store/extrasStore";
+import { reloadForYou } from "@/store/forYouStore";
 import { useLibraryStore } from "@/store/libraryStore";
 import { useMomentsStore } from "@/store/momentsStore";
 import { useRemixStore } from "@/store/remixStore";
@@ -16,8 +25,11 @@ import { useTapeStore } from "@/store/tapeStore";
 /** Stops with an error if any part can't be read, so a backup never quietly misses something. */
 export async function collectBackup(gently = false): Promise<BackupData> {
   const { trackNotes: notes, pinnedCollections: pinned, listeningHistory } = useExtrasStore.getState();
+  const found = reallyFound();
+  const prefs = useAppStore.getState().currentPrefs();
   return {
-    settings: { ...useAppStore.getState().currentPrefs() },
+    // The dev tools can unlock Party mode, and that's not in a backup
+    settings: { ...prefs, ...(!found.includes("party") && { partyFound: false, partyMode: false }) },
     notes,
     songLyrics: useSongLyricsStore.getState().songs,
     pinned,
@@ -27,7 +39,24 @@ export async function collectBackup(gently = false): Promise<BackupData> {
     moments: useMomentsStore.getState().moments,
     remixes: useRemixStore.getState().remixes,
     tapes: useTapeStore.getState().tapes,
+    own: collectOwnData({ found, reached: usePartyStore.getState().reached }),
   };
+}
+
+function restoreOwnData(own: OwnData, withSettings: boolean) {
+  restoreResults(own);
+  reloadForYou();
+  reloadAlarm();
+  // A day that the dev tools made up stays
+  if (!isCalendarMoved()) reloadDaily();
+  restoreFound(own.found, own.reached);
+  if (!withSettings) return;
+  if (own.studio) useStudioStore.getState().change(own.studio);
+  useMidiStore.getState().restore(own.midi);
+  for (const [name, equalizer] of Object.entries(own.equalizers)) if (!savedOutputs().equalizers[name]) saveEqualizer(name, equalizer);
+  // Only ever fewer: a backup from another day can't start sharing an app's plays again
+  const extras = useExtrasStore.getState();
+  for (const app of own.ignoredApps) if (!extras.ignoredApps.includes(app)) extras.setAppCounts(app, false);
 }
 
 export async function saveBackup(): Promise<boolean> {
@@ -44,7 +73,9 @@ export async function restoreBackup(backup: Backup, withSettings: boolean): Prom
     if (backup.moments) useMomentsStore.getState().restore(backup.moments);
     if (backup.remixes) useRemixStore.getState().restore(backup.remixes);
     if (backup.tapes) useTapeStore.getState().restore(backup.tapes);
-    if (withSettings && backup.settings) useAppStore.getState().restorePrefs(backup.settings);
+    if (backup.own) restoreOwnData(backup.own, withSettings);
+    const { partyFound } = useAppStore.getState();
+    if (withSettings && backup.settings) useAppStore.getState().restorePrefs(partyFound ? { ...backup.settings, partyFound } : backup.settings);
   } catch (e) {
     throw isFull(e) ? new Error("There's no room left to save notes, pinned links or plays.") : e;
   }

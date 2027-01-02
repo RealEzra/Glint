@@ -72,3 +72,18 @@ test("the best versions come first, and copies are shown once", () => {
   expect(searchWords({ title: "Song - Remastered 2011", artist: "A feat. B", durationMs: 1 })).toEqual({ title: "Song", artist: "A" });
   expect(searchWords({ title: "Song", artist: "Unknown Artist", durationMs: 1 }).artist).toBe("");
 });
+
+test("songs that differ only in vowel signs have lyrics of their own", () => {
+  const [dil, dal] = ["दिल", "दल"].map((title) => ({ title, artist: "A", durationMs: 200_000 }));
+  const own = (text: string) => ({ lyrics: { source: "own" as const, text } });
+  const songs = changeSong({}, dil, own("one"));
+  expect(findSong(songs, dal)).toBeNull();
+  expect(findSong(changeSong(songs, dal, own("two")), dil)?.lyrics).toMatchObject({ text: "one" });
+  // What 0.9.0 saved is still found, and moves over when it's changed
+  const old = { "दल|a": [{ durationMs: 200_000, offsetMs: 300, lyrics: null }] };
+  expect(findSong(old, dil)?.offsetMs).toBe(300);
+  const moved = changeSong(old, dil, { offsetMs: 500 });
+  expect(Object.values(moved)).toHaveLength(1);
+  expect(findSong(moved, dal)).toBeNull();
+  expect(changeSong(old, dil, { offsetMs: 0 })).toEqual({});
+});

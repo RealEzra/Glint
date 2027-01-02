@@ -157,8 +157,26 @@ export interface DjRequest {
   genres?: string[];
   /** The genre was asked for, and isn't just the one of the first song. */
   genreWanted?: boolean;
+  /** How much livelier than the curve it has become, from -1 to 1. */
+  lift?: number;
   seed: number;
   now: number;
+}
+
+export type Steer = "calmer" | "livelier" | "same";
+/** One press is a fifth of the library further. */
+const STEER_STEP = 0.2;
+const inRange = (energy: number) => Math.min(1, Math.max(0, energy));
+
+/** The request from here on, when someone wants another mood than the one they hear. `minute` is how far the mix is. */
+export function steerRequest(request: DjRequest, playing: DjSong, minute: number, how: Steer): DjRequest {
+  if (how === "same") return { ...request, arc: "steady", lift: 0, first: playing, genres: playing.genres, genreWanted: false, artist: undefined };
+  const curve = arcTarget(request.arc, minute, request.minutes, request.first?.energy ?? null);
+  const aim = inRange(curve + (request.lift ?? 0));
+  const up = how === "livelier";
+  // It should be livelier than what's heard now, and not only than the plan
+  const from = !playing.energyKnown ? aim : up ? Math.max(aim, playing.energy) : Math.min(aim, playing.energy);
+  return { ...request, lift: inRange(from + (up ? STEER_STEP : -STEER_STEP)) - curve };
 }
 
 /** How many songs an endless queue gets at a time. */
@@ -208,7 +226,7 @@ const artistGap = (artists: number) => Math.min(6, Math.floor((artists - 1) / 2)
  * `before` are songs that already played or are waiting, for an endless queue that goes on.
  */
 export function planQueue(songs: DjSong[], request: DjRequest, before: DjSong[] = []): DjSong[] {
-  const { arc, minutes, first, artist, genres = [], genreWanted, now } = request;
+  const { arc, minutes, first, artist, genres = [], genreWanted, now, lift = 0 } = request;
   const random = seeded(request.seed + before.length);
   const pool = songs.filter(suits);
   const gap = artistGap(new Set(pool.map((s) => s.artist)).size);
@@ -239,7 +257,7 @@ export function planQueue(songs: DjSong[], request: DjRequest, before: DjSong[] 
     if (gap === 0) recent.clear();
     // The artist that was asked for may come back sooner
     if (artist && gap > 1 && !all.slice(-2).some((s) => s.artist === artist)) recent.delete(artist);
-    const target = arcTarget(arc, minute, minutes, start);
+    const target = inRange(arcTarget(arc, minute, minutes, start) + lift);
 
     let best = -1;
     let bestScore = Infinity;

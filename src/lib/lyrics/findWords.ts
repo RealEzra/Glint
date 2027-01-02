@@ -39,11 +39,14 @@ export function toSongWords(song: { title: string; artist: string; durationMs: n
   return { key: wordsKey(song), title, artist, durationMs, lines, times: timed.length > 0 ? timed.map((l) => Math.round(l.timeMs)) : null };
 }
 
+/** One word of this length says enough by itself. */
+const LONG_WORD = 10;
+
 /** Whether it's worth looking through lyrics for this: a few words, or a longer one. Japanese and Chinese say more with less. */
 export function canFindWords(typed: string): boolean {
   const query = plainWords(typed);
   if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u.test(query)) return query.replace(/ /g, "").length >= 3;
-  return query.includes(" ") && query.length >= MIN_LETTERS;
+  return query.length >= (query.includes(" ") ? MIN_LETTERS : LONG_WORD);
 }
 
 interface Ready {
@@ -54,7 +57,8 @@ interface Ready {
 /** Made once for each song, since people search letter by letter. */
 const ready = new WeakMap<SongWords, Ready>();
 
-function readyText(song: SongWords): Ready {
+/** All lines as one plain text, with where each begins. */
+export function wordsText(song: SongWords): Ready {
   let found = ready.get(song);
   if (!found) {
     const starts: number[] = [];
@@ -68,19 +72,32 @@ function readyText(song: SongWords): Ready {
   return found;
 }
 
+/** Gets songs ready for the first search, a few hundred at a time, because thousands at once would hold up the typing. */
+export async function prepareWords(songs: Iterable<SongWords>, rest: () => Promise<unknown>, stopped: () => boolean, atOnce = 200): Promise<void> {
+  let n = 0;
+  for (const song of songs) {
+    if (ready.has(song)) continue;
+    wordsText(song);
+    if (++n % atOnce > 0) continue;
+    await rest();
+    if (stopped()) return;
+  }
+}
+
 /** Songs with these words in a row, also across two lines. Ones where a word is only half typed at the end count too. */
-export function findWords(songs: Iterable<SongWords>, typed: string, most: number): FoundWords[] {
+export function findWords(songs: Iterable<SongWords>, typed: string, most: number, wanted: (song: SongWords) => boolean = () => true): FoundWords[] {
   if (!canFindWords(typed)) return [];
   const query = ` ${plainWords(typed)}`;
   const spaceless = !/^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N} ]+$/u.test(query);
   const found: FoundWords[] = [];
   for (const song of songs) {
-    const { text, starts } = readyText(song);
+    const { text, starts } = wordsText(song);
     let at = text.indexOf(query);
     if (at >= 0) at++;
     // Languages without spaces have no word to begin with
     else if (spaceless) at = text.indexOf(query.trim());
-    if (at < 0) continue;
+    // Only asked about songs that fit, since it takes longer
+    if (at < 0 || !wanted(song)) continue;
     let line = 0;
     while (line + 1 < starts.length && starts[line + 1] <= at) line++;
     found.push({ song, line: song.lines[line], timeMs: song.times?.[line] ?? null });

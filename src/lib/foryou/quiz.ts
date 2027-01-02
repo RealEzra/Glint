@@ -3,7 +3,7 @@ import { splitGenres } from "@/lib/history/statsRange";
 import { albumKey, normalizeText } from "@/lib/local/libraryIndex";
 import type { LocalTrack } from "@/lib/local/types";
 
-export type QuizMode = "sound" | "lyrics" | "cover" | "finish" | "first" | "plays";
+export type QuizMode = "sound" | "lyrics" | "cover" | "finish" | "first" | "plays" | "since";
 
 /** Games about a single song's name, with hints. The others ask one question with four answers. */
 const NAMING: readonly QuizMode[] = ["sound", "lyrics", "cover"];
@@ -38,6 +38,9 @@ export function answerFor(track: LocalTrack, mode: QuizMode): Answer {
 }
 
 const nameOf = ({ label, detail }: Pick<Answer, "label" | "detail">) => normalizeText(`${label}|${detail}`);
+
+/** What a question was about, to know it again in another game. */
+export const askedKey = (track: LocalTrack, mode: QuizMode) => nameOf(answerFor(track, mode));
 
 /** An album that's there twice, such as in two formats, may have a key for each. Nobody can tell those apart. */
 export const sameAnswer = (a: Answer, b: Answer) => a.key === b.key || nameOf(a) === nameOf(b);
@@ -157,12 +160,19 @@ export function suggest<T extends { search: string }>(answers: T[], typed: strin
 /** The same line counts once, however it's written. */
 const lineKey = (line: string) => words(line);
 
+/** Three words, or about as much in a language that writes them without spaces. */
+function saysEnough(line: string): boolean {
+  const plain = words(line);
+  const spaceless = plain.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/gu)?.length ?? 0;
+  return plain.split(" ").length > 2 || spaceless >= 5;
+}
+
 /** Lines before the one that's asked for. */
 const LINES_BEFORE = 3;
 
 /** Some lines of a song and the one that follows, with other lines of its own as wrong answers. Short songs have fewer than three of those. Null when it repeats itself too much. */
 export function pickFinish(lyrics: string, random: () => number): { lines: string[]; next: string; wrong: string[] } | null {
-  const lines = lyrics.split("\n").map((l) => l.trim()).filter((l) => words(l).split(" ").length > 2 && !/^[[(].*[\])]$/.test(l));
+  const lines = lyrics.split("\n").map((l) => l.trim()).filter((l) => saysEnough(l) && !/^[[(].*[\])]$/.test(l));
   const starts = shuffled(Array.from({ length: Math.max(0, lines.length - LINES_BEFORE) }, (_, i) => i), random);
   for (const at of starts) {
     const shown = lines.slice(at, at + LINES_BEFORE);

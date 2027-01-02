@@ -116,7 +116,10 @@ export function readName(name: string): string {
 }
 
 /** Half of the points are for being right, and the other half for being fast. */
-export const partyPoints = (tookMs: number) => POINTS - Math.round(FAST_POINTS * Math.min(1, Math.max(0, tookMs / QUESTION_MS)));
+export const partyPoints = (tookMs: number, double = false) => (POINTS - Math.round(FAST_POINTS * Math.min(1, Math.max(0, tookMs / QUESTION_MS)))) * (double ? 2 : 1);
+
+/** The last round counts double, so nobody is out of it before the end. */
+export const countsDouble = ({ round, rounds }: Pick<QuizView, "round" | "rounds">) => round === rounds;
 
 /** One evening of it. The players stay from one game to the next. */
 export class PartyQuiz {
@@ -218,7 +221,7 @@ export class PartyQuiz {
         const round = this.rounds[this.index];
         if (!round.choices[action.choice]) return;
         me.choice = action.choice;
-        me.gained = action.choice === this.rightOf(round) ? partyPoints(this.tools.now() - this.startedAt) : 0;
+        me.gained = action.choice === this.rightOf(round) ? partyPoints(this.tools.now() - this.startedAt, countsDouble({ round: this.index + 1, rounds: this.rounds.length })) : 0;
         this.tick();
       }
     }

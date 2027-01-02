@@ -85,3 +85,10 @@ describe("typing along", () => {
     expect(Object.keys(keepBest(many, "new", 5))).toHaveLength(300);
   });
 });
+
+test("letters that other keyboards don't have can be typed the usual way, or as they are", () => {
+  const at = (text: string) => typeLines([{ timeMs: 0, text }, { timeMs: 9000, text: "next one" }], 20_000);
+  for (const [line, typed] of [["Große Straße", "grosse strasse"], ["smørrebrød æble", "smorrebrod aeble"], ["Łódź", "lodz"], ["ışık Þú", "isik thu"]]) {
+    for (const way of [typed, line]) expect(typeText(at(line), NEW_GAME, way, 100)).toMatchObject({ done: 1, wrong: 0 });
+  }
+});

@@ -38,11 +38,14 @@ export class SnippetPlayer {
 
   /** `part` is how far into the song the snippet begins, from 0 to 1. */
   open(track: LocalTrack, part: number) {
-    this.stop();
-    this.wanted = null;
-    this.tell("loading");
     const seconds = track.durationMs / 1000;
-    this.startSeconds = seconds > 40 ? Math.min(seconds - 20, seconds * part) : 0;
+    this.openAt(track, seconds > 40 ? Math.min(seconds - 20, seconds * part) : 0);
+  }
+
+  openAt(track: LocalTrack, seconds: number) {
+    this.stop();
+    this.tell("loading");
+    this.startSeconds = seconds;
     void this.deck.open(track, this.startSeconds);
   }
 

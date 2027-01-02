@@ -148,6 +148,28 @@ export function unlockAll() {
   applyPrefs({ partyFound: true });
 }
 
+/** What was really found, for a backup. Party mode is written down in the settings. */
+export function reallyFound(): Surprise[] {
+  const own = readOwn();
+  const party = own ? own.party : useAppStore.getState().partyFound;
+  const found = (own?.found ?? savedFound()).filter((id) => id !== "party");
+  return party ? [...found, "party"] : found;
+}
+
+/** Adds what a backup says was found. */
+export function restoreFound(theirs: readonly Surprise[], reached: number) {
+  const party = theirs.includes("party");
+  const add = (found: readonly Surprise[]) => [...new Set([...found, ...theirs])].filter((id) => id !== "party");
+  const own = readOwn();
+  if (own) saveOwn({ ...own, found: add(own.found), party: own.party || party });
+  const { found, reached: before, setReached } = usePartyStore.getState();
+  const both = add(found);
+  usePartyStore.setState({ found: both });
+  saveFound(both);
+  if (reached > before) setReached(reached);
+  if (party && !useAppStore.getState().partyFound) useAppStore.getState().applyPrefs({ partyFound: true });
+}
+
 /** Whether there was anything to lock. */
 export function lockAgain(): boolean {
   const own = readOwn();

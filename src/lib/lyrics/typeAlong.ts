@@ -48,11 +48,16 @@ export interface TypeGame {
 
 export const NEW_GAME: TypeGame = { line: 0, at: 0, skipped: false, hits: 0, wrong: 0, done: 0, streak: 0, bestStreak: 0 };
 
+/** Letters that aren't on other keyboards, as people type them there. Accents are gone by then. */
+const OTHER_LETTERS: Record<string, string> = { ß: "ss", ø: "o", æ: "ae", œ: "oe", ł: "l", đ: "d", ð: "d", ħ: "h", ŧ: "t", ı: "i", þ: "th" };
+/** The same for the lyrics and for what's typed, so the letter itself is right too. */
+const typable = (text: string) => plainWords(text).replace(/[ßøæœłđðħŧıþ]/g, (c) => OTHER_LETTERS[c]);
+
 function toLetters(chars: readonly string[]): Letter[] {
   const letters: Letter[] = [];
   let word = 0;
   chars.forEach((c, char) => {
-    const keys = plainWords(c).replace(/ /g, "");
+    const keys = typable(c).replace(/ /g, "");
     // An apostrophe is part of its word
     if (!keys && !/['’]/.test(c) && letters[letters.length - 1]?.word === word) word++;
     for (const key of keys) letters.push({ key, char, word });
@@ -85,7 +90,7 @@ function nextLine(game: TypeGame, whole: boolean): TypeGame {
 /** What was typed since the last time. A wrong letter doesn't count as typed, and a space gives up on the word. */
 export function typeText(lines: readonly TypeLine[], game: TypeGame, text: string, atMs: number): TypeGame {
   // "'" goes without a space, so that "don't" stays one word
-  const keys = Array.from(text.normalize("NFC")).map((c) => (/['’]/.test(c) ? "" : plainWords(c) || " ")).join("");
+  const keys = Array.from(text.normalize("NFC")).map((c) => (/['’]/.test(c) ? "" : typable(c) || " ")).join("");
   let now = game;
   for (const key of keys) {
     if (!mayType(lines, now, atMs)) break;
@@ -138,6 +143,13 @@ export type TypeBests = Record<string, number>;
 export function readBests(saved: unknown): TypeBests {
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
   return Object.fromEntries(Object.entries(saved).filter(([, part]) => typeof part === "number" && part >= 0 && part <= 100));
+}
+
+/** The better result of each song. Songs that are only in a backup count as played longest ago. */
+export function mergeBests(ours: TypeBests, theirs: TypeBests): TypeBests {
+  const merged = { ...Object.fromEntries(Object.entries(theirs).filter(([song]) => !(song in ours))), ...ours };
+  for (const [song, part] of Object.entries(theirs)) merged[song] = Math.max(merged[song], part);
+  return Object.fromEntries(Object.entries(merged).slice(-MOST_BESTS));
 }
 
 /** Keeps a result if it's the song's best. The songs that were played longest ago are forgotten first. */

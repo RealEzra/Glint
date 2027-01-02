@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { getCachedBpm } from "@/lib/credits/bpmCache";
 import { demoTempo } from "@/lib/foryou/demoTempo";
 import {
-  type Arc, type DjMinutes, type DjRequest, type DjSong, djSong, ENDLESS_BATCH, planQueue, rankEnergy, swapSong,
+  type Arc, type DjMinutes, type DjRequest, type DjSong, djSong, ENDLESS_BATCH, planMinutes, planQueue, rankEnergy, type Steer, steerRequest, swapSong,
 } from "@/lib/foryou/smartDj";
 import type { ListeningRecord } from "@/lib/history/types";
 import { everyTrack } from "@/lib/local/hiddenCopies";
@@ -43,11 +43,18 @@ interface DjStore {
   busy: boolean;
   /** An endless queue that's playing and gets more songs. */
   running: boolean;
+  /** A mix is playing, so its mood can be changed. */
+  steerable: boolean;
+  steering: boolean;
+  /** What was asked for last, and the song it begins with. */
+  steered: { how: Steer; next: string } | null;
   set: (change: Partial<Pick<DjStore, "start" | "arc" | "minutes">>) => void;
   create: () => Promise<void>;
   swap: (index: number) => void;
   /** Starts the plan, or adds it to the end of the queue. */
   play: (where: "now" | "end") => Promise<void>;
+  /** Plans the songs after this one again, for another mood. Songs that someone added themselves stay. */
+  steer: (how: Steer) => Promise<void>;
   /** An endless queue stops getting songs. */
   stopRunning: () => void;
   close: () => void;
@@ -98,6 +105,26 @@ export async function prepareSongs(): Promise<{ songs: DjSong[]; hidden: DjSong[
   return prepared;
 }
 
+/** With less than this left, the next song may already be on its way in. */
+const NEXT_IS_SET_MS = 25_000;
+
+/** A mix that's playing. */
+interface Run {
+  request: DjRequest;
+  /** What played and what's waiting. */
+  songs: DjSong[];
+  /** Which of them plays. A small library can bring one twice. */
+  place: number;
+  /** Songs that made room for others. Undo can bring them back. */
+  dropped: Set<string>;
+  /** Songs are being planned right now. */
+  adding: boolean;
+  /** How many songs were waiting at the last look. */
+  left: number;
+  /** Looks at what plays. */
+  look: () => Promise<void>;
+}
+
 /** The library's copy of what's playing, also when another app plays it. */
 export function libraryCopy(track: CompanionTrack | null, finder: TrackFinder): LocalTrack | null {
   if (!track) return null;
@@ -109,59 +136,69 @@ export const useDjStore = create<DjStore>((set, get) => {
   /** Goes up with each new plan, so a slow answer for an older one is dropped. */
   let turn = 0;
   let stopWatching: (() => void) | null = null;
+  let run: Run | null = null;
 
-  const stopRunning = () => {
+  const stopWatch = () => {
     stopWatching?.();
     stopWatching = null;
-    if (get().running) set({ running: false });
+    run = null;
+    if (get().running || get().steerable) set({ running: false, steerable: false, steering: false, steered: null });
   };
 
-  /** Keeps an endless queue filled for as long as its own songs play. */
+  /** The page shows the songs of the run, too. */
+  const showRun = ({ request, songs }: Run, before: DjRequest) => {
+    const { plan } = get();
+    if (plan?.request === before) set({ plan: { ...plan, request, songs } });
+  };
+
+  /** Looks after a mix for as long as its own songs play. An endless one gets more of them. */
   const watch = (plan: DjPlan, before: string | null) => {
-    stopRunning();
-    let songs = plan.songs;
-    let adding = false;
+    stopWatch();
+    const endless = plan.request.minutes === null;
+    const mix: Run = { request: plan.request, songs: plan.songs, place: 0, dropped: new Set(), adding: false, left: Infinity, look: async () => {} };
+    run = mix;
     let playing: string | null = null;
-    let left = Infinity;
     let begun = false;
-    const look = async () => {
+    mix.look = async () => {
       const player = usePlayerStore.getState();
       const path = player.localPlaying()?.path ?? null;
-      if (adding || path === playing) return;
+      const { songs } = mix;
+      if (mix.adding || path === playing) return;
       // Android's player takes a moment to begin, and until then the last song is still there
       if (!begun && path === before && path !== songs[0].track.path) return;
       playing = path;
-      const place = songs.findIndex((s) => s.track.path === path);
+      const next = songs.findIndex((s, i) => i >= mix.place && s.track.path === path);
+      const place = next >= 0 ? next : songs.findIndex((s) => s.track.path === path);
+      if (place < 0 && path && mix.dropped.has(path)) return;
       // Someone plays something else now
-      if (place < 0) return stopRunning();
+      if (place < 0) return stopWatch();
+      mix.place = place;
       // At the start, Android may still have the last queue in its file
       const waiting = begun ? Math.max(0, player.localUpNext().length - 1) : songs.length - 1 - place;
       begun = true;
       // An emptied queue should stay empty
-      if (waiting === 0 && left > 2 && place < songs.length - 1) return stopRunning();
-      left = waiting;
-      if (waiting > 4) return;
-      adding = true;
-      const mine = stopWatching;
+      if (waiting === 0 && mix.left > 2 && place < songs.length - 1) return stopWatch();
+      mix.left = waiting;
+      if (!endless || waiting > 4) return;
+      mix.adding = true;
       const { songs: all } = await prepareSongs();
       // A small library starts over, but not with what was just heard
       const heard = songs.length + ENDLESS_BATCH > all.length * 0.8 ? songs.slice(-Math.floor(all.length / 3)) : songs;
-      const more = planQueue(all, { ...plan.request, seed: plan.request.seed + songs.length }, heard);
-      if (mine !== stopWatching) return;
+      const more = planQueue(all, { ...mix.request, seed: mix.request.seed + songs.length }, heard);
+      if (run !== mix) return;
       if (more.length > 0) {
-        songs = [...songs, ...more];
+        mix.songs = [...songs, ...more];
         await usePlayerStore.getState().queueLocalTracks(more.map((s) => s.track), "end");
-        left = waiting + more.length;
-        // The page shows the songs that were added, too
-        if (get().plan?.request === plan.request) set({ plan: { ...get().plan!, songs } });
+        mix.left = waiting + more.length;
+        showRun(mix, mix.request);
       }
-      adding = false;
+      mix.adding = false;
     };
     stopWatching = usePlayerStore.subscribe((s, before) => {
-      if (s.track !== before.track || s.localActive !== before.localActive) void look();
+      if (s.track !== before.track || s.localActive !== before.localActive) void mix.look();
     });
-    set({ running: true });
-    void look();
+    set({ running: endless, steerable: true });
+    void mix.look();
   };
 
   return {
@@ -171,6 +208,9 @@ export const useDjStore = create<DjStore>((set, get) => {
     plan: null,
     busy: false,
     running: false,
+    steerable: false,
+    steering: false,
+    steered: null,
 
     set: (change) => set(change),
 
@@ -247,11 +287,53 @@ export const useDjStore = create<DjStore>((set, get) => {
         await player.queueLocalTracks(tracks.slice(1), "end");
       } else await player.playLocalTracks(tracks, { startIndex: 0, shuffle: false });
       set({ plan: { ...plan, started: true } });
-      if (plan.request.minutes === null) watch(plan, before);
-      else stopRunning();
+      watch(plan, before);
     },
 
-    stopRunning,
+    steer: async (how) => {
+      const mix = run;
+      if (!mix || mix.adding) return;
+      mix.adding = true;
+      set({ steering: true });
+      try {
+        const { songs: all, hidden } = await prepareSongs();
+        if (run !== mix) return;
+        const player = usePlayerStore.getState();
+        const [now, ...waiting] = player.localUpNext();
+        const { place } = mix;
+        if (mix.songs[place]?.track.path !== now?.path) return;
+        const planned = new Set(mix.songs.slice(place + 1).map((s) => s.track.path));
+        const left = player.track && player.track.durationMs > 0 ? player.track.durationMs - player.progressMs : Infinity;
+        const stays = waiting.filter((t, i) => !planned.has(t.path) || (i === 0 && left < NEXT_IS_SET_MS));
+        const facts = new Map([...all, ...hidden, ...mix.songs].map((s) => [s.track.path, s]));
+        const heard = [...mix.songs.slice(0, place + 1), ...stays.flatMap((t) => facts.get(t.path) ?? [])];
+        const request = steerRequest({ ...mix.request, now: Date.now() }, mix.songs[place], planMinutes(mix.songs.slice(0, place + 1)), how);
+        // A short rest of a mix still gets a few songs to change something
+        const minutes = request.minutes && Math.max(request.minutes, planMinutes(heard) + 12);
+        const again = minutes === null && heard.length + ENDLESS_BATCH > all.length * 0.8 ? heard.slice(-Math.ceil(all.length / 3)) : heard;
+        // Another seed, or the same press twice would bring the same songs
+        const more = planQueue(all, { ...request, minutes: minutes as DjMinutes, seed: request.seed + Math.floor(Math.random() * 1e6) }, again);
+        if (more.length === 0) return useMessageStore.getState().show("Your library has no other songs that fit here.");
+        for (const t of waiting) if (!stays.includes(t)) mix.dropped.add(t.path);
+        const before = mix.request;
+        mix.request = request;
+        mix.songs = [...heard, ...more];
+        mix.left = stays.length + more.length;
+        player.clearQueue();
+        await player.queueLocalTracks([...stays, ...more.map((s) => s.track)], "end");
+        showRun(mix, before);
+        set({ steered: { how, next: more[0].track.title } });
+      } finally {
+        mix.adding = false;
+        if (run === mix) {
+          set({ steering: false });
+          // The song may have changed meanwhile
+          void mix.look();
+        }
+      }
+    },
+
+    stopRunning: stopWatch,
     close: () => {
       turn++;
       set({ plan: null, busy: false });

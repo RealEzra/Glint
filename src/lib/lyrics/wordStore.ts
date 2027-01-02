@@ -74,6 +74,8 @@ export const loadWords = (): Promise<void> =>
   }).then(tell));
 
 export const allWords = (): Iterable<SongWords> => words.values();
+/** The lines of one song, or null when its words aren't known. Call `loadWords` first. */
+export const linesOf = (song: { title: string; artist: string }): readonly string[] | null => words.get(wordsKey(song))?.lines ?? null;
 export async function countWords(): Promise<number> {
   await loadWords();
   return words.size;

@@ -5,6 +5,7 @@ import { loadLocalCover } from "@/lib/local/covers";
 import { TrackFinder } from "@/lib/local/playlists";
 import { countPlays } from "@/lib/local/smartPlaylists";
 import type { LocalTrack } from "@/lib/local/types";
+import { linesOf, loadWords } from "@/lib/lyrics/wordStore";
 import { PartyQuiz, type PartyTools, QUESTION_MS, type QuizAction, type QuizView, REVEAL_MS } from "@/lib/quiz/party";
 import { useExtrasStore } from "@/store/extrasStore";
 import { useLibraryStore } from "@/store/libraryStore";
@@ -30,12 +31,13 @@ function openSound(round: QuizRound) {
 }
 
 const tools: PartyTools = {
-  prepare: (game) => {
+  prepare: async (game) => {
+    await loadWords();
     const { tracks } = useLibraryStore.getState();
     const counts = countPlays(useExtrasStore.getState().listeningHistory, new TrackFinder(tracks, useServerStore.getState().server?.key ?? null));
     const plays = (t: LocalTrack) => counts.get(t.path)?.plays ?? 0;
     const asked = party;
-    const sources = { tracks, plays, songLyrics: useSongLyricsStore.getState().songs, seenLyrics: new Map(), playing: usePlayerStore.getState().track };
+    const sources = { tracks, plays, songLyrics: useSongLyricsStore.getState().songs, seenLyrics: new Map(), knownWords: linesOf, playing: usePlayerStore.getState().track };
     return prepareRounds(game, sources, Math.random, () => {}, () => party !== asked);
   },
   hear: (round) => {

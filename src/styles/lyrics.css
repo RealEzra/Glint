@@ -291,3 +291,62 @@
 :root:is([data-reduce-motion="true"], [data-motion="minimal"]) :is(.type-line, .type-due[data-wrong]) {
   animation: none;
 }
+
+/* ---- From word to word through the library ---- */
+
+.walk-lyrics > p {
+  color: color-mix(in oklab, var(--foreground) 62%, transparent);
+  transition: color 250ms ease;
+}
+.walk-lyrics > p[data-now] {
+  color: var(--foreground);
+}
+/* The line under a word is stronger the more songs it leads to */
+.walk-lyrics button {
+  color: inherit;
+  text-decoration: underline dotted color-mix(in oklab, var(--primary) calc(45% + var(--many, 0) * 55%), transparent);
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.16em;
+}
+.walk-steps {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.walk-steps > li {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.4rem;
+}
+.walk-word {
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.walk-word::before,
+.walk-word::after {
+  content: "";
+  display: inline-block;
+  width: 0.9rem;
+  margin-inline: 0.3rem;
+  border-top: 2px dotted currentColor;
+  vertical-align: 0.25em;
+  opacity: 0.6;
+}
+.walk-song {
+  display: flex;
+  max-width: 13rem;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 0.6rem;
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+  padding: 0.2rem 0.6rem 0.2rem 0.2rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+.walk-song[data-now] {
+  background: color-mix(in oklab, var(--primary) 22%, transparent);
+}

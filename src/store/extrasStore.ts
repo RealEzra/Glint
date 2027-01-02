@@ -300,9 +300,11 @@ export const useExtrasStore = create<ExtrasStore>((set, get) => ({
   recordPlay: (entry) => {
     if (removed.has(entry.playedAt)) return;
     const history = get().listeningHistory;
-    // Only the newest play still changes
-    const from = history[history.length - 1]?.playedAt === entry.playedAt ? -1 : history.length;
-    set({ listeningHistory: [...history.slice(0, from), entry] });
+    // Only the newest play still changes. Ones after it are from a time when the clock was ahead.
+    let at = history.length;
+    while (at > 0 && history[at - 1].playedAt > entry.playedAt) at--;
+    const known = history[at - 1]?.playedAt === entry.playedAt;
+    set({ listeningHistory: [...history.slice(0, known ? at - 1 : at), entry, ...history.slice(at)] });
     if (isDemoMode()) return;
     savePlay(entry).then(
       () => set({ historyError: false }),
