@@ -2,6 +2,7 @@ import { FolderPlus, History, Loader2, Sparkles } from "lucide-react";
 import { AnswerCard } from "@/components/foryou/AnswerWithSong";
 import { CratesCard } from "@/components/foryou/Crates";
 import { DailySong } from "@/components/foryou/DailySong";
+import { DrawEveningCard } from "@/components/foryou/DrawEvening";
 import { Evenings } from "@/components/foryou/Evenings";
 import { Memories } from "@/components/foryou/Memories";
 import { Moments } from "@/components/foryou/Moments";
@@ -70,7 +71,7 @@ export function ForYouView() {
       {hasSongs && (
         <section aria-labelledby="fy-explore" className="space-y-3">
           <h2 id="fy-explore" className="px-1 text-lg font-semibold tracking-tight">Explore your library</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><MusicMapCard /><CratesCard tracks={tracks} /><AnswerCard /></div>
+          <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4"><MusicMapCard /><DrawEveningCard songs={tracks.length} /><CratesCard tracks={tracks} /><AnswerCard /></div>
         </section>
       )}
       {(hasSongs || hasTapes) && <Mixtapes />}

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { getCachedBpm } from "@/lib/credits/bpmCache";
+import type { Curve } from "@/lib/foryou/evening";
 import { demoTempo } from "@/lib/foryou/demoTempo";
 import {
   type Arc, type DjMinutes, type DjRequest, type DjSong, djSong, ENDLESS_BATCH, planMinutes, planQueue, rankEnergy, type Steer, steerRequest, swapSong,
@@ -35,6 +36,16 @@ export interface DjPlan {
   known: { tempo: number; key: number; all: number };
 }
 
+/** An evening that was drawn as a line, while it plays. */
+export interface EveningRun {
+  curve: Curve;
+  /** When it began, in milliseconds. */
+  from: number;
+  minutes: number;
+  /** Where its songs are on the line. */
+  dots: { part: number; energy: number; title: string }[];
+}
+
 interface DjStore {
   start: DjStart;
   arc: Arc;
@@ -47,7 +58,8 @@ interface DjStore {
   steerable: boolean;
   steering: boolean;
   /** What was asked for last, and the song it begins with. */
-  steered: { how: Steer; next: string } | null;
+  steered: { how: Steer | "drawn"; next: string } | null;
+  evening: EveningRun | null;
   set: (change: Partial<Pick<DjStore, "start" | "arc" | "minutes">>) => void;
   create: () => Promise<void>;
   swap: (index: number) => void;
@@ -55,6 +67,10 @@ interface DjStore {
   play: (where: "now" | "end") => Promise<void>;
   /** Plans the songs after this one again, for another mood. Songs that someone added themselves stay. */
   steer: (how: Steer) => Promise<void>;
+  /** Plays songs that were planned for a drawn line. */
+  playEvening: (request: DjRequest & { curve: Curve; minutes: number }, songs: DjSong[]) => Promise<void>;
+  /** Another line for the rest of the evening, and other songs for it. */
+  redraw: (curve: Curve) => Promise<void>;
   /** An endless queue stops getting songs. */
   stopRunning: () => void;
   close: () => void;
@@ -108,6 +124,22 @@ export async function prepareSongs(): Promise<{ songs: DjSong[]; hidden: DjSong[
 /** With less than this left, the next song may already be on its way in. */
 const NEXT_IS_SET_MS = 25_000;
 
+/** An evening has more or less music left than time, after skips and breaks. From here on it gets other songs. */
+const DRIFT_MINUTES = 12;
+
+const lengthOf = (songs: readonly { durationMs: number }[]) => songs.reduce((sum, t) => sum + (t.durationMs || 210_000), 0) / 60_000;
+const minutesSince = (from: number) => (Date.now() - from) / 60_000;
+
+/** Songs one after another on the line, from a minute of the evening on. */
+function dotsFrom(songs: readonly DjSong[], minute: number, minutes: number): EveningRun["dots"] {
+  let at = minute;
+  return songs.map(({ track, energy }) => {
+    const part = at / minutes;
+    at += lengthOf([track]);
+    return { part, energy, title: track.title };
+  });
+}
+
 /** A mix that's playing. */
 interface Run {
   request: DjRequest;
@@ -119,6 +151,8 @@ interface Run {
   dropped: Set<string>;
   /** Songs are being planned right now. */
   adding: boolean;
+  /** The line was drawn again while songs for the last one were being picked. */
+  again?: boolean;
   /** How many songs were waiting at the last look. */
   left: number;
   /** Looks at what plays. */
@@ -142,7 +176,7 @@ export const useDjStore = create<DjStore>((set, get) => {
     stopWatching?.();
     stopWatching = null;
     run = null;
-    if (get().running || get().steerable) set({ running: false, steerable: false, steering: false, steered: null });
+    if (get().running || get().steerable) set({ running: false, steerable: false, steering: false, steered: null, evening: null });
   };
 
   /** The page shows the songs of the run, too. */
@@ -152,7 +186,7 @@ export const useDjStore = create<DjStore>((set, get) => {
   };
 
   /** Looks after a mix for as long as its own songs play. An endless one gets more of them. */
-  const watch = (plan: DjPlan, before: string | null) => {
+  const watch = (plan: Pick<DjPlan, "request" | "songs">, before: string | null) => {
     stopWatch();
     const endless = plan.request.minutes === null;
     const mix: Run = { request: plan.request, songs: plan.songs, place: 0, dropped: new Set(), adding: false, left: Infinity, look: async () => {} };
@@ -179,6 +213,13 @@ export const useDjStore = create<DjStore>((set, get) => {
       // An emptied queue should stay empty
       if (waiting === 0 && mix.left > 2 && place < songs.length - 1) return stopWatch();
       mix.left = waiting;
+      const { evening } = get();
+      if (evening && place > 0) {
+        const timeLeft = evening.minutes - minutesSince(evening.from);
+        const musicLeft = lengthOf(player.localUpNext().length > 0 ? player.localUpNext() : songs.slice(place).map((s) => s.track));
+        if (timeLeft > DRIFT_MINUTES && Math.abs(musicLeft - timeLeft) > DRIFT_MINUTES) void replan(null);
+        return;
+      }
       if (!endless || waiting > 4) return;
       mix.adding = true;
       const { songs: all } = await prepareSongs();
@@ -201,6 +242,71 @@ export const useDjStore = create<DjStore>((set, get) => {
     void mix.look();
   };
 
+  /** Other songs for the rest of a mix. Without `how`, it only gets as long as the time that's left. */
+  const replan = async (how: Steer | "drawn" | null, drawn?: Curve) => {
+    const mix = run;
+    if (!mix) return;
+    // The line stays as it was drawn, also while the songs for the one before are still on their way
+    if (drawn) {
+      const { evening } = get();
+      if (!evening) return;
+      mix.request = { ...mix.request, curve: drawn };
+      set({ evening: { ...evening, curve: drawn } });
+    }
+    if (mix.adding) return void (mix.again = drawn ? true : mix.again);
+    mix.adding = true;
+    mix.again = false;
+    set({ steering: true });
+    try {
+      const { songs: all, hidden } = await prepareSongs();
+      if (run !== mix) return;
+      const player = usePlayerStore.getState();
+      const [now, ...waiting] = player.localUpNext();
+      const { place } = mix;
+      if (mix.songs[place]?.track.path !== now?.path) return;
+      const planned = new Set(mix.songs.slice(place + 1).map((s) => s.track.path));
+      const left = player.track && player.track.durationMs > 0 ? player.track.durationMs - player.progressMs : Infinity;
+      const stays = waiting.filter((t, i) => !planned.has(t.path) || (i === 0 && left < NEXT_IS_SET_MS));
+      const facts = new Map([...all, ...hidden, ...mix.songs].map((s) => [s.track.path, s]));
+      const staying = stays.flatMap((t) => facts.get(t.path) ?? []);
+      const heard = [...mix.songs.slice(0, place + 1), ...staying];
+      const { evening } = get();
+      // An evening goes by the clock, so that it ends at bedtime
+      const songEnds = evening ? minutesSince(evening.from) + (Number.isFinite(left) ? left / 60_000 : 0) : 0;
+      const at = evening ? songEnds + lengthOf(stays) : undefined;
+      const asked = { ...mix.request, now: Date.now() };
+      const request = how && how !== "drawn" ? steerRequest(asked, mix.songs[place], at ?? planMinutes(mix.songs.slice(0, place + 1)), how) : asked;
+      // A short rest of a mix still gets a few songs to change something
+      const minutes = evening || !request.minutes ? request.minutes : Math.max(request.minutes, planMinutes(heard) + 12);
+      const again = minutes === null && heard.length + ENDLESS_BATCH > all.length * 0.8 ? heard.slice(-Math.ceil(all.length / 3)) : heard;
+      // Another seed, or the same press twice would bring the same songs
+      const more = planQueue(all, { ...request, minutes, at, seed: request.seed + Math.floor(Math.random() * 1e6) }, again);
+      if (more.length === 0 && !(evening && at! >= evening.minutes)) return useMessageStore.getState().show("Your library has no other songs that fit here.");
+      for (const t of waiting) if (!stays.includes(t)) mix.dropped.add(t.path);
+      const before = mix.request;
+      mix.request = request;
+      mix.songs = [...heard, ...more];
+      mix.left = stays.length + more.length;
+      player.clearQueue();
+      await player.queueLocalTracks([...stays, ...more.map((s) => s.track)], "end");
+      showRun(mix, before);
+      if (evening && run === mix) {
+        const dots = [...evening.dots.filter((d) => d.part * evening.minutes < songEnds - 0.5), ...dotsFrom(staying, songEnds, evening.minutes), ...dotsFrom(more, at!, evening.minutes)];
+        set({ evening: { ...evening, curve: mix.again ? get().evening!.curve : request.curve!, dots } });
+      }
+      if (how && more.length > 0) set({ steered: { how, next: more[0].track.title } });
+    } finally {
+      mix.adding = false;
+      if (run === mix) {
+        set({ steering: false });
+        // The song may have changed meanwhile
+        void mix.look();
+        // Or the line
+        if (mix.again) void replan("drawn", get().evening?.curve);
+      }
+    }
+  };
+
   return {
     start: { kind: "surprise" },
     arc: "steady",
@@ -211,6 +317,7 @@ export const useDjStore = create<DjStore>((set, get) => {
     steerable: false,
     steering: false,
     steered: null,
+    evening: null,
 
     set: (change) => set(change),
 
@@ -290,48 +397,19 @@ export const useDjStore = create<DjStore>((set, get) => {
       watch(plan, before);
     },
 
-    steer: async (how) => {
-      const mix = run;
-      if (!mix || mix.adding) return;
-      mix.adding = true;
-      set({ steering: true });
-      try {
-        const { songs: all, hidden } = await prepareSongs();
-        if (run !== mix) return;
-        const player = usePlayerStore.getState();
-        const [now, ...waiting] = player.localUpNext();
-        const { place } = mix;
-        if (mix.songs[place]?.track.path !== now?.path) return;
-        const planned = new Set(mix.songs.slice(place + 1).map((s) => s.track.path));
-        const left = player.track && player.track.durationMs > 0 ? player.track.durationMs - player.progressMs : Infinity;
-        const stays = waiting.filter((t, i) => !planned.has(t.path) || (i === 0 && left < NEXT_IS_SET_MS));
-        const facts = new Map([...all, ...hidden, ...mix.songs].map((s) => [s.track.path, s]));
-        const heard = [...mix.songs.slice(0, place + 1), ...stays.flatMap((t) => facts.get(t.path) ?? [])];
-        const request = steerRequest({ ...mix.request, now: Date.now() }, mix.songs[place], planMinutes(mix.songs.slice(0, place + 1)), how);
-        // A short rest of a mix still gets a few songs to change something
-        const minutes = request.minutes && Math.max(request.minutes, planMinutes(heard) + 12);
-        const again = minutes === null && heard.length + ENDLESS_BATCH > all.length * 0.8 ? heard.slice(-Math.ceil(all.length / 3)) : heard;
-        // Another seed, or the same press twice would bring the same songs
-        const more = planQueue(all, { ...request, minutes: minutes as DjMinutes, seed: request.seed + Math.floor(Math.random() * 1e6) }, again);
-        if (more.length === 0) return useMessageStore.getState().show("Your library has no other songs that fit here.");
-        for (const t of waiting) if (!stays.includes(t)) mix.dropped.add(t.path);
-        const before = mix.request;
-        mix.request = request;
-        mix.songs = [...heard, ...more];
-        mix.left = stays.length + more.length;
-        player.clearQueue();
-        await player.queueLocalTracks([...stays, ...more.map((s) => s.track)], "end");
-        showRun(mix, before);
-        set({ steered: { how, next: more[0].track.title } });
-      } finally {
-        mix.adding = false;
-        if (run === mix) {
-          set({ steering: false });
-          // The song may have changed meanwhile
-          void mix.look();
-        }
-      }
+    steer: (how) => replan(how),
+
+    playEvening: async (request, songs) => {
+      if (songs.length === 0) return;
+      const player = usePlayerStore.getState();
+      const before = player.localPlaying()?.path ?? null;
+      await player.playLocalTracks(songs.map((s) => s.track), { startIndex: 0, shuffle: false });
+      watch({ request, songs }, before);
+      const { curve, minutes } = request;
+      set({ evening: { curve, minutes, from: Date.now(), dots: dotsFrom(songs, 0, minutes) } });
     },
+
+    redraw: (curve) => replan("drawn", curve),
 
     stopRunning: stopWatch,
     close: () => {

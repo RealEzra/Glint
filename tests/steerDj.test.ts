@@ -94,3 +94,37 @@ test("a song that's about to begin stays", async () => {
   await stores.dj.getState().steer("calmer");
   expect(queue).toHaveLength(1);
 });
+
+test("a drawn evening follows its line, also after it's drawn again, and stays as long as the time that's left", async () => {
+  const { SHAPES } = await import("../src/lib/foryou/evening");
+  const high = SHAPES[0].curve.map(() => 0.9);
+  const low = SHAPES[0].curve.map(() => 0.1);
+  const request = { arc: "steady" as const, curve: high, minutes: 120, seed: 3, now: 0 };
+  const dj = () => stores.dj.getState();
+  const minutesLeft = () => queue.length * (200 / 60);
+  await dj().playEvening(request, planQueue(songs, request));
+  await settle();
+  expect(dj().evening).toMatchObject({ curve: high, minutes: 120 });
+  expect(energyOf(queue)).toBeGreaterThan(0.75);
+  const now = queue[0];
+  // Twice in a row, and only the last one counts
+  await Promise.all([dj().redraw(SHAPES[3].curve), dj().redraw(low)]);
+  await settle();
+  expect(queue[0]).toBe(now);
+  expect(dj().evening!.curve).toEqual(low);
+  expect(energyOf(queue.slice(1))).toBeLessThan(0.25);
+  expect(minutesLeft()).toBeWithin(118, 126);
+  expect(dj().evening!.dots.length).toBe(queue.length);
+  // After ten skips, the music would end long before bedtime
+  queue = queue.slice(10);
+  show();
+  await settle();
+  await settle();
+  expect(minutesLeft()).toBeWithin(118, 126);
+  await dj().steer("livelier");
+  expect(dj().evening!.curve.at(-1)).toBeCloseTo(0.3);
+  queue = [track(901)];
+  show();
+  await settle();
+  expect(dj().evening).toBeNull();
+});
