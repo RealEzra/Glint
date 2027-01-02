@@ -1,5 +1,6 @@
 import { mayReach, subscribeSimulations } from "@/lib/dev/simulating";
 import { invoke } from "@/lib/ipc";
+import { followHands } from "@/lib/lights/hands";
 import { coverLightColors, type LightColors } from "@/lib/lights/palette";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -105,7 +106,7 @@ export function startLights(reducedMotion: boolean): () => void {
   };
   look();
   sendAgain = look;
-  const stops = [usePlayerStore.subscribe(look), subscribeSimulations(look)];
+  const stops = [usePlayerStore.subscribe(look), subscribeSimulations(look), followHands()];
   return () => {
     for (const stop of stops) stop();
     sendAgain = null;

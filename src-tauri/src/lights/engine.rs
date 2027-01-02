@@ -3,7 +3,8 @@
 use super::bow::Bow;
 use super::kept::{Kept, Saved};
 use super::limiter::Limiter;
-use super::show::{paint, sound_now, Mode, Scene};
+use super::show::{paint, sound_now, turned, Mode, Scene};
+use super::tension::{Phase, Tension};
 use super::{give_back, Device, Idle, Output, Rgb, Settings};
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -39,6 +40,10 @@ pub enum Msg {
     Rise(Option<Duration>),
     /// Gold passes once along the lights, or stops doing that.
     Bow(bool),
+    /// A build-up that someone holds, and how long it takes to the top.
+    Build(Phase, Duration),
+    /// How fast someone turns the record by hand.
+    Hand(Option<f32>),
     Preview(bool),
     Test(String),
     Opened(String, u32, Opened),
@@ -103,6 +108,10 @@ pub struct Engine {
     gentle: bool,
     rise: Option<(Instant, Duration)>,
     bow: Option<Bow>,
+    tension: Option<Tension>,
+    hand: Option<f32>,
+    /// How far the colors have gone around.
+    turn: f32,
     preview: Option<Limiter>,
     show_preview: Box<dyn Fn(Vec<[u8; 3]>) + Send>,
     preview_at: Option<Instant>,
@@ -149,6 +158,9 @@ impl Engine {
             gentle: false,
             rise: None,
             bow: None,
+            tension: None,
+            hand: None,
+            turn: 0.0,
             preview: None,
             show_preview: Box::new(show_preview),
             preview_at: None,
@@ -207,7 +219,7 @@ impl Engine {
                 }
                 self.settings = *new;
                 if !self.settings.enabled {
-                    self.bow = None;
+                    (self.bow, self.tension) = (None, None);
                 }
                 if self.give_back_until.is_none() {
                     self.kept.only(&self.settings.devices);
@@ -227,6 +239,9 @@ impl Engine {
                 if let Some(bow) = self.bow.as_mut().filter(|_| !playing || gentle || new_colors) {
                     bow.end(now);
                 }
+                if let Some(tension) = self.tension.as_mut().filter(|_| !playing || gentle) {
+                    tension.end(now, false);
+                }
                 (self.playing, self.gentle) = (playing, gentle);
             }
             Msg::Rise(long) => self.rise = long.map(|long| (now, long)),
@@ -237,6 +252,17 @@ impl Engine {
                     bow.end(now);
                 }
             }
+            Msg::Build(Phase::Up, long) => {
+                if self.settings.enabled && self.playing && !self.gentle {
+                    self.tension = Some(Tension::new(now, long));
+                }
+            }
+            Msg::Build(phase, _) => {
+                if let Some(tension) = &mut self.tension {
+                    tension.end(now, phase == Phase::Drop);
+                }
+            }
+            Msg::Hand(speed) => self.hand = speed,
             Msg::Preview(on) => {
                 if on != self.preview.is_some() {
                     self.preview = on.then(Limiter::default);
@@ -284,11 +310,13 @@ impl Engine {
             *color += (wanted - *color) * part;
         }
         let time = now.duration_since(self.start).as_secs_f64();
+        self.turn = (self.turn + turned(passed, self.hand)).rem_euclid(1.0);
         let sound = sound_now();
-        let mut scene = Scene { mode: self.settings.mode, colors: &self.colors, sound: &sound, still: self.gentle, time, now };
+        let mut scene = Scene { mode: self.settings.mode, colors: &self.colors, sound: &sound, still: self.gentle, turn: self.turn, now };
         let playing = self.playing || self.paused_at.is_some_and(|at| now.duration_since(at) < PAUSED_AFTER);
         let risen = self.rise.map_or(1.0, |(since, long)| rise(now.duration_since(since), long));
         self.bow.take_if(|bow| bow.is_over(now));
+        self.tension.take_if(|tension| tension.is_over(now));
         let mut wait = None;
         let mut statuses = HashMap::new();
 
@@ -351,6 +379,8 @@ impl Engine {
                 }
                 None if playing => {
                     let colors = paint(&scene, &strips);
+                    // Bulbs need seconds for each color, so they'd only get there after the drop
+                    let colors = if let Some(tension) = self.tension.as_ref().filter(|_| !out.is_slow()) { tension.over(colors, now) } else { colors };
                     let colors = if let Some(bow) = &self.bow { bow.over(colors, out.is_slow(), now) } else { colors };
                     scale(colors, risen)
                 }
@@ -396,7 +426,9 @@ impl Engine {
         if let Some(limiter) = &mut self.preview {
             wait = Some(TICK);
             scene.mode = self.settings.mode;
-            let shown = limiter.step(&scale(paint(&scene, &[PREVIEW_LEDS]), self.settings.brightness), time, self.gentle);
+            let colors = paint(&scene, &[PREVIEW_LEDS]);
+            let colors = if let Some(tension) = &self.tension { tension.over(colors, now) } else { colors };
+            let shown = limiter.step(&scale(colors, self.settings.brightness), time, self.gentle);
             if self.preview_at.is_none_or(|at| now.duration_since(at) >= TICK * 2 - TICK / 2) {
                 self.preview_at = Some(now);
                 (self.show_preview)(shown.into_iter().map(|c| c.map(|v| (v.powf(1.0 / 2.2) * 255.0).round() as u8)).collect());
@@ -713,6 +745,38 @@ mod tests {
         engine.take(off(), at(100));
         engine.take(on, at(200));
         assert!(engine.bow.is_none());
+    }
+
+    #[test]
+    fn a_build_up_draws_the_lights_in_and_the_drop_opens_them() {
+        let settings = Settings { enabled: true, brightness: 1.0, devices: vec![Device { brightness: 1.0, ..device("tension", "x") }], ..Default::default() };
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        // The last light of the two, and whether it's with the colors standing still
+        let run = |gentle: bool, messages: Vec<(u64, Msg)>| {
+            let mut engine = Engine::new(settings.clone(), open, SharedStatus::default(), channel().0, |_| {});
+            (engine.start, engine.last) = (start, start);
+            engine.take(Msg::Song { colors: Some([[0.0, 0.0, 1.0]; 3]), playing: true, gentle }, start);
+            let shown = Log::default();
+            engine.slots.entry("tension".into()).or_default().out = Some(Box::new(Fake(shown.clone())));
+            let mut messages = messages.into_iter().peekable();
+            (0..12_000).step_by(33).map(|ms| {
+                while let Some((_, message)) = messages.next_if(|(when, _)| *when <= ms) {
+                    engine.take(message, at(ms));
+                }
+                engine.tick(at(ms));
+                shown.lock().unwrap().last().and_then(|l| l.1.as_ref()).map_or(0.0, |colors| colors[1][2])
+            }).collect::<Vec<f32>>()
+        };
+        let up = || (6000, Msg::Build(Phase::Up, Duration::from_secs(2)));
+        let blue = run(false, vec![up(), (8450, Msg::Build(Phase::Drop, Duration::ZERO))]);
+        let now = |ms: usize| blue[ms / 33];
+        assert!((now(5900) - 0.8).abs() < 0.02 && now(8400) < 0.05 && now(9300) > 0.85 && (now(11_500) - 0.8).abs() < 0.03, "{blue:?}");
+        // With reduced motion, and while it's paused, nothing of it is seen
+        assert!(run(true, vec![up()])[7000 / 33..].iter().all(|v| (v - 0.8).abs() < 0.02));
+        let paused = Msg::Song { colors: Some([[0.0, 0.0, 1.0]; 3]), playing: false, gentle: false };
+        let stopped = run(false, vec![up(), (8000, paused)]);
+        assert!(stopped[9400 / 33] > 0.7, "{stopped:?}");
     }
 
     #[test]

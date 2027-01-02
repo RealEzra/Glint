@@ -14,6 +14,7 @@ mod limiter;
 mod net;
 mod openrgb;
 mod show;
+mod tension;
 mod wled;
 
 use crate::storage;
@@ -515,6 +516,18 @@ pub fn set_lights_rise(state: State<'_, SharedLights>, ms: Option<u64>) {
 #[tauri::command]
 pub fn set_lights_bow(state: State<'_, SharedLights>, on: bool) {
     let _ = state.engine.send(Msg::Bow(on));
+}
+
+/// Someone holds a build-up, and it takes `ms` to the top. Then the drop comes, or it was let go before.
+#[tauri::command]
+pub fn set_lights_build(state: State<'_, SharedLights>, phase: tension::Phase, ms: u64) {
+    let _ = state.engine.send(Msg::Build(phase, std::time::Duration::from_millis(ms)));
+}
+
+/// How fast someone turns the record by hand, with 1 for its own speed. Null when they let go.
+#[tauri::command]
+pub fn set_lights_hand(state: State<'_, SharedLights>, speed: Option<f32>) {
+    let _ = state.engine.send(Msg::Hand(speed.filter(|s| s.is_finite())));
 }
 
 fn from_hex(hex: &str) -> Option<Rgb> {
