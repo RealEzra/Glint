@@ -88,6 +88,8 @@ interface JamStore extends JamState {
   you: number | null;
   follow: FollowState;
   reactions: ShownReaction[];
+  /** What this person gave the song with this ID, while the aux is passed around. */
+  given: { song: number; stars: number } | null;
   /** The person's own Up next from before the Jam, to go back to. */
   before: LocalTrack[] | null;
   /** The Join button on their Discord profile. Off again with each new Jam, because anyone who sees it can join. */
@@ -110,6 +112,8 @@ interface JamStore extends JamState {
   /** Votes, or takes the vote back. */
   vote: () => void;
   react: (reaction: Reaction) => void;
+  /** Gives the song that plays 1 to 5 stars. */
+  score: (stars: number) => void;
   dropReaction: (id: number) => void;
   rejoin: () => void;
   /** For the dev tools: a Jam that isn't on the server. `starts` brings along the song that plays. */
@@ -342,7 +346,7 @@ export const useJamStore = create<JamStore>((set, get) => {
     stopTimers?.();
     stopTimers = null;
     write("sessionStorage", PLACE_KEY, null);
-    set({ ...EMPTY, phase: "off", problem, code: null, lost, you: null, follow: NOT_FOLLOWING, reactions: [], onDiscord: false });
+    set({ ...EMPTY, phase: "off", problem, code: null, lost, you: null, follow: NOT_FOLLOWING, reactions: [], given: null, onDiscord: false });
   };
 
   /** Says who came and went, but not when this person joins. */
@@ -453,6 +457,7 @@ export const useJamStore = create<JamStore>((set, get) => {
     you: null,
     follow: NOT_FOLLOWING,
     reactions: [],
+    given: null,
     before: null,
     onDiscord: false,
 
@@ -551,6 +556,10 @@ export const useJamStore = create<JamStore>((set, get) => {
     },
     vote: () => send({ type: "vote", on: !get().votes.includes(get().you ?? 0), id: get().now?.song.id }),
     react: (reaction) => send({ type: "react", reaction }),
+    score: (stars) => {
+      const song = get().now?.song.id;
+      if (song !== undefined && send({ type: "score", id: song, stars })) set({ given: { song, stars } });
+    },
     dropReaction: (id) => set((s) => ({ reactions: s.reactions.filter((r) => r.id !== id) })),
     rejoin: () => follower?.rejoin(serverTime()),
 

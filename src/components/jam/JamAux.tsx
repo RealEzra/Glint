@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Cable, Star } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { count } from "@/lib/history/yearReview";
@@ -10,9 +9,8 @@ const ALL_STARS = Array.from({ length: MOST_STARS }, (_, i) => i + 1);
 
 /** Gives the song 1 to 5 stars. They can be changed until it's over. */
 function Stars({ song }: { song: number }) {
-  const send = useJamStore((s) => s.send);
-  const [given, setGiven] = useState(0);
-  useEffect(() => setGiven(0), [song]);
+  const score = useJamStore((s) => s.score);
+  const given = useJamStore((s) => (s.given?.song === song ? s.given.stars : 0));
   return (
     <div role="group" aria-label="Score this song" className="flex">
       {ALL_STARS.map((stars) => (
@@ -21,7 +19,7 @@ function Stars({ song }: { song: number }) {
           type="button"
           aria-label={stars === 1 ? "1 star" : `${stars} stars`}
           aria-pressed={given === stars}
-          onClick={() => send({ type: "score", id: song, stars }) && setGiven(stars)}
+          onClick={() => score(stars)}
           className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Star className={cn("h-6 w-6", stars <= given ? "fill-primary text-primary" : "text-muted-foreground")} />
