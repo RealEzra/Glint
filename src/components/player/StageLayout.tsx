@@ -40,6 +40,9 @@ function useInterlude(): boolean {
   return active;
 }
 
+/** From about this many letters, a title takes two lines on phones. */
+const LONG_TITLE = 22;
+
 interface StageLayoutProps {
   /** The song on show, which waits a moment for its cover. */
   track: CompanionTrack | null;
@@ -73,13 +76,13 @@ export function StageLayout({ track, shape, queueOpen, queuePanel, tools, transp
 
   return (
     <div className="stage-box widget-switch-anim relative z-10 min-h-0 flex-1">
-      <div className="stage" data-lyrics={showsLyrics} data-queue={queueOpen} data-interlude={interlude}>
+      <div className="stage" data-lyrics={showsLyrics} data-queue={queueOpen} data-interlude={interlude} data-long={(track?.title.length ?? 0) > LONG_TITLE || undefined}>
         <div aria-hidden className="stage-scrim" />
         <div className="stage-scene">
           <div className="stage-song">
             <AmbientCover coverUrl={cover} shape={shape} size="h-(--c) w-(--c)" roundedClassName="rounded-3xl" noteClassName="text-8xl" shrinks pausedLabel />
             <FadeSwap id={track?.id ?? ""} className="stage-title">
-              <h2 className="truncate" title={track?.title}>{track?.title ?? "Waiting for music..."}</h2>
+              <h2 className="line-clamp-2 break-words text-balance sm:block sm:truncate" title={track?.title}>{track?.title ?? "Waiting for music..."}</h2>
               <p className="truncate">{track?.artist ?? "Play any song to begin"}</p>
               <SongNote song={track?.id} />
             </FadeSwap>

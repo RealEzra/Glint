@@ -1011,7 +1011,7 @@ interface SongTextProps {
 function SongText({ track, album = false, className, titleClassName, artistClassName }: SongTextProps) {
   return (
     <FadeSwap id={track?.id ?? ""} className={cn("min-w-0", className)} layerClassName="space-y-1">
-      <h2 className={cn("truncate tracking-tight", titleClassName)}>{track?.title ?? "Waiting for music..."}</h2>
+      <h2 className={cn("line-clamp-3 break-words tracking-tight text-balance sm:block sm:truncate", titleClassName)}>{track?.title ?? "Waiting for music..."}</h2>
       <p className={cn("truncate text-foreground/75", artistClassName)}>{track?.artist ?? "Play any song to begin"}</p>
       {album && track?.album && <p className="truncate text-xs text-muted-foreground">{track.album}</p>}
       <SongNote song={track?.id} />

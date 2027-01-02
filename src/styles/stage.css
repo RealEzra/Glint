@@ -305,6 +305,10 @@
     --name: calc(100cqw - 40px);
     --l: calc(100cqw - 48px);
   }
+  /* Room for a second line */
+  .stage[data-long="true"] {
+    --title: clamp(94px, 12.5cqh, 114px);
+  }
   .stage[data-lyrics="true"] {
     --side: 0px;
     --between: 0px;
