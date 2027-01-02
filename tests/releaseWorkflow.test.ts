@@ -48,3 +48,24 @@ test("the workflow checks the key before the build, and the app before it's uplo
   expect(places.every((place) => place > 0)).toBe(true);
   expect(places).toEqual([...places].sort((a, b) => a - b));
 });
+
+const folder = join(import.meta.dir, "../.github/workflows");
+const workflows = readdirSync(folder).map((name) => [name, readFileSync(join(folder, name), "utf8").replaceAll("\r\n", "\n")] as const);
+
+test("other people's actions are named by commit, since a tag can be moved", () => {
+  for (const [name, text] of workflows) {
+    for (const [, action] of text.matchAll(/^ *(?:- )?uses: (.+)$/gm)) {
+      if (!action.startsWith("./")) expect(`${name}: ${action}`).toMatch(/@[0-9a-f]{40} # \S+/);
+    }
+    expect(text).not.toContain("bun-version: latest");
+    for (const [line] of text.matchAll(/bun install.*/g)) expect(`${name}: ${line}`).toContain("--frozen-lockfile");
+  }
+});
+
+test("a release waits for the tests of the tag that it builds", () => {
+  const release = Object.fromEntries(workflows)["release.yml"];
+  const { jobs } = Bun.YAML.parse(release) as { jobs: Record<string, { needs?: string[]; uses?: string; with?: { ref: string } }> };
+  expect(jobs.tests).toMatchObject({ uses: "./.github/workflows/tests.yml", with: { ref: "${{ inputs.tag || github.ref_name }}" } });
+  const waits = (job: string): boolean => job === "tests" || Boolean(jobs[job].needs?.some(waits));
+  expect(Object.keys(jobs).filter((job) => !waits(job))).toEqual([]);
+});

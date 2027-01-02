@@ -5,17 +5,24 @@ on:
     branches: ["**"]
   pull_request:
   workflow_dispatch:
+  # A release waits for these, for the tag that it builds
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 # A newer push to the same branch replaces the run before it
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ inputs.ref || github.ref }}
   cancel-in-progress: true
 
 env:
   GH_TOKEN: ${{ github.token }}
+  TEST_REF: ${{ inputs.ref || github.sha }}
 
 defaults:
   run:
@@ -30,13 +37,13 @@ jobs:
       - name: Checkout repository (SHA-256)
         run: |
           git init --quiet --object-format=sha256 .
-          git fetch --quiet --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git fetch --quiet --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "$TEST_REF"
           git checkout --quiet FETCH_HEAD
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: latest
+          bun-version: "1.5.0"
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -65,14 +72,16 @@ jobs:
       - name: Checkout repository (SHA-256)
         run: |
           git init --quiet --object-format=sha256 .
-          git fetch --quiet --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git fetch --quiet --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "$TEST_REF"
           git checkout --quiet FETCH_HEAD
 
       - name: Setup Rust stable
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-10
+        with:
+          toolchain: stable
 
       - name: Rust cache
-        uses: swatinem/rust-cache@v2
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: "./src-tauri -> target"
 
