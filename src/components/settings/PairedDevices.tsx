@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 interface Permissions {
   requests: boolean;
   lights: boolean;
+  effects: boolean;
 }
 
 interface PairedDevice {
@@ -137,6 +138,7 @@ export function PairingCode({ info }: { info: PairingInfo | null }) {
 const EXTRAS: { key: keyof Permissions; label: string }[] = [
   { key: "requests", label: "Approve song requests" },
   { key: "lights", label: "Turn the lights on or off" },
+  { key: "effects", label: "Play with the effects and pads" },
 ];
 
 const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });

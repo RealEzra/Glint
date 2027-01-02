@@ -282,7 +282,12 @@ describe("the clock", () => {
     store.lookAtClock(at(4, 7, 3));
     expect(state().ringing.kind).toBe("ringing");
     expect([state().alarm.on, state().alarm.nextAt]).toEqual([false, null]);
+    // A computer that woke up for it stays awake, also for the snooze
+    const awake = () => asked.filter(([command]) => command === "keep_awake").map(([, args]) => (args as { on: boolean }).on);
+    state().snooze();
+    expect(awake()).toEqual([true]);
     state().stop();
+    expect(awake()).toEqual([true, false]);
   });
 
   test("rings again on the next day of the week", () => {

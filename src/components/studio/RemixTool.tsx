@@ -38,11 +38,15 @@ export function RemixTool() {
     board.onChange = setLit;
     // A remix brings its own pieces
     board.onCut = setCut;
+    // A phone may have filled the pads already
+    setCut(board.shown);
+    board.inStudio = true;
     return () => {
       stopRemix(true);
       board.onChange = () => {};
       board.onCut = () => {};
-      board.forget();
+      board.inStudio = false;
+      if (!board.onPhone) board.forget();
       setCut(null);
       setLit(null);
       setProblem("");

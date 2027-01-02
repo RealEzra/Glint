@@ -17,7 +17,10 @@ pub enum Mode {
 const QUIET_AFTER: Duration = Duration::from_secs(1);
 const BEAT_GAP: Duration = Duration::from_millis(340);
 /// Once around the album colors, in seconds.
-const ROUND: f64 = 48.0;
+const ROUND: f32 = 48.0;
+/// A hand on the record turns the colors much faster, so it can be seen.
+const BY_HAND: f32 = 9.0;
+const FASTEST_HAND: f32 = 4.0;
 
 #[derive(Clone, Default)]
 pub struct Sound {
@@ -74,6 +77,11 @@ impl Sound {
     }
 }
 
+/// How far the colors go around in this many seconds. With a hand on the record they follow it, also backwards.
+pub fn turned(seconds: f32, hand: Option<f32>) -> f32 {
+    hand.map_or(1.0, |speed| speed.clamp(-FASTEST_HAND, FASTEST_HAND) * BY_HAND) * seconds / ROUND
+}
+
 /// The album colors in a circle, so there's no edge between the last and the first.
 fn around(colors: &[Rgb; 3], place: f32) -> Rgb {
     let at = place.rem_euclid(1.0) * 3.0;
@@ -89,14 +97,14 @@ pub struct Scene<'a> {
     pub sound: &'a Sound,
     /// Colors stay in place.
     pub still: bool,
-    /// Seconds since the lights came on.
-    pub time: f64,
+    /// How far the colors have gone around since the lights came on.
+    pub turn: f32,
     pub now: Instant,
 }
 
 /// Colors for strips of these lengths, one after the other.
 pub fn paint(scene: &Scene, strips: &[usize]) -> Vec<Rgb> {
-    let turn = if scene.still { 0.0 } else { (scene.time / ROUND).fract() as f32 };
+    let turn = if scene.still { 0.0 } else { scene.turn.fract() };
     let mode = if scene.still || !scene.sound.is_heard(scene.now) { Mode::Calm } else { scene.mode };
     let pulse = scene.sound.pulse(scene.now);
     let mut out = Vec::with_capacity(strips.iter().sum());
@@ -122,7 +130,7 @@ mod tests {
     const COLORS: [Rgb; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 
     fn scene<'a>(mode: Mode, sound: &'a Sound, now: Instant) -> Scene<'a> {
-        Scene { mode, colors: &COLORS, sound, still: false, time: 0.0, now }
+        Scene { mode, colors: &COLORS, sound, still: false, turn: 0.0, now }
     }
 
     #[test]
@@ -156,8 +164,20 @@ mod tests {
         for mode in [Mode::Beat, Mode::Spectrum] {
             assert_eq!(paint(&scene(mode, &sound, now), &[3, 1]), paint(&scene(Mode::Calm, &sound, now), &[3, 1]));
         }
-        let still = |time| paint(&Scene { still: true, time, ..scene(Mode::Calm, &sound, now) }, &[5]);
-        assert_eq!(still(0.0), still(20.0));
+        let still = |turn| paint(&Scene { still: true, turn, ..scene(Mode::Calm, &sound, now) }, &[5]);
+        assert_eq!(still(0.0), still(0.4));
+        let moved = |turn| paint(&Scene { turn, ..scene(Mode::Calm, &sound, now) }, &[5]);
+        assert_ne!(moved(0.0), moved(0.4));
+        assert!(moved(0.25).iter().flatten().zip(moved(1.25).iter().flatten()).all(|(a, b)| (a - b).abs() < 1e-5));
         assert!(paint(&scene(Mode::Calm, &sound, now), &[]).is_empty());
+    }
+
+    #[test]
+    fn colors_follow_the_hand_on_the_record() {
+        assert_eq!(turned(12.0, None), 0.25);
+        assert_eq!(turned(1.0, Some(0.0)), 0.0);
+        assert!(turned(1.0, Some(-1.0)) < 0.0 && turned(1.0, Some(1.0)) > turned(1.0, None) * 5.0);
+        // However hard someone pulls, they don't spin
+        assert!(turned(1.0, Some(f32::MAX)) < 1.0);
     }
 }

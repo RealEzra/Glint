@@ -19,7 +19,7 @@ let added = 0;
 export function demoDevice(kind: LightKind): LightDevice {
   const { name, address, parts } = SAMPLES[kind];
   const used = HUBS.has(kind) ? parts.map((p) => p.id) : null;
-  return { id: `demo-${kind}-${added++}`, kind, name, address, on: true, brightness: 1, parts, used, status: { state: "on", message: null } };
+  return { id: `demo-${kind}-${added++}`, kind, name, address, on: true, brightness: 1, mode: null, parts, used, status: { state: "on", message: null } };
 }
 
 export const DEMO_FOUND: FoundLight[] = (["govee", "lifx", "hue"] as const).map((kind) => ({ kind, name: SAMPLES[kind].name, address: SAMPLES[kind].address }));

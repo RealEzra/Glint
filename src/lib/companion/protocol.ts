@@ -23,11 +23,37 @@ export type RemoteRequest =
   /** For phones that may approve requests, through /api/host. The server never takes these two from phones either. */
   | { type: "requests" }
   | { type: "answerRequest"; id: string; accept: boolean }
+  /** For phones that may play with the effects, also through /api/host. The server says which phone it is. */
+  | { type: "effects"; from: string; hands: Hands }
+  | { type: "cutPads" }
   /** Guess the song, through /api/quiz. The server says who the player is, so it never takes these two from phones either. */
   | { type: "quiz"; player: string | null; screen: boolean; action: QuizAction | null }
   | { type: "quizCover"; round: number }
   /** From a stream's chat. The server never takes this one from phones. */
   | { type: "stream"; command: StreamCommand; user: string; text: string };
+
+/** Everything a phone's fingers hold right now, so a lost message never leaves something on. */
+export interface Hands {
+  /** In percent: the filter from -100 to 100, and echo or reverb from 0 to 100. */
+  touch: { x: number; y: number } | null;
+  build: boolean;
+  /** The pad that was pressed last. `tap` goes up with each press. */
+  pad: { pad: number; tap: number; down: boolean } | null;
+}
+
+/** What a phone can play with right now. */
+export interface PadAnswer {
+  /** Only songs that Glint plays itself have effects. */
+  works: boolean;
+  /** What moving up on the pad does. */
+  up: "echo" | "reverb";
+  /** How long a build-up takes to the top. */
+  buildMs: number;
+  cutting: boolean;
+  /** Null until they're cut. One digit for each bar of the picture. */
+  pads: { bars: string; says: string }[] | null;
+  problem: string;
+}
 
 export type StreamCommand = "song" | "previous" | "next" | "request" | "requests" | "remove" | "skip";
 

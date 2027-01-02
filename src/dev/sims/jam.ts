@@ -89,6 +89,16 @@ export const JAM_SIMS: Sim[] = [
     },
   },
   {
+    id: "jam-tie", group, name: "Two people are first together", about: "While the aux is passed around. Until the next news from the Jam.",
+    run: async () => {
+      await here();
+      const { aux, members } = useJamStore.getState();
+      if (!aux) throw new Error("Turn on “Pass the aux” in the Jam first.");
+      const board = members.slice(0, 3).map(({ id, name }, i) => ({ id, name, songs: 2, stars: i === 2 ? 3.5 : 4.5 }));
+      useJamStore.setState({ aux: { ...aux, board } });
+    },
+  },
+  {
     id: "jam-duel", group, name: "A song duel begins",
     choices: [{ id: "you", name: "You're in it" }, { id: "others", name: "You vote" }],
     run: async (who) => {

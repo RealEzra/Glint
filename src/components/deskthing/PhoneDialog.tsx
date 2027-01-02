@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /** Fills the phone's screen in the web player, over the player with its own keys and swipes. */
-export function PhoneDialog({ label, title, onClose, children }: { label: string; title: string; onClose: () => void; children: ReactNode }) {
+export function PhoneDialog({ label, title, onClose, fill, children }: { label: string; title: string; onClose: () => void; /** Takes all the room there is, and never scrolls. */ fill?: boolean; children: ReactNode }) {
   const root = useRef<HTMLDivElement | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -46,7 +46,7 @@ export function PhoneDialog({ label, title, onClose, children }: { label: string
         <h2 className="text-base font-semibold">{title}</h2>
         <Button variant="ghost" size="icon" aria-label="Close" className="rounded-full" onClick={onClose}><X /></Button>
       </div>
-      <div className="mx-auto min-h-0 w-full max-w-xl flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">{children}</div>
+      <div className={cn("mx-auto min-h-0 w-full flex-1", fill ? "max-w-5xl" : "max-w-xl space-y-4 overflow-y-auto overscroll-contain p-4")}>{children}</div>
     </div>,
     demoScreen() ?? document.body
   );

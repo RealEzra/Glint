@@ -72,6 +72,14 @@ const pauseOrPlay = () => {
   if (player().localActive) void player().togglePlay();
 };
 
+let awake = false;
+/** A computer that woke up for the alarm would sleep again within minutes, also while it's snoozed. */
+function keepAwake(on: boolean) {
+  if (on === awake || !isMainWindow()) return;
+  awake = on;
+  void invoke("keep_awake", { on }).catch(() => {});
+}
+
 /** That the queue was replaced, with its Undo. It would cover the buttons while it rings, so it waits. */
 let queueMessage: Message | null = null;
 
@@ -107,6 +115,7 @@ const ring = new Ring({
     if (isMainWindow()) void invoke("show_main_window").catch(() => {});
   },
   onChange: (ringing) => {
+    keepAwake(ringing.kind !== "off");
     useAlarmStore.setState({ ringing });
     if (ringing.kind !== "off") return;
     if (queueMessage && player().canUndoQueue) useMessageStore.getState().show(queueMessage.text, { about: QUEUE_MESSAGE, undo: queueMessage.undo });

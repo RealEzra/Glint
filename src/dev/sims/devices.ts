@@ -91,9 +91,9 @@ function pairedDevices() {
   let info: PairingInfo = {
     allowAll: false, link: "http://192.168.1.20:8765/#pair=made-up", code: "123456",
     devices: [
-      { id: "dev-phone", name: "Maya's phone", addedAt: Date.now() - 40 * DAY, lastUsed: Date.now() - 60_000, may: { requests: true, lights: false } },
-      { id: "dev-tv", name: "Living room TV", addedAt: Date.now() - 200 * DAY, lastUsed: Date.now() - 3 * DAY, may: { requests: false, lights: false } },
-      { id: "dev-old", name: "A tablet with quite a long name that somebody typed", addedAt: Date.now() - 700 * DAY, lastUsed: Date.now() - 400 * DAY, may: { requests: false, lights: true } },
+      { id: "dev-phone", name: "Maya's phone", addedAt: Date.now() - 40 * DAY, lastUsed: Date.now() - 60_000, may: { requests: true, lights: false, effects: true } },
+      { id: "dev-tv", name: "Living room TV", addedAt: Date.now() - 200 * DAY, lastUsed: Date.now() - 3 * DAY, may: { requests: false, lights: false, effects: false } },
+      { id: "dev-old", name: "A tablet with quite a long name that somebody typed", addedAt: Date.now() - 700 * DAY, lastUsed: Date.now() - 400 * DAY, may: { requests: false, lights: true, effects: false } },
     ],
   };
   beginSimulation({ id: "paired", name: "Paired devices", stop: () => setRule("paired", null) });

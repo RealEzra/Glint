@@ -1,5 +1,7 @@
 import { create } from "zustand";
 import { fetchWithin } from "@/lib/companion/connection";
+import { NotAllowed } from "@/lib/companion/phonePad";
+import type { Hands, PadAnswer } from "@/lib/companion/protocol";
 import { isDemoMode, isTauriRuntime } from "@/lib/runtime";
 import type { PhoneRequests } from "@/lib/stream/phoneRequests";
 
@@ -8,11 +10,13 @@ export interface HostState {
   requests: PhoneRequests | null;
   /** Null without lights too. */
   lights: { on: boolean } | null;
+  /** Whether it may play with the effects and pads. */
+  effects: boolean;
 }
 
 export type HostAction = { type: "answer"; id: string; accept: boolean } | { type: "lights"; on: boolean };
 
-const NOTHING: HostState = { requests: null, lights: null };
+const NOTHING: HostState = { requests: null, lights: null, effects: false };
 /** The computer needs up to 8 seconds, and then says so itself. */
 const TIMEOUT_MS = 10_000;
 const CHECK_MS = 3000;
@@ -28,7 +32,23 @@ async function ask(action?: HostAction): Promise<HostState> {
   });
   const answer = (await res.json().catch(() => null)) as (HostState & { ok: boolean; error?: string }) | null;
   if (!answer?.ok) throw new Error(answer?.error ?? LOST);
-  return { requests: answer.requests ?? null, lights: answer.lights ?? null };
+  return { requests: answer.requests ?? null, lights: answer.lights ?? null, effects: answer.effects === true };
+}
+
+export type PadAction = { type: "effects"; hands: Hands } | { type: "cutPads" };
+/** What the fingers do is old after this long, and the next message has the newest state. */
+const PAD_TIMEOUT_MS = 700;
+
+/** These come many times a second, so they don't bring the requests and lights along. */
+export async function askPad(action: PadAction): Promise<PadAnswer> {
+  if (isDemoMode()) return (await import("@/lib/demo/demoPhone")).answerPad(action);
+  const res = await fetchWithin(action.type === "effects" ? PAD_TIMEOUT_MS : TIMEOUT_MS, "/api/host", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action), keepalive: true,
+  });
+  if (res.status === 401 || res.status === 403) throw new NotAllowed();
+  const answer = (await res.json()) as PadAnswer & { ok: boolean };
+  if (!answer.ok) throw new Error(LOST);
+  return answer;
 }
 
 interface HostRemoteStore extends HostState {
@@ -67,12 +87,12 @@ async function check() {
     // A missed answer changes nothing. The player already says when the computer is gone.
     const next = await ask().catch(() => null);
     const old = useHostRemote.getState();
-    if (next && before === acts && users > 0 && JSON.stringify(next) !== JSON.stringify({ requests: old.requests, lights: old.lights })) useHostRemote.setState(next);
+    if (next && before === acts && users > 0 && JSON.stringify(next) !== JSON.stringify({ requests: old.requests, lights: old.lights, effects: old.effects })) useHostRemote.setState(next);
   }
   if (users === 0) return;
   clearTimeout(timer);
-  const { requests, lights } = useHostRemote.getState();
-  timer = setTimeout(() => void check(), requests || lights ? CHECK_MS : CHECK_NOTHING_MS);
+  const { requests, lights, effects } = useHostRemote.getState();
+  timer = setTimeout(() => void check(), requests || lights || effects ? CHECK_MS : CHECK_NOTHING_MS);
 }
 
 /** Asks the computer for as long as something shows it. */

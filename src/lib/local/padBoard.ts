@@ -122,6 +122,9 @@ export class PadBoard {
   private turn = 0;
   /** What's done to the song is being written down, or done again. The song has to keep its time for that. */
   remixing = false;
+  /** Who has the pads in front of them. They stay in memory until both are gone. */
+  inStudio = false;
+  onPhone = false;
   /** Which pad is heard. */
   onChange: (pad: number | null) => void = () => {};
   /** Other pieces are on the pads now. */
@@ -141,6 +144,16 @@ export class PadBoard {
 
   get rate(): number {
     return this.host.rate();
+  }
+
+  /** How long a beat is now. */
+  get beatMs(): number {
+    return beatMs(this.host.bpm()) / this.host.rate();
+  }
+
+  /** What's on the pads, when it's from the song that plays. */
+  get shown(): PadCut | null {
+    return this.pieces && this.pieces.path === this.host.deck().track?.path ? this.pieces.cut : null;
   }
 
   /** What's on the pads. */

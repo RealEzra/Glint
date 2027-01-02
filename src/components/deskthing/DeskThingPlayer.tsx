@@ -15,6 +15,7 @@ import {
 import { createWheelSkip } from "@/lib/wheelSkip";
 import { CompanionLibraryButton } from "@/components/deskthing/CompanionLibrary";
 import { HostRemoteButton } from "@/components/deskthing/HostRemote";
+import { PhoneEffectsButton } from "@/components/deskthing/PhoneEffects";
 import { PhoneQuizButton } from "@/components/deskthing/PhoneQuiz";
 import { remote } from "@/lib/companion/client";
 import { Button } from "@/components/ui/button";
@@ -188,7 +189,7 @@ export function DeskThingPlayer({ className, forcePortrait = false, surface = "d
   const handleEnqueue = (id: string, next: boolean) => remote.enqueue(id, next);
 
   const renderTransport = (compactBtns = false) => (
-    <div className="flex items-center justify-center gap-2">
+    <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 [&>button]:shrink-0">
       {canShuffle && (
         <Button aria-label="Shuffle" aria-pressed={shuffle}
           variant="ghost"
@@ -237,9 +238,13 @@ export function DeskThingPlayer({ className, forcePortrait = false, surface = "d
           )}
         </Button>
       )}
-      <CompanionLibraryButton onEnqueue={handleEnqueue} />
-      <HostRemoteButton />
-      <PhoneQuizButton />
+      {/* Together on the next line when a narrow phone has no room for all of them */}
+      <div className="flex items-center gap-2 empty:hidden">
+        <CompanionLibraryButton onEnqueue={handleEnqueue} />
+        <HostRemoteButton />
+        <PhoneEffectsButton />
+        <PhoneQuizButton />
+      </div>
     </div>
   );
 

@@ -1,5 +1,6 @@
 import { mayReach, subscribeSimulations } from "@/lib/dev/simulating";
 import { invoke } from "@/lib/ipc";
+import { followHands } from "@/lib/lights/hands";
 import { coverLightColors, type LightColors } from "@/lib/lights/palette";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -21,6 +22,8 @@ export interface LightDevice {
   name: string;
   on: boolean;
   brightness: number;
+  /** Its own style. Null follows the one for all lights. */
+  mode: LightMode | null;
   parts: LightPart[];
   /** Null until someone chooses: all parts of a device, but none of a hub. */
   used: string[] | null;
@@ -105,7 +108,7 @@ export function startLights(reducedMotion: boolean): () => void {
   };
   look();
   sendAgain = look;
-  const stops = [usePlayerStore.subscribe(look), subscribeSimulations(look)];
+  const stops = [usePlayerStore.subscribe(look), subscribeSimulations(look), followHands()];
   return () => {
     for (const stop of stops) stop();
     sendAgain = null;

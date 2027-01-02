@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { clockText, DAY_NAMES, daysText, MIN_VOLUME, whenText } from "@/lib/alarm/alarm";
+import { type WakeInfo, wakeNote } from "@/lib/alarm/wake";
 import type { Lights } from "@/lib/lights/lights";
 import { invoke } from "@/lib/native";
 import { hasDesktopPages } from "@/lib/runtime";
@@ -124,13 +125,36 @@ function AlarmOptions() {
       </div>
       {hasLights && <SwitchRow label="Lights" desc="They get brighter along with the music." checked={alarm.lights} onChange={(lights) => change({ lights })} />}
       <div className="flex items-end justify-between gap-4 border-t border-border/60 pt-4">
-        <p className="text-xs text-muted-foreground">
-          <strong className="font-semibold text-foreground">Glint can't wake a sleeping computer.</strong> Keep it on at night and Glint open, which also works in the tray.
-        </p>
+        <WakeNote />
         <Button variant="outline" size="sm" className="shrink-0" disabled={snoozing} onClick={tryOut}>Try it</Button>
       </div>
     </div>
   );
+}
+
+/** Whether a sleeping computer wakes up for it, which the power plan decides. */
+function WakeNote() {
+  const info = useWakeInfo();
+  const { title, text, canChange } = wakeNote(info);
+  return (
+    <div className="min-w-0 space-y-2 text-xs text-muted-foreground">
+      <p><strong className="font-semibold text-foreground">{title}</strong> {text}</p>
+      {canChange && <Button variant="outline" size="sm" onClick={() => void invoke("open_wake_settings").catch(() => {})}>Open power options</Button>}
+    </div>
+  );
+}
+
+/** Looks again when someone comes back from the power options. */
+function useWakeInfo(): WakeInfo {
+  const [info, setInfo] = useState<WakeInfo>({ pluggedIn: null, onBattery: null });
+  useEffect(() => {
+    if (!hasDesktopPages()) return;
+    const look = () => void invoke<WakeInfo | null>("get_wake_info").then((next) => next && setInfo(next)).catch(() => {});
+    look();
+    window.addEventListener("focus", look);
+    return () => window.removeEventListener("focus", look);
+  }, []);
+  return info;
 }
 
 function RingingDialog() {
