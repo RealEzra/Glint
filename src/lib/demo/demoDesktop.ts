@@ -84,6 +84,9 @@ const COMMANDS: Record<string, (args: Args) => unknown> = {
   get_server_cover: ({ id }) => demoCover(coverOnly(id)),
 
   get_track_details: ({ path }) => demoDetails(path),
+  // A laptop that only wakes up for the alarm while it's plugged in
+  get_wake_info: () => ({ pluggedIn: true, onBattery: false }),
+  open_wake_settings: () => null,
   get_problem_report: () => "Glint problem report\nWeb demo\n\nThe demo keeps no log. In the app, errors show up here.\n",
   get_local_lyrics: () => ({ file: null, tags: null }),
   // Nothing leaves the demo
