@@ -334,3 +334,38 @@ test("a large cover in front of the sound isn't mistaken for it", async () => {
   expect(read!.byteLength).toBeGreaterThanOrEqual(size);
   expect(read!.byteLength).toBeLessThan(size + 65_536);
 });
+
+test("pausing and playing go softly where they can be seen, and at once elsewhere", async () => {
+  const page = { hidden: false };
+  Object.assign(globalThis, { document: page });
+  try {
+    player.play([song("a"), song("b")], { startIndex: 0 });
+    await settle();
+    const { audio } = (player as unknown as { deck: Deck }).deck;
+    const full = audio.volume;
+    player.toggle();
+    // Everything else knows right away
+    expect([state.isPlaying, audio.paused]).toEqual([false, false]);
+    await settle();
+    expect(audio.volume).toBeLessThan(full);
+    // Changing your mind goes on from there
+    player.toggle();
+    await settle();
+    await settle();
+    expect([state.isPlaying, audio.paused, audio.volume]).toEqual([true, false, full]);
+    player.toggle();
+    await settle();
+    await settle();
+    expect([audio.paused, audio.volume]).toEqual([true, full]);
+    player.toggle();
+    expect([audio.paused, audio.volume]).toEqual([false, 0]);
+    // Another song doesn't wait for it
+    player.next();
+    expect(audio.volume).toBe(full);
+    page.hidden = true;
+    player.toggle();
+    expect(audio.paused).toBe(true);
+  } finally {
+    Reflect.deleteProperty(globalThis, "document");
+  }
+});

@@ -7,6 +7,8 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 ### Improved
 - **Mixtapes:** a tape you begin is kept as a draft until you save it, and its whole label can be read on its card.
 - **Type along:** letters count right away on phone keyboards too.
+- **Two decks:** the mix goes on when you leave the page, and a button in the player takes you back. In a song's menu, choose **Put on the other deck**.
+- Music pauses and starts softly, without a click.
 
 ### Fixed
 - **Alarm:** the bells also ring when the music gets stuck, such as when the speakers are gone.
@@ -15,6 +17,12 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Type along:** what you type after the last line no longer presses Glint's shortcuts, and your result stays when songs blend.
 - **Mixtapes:** skipping the last song also turns the tape over, and a tape that waits goes away when you play something else.
 - **Ambient player:** on phones, the top of some layouts was cut off.
+- **Effects:** loud effects no longer crackle, and pads and words keep the song's key and volume.
+- With repeat on, songs you jumped over no longer show up as played in the next round.
+- **Studio:** a tempo you tapped is forgotten when the next song starts.
+- **Resume** no longer replaces a song you just picked.
+- **Updates:** when an update can't be installed, Glint says so and lets you try again.
+- When one part of the window has a problem, the others stay.
 - **Taskbar icon:** it follows the colors of the music again. Windows 11 left it out because it was too dark, so its background is colored too now.
 
 ## 0.9.0 - 2027-01-01

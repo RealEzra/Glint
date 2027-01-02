@@ -14,6 +14,7 @@ import { evenedVolume } from "@/lib/local/replayGain";
 import { DEFAULT_SOUND, type SoundSettings } from "@/lib/local/sound";
 import { SoundRack } from "@/lib/local/soundRack";
 import { FadeOut } from "@/lib/local/sleepFade";
+import { SoftSwitch } from "@/lib/local/softSwitch";
 import { SCRATCH_EVENT, type ScratchDetail } from "@/lib/local/scratch";
 import { pickStyle } from "@/lib/local/transitionPick";
 import { gaplessPlan, makePlan, type TransitionPlan } from "@/lib/local/transitionPlans";
@@ -45,6 +46,8 @@ const SKIP_READY_MS = 3000;
 const LISTEN_MS = 14_000;
 /** An echo rings on for a while after the next song took over. */
 const ECHO_REST_MS = 1500;
+/** This close to its end, a song could be over before it's paused. */
+const SOFT_END_MS = 500;
 const WAITING_MS = 200;
 /** How often others hear about it while the speed keeps changing. */
 const SPEED_NEWS_MS = 80;
@@ -111,6 +114,7 @@ export class LocalPlayer implements LocalPlayerApi {
   private muted = false;
   /** For the sleep timer, on top of the other volumes. */
   private sleepFade = new FadeOut(() => this.applyVolume());
+  private soft = new SoftSwitch(() => this.applyVolume());
   /** For the alarm, which starts quietly. Also on top. */
   private rise = 1;
 
@@ -252,16 +256,30 @@ export class LocalPlayer implements LocalPlayerApi {
 
   toggle() {
     this.wantsPlay = !this.wantsPlay;
+    const { softly } = this;
     if (this.wantsPlay) {
+      const from = this.deck.audio.paused ? 0 : this.soft.level;
       this.startAudio();
       this.decks.resumed();
+      if (softly) this.soft.go(from, 1);
     } else {
-      this.decks.paused();
-      this.pauseAudio();
+      const pause = () => {
+        this.decks.paused();
+        this.pauseAudio();
+      };
+      if (softly) this.soft.go(this.soft.level, 0, pause);
+      else pause();
     }
     // After pausing, so the music doesn't get loud again for a moment
     this.sleepFade.stop();
     this.emit();
+  }
+
+  /** Not while something else already changes the volume, at the very end of a song, or where timers are late. */
+  private get softly(): boolean {
+    if (typeof document === "undefined" || document.hidden) return false;
+    const leftMs = this.deck.durationMs - this.deck.positionMs;
+    return !this.run && this.rise === 1 && this.sleepFade.level === 1 && !this.scratching && (this.deck.durationMs <= 0 || leftMs > SOFT_END_MS);
   }
 
   fadeOut(ms: number, onStop: () => void) {
@@ -542,7 +560,7 @@ export class LocalPlayer implements LocalPlayerApi {
 
   private applyVolume() {
     for (const { audio, gain, fade } of [this.deck, this.spare]) {
-      audio.volume = evenedVolume(this.volume, this.sound.evenVolume, gain) * fade * this.sleepFade.level * this.rise * Math.min(1, this.tape * 4);
+      audio.volume = evenedVolume(this.volume, this.sound.evenVolume, gain) * fade * this.sleepFade.level * this.rise * this.soft.level * Math.min(1, this.tape * 4);
     }
     this.run?.setLoudness(this.loudness);
     // Pieces that go around can play for a long time
@@ -618,10 +636,12 @@ export class LocalPlayer implements LocalPlayerApi {
     this.pads.stop();
     this.words.stop();
     this.deck.pause();
+    this.soft.stop();
     this.rack?.rest();
   }
 
   private startAudio() {
+    this.soft.stop();
     this.rack?.resume();
     // The music server may be back
     if (this.deck.blocked) this.deck.reopen();
