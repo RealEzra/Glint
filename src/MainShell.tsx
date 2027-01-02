@@ -23,6 +23,7 @@ import { JamHost } from "@/components/jam/JamHost";
 import { Party } from "@/components/party/Party";
 import { movingRainbow } from "@/lib/party/rainbowPainter";
 import { useEstimatedBpm } from "@/lib/audio/beatSync";
+import { AppLinks } from "@/components/shared/AppLinks";
 import { Alone, ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { WhatsNew } from "@/components/shared/ChangelogDialog";
 import { NowPlayingStatus } from "@/components/shared/NowPlayingStatus";
@@ -758,6 +759,7 @@ export function MainShell() {
       {isMainWindow() && <Alone><FileDrop /></Alone>}
       <Alone><EffectsHost /></Alone>
       <Alone><JamHost /></Alone>
+      {isMainWindow() && <Alone><AppLinks /></Alone>}
       <Alone><Party /></Alone>
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
 

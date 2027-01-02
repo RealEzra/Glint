@@ -104,6 +104,9 @@ interface JamStore extends JamState {
   resume: () => void;
   leave: () => void;
   dismissProblem: () => void;
+  /** The code from a link that someone opened. They still have to join. */
+  invited: string | null;
+  invite: (code: string | null) => void;
   /** False when it couldn't be sent, and then the person has been told. */
   send: (message: ClientMessage) => boolean;
   add: (tracks: LocalTrack[]) => void;
@@ -472,6 +475,7 @@ export const useJamStore = create<JamStore>((set, get) => {
     duelVote: null,
     before: null,
     onDiscord: false,
+    invited: null,
 
     setName: (typed) => {
       const name = cleanName(typed);
@@ -482,7 +486,7 @@ export const useJamStore = create<JamStore>((set, get) => {
     start: async () => {
       if (get().phase !== "off" || !get().name) return;
       pretended = false;
-      set({ phase: "joining", problem: null });
+      set({ phase: "joining", problem: null, invited: null });
       if (isDemoJam()) {
         await useLibraryStore.getState().init();
         const demo = new DemoJam(useLibraryStore.getState().tracks);
@@ -511,6 +515,7 @@ export const useJamStore = create<JamStore>((set, get) => {
       if (get().phase !== "off" || !get().name) return;
       const code = readCode(typed);
       if (!code) return set({ problem: JAM_PROBLEMS.code });
+      set({ invited: null });
       starting = pretended = false;
       if (isDemoJam()) return void get().start();
       connect(code, openSocket(code), place?.code === code ? place.token : undefined);
@@ -535,6 +540,7 @@ export const useJamStore = create<JamStore>((set, get) => {
       close(null);
     },
     dismissProblem: () => set({ problem: null }),
+    invite: (invited) => set({ invited }),
     send,
 
     add: (tracks) => {

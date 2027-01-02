@@ -29,6 +29,17 @@ test("links to a Jam open their page, with the code left in the address", async 
   }
 });
 
+test("a link to a mixtape opens its page, which says nothing to anyone", async () => {
+  for (const path of ["tape", "tape/"]) expect(await (await open(`https://glintmedia.app/${path}`)).text()).toBe("/landing/tape.html");
+  const page = await Bun.file(new URL("../site/tape.html", import.meta.url)).text();
+  expect(page).toContain('content="noindex"');
+  expect(page).toContain('content="no-referrer"');
+  for (const [, address] of page.matchAll(/(?:href|src)="([^"]+)"/g)) expect(address).toMatch(/^(\/|https:)/);
+  const script = await Bun.file(new URL("../scripts/tape-client.ts", import.meta.url)).text();
+  expect(script).not.toMatch(/innerHTML|insertAdjacentHTML|fetch\(/);
+  for (const [, id] of script.matchAll(/byId\("(\w+)"\)/g)) expect(page).toContain(`id="${id}"`);
+});
+
 const siteFile = (name: string) => Bun.file(new URL(`../site/${name}`, import.meta.url)).text();
 
 test("the website offers a download only for systems that Glint runs on", async () => {

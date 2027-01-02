@@ -133,6 +133,9 @@ export default {
     // Links to a Jam. The page reads the code from the address itself.
     if (url.pathname === "/jam" || url.pathname.startsWith("/jam/")) return fetchAsset(env, url, request, "/landing/jam.html");
 
+    // A mixtape is in the address after the #, which never gets here
+    if (url.pathname === "/tape" || url.pathname === "/tape/") return fetchAsset(env, url, request, "/landing/tape.html");
+
     // Default: serve landing page on glintmedia.app
     const landingPath =
       url.pathname === "/" || !isStaticAssetPath(url.pathname)

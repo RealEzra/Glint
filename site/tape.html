@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>A mixtape for you</title>
+    <meta name="description" content="Someone made you a mixtape in Glint." />
+    <!-- The address holds the tape, so it's kept out of search results and away from other sites -->
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content="A mixtape for you" />
+    <meta property="og:description" content="Two sides, picked by hand. Made with Glint." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="stylesheet" href="/styles.css" />
+    <style>
+      .mix { max-width: 760px; padding-block: 48px 80px; }
+      .mix h1 { font-size: clamp(2rem, 6vw, 2.9rem); line-height: 1.12; letter-spacing: -0.03em; text-wrap: balance; overflow-wrap: anywhere; }
+      .mix-lead { margin-top: 14px; color: var(--muted); font-size: 1.08rem; overflow-wrap: anywhere; }
+      .mix [hidden] { display: none; }
+      .mix-tape { position: relative; width: min(100%, 320px); aspect-ratio: 1.58; margin: 30px auto; border-radius: 16px; background: linear-gradient(rgb(255 255 255 / 0.14), transparent 30%), #26262c; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16), 0 12px 30px rgb(0 0 0 / 0.4); color: #1d1d22; }
+      .mix-tape p { position: absolute; inset: 7% 6% 27%; display: flex; gap: 12px; margin: 0; padding: 11px 16px; border-radius: 9px; background: linear-gradient(transparent 62%, var(--tape, #e4572e) 62%), #f6f0e2; font-weight: 700; }
+      .mix-tape b { font-size: 1.7rem; line-height: 1; }
+      .mix-tape p span { min-width: 0; flex: 1; overflow: hidden; font: 700 1.55rem/1.15 "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", cursive; text-overflow: ellipsis; white-space: nowrap; }
+      .mix-tape i { opacity: 0.6; font-style: normal; }
+      .mix-tape div { position: absolute; left: 24%; right: 24%; bottom: 34%; display: flex; justify-content: space-between; height: 20%; padding: 0 9%; align-items: center; border-radius: 8px; background: #16161a; }
+      .mix-tape div::before, .mix-tape div::after { content: ""; width: 22px; height: 22px; border: 4px dashed #e9e4d8; border-radius: 50%; }
+      .mix-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+      .mix-actions button { font-family: inherit; cursor: pointer; }
+      .mix-help { margin-top: 16px; text-align: center; color: var(--muted); font-size: 0.92rem; }
+      .mix-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 24px; margin-top: 36px; }
+      .tape-side h2 { font-size: 1.05rem; }
+      .tape-side ol { display: grid; gap: 10px; margin: 12px 0 0; padding-left: 1.6em; }
+      .tape-side li::marker { color: var(--muted); font-size: 0.85rem; }
+      .tape-side li > span { display: inline-block; width: calc(100% - 3.5em); overflow-wrap: anywhere; vertical-align: top; }
+      .tape-side li > span > span { display: block; color: var(--muted); font-size: 0.88rem; }
+      .tape-side time { float: right; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+      .mix-note { margin-top: 36px; color: var(--muted); font-size: 0.92rem; }
+      .mix a:not(.btn) { text-decoration: underline; text-underline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <div class="ambient-bg" aria-hidden="true">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="grid-mask"></div>
+    </div>
+
+    <header class="nav">
+      <div class="container nav-inner">
+        <a href="/" class="brand">
+          <img src="/icon.png" alt="" class="brand-icon" />
+          <div class="brand-text">
+            <span class="brand-name">Glint</span>
+            <span class="brand-sub">Media Player</span>
+          </div>
+        </a>
+        <div class="nav-cta">
+          <a href="/#downloads" class="btn btn-primary btn-sm">Download Glint</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="container mix">
+      <h1 id="title">Mixtapes in Glint</h1>
+      <p id="lead" class="mix-lead">Fill two sides of a tape, write its label and send it to someone as a link. Make one under For you in Glint.</p>
+
+      <div id="found" hidden>
+        <div id="tape" class="mix-tape" aria-hidden="true">
+          <p><b>A</b><span id="label"></span><i id="minutes"></i></p>
+          <div></div>
+        </div>
+        <div class="mix-actions">
+          <a id="open" href="/" class="btn btn-primary btn-lg">Open in Glint</a>
+          <button type="button" id="save" class="btn btn-glass btn-lg">Save as a file</button>
+        </div>
+        <p id="help" class="mix-help" role="status" hidden>Nothing happened? You need the newest <a href="/#downloads">Glint</a>. You can also save the file and choose Open a file under Mixtapes.</p>
+        <div id="sides" class="mix-sides"></div>
+      </div>
+
+      <p class="mix-note">The link holds names and lengths, not the music. Glint plays the tape with your own copies of the songs. This website doesn't get to see it: everything after the # stays in your browser.</p>
+    </main>
+
+    <footer class="footer container">
+      <div class="footer-inner">
+        <span>Glint · Media Player</span>
+        <div class="footer-links">
+          <a href="/">Home</a>
+          <a href="https://demo.glintmedia.app/">Try the demo</a>
+          <a href="https://github.com/RealEzra/Glint" target="_blank" rel="noreferrer">GitHub</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="/tape.js"></script>
+  </body>
+</html>

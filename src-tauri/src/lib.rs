@@ -1,5 +1,6 @@
 #[cfg(desktop)]
 mod alarm;
+mod app_links;
 mod audio;
 #[cfg(desktop)]
 mod backup_folder;
@@ -590,7 +591,8 @@ pub fn run() {
         .manage(SharedInJam::default())
         .manage(playlists::PlaylistLock::default())
         .manage(SharedVisualizer(Arc::new(VisualizerController::default())))
-        .plugin(tauri_plugin_opener::init());
+        .plugin(tauri_plugin_opener::init())
+        .manage(app_links::AppLinks::default());
 
     #[cfg(desktop)]
     let builder = {
@@ -604,6 +606,7 @@ pub fn run() {
             builder.plugin(tauri_plugin_single_instance::init(|app, _, _| widget::show_main(app)))
         };
         builder
+            .plugin(tauri_plugin_deep_link::init())
             .plugin(devtools::plugin(&devtools::prepare(&context.config().identifier)))
             .manage(SharedSoloist(soloist_mgr))
             .manage(widget::WidgetState::default())
@@ -614,6 +617,7 @@ pub fn run() {
             .manage(subsonic::MusicServer::default())
             .register_asynchronous_uri_scheme_protocol(subsonic::SCHEME, subsonic::serve)
             .invoke_handler(tauri::generate_handler![
+                app_links::take_app_link,
                 get_companion_port,
                 lan_address::get_lan_addresses,
                 get_media_session,
@@ -765,6 +769,7 @@ pub fn run() {
                 problems::start(app.handle());
                 devtools::start(app.handle());
                 start_color::apply(app.handle());
+                app_links::start(app.handle());
                 let paired_devices = devtools::data_dir(app.handle())?.join("paired-devices.json");
                 let pairing = Arc::new(pairing::Pairing::new(paired_devices));
                 app.manage(Arc::clone(&pairing));
@@ -849,11 +854,13 @@ pub fn run() {
     };
 
     #[cfg(not(desktop))]
-    let builder = builder.setup(|app| {
+    let builder = builder.plugin(tauri_plugin_deep_link::init()).setup(|app| {
         problems::start(app.handle());
         devtools::start(app.handle());
+        app_links::start(app.handle());
         Ok(())
     }).invoke_handler(tauri::generate_handler![
+        app_links::take_app_link,
         get_companion_port,
         get_media_session,
         sync_overlay_media,

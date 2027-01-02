@@ -28,9 +28,12 @@ cpSync(resolve(root, "site"), landingDest, { recursive: true });
 
 // The gallery of looks, and the script that checks shared ones
 writeFileSync(resolve(landingDest, "looks.html"), buildLooksPage(readFileSync(resolve(root, "site/looks.html"), "utf8"), readGallery()));
-const script = await Bun.build({ entrypoints: [resolve(root, "scripts/looks-client.ts")], minify: true, target: "browser", format: "iife" });
-if (!script.success) throw new AggregateError(script.logs, "looks.js couldn't be built");
-await Bun.write(resolve(landingDest, "looks.js"), script.outputs[0]);
+// The page for a mixtape reads its link with Glint's own checks
+for (const name of ["looks", "tape"]) {
+  const script = await Bun.build({ entrypoints: [resolve(root, `scripts/${name}-client.ts`)], minify: true, target: "browser", format: "iife" });
+  if (!script.success) throw new AggregateError(script.logs, `${name}.js couldn't be built`);
+  await Bun.write(resolve(landingDest, `${name}.js`), script.outputs[0]);
+}
 
 const iconSrc = resolve(root, "src-tauri/icons/icon.png");
 if (existsSync(iconSrc)) {

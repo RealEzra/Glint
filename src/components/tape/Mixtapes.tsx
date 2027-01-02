@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { CassetteTape, Circle, FileUp, MoreHorizontal, Pencil, Play, Plus, RefreshCw, Share2, Square, Trash2, X } from "lucide-react";
+import { CassetteTape, Circle, FileUp, Link, MoreHorizontal, Pencil, Play, Plus, RefreshCw, Share2, Square, Trash2, X } from "lucide-react";
 import { useTrackFinder } from "@/components/library/useLibrary";
 import { SwitchRow } from "@/components/settings/controls";
 import { Cassette } from "@/components/tape/Cassette";
@@ -13,6 +13,7 @@ import { canPlayLocal, isAndroidRuntime } from "@/lib/runtime";
 import { saveFile } from "@/lib/saveFile";
 import { type Mixtape, newTape, readTapeFile, SIDE_NAMES, tapeFile, tapeSongs } from "@/lib/tape/mixtape";
 import { occasionOf } from "@/lib/tape/occasion";
+import { tapeLink } from "@/lib/tape/tapeLink";
 import { useAppStore } from "@/store/appStore";
 import { useMessageStore } from "@/store/messageStore";
 import { useTapeStore } from "@/store/tapeStore";
@@ -73,6 +74,17 @@ function TapeCard({ tape, occasion, onEdit }: { tape: Mixtape; occasion: string 
       useMessageStore.getState().showError("The file wasn't saved. Try another folder.");
     }
   };
+  const copyLink = async () => {
+    const { show, showError } = useMessageStore.getState();
+    try {
+      const link = await tapeLink(tape);
+      if (!link) return showError("This mixtape has too many songs for a link. Save it as a file instead.");
+      await navigator.clipboard.writeText(link);
+      show("Link copied. It holds the whole mixtape without the music, and whoever opens it hears their own copies.");
+    } catch {
+      showError("The link couldn't be copied. Save the mixtape as a file instead.");
+    }
+  };
   const deleteIt = () => {
     try {
       const undo = remove(tape.id);
@@ -107,6 +119,7 @@ function TapeCard({ tape, occasion, onEdit }: { tape: Mixtape; occasion: string 
           <DropdownMenuContent align="end">
             {!deck && tape.sides[1].length > 0 && <DropdownMenuItem onSelect={() => void play(tape.id, 1)}><Play /> Play side B</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => window.setTimeout(onEdit)}><Pencil /> Change it</DropdownMenuItem>
+            {songs.length > 0 && <DropdownMenuItem onSelect={() => void copyLink()}><Link /> Copy a link to share</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => void share()}><Share2 /> Save as a file to share</DropdownMenuItem>
             <DropdownMenuItem onSelect={deleteIt}><Trash2 /> Delete</DropdownMenuItem>
           </DropdownMenuContent>
@@ -174,7 +187,7 @@ export function Mixtapes() {
           <CassetteTape aria-hidden className="h-7 w-7 shrink-0 text-primary" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">Make someone a mixtape</p>
-            <p className="text-sm text-muted-foreground">Fill both sides of a 60 or 90 minute tape, write the label, and turn it over halfway. You can share it as a file, without the music.</p>
+            <p className="text-sm text-muted-foreground">Fill both sides of a 60 or 90 minute tape, write the label, and turn it over halfway. You can share it as a link or a file, without the music.</p>
           </div>
           <Button size="sm" className="rounded-full" onClick={make}><Plus /> New mixtape</Button>
         </div>

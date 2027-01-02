@@ -11,6 +11,8 @@ if (/^[2-9A-HJ-NP-Z]{8}$/.test(code)) {
   document.getElementById("code").textContent = shown;
   document.getElementById("codeCard").hidden = false;
   document.getElementById("steps").hidden = false;
+  document.getElementById("stepsTitle").hidden = false;
+  document.getElementById("open").href = `glint://jam/${shown}`;
 
   const button = document.getElementById("copy");
   button.addEventListener("click", async () => {

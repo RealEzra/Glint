@@ -16,7 +16,7 @@ const FACTS = [
 
 /** Before a Jam: your name, and then start one or join a friend's. */
 export function JamStart() {
-  const { name: savedName, phase, problem, lost, before, setName, start, join, leave, playBefore, dismissProblem } = useJamStore();
+  const { name: savedName, phase, problem, lost, before, invited, invite, setName, start, join, leave, playBefore, dismissProblem } = useJamStore();
   const [name, setTyped] = useState(savedName);
   const [code, setCode] = useState(lost ? showCode(lost) : "");
   const [asked, setAsked] = useState(false);
@@ -24,6 +24,9 @@ export function JamStart() {
   const joining = phase === "joining";
 
   useEffect(() => () => dismissProblem(), [dismissProblem]);
+  useEffect(() => {
+    if (invited) setCode(showCode(invited));
+  }, [invited]);
 
   /** Nobody has to know who "Anonymous" is, so a name is needed first. */
   const withName = (work: () => void) => {
@@ -49,6 +52,15 @@ export function JamStart() {
   return (
     <div className="space-y-6">
       {problem && <p role="alert" className="rounded-xl border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm">{problem}</p>}
+      {invited && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-primary/10 px-4 py-3 text-sm">
+          <span className="min-w-0">The link you opened is an invitation to the Jam <span className="font-mono">{showCode(invited)}</span>.</span>
+          <span className="flex gap-2">
+            <Button variant="ghost" size="sm" onClick={() => { invite(null); setCode(""); }}>No, thanks</Button>
+            <Button size="sm" onClick={() => withName(() => join(invited))}>Join</Button>
+          </span>
+        </div>
+      )}
       <JamKeepCard />
       {before && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm">
