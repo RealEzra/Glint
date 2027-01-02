@@ -127,7 +127,7 @@ const readCover = (v: unknown) => (/^(https:\/\/|data:image\/)/i.test(text(v)) ?
 /** What newer plays also say about the song. Left out when it's missing or makes no sense. */
 function readSongDetails(p: Loose): Partial<ListeningRecord> {
   const details: Partial<ListeningRecord> = {};
-  for (const key of ["album", "source", "genre", "key", "format"] as const) {
+  for (const key of ["album", "albumArtist", "source", "genre", "key", "format"] as const) {
     const value = text(p[key]).trim();
     if (value) details[key] = value;
   }

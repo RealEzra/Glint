@@ -1,3 +1,4 @@
+import { ArtistGroups } from "@/lib/history/groups";
 import { dayOf, startOfDay } from "@/lib/history/statsRange";
 import { type ListeningRecord, playedMs } from "@/lib/history/types";
 import type { TopArtist, TopSong } from "@/lib/history/yearReview";
@@ -42,6 +43,7 @@ export function recapWeek(history: readonly ListeningRecord[], monday: number): 
   const before = startOfDay(monday - 7);
   const songs = new Map<string, TopSong>();
   const artists = new Map<string, TopArtist>();
+  const groups = new ArtistGroups(history);
   const heardBefore = new Set<string>();
   const byDay = [0, 0, 0, 0, 0, 0, 0];
   let oldest = Infinity;
@@ -69,13 +71,13 @@ export function recapWeek(history: readonly ListeningRecord[], monday: number): 
       song.ms += ms;
       song.albumArt ??= play.albumArt;
     } else songs.set(key, { name: play.name, artist: play.artist, albumArt: play.albumArt, plays: 1, ms });
-    if (play.artist?.trim()) {
-      const artistKey = play.artist.trim().toLowerCase();
-      const artist = artists.get(artistKey);
+    const group = groups.of(play.artist);
+    if (group) {
+      const artist = artists.get(group.key);
       if (artist) {
         artist.plays++;
         artist.ms += ms;
-      } else artists.set(artistKey, { name: play.artist, plays: 1, ms });
+      } else artists.set(group.key, { name: group.name, plays: 1, ms });
     }
   }
   if (plays < MIN_PLAYS) return null;

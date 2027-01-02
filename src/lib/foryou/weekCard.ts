@@ -96,7 +96,7 @@ export function drawWeekCard(canvas: HTMLCanvasElement, recap: WeekRecap, covers
   const artOf = (art?: string) => (art ? covers.get(art) : undefined);
   const rows = [
     song && { label: "Top song", name: song.name, detail: [song.artist, count(song.plays, "play")].filter(Boolean).join(" · "), art: song.albumArt },
-    topArtist && { label: "Top artist", name: topArtist.name, detail: count(topArtist.plays, "play"), art: recap.topSongs.find((s) => s.artist === topArtist.name)?.albumArt },
+    topArtist && { label: "Top artist", name: topArtist.name, detail: count(topArtist.plays, "play"), art: recap.topSongs.find((s) => s.artist.toLowerCase().startsWith(topArtist.name.toLowerCase()))?.albumArt },
     newFind && { label: "New find", name: newFind.name, detail: newFind.artist, art: newFind.albumArt },
     !newFind && second && { label: "Second song", name: second.name, detail: [second.artist, count(second.plays, "play")].filter(Boolean).join(" · "), art: second.albumArt },
   ].filter((row) => !!row);

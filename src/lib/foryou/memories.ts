@@ -1,4 +1,5 @@
 import { seeded, shuffled } from "@/lib/foryou/random";
+import { ArtistGroups } from "@/lib/history/groups";
 import { startOfDay } from "@/lib/history/statsRange";
 import type { ListeningRecord } from "@/lib/history/types";
 import { normalizeText } from "@/lib/local/libraryIndex";
@@ -22,6 +23,8 @@ interface Song {
   night: number;
   byMonth: Map<number, number>;
   playedToday: boolean;
+  /** Whether its first play came from a file, such as one from Spotify. */
+  imported: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -59,7 +62,7 @@ export function findMemories(history: readonly ListeningRecord[], today: number)
     let key = names.get(play.trackId);
     if (key === undefined) names.set(play.trackId, (key = songKey(play)));
     let entry = songs.get(key);
-    if (!entry) songs.set(key, (entry = { song: play, plays: 0, first: Infinity, last: 0, night: 0, byMonth: new Map(), playedToday: false }));
+    if (!entry) songs.set(key, (entry = { song: play, plays: 0, first: Infinity, last: 0, night: 0, byMonth: new Map(), playedToday: false, imported: false }));
     if (play.playedAt >= midnight) {
       entry.playedToday = true;
       continue;
@@ -71,7 +74,7 @@ export function findMemories(history: readonly ListeningRecord[], today: number)
     const month = year * 12 + monthInYear;
     const hour = date.getHours();
     entry.plays++;
-    entry.first = Math.min(entry.first, play.playedAt);
+    if (play.playedAt < entry.first) [entry.first, entry.imported] = [play.playedAt, play.importId !== undefined];
     entry.last = Math.max(entry.last, play.playedAt);
     if (hour >= 22 || hour < 5) entry.night++;
     entry.byMonth.set(month, (entry.byMonth.get(month) ?? 0) + 1);
@@ -121,13 +124,14 @@ export function findMemories(history: readonly ListeningRecord[], today: number)
     text: `You played it ${times(plays)} that month, more than anything else.`,
   })));
 
-  const byArtist = new Map<string, { plays: number; first: Song }>();
+  const groups = new ArtistGroups(history);
+  const byArtist = new Map<string, { name: string; plays: number; first: Song }>();
   for (const entry of all) {
-    const name = entry.song.artist?.trim();
-    if (!name || /^unknown artist$/i.test(name)) continue;
-    const key = normalizeText(name);
+    const group = groups.of(entry.song.artist);
+    if (!group || /^unknown artist$/i.test(group.name)) continue;
+    const key = normalizeText(group.name);
     const artist = byArtist.get(key);
-    if (!artist) byArtist.set(key, { plays: entry.plays, first: entry });
+    if (!artist) byArtist.set(key, { name: group.name, plays: entry.plays, first: entry });
     else {
       artist.plays += entry.plays;
       if (entry.first < artist.first.first) artist.first = entry;
@@ -138,10 +142,10 @@ export function findMemories(history: readonly ListeningRecord[], today: number)
     .filter(({ plays, first }) => plays >= 10 && first.first > oldest + 14 * DAY_MS && first.first < midnight - 45 * DAY_MS)
     .sort((a, b) => b.plays - a.plays)
     .slice(0, STRONGEST)
-    .map(({ plays, first }) => ({
+    .map(({ name, plays, first }) => ({
       entry: first,
-      title: `How ${first.song.artist} began`,
-      text: `This was the first song by them you played in Glint, on ${dayText(first.first, thisYear)}. ${(plays - 1).toLocaleString()} more plays have followed.`,
+      title: `How ${name} began`,
+      text: `This was the first song by them you played${first.imported ? "" : " in Glint"}, on ${dayText(first.first, thisYear)}. ${(plays - 1).toLocaleString()} more plays have followed.`,
     })));
 
   add("rested", all

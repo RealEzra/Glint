@@ -64,6 +64,7 @@ import {
   summarizeArtist,
   textToDay,
   type TopTrackStat,
+  type TrackMetadataLookup,
 } from "@/lib/history/statsRange";
 import { drawReceipt, type ReceiptData, receiptText } from "@/lib/history/receipt";
 import { formatHour, type ListeningRecord, playedMs } from "@/lib/history/types";
@@ -810,7 +811,7 @@ function Stats() {
   };
 
   const libraryTrackMeta = useMemo(() => {
-    const map = new Map<string, { genre?: string; year?: number; bpm?: number; key?: string }>();
+    const map = new Map<string, TrackMetadataLookup>();
     for (const t of libraryTracks) {
       const id = makeTrackId(t.title, t.artist);
       const existing = map.get(id);
@@ -818,8 +819,9 @@ function Stats() {
       const year = existing?.year ?? (typeof t.year === "number" && t.year > 0 ? t.year : undefined);
       const bpm = existing?.bpm ?? (typeof t.bpm === "number" && t.bpm > 0 ? t.bpm : undefined);
       const key = existing?.key ?? (t.key?.trim() || undefined);
-      if (genre || year || bpm || key) {
-        map.set(id, { genre, year, bpm, key });
+      const { album, albumArtist } = existing?.albumArtist ? existing : t;
+      if (genre || year || bpm || key || albumArtist) {
+        map.set(id, { album, albumArtist, genre, year, bpm, key });
       }
     }
     return map;
@@ -827,7 +829,7 @@ function Stats() {
 
   const trackLookup = useMemo(() => {
     // Songs come up over and over, so each one is only looked up once
-    const known = new Map<string, { genre?: string; year?: number; bpm?: number; key?: string } | undefined>();
+    const known = new Map<string, TrackMetadataLookup | undefined>();
     const find = (record: ListeningRecord) => {
       const fromLib = libraryTrackMeta.get(record.trackId) ?? libraryTrackMeta.get(makeTrackId(record.name, record.artist));
       const cached = getCachedBpm(record.name, record.artist);
@@ -835,8 +837,8 @@ function Stats() {
       const year = fromLib?.year;
       const bpm = fromLib?.bpm ?? cached?.bpm;
       const key = fromLib?.key ?? cached?.key;
-      if (!genre && !year && !bpm && !key) return undefined;
-      return { genre, year, bpm, key };
+      if (!genre && !year && !bpm && !key && !fromLib?.albumArtist) return undefined;
+      return { album: fromLib?.album, albumArtist: fromLib?.albumArtist, genre, year, bpm, key };
     };
     return (record: ListeningRecord) => {
       if (!known.has(record.trackId)) known.set(record.trackId, find(record));

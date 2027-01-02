@@ -32,7 +32,7 @@ test("everything comes back, except the Soloist key", () => {
 test("a play keeps every detail about the song", () => {
   // Required, so a field that's added to plays later fails here until backups keep it too
   const full: Required<ListeningRecord> = {
-    trackId: "t1", name: "Song", artist: "A", album: "Album", albumArt: "https://example.com/a.jpg", source: "Spotify", genre: "Jazz",
+    trackId: "t1", name: "Song", artist: "A", album: "Album", albumArtist: "B", albumArt: "https://example.com/a.jpg", source: "Spotify", genre: "Jazz",
     year: 1998, bpm: 92.5, key: "F minor", format: "FLAC", durationMs: 1000, listenedMs: 900, playedAt: 5, importId: 9,
   };
   expect(parseBackup(createBackup({ ...data, plays: [full] }, "0.6.0"), "0.6.0").plays).toEqual([full]);

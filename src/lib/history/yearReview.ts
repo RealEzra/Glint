@@ -1,3 +1,4 @@
+import { ArtistGroups } from "@/lib/history/groups";
 import { type ListeningRecord, localDayKey, playedMs } from "@/lib/history/types";
 
 export interface TopSong {
@@ -55,6 +56,7 @@ export function reviewYear(history: readonly ListeningRecord[], year: number, no
   const to = new Date(year + 1, 0, 1).getTime();
   const songs = new Map<string, TopSong>();
   const artists = new Map<string, TopArtist>();
+  const groups = new ArtistGroups(history);
   const days = new Map<string, { date: Date; plays: number }>();
   const byMonth = new Array<number>(12).fill(0);
   const byHour = new Array<number>(24).fill(0);
@@ -77,14 +79,14 @@ export function reviewYear(history: readonly ListeningRecord[], year: number, no
     }
 
     // Some apps don't say who is playing
-    if (play.artist?.trim()) {
-      const artistKey = play.artist.trim().toLowerCase();
-      const artist = artists.get(artistKey);
+    const group = groups.of(play.artist);
+    if (group) {
+      const artist = artists.get(group.key);
       if (artist) {
         artist.plays++;
         artist.ms += ms;
       } else {
-        artists.set(artistKey, { name: play.artist, plays: 1, ms });
+        artists.set(group.key, { name: group.name, plays: 1, ms });
       }
     }
 

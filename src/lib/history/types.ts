@@ -3,6 +3,8 @@ export interface ListeningRecord {
   name: string;
   artist: string;
   album?: string;
+  /** Whose album it is, when that's someone else than the song's artist. */
+  albumArtist?: string;
   albumArt?: string;
   source?: string;
   genre?: string;
