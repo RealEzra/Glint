@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ListeningRecord } from "../src/lib/history/types";
-import { AT_45, birthdayText, bringsRainbow, isHalloween, isSilence, justEnded, LULLABY, LULLABY_BEAT_MS, madeItToMorning, otherSpeed, yearsToday } from "../src/lib/party/eggs";
+import { AT_45, birthdayText, bringsRainbow, isHalloween, isSilence, justEnded, madeItToMorning, otherSpeed, yearsToday } from "../src/lib/party/eggs";
 import { freeSky } from "../src/lib/party/freeSky";
 import { canFind, isShelfFull, SHELF } from "../src/lib/party/shelf";
 import { petNext } from "../src/lib/party/surprises";
@@ -19,9 +19,6 @@ test("the hidden track waits for the real end of the last song", () => {
   expect(justEnded(before, { ...now, upcoming: 1 })).toBe(false);
   expect(justEnded({ ...before, sleeps: true }, now)).toBe(false);
   expect(justEnded(before, { ...now, song: "b" })).toBe(false);
-  const seconds = (LULLABY.reduce((sum, [, beats]) => sum + beats, 0) * LULLABY_BEAT_MS) / 1000;
-  expect(seconds).toBeGreaterThan(10);
-  expect(seconds).toBeLessThan(40);
 });
 
 test("knows 4′33″ in every way it's written, and nothing else", () => {

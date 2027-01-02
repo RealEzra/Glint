@@ -52,6 +52,8 @@ interface Sounding {
  */
 export class Instrument {
   readonly context = new AudioContext({ latencyHint: "interactive" });
+  /** When somebody played a note last, by `performance.now()`. */
+  playedAt = -Infinity;
   private out: GainNode;
   private notes: Sounding[] = [];
   private noise: AudioBuffer;
@@ -84,6 +86,7 @@ export class Instrument {
 
   play(note: number, voice: Voice, { cents = 0, strength = 0.8 } = {}) {
     this.wake();
+    this.playedAt = performance.now();
     this.stop(note);
     while (this.notes.length >= MOST_NOTES) this.stop(this.notes[0].note);
     const { context } = this;

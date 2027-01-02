@@ -33,15 +33,6 @@ export function justEnded(before: Listening, now: Listening): boolean {
   );
 }
 
-/** Brahms's lullaby, which is old enough to belong to everyone. Half tones from middle C, and how many beats each lasts. */
-export const LULLABY: readonly (readonly [note: number, beats: number])[] = [
-  [64, 0.5], [64, 0.5], [67, 2], [64, 0.5], [64, 0.5], [67, 2],
-  [64, 0.5], [67, 0.5], [72, 1], [71, 1], [69, 1], [69, 1], [67, 1],
-  [62, 0.5], [64, 0.5], [65, 1], [62, 1], [62, 0.5], [64, 0.5], [65, 2],
-  [62, 0.5], [65, 0.5], [71, 0.5], [69, 0.5], [67, 1], [71, 1], [72, 3],
-];
-export const LULLABY_BEAT_MS = 760;
-
 /* ---- 4′33″ ---- */
 
 /** John Cage's piece, in which nobody plays. Everything in Glint holds still for it too. */

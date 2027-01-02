@@ -23,7 +23,7 @@ export function noteAt(key: MusicKey, place: number): number {
 }
 
 /** What the song sounds like right now, also when it's played faster or higher. */
-function keyNow(): { key: MusicKey; cents: number } {
+export function keyNow(): { key: MusicKey; cents: number } {
   const { localPlaying, along, track } = usePlayerStore.getState();
   const own = readKey(track ? localPlaying()?.key : undefined);
   return (own && (along()?.key(own) ?? { key: own, cents: 0 })) ?? { key: C_MAJOR, cents: 0 };
