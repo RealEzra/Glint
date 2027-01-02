@@ -5,12 +5,14 @@ import { type Ending, JamConnection, type JamSocket } from "@/lib/jam/connection
 import { DemoJam } from "@/lib/jam/demoJam";
 import { type CopySource, type FollowState, isGlintCopy, JamFollower } from "@/lib/jam/follow";
 import { accountInLink, type GuestAccount } from "@/lib/jam/guestServer";
+import { inFileOrder, roomFor } from "@/lib/jam/pickMany";
 import { GlintPlayer, type OwnCopy, toShared } from "@/lib/jam/player";
 import {
   cleanName,
   type ClientMessage,
   DEFAULT_SETTINGS,
   isCode,
+  type JamSong,
   type JamState,
   jamLink,
   positionAt,
@@ -21,6 +23,7 @@ import {
   type ServerMessage,
 } from "@/lib/jam/protocol";
 import type { LocalTrack } from "@/lib/local/types";
+import { invoke } from "@/lib/ipc";
 import { getAndroidBridge, isDemoMode } from "@/lib/runtime";
 import { useLibraryStore } from "@/store/libraryStore";
 import { useMessageStore } from "@/store/messageStore";
@@ -122,6 +125,11 @@ interface JamStore extends JamState {
   /** False when it couldn't be sent, and then the person has been told. */
   send: (message: ClientMessage) => boolean;
   add: (tracks: LocalTrack[]) => void;
+  /** Files and folders from this computer. Returns why it didn't work, or null. */
+  openFiles: (paths: string[]) => Promise<string | null>;
+  /** What someone opened, until they say which of it goes into the Jam. */
+  chosen: LocalTrack[] | null;
+  choose: (files: LocalTrack[] | null) => void;
   /** The song that plays right now, from whichever app. */
   addPlaying: () => void;
   /** To the next song, for everyone. */
@@ -169,7 +177,11 @@ export const inTurn = (s: Pick<JamStore, "settings">) => s.settings.turns || Boo
 export const hasControls = (s: Pick<JamStore, "you" | "host" | "settings">) => isHost(s) || s.settings.everyoneControls;
 export const canAdd = (s: Pick<JamStore, "you" | "host" | "settings">) => isHost(s) || !s.settings.hostAdds;
 
-const MAX_ADD = 10;
+/** The server takes 30 messages at once, and then 5 a second. This leaves room for everything else. */
+const ADD_AT_ONCE = 10;
+const ADD_EVERY_MS = 250;
+/** This many files go in without a question. */
+const FEW_FILES = 3;
 /** Holding an arrow key on the seek bar seeks many times a second. The others only hear where it ends. */
 const SEEK_REST_MS = 200;
 /** A skip that nothing came of in this time can be asked for again. */
@@ -191,6 +203,8 @@ export const useJamStore = create<JamStore>((set, get) => {
   let place: { code: string; token: string } | null = null;
   /** The songs that this person just skipped. */
   let asked: { id: number; at: number }[] = [];
+  /** Songs on their way into the queue, and what to say when they're in. */
+  let adding: { songs: JamSong[]; timer: number; done: string } | null = null;
   let seek: { songId: number; positionMs: number; at: number; timer: number } | null = null;
 
   const say = (text: string) => useMessageStore.getState().show(text);
@@ -217,6 +231,22 @@ export const useJamStore = create<JamStore>((set, get) => {
     if (connection?.send(message)) return true;
     if (connection) say("You're not connected to the Jam right now. Glint keeps trying.");
     return false;
+  };
+
+  const stopAdding = () => {
+    window.clearInterval(adding?.timer);
+    adding = null;
+  };
+
+  const addNext = () => {
+    // Each one would replace the one before
+    if (get().settings.aux) return stopAdding();
+    // After a lost connection it goes on by itself
+    if (!adding || get().phase !== "on" || !connection?.send({ type: "add", song: adding.songs[0], positionMs: 0 })) return;
+    adding.songs.shift();
+    if (adding.songs.length > 0) return;
+    say(adding.done);
+    stopAdding();
   };
 
   const onlyHost = () => say("Only the host can do that. You can vote to skip the song.");
@@ -274,6 +304,7 @@ export const useJamStore = create<JamStore>((set, get) => {
       return false;
     },
     add: (tracks: LocalTrack[]) => get().add(tracks),
+    open: (paths: string[]) => get().openFiles(paths),
   };
 
   /** What the Jam's own things need while it's on. */
@@ -365,6 +396,7 @@ export const useJamStore = create<JamStore>((set, get) => {
   /** Back to how things were before the Jam. The song plays on, unless it's from a friend's server. */
   const close = (problem: string | null, lost: string | null = null) => {
     connection = null;
+    stopAdding();
     window.clearTimeout(seek?.timer);
     seek = null;
     follower?.stop();
@@ -375,7 +407,7 @@ export const useJamStore = create<JamStore>((set, get) => {
     stopTimers?.();
     stopTimers = null;
     write("sessionStorage", PLACE_KEY, null);
-    set({ ...EMPTY, phase: "off", problem, code: null, lost, you: null, follow: NOT_FOLLOWING, reactions: [], given: null, duelVote: null, onDiscord: false, shared: null, ...(!lost && { offered: null }) });
+    set({ ...EMPTY, phase: "off", problem, code: null, lost, you: null, follow: NOT_FOLLOWING, reactions: [], given: null, duelVote: null, onDiscord: false, chosen: null, shared: null, ...(!lost && { offered: null }) });
   };
 
   /** Says who came and went, but not when this person joins. */
@@ -449,6 +481,7 @@ export const useJamStore = create<JamStore>((set, get) => {
         return;
       }
       case "refused":
+        if (message.why !== "too-fast") stopAdding();
         return say(REFUSED[message.why]);
     }
   };
@@ -496,6 +529,7 @@ export const useJamStore = create<JamStore>((set, get) => {
     duelVote: null,
     before: null,
     onDiscord: false,
+    chosen: null,
     invited: null,
     shared: null,
     offered: null,
@@ -592,15 +626,42 @@ export const useJamStore = create<JamStore>((set, get) => {
     add: (tracks) => {
       if (!canAdd(get())) return say("Only the host adds songs to this Jam.");
       // The server says nothing about songs that it doesn't take
-      const songs = tracks.map(toShared).filter(readSong).slice(0, get().settings.aux ? 1 : MAX_ADD);
+      const all = tracks.map(toShared).filter(readSong);
+      const { queue, you, settings } = get();
+      const songs = all.slice(0, settings.aux ? 1 : Math.max(1, roomFor(queue, you, adding?.songs.length)));
       if (songs.length === 0) {
         return say(tracks.some((t) => t.durationMs > 0) ? "Songs in a Jam can be from 5 seconds to 6 hours long." : "This song has no length, so it can't be shared.");
       }
-      if (!songs.every((song) => send({ type: "add", song, positionMs: 0 }))) return;
-      if (get().settings.aux) return say(`“${songs[0].title}” is your song for the aux`);
-      const what = songs.length === 1 ? `“${songs[0].title}”` : `${songs.length} songs`;
-      say(tracks.length > songs.length ? `Added the first ${what} to the Jam` : `Added ${what} to the Jam`);
+      const more = adding ? songs : songs.splice(ADD_AT_ONCE);
+      const total = adding ? 0 : songs.length + more.length;
+      if (!adding && !songs.every((song) => send({ type: "add", song, positionMs: 0 }))) return;
+      if (settings.aux) return say(`“${songs[0].title}” is your song for the aux`);
+      const count = total || more.length;
+      const what = count === 1 ? `“${(songs[0] ?? more[0]).title}”` : `${count} songs`;
+      const done = all.length > count ? `Added the first ${what} to the Jam. There's no room for more right now.` : `Added ${what} to the Jam`;
+      if (adding) Object.assign(adding, { songs: [...adding.songs, ...more], done });
+      else if (more.length > 0) adding = { songs: more, done, timer: window.setInterval(addNext, ADD_EVERY_MS) };
+      else say(done);
     },
+
+    openFiles: async (paths) => {
+      if (!canAdd(get())) {
+        say("Only the host adds songs to this Jam.");
+        return null;
+      }
+      try {
+        const files = inFileOrder(await invoke<LocalTrack[]>("load_local_media", { paths }));
+        if (files.length === 0) return "No supported audio files found.";
+        if (!player) return null;
+        player.remember(files);
+        if (files.length > (get().settings.aux ? 1 : FEW_FILES)) set({ chosen: files });
+        else get().add(files);
+        return null;
+      } catch (err) {
+        return String(err);
+      }
+    },
+    choose: (chosen) => set({ chosen }),
 
     addPlaying: () => {
       const { track } = usePlayerStore.getState();

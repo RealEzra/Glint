@@ -148,6 +148,9 @@ const fakes: Record<string, unknown> = {
 const real = new Map<string, PropertyDescriptor | undefined>();
 const song = (title: string): LocalTrack => ({ path: title, title, artist: "A", album: "B", durationMs: SONG_S * 1000 }) as LocalTrack;
 
+/** What the computer finds in a dropped folder. */
+let files: LocalTrack[] = [];
+
 let useJamStore: typeof import("../src/store/jamStore").useJamStore;
 let usePlayerStore: typeof import("../src/store/playerStore").usePlayerStore;
 
@@ -173,7 +176,7 @@ beforeAll(async () => {
     setTimeout: later, clearTimeout, setInterval, clearInterval,
     location: { search: "", hash: "", pathname: "/", hostname: "localhost", href: "http://localhost/" },
     __TAURI_INTERNALS__: {
-      invoke: async () => null,
+      invoke: async (command: string) => (command === "load_local_media" ? files : null),
       convertFileSrc: (path: string) => path,
       transformCallback: () => 0,
       metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
@@ -265,6 +268,48 @@ test("an earlier queue can't come back in the middle of a Jam", async () => {
   expect([usePlayerStore.getState().canUndoQueue, useMessageStore.getState().message?.undo]).toEqual([false, undefined]);
   jam().leave();
   expect(usePlayerStore.getState().playLocalTracks).toBe(playLocalTracks);
+});
+
+const file = (name: string, durationMs = SONG_S * 1000): LocalTrack => ({ path: `/beats/${name}.wav`, title: name, artist: "Unknown Artist", album: "", durationMs }) as LocalTrack;
+
+test("a dropped folder goes into the Jam, and plays although it isn't in the library", async () => {
+  files = ["Beat 10", "Beat 2", "Beat 1"].map((name) => file(name));
+  const { openLocalPaths } = usePlayerStore.getState();
+  expect(await openLocalPaths(["/beats"])).toBe(null);
+  await until("the folder", () => room.state().queue.length === 2);
+  expect([room.state().now!.song.title, ...room.state().queue.map((s) => s.title)]).toEqual(["Beat 1", "Beat 2", "Beat 10"]);
+  // Nobody hears where the files are
+  expect(JSON.stringify(sent)).not.toContain("/beats");
+  await until("the song", () => sounding().join() === "/beats/Beat 1.wav");
+  jam().leave();
+  expect(usePlayerStore.getState().openLocalPaths).not.toBe(openLocalPaths);
+});
+
+test("a big folder is shown first, and then goes in little by little, up to the limit", async () => {
+  files = Array.from({ length: 42 }, (_, i) => file(`Take ${i + 1}`));
+  await usePlayerStore.getState().openLocalPaths(["/beats"]);
+  expect(jam().chosen?.length).toBe(42);
+  expect(room.state().now).toBe(null);
+  const chosen = jam().chosen!;
+  jam().choose(null);
+  jam().add(chosen);
+  await until("the first ones", () => room.state().queue.length === 9);
+  await until("all of them", () => room.state().queue.length === 29, 8000);
+  await wait(400);
+  expect(room.state().queue.length).toBe(29);
+  expect(room.state().queue.at(-1)!.title).toBe("Take 30");
+  const { useMessageStore } = await import("../src/store/messageStore");
+  expect(useMessageStore.getState().message?.text).toBe("Added the first 30 songs to the Jam. There's no room for more right now.");
+  expect(jam().phase).toBe("on");
+});
+
+test("leaving stops songs that are still on their way", async () => {
+  jam().add(Array.from({ length: 20 }, (_, i) => file(`Take ${i + 1}`)));
+  await until("the first ones", () => room.state().queue.length === 9);
+  jam().leave();
+  const count = sent.length;
+  await wait(600);
+  expect(sent.length).toBe(count);
 });
 
 test("two quick presses skip two songs", async () => {

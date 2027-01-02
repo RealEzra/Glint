@@ -19,6 +19,7 @@ import { useScrollMemory } from "@/hooks/usePageMemory";
 import { LibraryView } from "@/components/views/LibraryView";
 import { LyricsBackdrop, LyricsView } from "@/components/views/LyricsView";
 import { EffectsHost } from "@/components/effects/EffectsHost";
+import { JamFiles } from "@/components/jam/JamFiles";
 import { JamHost } from "@/components/jam/JamHost";
 import { Party } from "@/components/party/Party";
 import { movingRainbow } from "@/lib/party/rainbowPainter";
@@ -757,6 +758,7 @@ export function MainShell() {
       <Alone><SearchDialog onShowShortcuts={showShortcuts} /></Alone>
       <Alone><LookPreviewBar /></Alone>
       {isMainWindow() && <Alone><FileDrop /></Alone>}
+      {isMainWindow() && <Alone><JamFiles /></Alone>}
       <Alone><EffectsHost /></Alone>
       <Alone><JamHost /></Alone>
       {isMainWindow() && <Alone><AppLinks /></Alone>}

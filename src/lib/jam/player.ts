@@ -40,7 +40,7 @@ export function toShared(track: Pick<CompanionTrack, "title" | "artist" | "album
 /** The controls that a Jam takes over while it's on. */
 type Controls = Pick<
   ReturnType<typeof usePlayerStore.getState>,
-  "togglePlay" | "nextTrack" | "previousTrack" | "seek" | "queueLocalTracks" | "playLocalTracks" | "stopLocal" | "playTrackUri"
+  "togglePlay" | "nextTrack" | "previousTrack" | "seek" | "queueLocalTracks" | "playLocalTracks" | "stopLocal" | "playTrackUri" | "openLocalPaths"
 >;
 
 /** Each one answers whether the player should do it by itself, as without a Jam. */
@@ -50,16 +50,20 @@ export interface JamControls {
   previous(): boolean;
   seek(positionMs: number): boolean;
   add(tracks: LocalTrack[]): void;
+  /** Files and folders from this computer. Returns why it didn't work, or null. */
+  open(paths: string[]): Promise<string | null>;
 }
 
 export class GlintPlayer implements JamPlayer<OwnCopy> {
   private readonly own: Controls;
   /** The Jam itself uses the player right now, so play and pause do what they always did. The rest is only ever pressed by someone. */
   private acting = 0;
+  /** What this person opened for the Jam, which may not be in their library. */
+  private opened: LocalTrack[] = [];
 
   constructor(controls: JamControls) {
-    const { togglePlay, nextTrack, previousTrack, seek, queueLocalTracks, playLocalTracks, stopLocal, playTrackUri } = usePlayerStore.getState();
-    this.own = { togglePlay, nextTrack, previousTrack, seek, queueLocalTracks, playLocalTracks, stopLocal, playTrackUri };
+    const { togglePlay, nextTrack, previousTrack, seek, queueLocalTracks, playLocalTracks, stopLocal, playTrackUri, openLocalPaths } = usePlayerStore.getState();
+    this.own = { togglePlay, nextTrack, previousTrack, seek, queueLocalTracks, playLocalTracks, stopLocal, playTrackUri, openLocalPaths };
     // An earlier queue would push the Jam's song aside
     usePlayerStore.getState().forgetLastQueues();
     // Every button, shortcut and the mini widget goes through these
@@ -82,15 +86,22 @@ export class GlintPlayer implements JamPlayer<OwnCopy> {
         return false;
       },
       playLocalTracks: (tracks, options) => playLocalTracks(tracks, { ...options, undo: false }),
+      openLocalPaths: (paths) => controls.open(paths),
     });
     shareJam(true);
   }
 
   /** Gives the controls back. */
   release() {
-    const { togglePlay, nextTrack, previousTrack, seek, queueLocalTracks, playLocalTracks } = this.own;
-    usePlayerStore.setState({ togglePlay, nextTrack, previousTrack, seek, queueLocalTracks, playLocalTracks });
+    const { togglePlay, nextTrack, previousTrack, seek, queueLocalTracks, playLocalTracks, openLocalPaths } = this.own;
+    usePlayerStore.setState({ togglePlay, nextTrack, previousTrack, seek, queueLocalTracks, playLocalTracks, openLocalPaths });
     shareJam(false);
+  }
+
+  /** Finds these files too, until the Jam is over. */
+  remember(tracks: LocalTrack[]) {
+    const now = new Set(tracks.map((t) => t.path));
+    this.opened = [...this.opened.filter((t) => !now.has(t.path)), ...tracks];
   }
 
   private act<T>(work: () => T): T {
@@ -112,8 +123,12 @@ export class GlintPlayer implements JamPlayer<OwnCopy> {
     const heard = this.heard(song);
     if (heard && this.look().playing) return heard;
     if (canPlayLocal()) {
-      await libraryReady();
-      const track = findCopy(useLibraryStore.getState().tracks, song);
+      // The very file they added, before another export of it
+      let track = findCopy(this.opened, song);
+      if (!track) {
+        await libraryReady();
+        track = findCopy(useLibraryStore.getState().tracks, song);
+      }
       if (track) return { source: "library", track, song };
       // Their own first, and then the one a friend shares in this Jam
       const { server, guest } = useServerStore.getState();

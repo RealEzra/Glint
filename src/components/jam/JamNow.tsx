@@ -3,6 +3,7 @@ import { ExternalLink, Pause, Play, Plus, SkipForward, ThumbsDown } from "lucide
 import { JamCover } from "@/components/jam/JamCover";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { lengthNote } from "@/lib/jam/pickMany";
 import { type JamSong, REACTIONS } from "@/lib/jam/protocol";
 import { openExternalUrl } from "@/lib/runtime";
 import { cn, formatDuration } from "@/lib/utils";
@@ -40,6 +41,7 @@ function OwnStatus({ song }: { song: JamSong }) {
   const paused = useJamStore((s) => s.now?.playing === false);
   const rejoin = useJamStore((s) => s.rejoin);
   const speed = usePlayerStore((s) => s.speed);
+  const ownMs = usePlayerStore((s) => s.track?.durationMs ?? 0);
   const row = "flex flex-wrap items-center gap-x-3 gap-y-2 text-sm";
   if (following !== "jam") {
     return (
@@ -70,7 +72,9 @@ function OwnStatus({ song }: { song: JamSong }) {
       </div>
     );
   }
-  return <p className={cn(row, "text-muted-foreground")}>{paused ? "Paused for everyone" : `Together with the others, from ${SOURCE_NAMES[source ?? "library"]}`}</p>;
+  // Without tags only the file's name says what it is, and people export a song again under the same one
+  const other = !song.artist && has === "yes" ? lengthNote(ownMs, song.durationMs) : null;
+  return <p className={cn(row, "text-muted-foreground")}>{other ?? (paused ? "Paused for everyone" : `Together with the others, from ${SOURCE_NAMES[source ?? "library"]}`)}</p>;
 }
 
 function Reactions() {

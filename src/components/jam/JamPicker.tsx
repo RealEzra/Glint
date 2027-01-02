@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from "react";
-import { Check, Music, Plus } from "lucide-react";
+import { Check, FolderOpen, Music, Plus } from "lucide-react";
 import { LocalCover } from "@/components/library/LocalCover";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,9 +10,11 @@ import { toShared } from "@/lib/jam/player";
 import { type JamSong, readSong } from "@/lib/jam/protocol";
 import type { LocalTrack } from "@/lib/local/types";
 import { buildSearchIndex, searchLibrary } from "@/lib/search";
+import { isMainWindow } from "@/lib/runtime";
 import { formatDuration } from "@/lib/utils";
 import { useJamStore } from "@/store/jamStore";
 import { useLibraryStore } from "@/store/libraryStore";
+import { useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 const SHOWN = 40;
@@ -40,6 +42,25 @@ function PlayingNow() {
       >
         {done ? <><Check /> Added</> : <><Plus /> Add it</>}
       </Button>
+    </div>
+  );
+}
+
+/** Songs on this computer that don't have to be in the library. */
+function FromComputer({ onChosen }: { onChosen: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const pick = async (folder: boolean) => {
+    setBusy(true);
+    const error = await usePlayerStore.getState().pickLocalMedia(folder);
+    setBusy(false);
+    if (error) useMessageStore.getState().showError(error);
+    else if (useJamStore.getState().chosen) onChosen();
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="outline" size="sm" disabled={busy} onClick={() => void pick(true)}><FolderOpen /> Choose a folder</Button>
+      <Button variant="outline" size="sm" disabled={busy} onClick={() => void pick(false)}><Music /> Choose files</Button>
+      <p className="text-xs text-muted-foreground">You can also drop them on Glint.</p>
     </div>
   );
 }
@@ -82,6 +103,7 @@ export function JamPicker({ onClose, duel }: { onClose: () => void; duel?: DuelP
           <DialogDescription>{duel ? `A song with ${themeText(duel.theme)}. Only songs that fit are here.` : "Friends hear a song when they have a copy of it too."}</DialogDescription>
         </DialogHeader>
         {!duel && <PlayingNow />}
+        {!duel && isMainWindow() && <FromComputer onChosen={onClose} />}
         {tracks.length > 0 ? (
           <>
             <Input autoFocus value={typed} maxLength={200} placeholder="Search your library" aria-label="Search your library" className="shrink-0" onChange={(e) => setTyped(e.target.value)} />
