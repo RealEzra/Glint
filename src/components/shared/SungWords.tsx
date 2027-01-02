@@ -53,7 +53,7 @@ export function QuietWords({ text, readings }: { text: string; readings?: readon
 }
 
 /** How strongly a word moves: more for shouted, stretched and long ones. */
-function wordStyle(word: SungWord, item: TimelineItem, pace: number): CSSProperties {
+export function wordStyle(word: SungWord, item: TimelineItem, pace: number): CSSProperties {
   const { text } = word;
   const span = itemSpan(item);
   let emphasis = 0;

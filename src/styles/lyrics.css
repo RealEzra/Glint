@@ -350,3 +350,91 @@
 .walk-song[data-now] {
   background: color-mix(in oklab, var(--primary) 22%, transparent);
 }
+
+/* ---- Sing it back ---- */
+
+.sing-turn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1.125rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+.sing-turn svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.sing-back[data-turn="sing"] .sing-turn {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.sing-line {
+  margin-block: 0.3em;
+  font-size: clamp(1.6rem, min(3.6vw, 7vh), 3rem);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  color: color-mix(in oklab, var(--foreground) 58%, transparent);
+  overflow-wrap: break-word;
+}
+.sing-lines[data-many] .sing-line {
+  font-size: clamp(1.3rem, min(3vw, 5.2vh), 2.5rem);
+}
+/* The whole line answers a tap, and not only its letters */
+.sing-hidden {
+  width: 100%;
+  border-radius: 0.3em;
+  text-align: left;
+  cursor: pointer;
+}
+.sing-hidden:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 0.1em;
+}
+.sing-blank {
+  position: relative;
+  min-width: 0.5em;
+}
+/* What's hidden still shows how long it is, and when it's sung */
+.sing-blank::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.04em -0.04em;
+  height: 0.07em;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--primary) calc(var(--word-p, 0) * 100%), color-mix(in oklab, var(--foreground) 38%, transparent));
+}
+.sing-parts {
+  display: flex;
+  gap: 3px;
+}
+.sing-parts > button {
+  position: relative;
+  min-width: 0;
+  height: 0.9rem;
+  flex-basis: 0;
+  cursor: pointer;
+}
+.sing-parts > button::after {
+  content: "";
+  position: absolute;
+  inset: 0.3rem 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 18%, transparent);
+  transition: background-color 200ms ease;
+}
+.sing-parts > button:hover::after {
+  background: color-mix(in oklab, var(--foreground) 40%, transparent);
+}
+.sing-parts > button[data-sung]::after {
+  background: color-mix(in oklab, var(--primary) 55%, transparent);
+}
+.sing-parts > button[aria-current]::after {
+  inset-block: 0.2rem;
+  background: var(--foreground);
+}

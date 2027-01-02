@@ -71,6 +71,7 @@ import { useWindowStore } from "@/store/windowStore";
 import { useExtrasStore } from "@/store/extrasStore";
 import { useLibraryStore } from "@/store/libraryStore";
 import { canShuffleAndRepeat, usePlayerStore } from "@/store/playerStore";
+import { useSongHold } from "@/store/songHoldStore";
 
 // Opened less often than Home and the library, so Glint starts without them and fetches them right after
 const StatsView = lazyPage(() => import("@/components/views/StatsView").then((m) => m.StatsView));
@@ -442,7 +443,8 @@ export function MainShell() {
   const transition = useAppStore((s) => s.transition);
   // Pausing at the end of a song and A–B loops need the song to play until its end
   const staysOnSong = useExtrasStore((s) => s.sleepEndOfTrack || (s.loopB !== null && s.loopTrackId === track?.id));
-  const crossfade = useAppStore((s) => (staysOnSong ? 0 : s.crossfade));
+  const held = useSongHold((s) => s.held);
+  const crossfade = useAppStore((s) => (staysOnSong || held ? 0 : s.crossfade));
   useEffect(() => {
     usePlayerStore.getState().setSound({ evenVolume, speed, equalizer: equalizerOn ? equalizerGains : null, crossfade, transition });
   }, [evenVolume, speed, equalizerOn, equalizerGains, crossfade, transition]);

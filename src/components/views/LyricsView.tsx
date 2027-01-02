@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AudioWaveform, GraduationCap, Keyboard, Maximize2, MicOff, MoreHorizontal, PencilLine, Repeat, Share2, Waypoints, X } from "lucide-react";
+import { AudioWaveform, GraduationCap, Keyboard, Maximize2, Mic2, MicOff, MoreHorizontal, PencilLine, Repeat, Share2, Waypoints, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PracticeTools } from "@/components/effects/Practice";
 import { useRepeatLines } from "@/components/effects/RepeatLines";
@@ -11,6 +11,7 @@ import { LyricCardDialog } from "@/components/shared/LyricCardDialog";
 import { EditLyricsDialog } from "@/components/shared/EditLyricsDialog";
 import { SongTiming } from "@/components/settings/LyricsTiming";
 import { PlayLyrics, usePlayLyrics } from "@/components/shared/PlayLyrics";
+import { SingBack, useSingBack } from "@/components/shared/SingBack";
 import { SyncedLyrics } from "@/components/shared/SyncedLyrics";
 import { TypeAlong, useTypeAlong } from "@/components/shared/TypeAlong";
 import { useWordWalk, WordWalk } from "@/components/shared/WordWalk";
@@ -80,7 +81,8 @@ export function LyricsView() {
   const words = usePlayLyrics();
   const typing = useTypeAlong();
   const walk = useWordWalk();
-  const game = words.on || typing.song !== null || walk.on;
+  const singing = useSingBack();
+  const game = words.on || typing.song !== null || walk.on || singing.on;
   // The words may still be on their way
   useAskedWindow({ type: typing.start }, typing.can && !game);
   const afterMenu = useRef<(() => void) | null>(null);
@@ -90,6 +92,7 @@ export function LyricsView() {
     ...(words.can && !game && !repeat.picking ? [{ label: "Play the lyrics", icon: AudioWaveform, run: words.start }] : []),
     ...(typing.can && !game && !repeat.picking ? [{ label: "Type along", icon: Keyboard, run: typing.start }] : []),
     ...(walk.can && !game && !repeat.picking ? [{ label: "Follow a word", icon: Waypoints, run: walk.start }] : []),
+    ...(singing.can && !game && !repeat.picking ? [{ label: "Sing it back", icon: Mic2, run: singing.start }] : []),
     { label: "Change lyrics", icon: PencilLine, run: () => setEditOpen(true) },
     { label: "Share a lyric card", icon: Share2, run: () => setCardOpen(true) },
     { label: "Ambient player", icon: Maximize2, run: () => setAmbientOpen(true) },
@@ -142,7 +145,7 @@ export function LyricsView() {
 
       <div className={cn("relative z-10 mx-auto flex min-h-0 w-full flex-1", docked ? "max-w-7xl" : "max-w-none")}>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {words.on ? <PlayLyrics onEnd={words.stop} /> : typing.song ? <TypeAlong song={typing.song} onEnd={typing.stop} /> : walk.on ? <WordWalk onEnd={walk.stop} /> : <ScrollArea className="lyrics-fade min-h-0 flex-1">
+          {words.on ? <PlayLyrics onEnd={words.stop} /> : typing.song ? <TypeAlong song={typing.song} onEnd={typing.stop} /> : walk.on ? <WordWalk onEnd={walk.stop} /> : singing.on ? <SingBack onEnd={singing.stop} /> : <ScrollArea className="lyrics-fade min-h-0 flex-1">
             <div className="mx-auto max-w-5xl px-2 sm:px-7">
               <SyncedLyrics large furigana visible={!ambientOpen} picking={repeat.picking} onEdit={() => setEditOpen(true)} />
             </div>
