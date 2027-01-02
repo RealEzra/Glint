@@ -262,6 +262,20 @@ export class LocalQueue<T> {
     return this.current;
   }
 
+  /** Makes a song the current one, wherever it is. For one that plays already, next to the one before it. */
+  lead(track: T) {
+    if (track === this.current) return;
+    if (this.peekNext(false) === track) return void this.next(false);
+    if (this.current !== null) this.history.push(this.current);
+    if (!this.all.includes(track)) {
+      const at = this.current === null ? -1 : this.all.indexOf(this.current);
+      this.all = [...this.all.slice(0, at + 1), track, ...this.all.slice(at + 1)];
+    }
+    this.upcoming = this.upcoming.filter((t) => t !== track);
+    this.current = track;
+    this.changed();
+  }
+
   /** The track `next()` would move to. */
   peekNext(auto = false): T | null {
     if (auto && this.repeat === "track" && this.current) return this.current;

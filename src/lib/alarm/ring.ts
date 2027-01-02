@@ -42,6 +42,8 @@ export class Ring {
   private riseMs = RISE_MS;
   /** The music was heard, so when it's paused now, someone did that. */
   private heard = false;
+  /** When that was the last time, or when it began to ring. */
+  private heardAt = 0;
   /** How it was before, to put it back. Null while the volume isn't the alarm's. */
   private before: { volume: number; repeat: LocalRepeat } | null = null;
   /** It's as loud as someone wants it, so it doesn't rise. Until the next snooze. */
@@ -82,6 +84,7 @@ export class Ring {
   private rise(now: number, riseMs: number) {
     this.riseMs = riseMs;
     this.heard = false;
+    this.heardAt = now;
     this.ownVolume = false;
     this.go({ kind: "ringing", since: now });
     if (this.alarm?.lights) this.host.lights(riseMs);
@@ -103,11 +106,13 @@ export class Ring {
     const passed = now - state.since;
     if (host.heard()) {
       this.heard = true;
+      this.heardAt = now;
       host.chime(null);
     } else if (this.heard && !host.playing()) return this.end(false);
     if (passed > GIVE_UP_MS) return this.end(true);
     const level = riseLevel(passed, this.riseMs);
-    if (!this.heard && passed > SILENT_MS) host.chime((level * alarm.volume) / 100);
+    // Also when the music gets stuck later
+    if (now - this.heardAt > SILENT_MS) host.chime((level * alarm.volume) / 100);
     // Someone turned it up or down, so from now on it's as loud as they want it
     if (this.before && host.volume() !== alarm.volume) {
       this.before = null;

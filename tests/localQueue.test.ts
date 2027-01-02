@@ -163,6 +163,18 @@ describe("LocalQueue", () => {
     expect(q.discardCurrent()).toBeNull();
   });
 
+  test("a song that leads moves there without being added or changing Undo", () => {
+    const queue = new LocalQueue<string>();
+    queue.load([..."abcd"], 0);
+    queue.lead("c");
+    expect([queue.history.join(""), queue.current, queue.upcoming.join("")]).toEqual(["a", "c", "bd"]);
+    queue.lead("a");
+    expect([queue.history.join(""), queue.current, queue.upcoming.join("")]).toEqual(["ac", "a", "bd"]);
+    queue.lead("x");
+    expect([queue.current, queue.upcoming.join(""), queue.snapshot()!.songs.join("")]).toEqual(["x", "bd", "axbcd"]);
+    expect(queue.canUndo).toBe(false);
+  });
+
   test("songs that can't be played come back in order", () => {
     const q = new LocalQueue<string>(() => 0);
     q.load([..."abcd"], 1);

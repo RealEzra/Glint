@@ -45,6 +45,8 @@ export class Deck {
   /** The pitch follows the speed, like on a record. */
   bends = false;
   failed = false;
+  /** It played, and then couldn't go on although the whole file is there. */
+  damaged = false;
   /** Why the music server can't play anything right now. The song can be opened again later. */
   blocked: ServerError | null = null;
   /** Reads whole files first, for webviews that can't stream them. */
@@ -53,11 +55,12 @@ export class Deck {
   private opened = false;
   private wantsPlay = false;
   private triedWhole = false;
+  private played = false;
   /** Where the song is read from. */
   private url = "";
   /** The same song converted by the music server, until that was tried. */
   private mp3Url: string | null = null;
-  /** Where to go on, in seconds, after the music server went away. */
+  /** Where to go on, in seconds, after the song broke off. */
   private stoppedAt = 0;
   private blobUrl: string | null = null;
   /** Goes up with each new song, so slow answers for an earlier one are ignored. */
@@ -72,7 +75,9 @@ export class Deck {
     }
     this.audio.addEventListener("timeupdate", () => {
       // Some webviews forget the position once loading fails
-      if (this.opened && this.audio.currentTime > 0) this.stoppedAt = this.audio.currentTime;
+      if (!this.opened || this.audio.currentTime <= 0) return;
+      this.stoppedAt = this.audio.currentTime;
+      if (!this.audio.paused && this.audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) this.played = true;
     });
     this.audio.addEventListener("ended", () => this.opened && events.onEnd(this));
     this.audio.addEventListener("error", () => this.opened && void this.handleError());
@@ -184,8 +189,10 @@ export class Deck {
     this.rate = 1;
     this.bends = false;
     this.failed = false;
+    this.damaged = false;
     this.blocked = null;
     this.triedWhole = false;
+    this.played = false;
     this.mp3Url = null;
   }
 
@@ -229,10 +236,9 @@ export class Deck {
 
   private async handleError() {
     const turn = this.turn;
-    // The connection to a music server can break in the middle of a song
-    const at = this.track && readServerPath(this.track.path) ? this.stoppedAt : 0;
-    // Linux webviews can refuse to stream from the asset protocol but still play a blob
-    if (!this.triedWhole && (await this.openWhole(at))) return;
+    // Linux webviews can refuse to stream from the asset protocol but still play a blob. In the middle of a song, the
+    // connection to a music server can break, or a file can have a damaged spot.
+    if (!this.triedWhole && (await this.openWhole(this.stoppedAt))) return;
     if (turn === this.turn) await this.tryMp3();
   }
 
@@ -272,6 +278,7 @@ export class Deck {
 
   private fail() {
     this.failed = true;
+    this.damaged = this.played && this.blobUrl !== null && !this.blocked;
     this.events.onFail(this);
   }
 

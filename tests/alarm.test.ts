@@ -219,6 +219,19 @@ describe("ringing", () => {
     expect(kind()).toBe("off");
   });
 
+  test("bells ring when the music gets stuck, and stop when it goes on", async () => {
+    await ring.start(ALARM, 0);
+    ring.tick(5000);
+    now.heard = false;
+    ring.tick(16_000);
+    expect(now.chime).toBeNull();
+    ring.tick(18_000);
+    expect(now.chime).toBeGreaterThan(0);
+    now.heard = true;
+    ring.tick(19_000);
+    expect(now.chime).toBeNull();
+  });
+
   test("gives up after an hour", async () => {
     await ring.start(ALARM, 0);
     ring.tick(59 * MINUTE);

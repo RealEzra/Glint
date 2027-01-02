@@ -86,9 +86,7 @@ function setUp(titles: string) {
     },
     settle: () => {},
     handOver: () => {
-      const track = other.track!;
-      if (queue.peekNext(false) !== track) queue.playNext([track]);
-      queue.next(false);
+      queue.lead(other.track!);
       [main, other] = [other, main];
       decks.check();
     },
@@ -152,6 +150,18 @@ test("one record always plays on when the other is stopped", () => {
   queue.playNext([song("X")]);
   decks.check();
   expect(second.track?.title).toBe("X");
+});
+
+test("going back and forth between two songs doesn't add them to the queue again", () => {
+  const { decks, queue } = setUp("ABC");
+  decks.toggle("right");
+  for (const side of ["left", "right", "left", "right"] as const) {
+    decks.toggle(side);
+    decks.toggle(side);
+  }
+  const songs = queue.snapshot()!.songs.map((s) => s.title);
+  expect([...songs].sort()).toEqual(["A", "B", "C"]);
+  expect(queue.canUndo).toBe(false);
 });
 
 test("pausing the player holds both records, and they go on together", () => {

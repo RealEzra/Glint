@@ -105,6 +105,8 @@ export class LocalPlayer implements LocalPlayerApi {
   private emittedAt = 0;
   /** Someone's hand is on the record. */
   private scratching = false;
+  /** Where the song was when someone last asked whether it's heard. */
+  private looked: { audio: HTMLMediaElement; at: number } | null = null;
   /** Plays on without a sound. */
   private muted = false;
   /** For the sleep timer, on top of the other volumes. */
@@ -274,10 +276,14 @@ export class LocalPlayer implements LocalPlayerApi {
     this.applyVolume();
   }
 
-  /** Whether a song makes sound right now, and isn't only about to. */
+  /** Whether the song moved since the last time someone asked. One that was paused in the middle can be stuck there, without a sound. */
   isHeard(): boolean {
     const { audio } = this.deck;
-    return this.wantsPlay && !audio.paused && audio.currentTime > 0 && audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+    const last = this.looked;
+    this.looked = { audio, at: audio.currentTime };
+    if (!this.wantsPlay || audio.paused || audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) return false;
+    if (this.rack && this.rack.context.state !== "running") return false;
+    return last?.audio === audio && last.at !== audio.currentTime;
   }
 
   next() {
@@ -584,10 +590,7 @@ export class LocalPlayer implements LocalPlayerApi {
   private handOver() {
     const { track } = this.spare;
     if (!track) return;
-    const at = this.queue.upcoming.indexOf(track);
-    if (at > 0) this.queue.move(at, 0);
-    else if (this.queue.peekNext(false) !== track) this.queue.playNext([track]);
-    this.queue.next(false);
+    this.queue.lead(track);
     this.stopListening();
     this.swapDecks();
     this.publishMetadata(track);
@@ -624,6 +627,8 @@ export class LocalPlayer implements LocalPlayerApi {
     const { track } = this.deck;
     if (!this.wantsPlay || !track || track !== this.queue.current || this.run || this.decks.on) return;
     const { crossfade } = this.sound;
+    // Without a known length, the song says itself when it's over
+    if (this.deck.durationMs <= 0) return;
     const leftMs = (this.deck.durationMs - this.deck.positionMs) / this.rate;
     const next = this.queue.peekNext(true);
     const forSkipping = crossfade > 0 && this.deck.positionMs > SKIP_READY_MS && next && !isServerPath(next.path);
@@ -785,6 +790,14 @@ export class LocalPlayer implements LocalPlayerApi {
       this.pauseAudio();
       this.callbacks.onError(this.deck.blocked.message);
       this.emit();
+      return;
+    }
+    if (this.deck.damaged) {
+      // Most of it can be heard, so it stays in the queue
+      this.callbacks.onError(`“${track.title}” has a damaged spot, so Glint couldn't play it to the end.`);
+      this.advance(false);
+      // Pressing play opens it again
+      if (!this.wantsPlay) this.deck.close();
       return;
     }
     const next = this.queue.discardCurrent();

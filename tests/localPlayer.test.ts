@@ -161,14 +161,69 @@ test("the alarm's level is a part of the volume, also for the next song", async 
   const full = loud();
   player.setRise(0.25);
   expect(loud()).toBeCloseTo(full / 4);
-  expect([state.volume, player.isHeard()]).toEqual([60, true]);
+  expect(state.volume).toBe(60);
   player.next();
   await settle();
   expect(loud()).toBeCloseTo(full / 4);
   player.setRise(1);
   expect(loud()).toBeCloseTo(full);
+});
+
+test("a song only counts as heard while it moves", async () => {
+  player.play([song("a")]);
+  await settle();
+  const { audio } = player["deck"];
+  player.seek(90_000);
   player.toggle();
   expect(player.isHeard()).toBe(false);
+  // It was paused in the middle, and then the speakers are gone
+  player.toggle();
+  expect([player.isHeard(), player.isHeard()]).toEqual([false, false]);
+  audio.currentTime = 91;
+  expect(player.isHeard()).toBe(true);
+  expect(player.isHeard()).toBe(false);
+});
+
+test("a song without a known length plays until it's over", async () => {
+  player.play([{ ...song("a"), durationMs: 0 }, song("b")]);
+  await settle();
+  const { audio } = player["deck"];
+  audio.duration = Infinity;
+  for (audio.currentTime = 2; audio.currentTime < 5; audio.currentTime++) audio.dispatchEvent(new Event("timeupdate"));
+  await settle();
+  expect(state.current?.title).toBe("a");
+  audio.dispatchEvent(new Event("ended"));
+  await settle();
+  expect(state.current?.title).toBe("b");
+});
+
+test("a damaged spot doesn't start the song over, and it stays in the queue", async () => {
+  const before = globalThis.fetch;
+  globalThis.fetch = (async () => new Response("the whole file")) as unknown as typeof fetch;
+  player.play([song("a"), song("b")]);
+  await settle();
+  const { audio } = player["deck"];
+  audio.currentTime = 120;
+  audio.dispatchEvent(new Event("timeupdate"));
+  audio.dispatchEvent(new Event("error"));
+  await settle();
+  // Read in another way, from the same place
+  expect([state.current?.title, Math.round(player.state().positionMs / 1000), errors.length]).toEqual(["a", 120, 0]);
+  audio.dispatchEvent(new Event("error"));
+  await settle();
+  expect([names(state.history), state.current?.title, state.isPlaying]).toEqual(["a", "b", true]);
+  expect(errors).toEqual(["“a” has a damaged spot, so Glint couldn't play it to the end."]);
+
+  // The last one waits, and can be played again
+  audio.dispatchEvent(new Event("error"));
+  await settle();
+  audio.dispatchEvent(new Event("error"));
+  await settle();
+  expect([state.current?.title, state.isPlaying]).toEqual(["b", false]);
+  player.toggle();
+  await settle();
+  expect([state.current?.title, state.isPlaying, player["deck"].failed]).toEqual(["b", true, false]);
+  globalThis.fetch = before;
 });
 
 test("one missing song is skipped and stays out, so Previous works", async () => {
