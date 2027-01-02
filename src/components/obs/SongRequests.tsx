@@ -2,12 +2,13 @@ import { useState } from "react";
 import { invoke } from "@/lib/ipc";
 import { Ban, Check, ChevronDown, Copy, ExternalLink, Tv, X } from "lucide-react";
 import { SettingRow, SliderRow, SwitchRow } from "@/components/settings/controls";
+import { FitPreview } from "@/components/obs/FitPreview";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { getLanIp } from "@/lib/lanAddress";
-import { lookLink, overlaySize, overlaySurface, readableAccent, readObsConfig } from "@/lib/obs";
+import { lookLink, overlaySize, overlaySurface, overlayWidth, readableAccent, readObsConfig } from "@/lib/obs";
 import { overlaySurfaceStyle } from "@/lib/obsSurface";
 import { isTauriRuntime, openExternalUrl } from "@/lib/runtime";
 import { RULE_RANGES, type SongRequest } from "@/lib/stream/requests";
@@ -232,7 +233,7 @@ export function SongRequests({ overlayUrl }: { overlayUrl: string }) {
                     {isSample ? "Sample" : "Live"}
                   </span>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <div className="inline-flex rounded-lg bg-muted p-0.5 text-xs">
                     {(
                       [
@@ -263,8 +264,9 @@ export function SongRequests({ overlayUrl }: { overlayUrl: string }) {
                 </div>
               </div>
               <div className={cn("flex min-h-[180px] w-full overflow-auto border-t p-4 transition-colors", previewBgClass, alignClass)}>
+                <FitPreview width={overlayWidth("requests", obsConfig.obsScale)}>
                 <div
-                  className="my-auto"
+                  className={cn("flex", alignClass)}
                   style={{
                     fontFamily: FONT_STACKS[obsConfig.obsFont],
                     zoom: obsConfig.obsScale,
@@ -292,6 +294,7 @@ export function SongRequests({ overlayUrl }: { overlayUrl: string }) {
                     </div>
                   </div>
                 </div>
+                </FitPreview>
               </div>
               {isSample && (
                 <p className="border-t bg-muted/30 px-3.5 py-2 text-xs text-muted-foreground">

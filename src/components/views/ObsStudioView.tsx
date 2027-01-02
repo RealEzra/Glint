@@ -8,12 +8,13 @@ import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { ObsWidgetRenderer } from "@/components/obs/ObsWidgetRenderer";
+import { FitPreview } from "@/components/obs/FitPreview";
 import { ObsPresets } from "@/components/obs/ObsPresets";
 import { SettingRow, SliderRow, SwitchRow } from "@/components/settings/controls";
 import { ServerStatusRow, useServerInfo } from "@/components/settings/PairedDevices";
 import { SectionReset } from "@/components/settings/SettingsCard";
 import { getLanIp } from "@/lib/lanAddress";
-import { lookLink, OBS_CHANGE_SECONDS, overlaySize, readChangeMs, readObsConfig } from "@/lib/obs";
+import { lookLink, OBS_CHANGE_SECONDS, overlaySize, overlayWidth, readChangeMs, readObsConfig } from "@/lib/obs";
 import { isTauriRuntime, openExternalUrl } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import {
@@ -158,7 +159,7 @@ export function ObsStudioView() {
               <Tv className="h-4 w-4 text-primary" />
               Preview
             </CardTitle>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <div className="inline-flex rounded-lg bg-muted p-0.5 text-xs">
                 {(
                   [
@@ -200,7 +201,7 @@ export function ObsStudioView() {
               previewBgClass
             )}
           >
-            <div className="my-auto w-full">
+            <FitPreview width={overlayWidth(obsLayout, obsScale)}>
             <ObsWidgetRenderer
               layout={obsLayout}
               theme={obsTheme}
@@ -226,7 +227,7 @@ export function ObsStudioView() {
               forceVisible
               forceHidden={previewHidden}
             />
-            </div>
+            </FitPreview>
           </div>
         </CardContent>
       </Card>
