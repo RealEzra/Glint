@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { pickPrefs, withPrefs } from "../deskthing-app/server/prefs";
 import { DesktopPlayer, type DesktopState, noPlayback, type Playback } from "../deskthing-app/server/desktop";
+import { Outbox } from "../deskthing-app/server/outbox";
 
 const start = () => {
   const state: Playback = {
@@ -155,4 +156,36 @@ test("every look is one of DeskThing's settings", () => {
   const ids = [...prefs.matchAll(/: "(\w+)",/g)].map((m) => m[1]);
   expect(ids).toHaveLength(9);
   for (const id of ids) expect(code).toContain(`id: "${id}"`);
+});
+
+test("the cover and the lyrics go to the Car Thing once, not with every answer", () => {
+  const { state, desktop } = start();
+  const cover = `data:image/jpeg;base64,${"A".repeat(50_000)}`;
+  const lyrics = Array.from({ length: 60 }, (_, i) => ({ timeMs: i * 1000, text: `Line ${i}` }));
+  const outbox = new Outbox<Playback & { lyrics: unknown[] }>();
+  const all = { ...state, lyrics };
+  const send = (now: number, media: DesktopState["media"] = {}) => {
+    desktop.read(playing({}, { coverDataUrl: cover, ...media }), now, now);
+    Object.assign(all, state);
+    return { state: outbox.state(all), song: outbox.songChanged(all, "glint", now) };
+  };
+  const first = send(0);
+  expect(first).toMatchObject({ song: true, state: { track: { coverUrl: cover }, lyrics } });
+  for (let now = 900; now <= 9000; now += 900) {
+    const next = send(now);
+    expect(next.state).toMatchObject({ isPlaying: true, positionMs: 10_000 + now, volume: 80 });
+    expect(JSON.stringify(next.state).length).toBeLessThan(500);
+    expect(next.song).toBe(false);
+  }
+  // A jump and a pause are news for DeskThing's own player
+  expect(send(9900, { positionMs: 40_000 }).song).toBe(true);
+  expect(send(10_800, { positionMs: 40_900, isPlaying: false }).song).toBe(true);
+  const other = send(11_700, { title: "Other", positionMs: 0 });
+  expect(other).toMatchObject({ song: true, state: { track: { title: "Other" } } });
+  expect(other.state).not.toHaveProperty("lyrics");
+  all.lyrics = [];
+  expect(send(12_600, { title: "Other", positionMs: 900 }).state).toHaveProperty("lyrics", []);
+  // A page that just opened needs everything
+  outbox.forget();
+  expect(send(13_500, { title: "Other", positionMs: 1800 })).toMatchObject({ song: true, state: { track: { title: "Other" }, lyrics: [] } });
 });
