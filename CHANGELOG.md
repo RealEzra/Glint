@@ -2,6 +2,11 @@
 
 What's new in each version of Glint. The app shows this file too, so write it for the people who use Glint.
 
+## Unreleased
+
+### New
+- **Your sound:** make your own synthesizer in the Studio's **Keys**. Mix two waves, drag the filter while you play, and add drive, glide, a wobble in time with the song, echo and reverb. Loops and arpeggios follow what you turn. Start from seven sounds and keep your own. A knob on a MIDI controller can move the filter.
+
 ## 0.10.0 - 2027-01-02
 
 ### New

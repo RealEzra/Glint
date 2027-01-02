@@ -2,6 +2,7 @@ import { DEFAULT_GATE, type Gate, readGate } from "@/lib/local/gate";
 import { PAD_BEATS, type PadBeats } from "@/lib/local/padBoard";
 import { ARP_ORDERS, ARP_STEPS, type ArpBeats, type ArpOrder } from "@/lib/studio/arpeggio";
 import { type Voice, VOICES } from "@/lib/studio/instrument";
+import { type KeptSound, type OwnSound, readKept, readSound, USUAL_SOUND } from "@/lib/studio/ownSound";
 
 /** The tools in the Studio and the order they stand in. */
 export interface StudioTool {
@@ -60,6 +61,9 @@ export interface StudioSettings {
   padsBackwards: boolean;
   padsOnBeat: boolean;
   keysVoice: Voice;
+  /** How "Your sound" is set, and the ones that were kept. */
+  keysOwn: OwnSound;
+  keysKept: KeptSound[];
   /** The octave of the first key. 4 has the C in the middle. */
   keysOctave: (typeof OCTAVES)[number];
   /** From 0 to 1. */
@@ -77,7 +81,7 @@ export interface StudioSettings {
 
 export const OCTAVES = [2, 3, 4, 5, 6] as const;
 
-export const DEFAULT_STUDIO: StudioSettings = { rack: DEFAULT_RACK, tapeLook: "deck", vuReference: -10, sweepMs: 25, scopeView: "wave", tubes: false, padBeats: 1, padsRepeat: false, padsBackwards: false, padsOnBeat: true, keysVoice: "piano", keysOctave: 4, keysLevel: 0.7, keysFit: false, keysArp: null, keysArpBeats: 0.5, drumsStay: false, gate: DEFAULT_GATE };
+export const DEFAULT_STUDIO: StudioSettings = { rack: DEFAULT_RACK, tapeLook: "deck", vuReference: -10, sweepMs: 25, scopeView: "wave", tubes: false, padBeats: 1, padsRepeat: false, padsBackwards: false, padsOnBeat: true, keysVoice: "piano", keysOwn: USUAL_SOUND, keysKept: [], keysOctave: 4, keysLevel: 0.7, keysFit: false, keysArp: null, keysArpBeats: 0.5, drumsStay: false, gate: DEFAULT_GATE };
 
 const oneOf = <T,>(options: readonly T[], saved: unknown, usual: T): T => (options.includes(saved as T) ? (saved as T) : usual);
 
@@ -101,6 +105,8 @@ export function readStudio(saved: string | null): StudioSettings {
     padsBackwards: raw.padsBackwards === true,
     padsOnBeat: raw.padsOnBeat !== false,
     keysVoice: oneOf(VOICES.map((v) => v.id), raw.keysVoice, DEFAULT_STUDIO.keysVoice),
+    keysOwn: readSound(raw.keysOwn),
+    keysKept: readKept(raw.keysKept),
     keysOctave: oneOf(OCTAVES, raw.keysOctave, DEFAULT_STUDIO.keysOctave),
     keysLevel: typeof raw.keysLevel === "number" && raw.keysLevel >= 0 && raw.keysLevel <= 1 ? raw.keysLevel : DEFAULT_STUDIO.keysLevel,
     keysFit: raw.keysFit === true,

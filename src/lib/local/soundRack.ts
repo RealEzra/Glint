@@ -5,6 +5,7 @@ import { PitchShifter } from "@/lib/local/pitchShifter";
 import { hearFrom } from "@/lib/local/walk";
 import { WalkSound } from "@/lib/local/walkSound";
 import { EQUALIZER_BANDS, EQUALIZER_Q, equalizerHeadroom, FLAT } from "@/lib/local/sound";
+import { roomSound } from "@/lib/local/rooms";
 
 /** Long enough that moving a slider doesn't click. */
 const EASE_SECONDS = 0.02;
@@ -674,17 +675,6 @@ function warmCurve(): Float32Array<ArrayBuffer> {
   const curve = new Float32Array(1025);
   for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(((i / 512) - 1) * 2.2) / Math.tanh(2.2) * 0.8;
   return curve;
-}
-
-/** Noise that dies away, which sounds like a room when songs are played through it. */
-function roomSound(context: BaseAudioContext): AudioBuffer {
-  const length = Math.round(context.sampleRate * 2.4);
-  const buffer = context.createBuffer(2, length, context.sampleRate);
-  for (let c = 0; c < 2; c++) {
-    const data = buffer.getChannelData(c);
-    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
-  }
-  return buffer;
 }
 
 /** How long "loop" goes back: up to four beats, and never to before there was any sound. */

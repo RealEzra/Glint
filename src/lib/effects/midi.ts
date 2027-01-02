@@ -10,7 +10,9 @@ export const MIDI_KNOBS = [
 ] as const satisfies { id: keyof Effects; label: string }[];
 
 export type MidiKnob = (typeof MIDI_KNOBS)[number]["id"];
-export type MidiTarget = MidiKnob | HoldEffect | CutId;
+/** A knob for the sound that someone made for Keys. */
+export const CUTOFF_KNOB = "keys-cutoff";
+export type MidiTarget = MidiKnob | typeof CUTOFF_KNOB | HoldEffect | CutId;
 
 /** One knob, pad or key on the hardware. */
 export interface MidiSource {
@@ -28,8 +30,8 @@ export interface MidiMessage extends MidiSource {
   value: number;
 }
 
-const TARGETS: MidiTarget[] = [...MIDI_KNOBS.map((k) => k.id), ...HOLD_EFFECTS.map((e) => e.id), ...CUTS.map((c) => c.id)];
-const isKnob = (target: MidiTarget): target is MidiKnob => MIDI_KNOBS.some((k) => k.id === target);
+const TARGETS: MidiTarget[] = [...MIDI_KNOBS.map((k) => k.id), CUTOFF_KNOB, ...HOLD_EFFECTS.map((e) => e.id), ...CUTS.map((c) => c.id)];
+const isKnob = (target: MidiTarget): target is MidiKnob | typeof CUTOFF_KNOB => target === CUTOFF_KNOB || MIDI_KNOBS.some((k) => k.id === target);
 const same = (a: MidiSource | undefined, b: MidiSource) => a?.type === b.type && a.channel === b.channel && a.number === b.number;
 
 /** Reads knobs, keys and pads. Clocks, pitch wheels and the rest are null. */
@@ -60,7 +62,7 @@ export function learnMidi(map: MidiMap, target: MidiTarget, message: MidiMessage
   return { ...rest, [target]: source };
 }
 
-export type MidiAction = { knob: MidiKnob; value: number } | { hold: HoldEffect; on: boolean } | { cut: CutId; on: boolean };
+export type MidiAction = { knob: MidiKnob; value: number } | { cutoff: number } | { hold: HoldEffect; on: boolean } | { cut: CutId; on: boolean };
 
 const isCut = (target: MidiTarget): target is CutId => CUTS.some((c) => c.id === target);
 
@@ -71,6 +73,7 @@ export function midiAction(map: MidiMap, message: MidiMessage): MidiAction | nul
   const { type, value } = message;
   const on = type === "note" ? value > 0 : value >= 64;
   if (isCut(target)) return { cut: target, on };
+  if (target === CUTOFF_KNOB) return { cutoff: value / 127 };
   if (!isKnob(target)) return { hold: target, on };
   return { knob: target, value: target === "filter" ? filterValue(value) : Math.round((value / 127) * 100) / 100 };
 }

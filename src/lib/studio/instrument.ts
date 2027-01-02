@@ -1,12 +1,17 @@
 import { playThrough } from "@/lib/local/outlets";
+import { type OwnSound, USUAL_SOUND } from "@/lib/studio/ownSound";
+import { OwnSynth } from "@/lib/studio/ownSynth";
 
 export const VOICES = [
   { id: "piano", name: "Piano" },
   { id: "organ", name: "Organ" },
   { id: "synth", name: "Synth" },
   { id: "bells", name: "Bells" },
+  { id: "own", name: "Your sound" },
 ] as const;
 export type Voice = (typeof VOICES)[number]["id"];
+/** The ones that are made here and always sound the same. */
+type MadeVoice = Exclude<Voice, "own">;
 
 export const DRUMS = [
   { id: "kick", name: "Kick", beats: 1 },
@@ -32,7 +37,7 @@ interface Shape {
   level: number;
 }
 
-const SHAPES: Record<Voice, Shape> = {
+const SHAPES: Record<MadeVoice, Shape> = {
   piano: { attack: 0.003, decay: 2.2, holds: 0, release: 0.18, level: 0.5 },
   organ: { attack: 0.012, decay: 0.1, holds: 0.9, release: 0.06, level: 0.24 },
   synth: { attack: 0.012, decay: 0.4, holds: 0.6, release: 0.2, level: 0.24 },
@@ -41,6 +46,7 @@ const SHAPES: Record<Voice, Shape> = {
 
 interface Sounding {
   note: number;
+  voice: Voice;
   level: GainNode;
   release: number;
   sources: OscillatorNode[];
@@ -58,6 +64,10 @@ export class Instrument {
   private notes: Sounding[] = [];
   private noise: AudioBuffer;
   private unplug: () => void;
+  private ownSound: OwnSound = USUAL_SOUND;
+  /** Made for the first note that needs it. */
+  private own: OwnSynth | null = null;
+  private beat = 0.5;
 
   constructor() {
     const { context } = this;
@@ -73,6 +83,19 @@ export class Instrument {
   /** From 0 to 1. */
   setVolume(volume: number) {
     this.out.gain.setTargetAtTime(volume, this.context.currentTime, 0.02);
+  }
+
+  /** The sound that someone made. It changes notes that sound right now, too. */
+  setOwn(sound: OwnSound) {
+    this.ownSound = sound;
+    this.own?.set(sound);
+    for (const n of this.notes) if (n.voice === "own") n.release = sound.release;
+  }
+
+  /** How long a beat of the song is, in seconds, for echoes and wobbles in time with it. */
+  setBeat(seconds: number) {
+    this.beat = seconds;
+    this.own?.setBeat(seconds);
   }
 
   /** How long until it's heard, in seconds. */
@@ -100,6 +123,13 @@ export class Instrument {
 
   private start(note: number, voice: Voice, cents: number, strength: number, now: number): Sounding {
     while (this.notes.length >= MOST_NOTES) this.stop(this.notes[0].note);
+    if (voice === "own") {
+      if (!this.own) {
+        this.own = new OwnSynth(this.context, this.out, this.ownSound);
+        this.own.setBeat(this.beat);
+      }
+      return this.keep({ note, voice, release: this.ownSound.release, ...this.own.start(note, hertz(note, cents), strength, now) });
+    }
     const { context } = this;
     const { attack, decay, holds, release, level } = SHAPES[voice];
     const loud = level * strength;
@@ -114,16 +144,19 @@ export class Instrument {
       // Nothing is left of it by then
       if (holds === 0) source.stop(now + decay * 3);
     }
-    const sounding = { note, level: gain, release, sources };
-    sources[0].onended = () => {
-      gain.disconnect();
+    return this.keep({ note, voice, level: gain, release, sources });
+  }
+
+  private keep(sounding: Sounding): Sounding {
+    sounding.sources[0].onended = () => {
+      sounding.level.disconnect();
       this.notes = this.notes.filter((n) => n !== sounding);
     };
     this.notes.push(sounding);
     return sounding;
   }
 
-  private makeVoice(voice: Voice, frequency: number, strength: number, to: AudioNode, now: number): OscillatorNode[] {
+  private makeVoice(voice: MadeVoice, frequency: number, strength: number, to: AudioNode, now: number): OscillatorNode[] {
     const { context } = this;
     const tone = (times: number, gain: number, type: OscillatorType = "sine", detune = 0) => {
       const source = new OscillatorNode(context, { type, frequency: frequency * times, detune });

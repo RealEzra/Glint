@@ -1900,3 +1900,131 @@
     align-items: stretch;
   }
 }
+
+/* ------------------------------------------------ A sound of your own, in Keys */
+
+.studio-own {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--studio-edge);
+  border-radius: 9px;
+}
+
+.studio-own-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(15rem, 34%)), 1fr));
+  gap: 1rem 1.25rem;
+}
+
+.studio-own-part {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.studio-own-knobs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.studio-own-waves {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+
+.studio-key .studio-own-wave {
+  width: 1.125rem;
+  height: 0.8125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.studio-own-pad,
+.studio-own-shape {
+  border-radius: 7px;
+  background: #0b0d0f;
+  box-shadow: inset 0 1px 5px rgb(0 0 0 / 0.7);
+}
+
+.studio-own-pad {
+  position: relative;
+  min-height: 7.5rem;
+  flex: 1;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.studio-own-pad svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.studio-own-pad path,
+.studio-own-shape path {
+  fill: none;
+  stroke: var(--studio-glow, #9e8);
+  stroke-width: 2;
+}
+
+.studio-own-pad path:first-child {
+  fill: color-mix(in oklab, var(--studio-glow, #9e8) 18%, transparent);
+  stroke: none;
+}
+
+.studio-own-pad i {
+  position: absolute;
+  width: 1rem;
+  height: 1rem;
+  margin: 0 0 -0.5rem -0.5rem;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--studio-glow, #9e8);
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.6);
+}
+
+.studio-own-pad span {
+  position: absolute;
+  top: 0.375rem;
+  left: 0.5rem;
+  color: rgb(255 255 255 / 0.78);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.studio-own-pad span:last-child {
+  right: 0.5rem;
+  left: auto;
+}
+
+.studio-own-shape {
+  width: 100%;
+  height: 3rem;
+}
+
+.studio-own [data-off] {
+  opacity: 0.6;
+}
+
+.studio-own-name {
+  width: 9rem;
+  min-width: 0;
+  height: 1.875rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--studio-edge);
+  border-radius: 7px;
+  background: var(--background);
+  font-size: 0.75rem;
+}

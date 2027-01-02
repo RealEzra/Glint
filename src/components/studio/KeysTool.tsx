@@ -5,6 +5,7 @@ import { isCovered, isTyping } from "@/lib/playerKeys";
 import { KnockAnswer } from "@/components/party/KnockAnswer";
 import { ArpeggioRow, useArpeggio } from "@/components/studio/ArpeggioRow";
 import { LoopsRow } from "@/components/studio/LoopsRow";
+import { OwnSoundPanel } from "@/components/studio/OwnSoundPanel";
 import { Slider } from "@/components/ui/slider";
 import { knocked } from "@/lib/party/knock";
 import { type Drum, DRUMS, type Voice, VOICES } from "@/lib/studio/instrument";
@@ -25,7 +26,7 @@ const along = () => usePlayerStore.getState().along();
 const ALL_KEYS: MusicKey[] = [false, true].flatMap((minor) => Array.from({ length: 12 }, (_, root) => ({ root, minor })));
 
 export function KeysTool() {
-  const { keysVoice, keysOctave, keysLevel, keysFit, change } = useStudioStore();
+  const { keysVoice, keysOwn, keysOctave, keysLevel, keysFit, change } = useStudioStore();
   const songId = usePlayerStore((s) => s.track?.id);
   const inFile = usePlayerStore((s) => (s.track ? s.localPlaying()?.key : undefined));
   const volume = usePlayerStore((s) => s.volumePercent);
@@ -49,6 +50,7 @@ export function KeysTool() {
   }, []);
   // As loud as the song, or a little less
   useEffect(() => along()?.sound?.setVolume(keysLevel * (volume / 100) * 1.3), [keysLevel, volume]);
+  useEffect(() => along()?.sound?.setOwn(keysOwn), [keysOwn]);
 
   const fromFile = useMemo(() => readKey(inFile), [inFile]);
   // A key that someone picks is the one they hear, so nothing is moved
@@ -125,12 +127,14 @@ export function KeysTool() {
         <p role="status" className="min-w-0 flex-1 text-xs text-muted-foreground">
           {own ? "You picked this key" : !song ? "Listening for the key…" : song.heard ? "Heard in the music" : "From the song's file"}
         </p>
-        <div role="group" aria-label="Sound" className="flex gap-1.5">
+        <div role="group" aria-label="Sound" className="flex flex-wrap gap-1.5">
           {VOICES.map(({ id, name }) => (
             <button key={id} type="button" className="studio-key" aria-pressed={keysVoice === id} onClick={() => change({ keysVoice: id as Voice })}>{name}</button>
           ))}
         </div>
       </div>
+
+      {keysVoice === "own" && <OwnSoundPanel />}
 
       <PianoKeys piano={piano} first={first} musicKey={key} down={down} letters={typing} onPress={press} onRelease={release} />
 

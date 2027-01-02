@@ -21,6 +21,14 @@ export function onMidiNote(then: (played: MidiNote) => void): () => void {
   return () => void players.delete(then);
 }
 
+const turners = new Set<(part: number) => void>();
+
+/** Hears the knob for the cutoff of someone's own sound, from 0 to 1. Returns a way to stop. */
+export function onMidiCutoff(then: (part: number) => void): () => void {
+  turners.add(then);
+  return () => void turners.delete(then);
+}
+
 interface MidiStore {
   status: "off" | "asking" | "on" | "refused";
   /** The controllers that are plugged in. */
@@ -76,6 +84,7 @@ export const useMidiStore = create<MidiStore>((set, get) => {
     }
     const action = midiAction(map, message);
     if (!action && message.type === "note") players.forEach((play) => play({ note: message.number, strength: message.value / 127 }));
+    if (action && "cutoff" in action) return turners.forEach((turn) => turn(action.cutoff));
     if (!action || !effectsWork()) return;
     if ("knob" in action) {
       waiting[action.knob] = action.value;

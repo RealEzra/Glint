@@ -4,7 +4,7 @@ import { DEFAULT_RACK, DEFAULT_STUDIO, moveTool, placeTool, readStudio, type Too
 test("survives bad saved data", () => {
   for (const bad of [null, "", "{", "null", "7", "[]", '{"rack":"vu","vuReference":3,"sweepMs":"x","tapeLook":1,"scopeView":"z","tubes":"yes","padBeats":3,"padsRepeat":1,"padsOnBeat":null,"keysVoice":"tuba","keysOctave":9,"keysLevel":4,"keysFit":1,"keysArp":7,"keysArpBeats":"x","drumsStay":"x"}']) expect(readStudio(bad)).toEqual(DEFAULT_STUDIO);
   expect(readStudio('{"rack":["scope","toaster","scope",null,"vu"],"tapeLook":"boombox","vuReference":-18,"sweepMs":5,"scopeView":"xy","tubes":true,"padBeats":2,"padsRepeat":true,"padsBackwards":true,"padsOnBeat":false,"keysVoice":"organ","keysOctave":2,"keysLevel":0.25,"keysFit":true,"drumsStay":true}')).toEqual({
-    rack: ["scope", "vu"], tapeLook: "boombox", vuReference: -18, sweepMs: 5, scopeView: "xy", tubes: true, padBeats: 2, padsRepeat: true, padsBackwards: true, padsOnBeat: false, keysVoice: "organ", keysOctave: 2, keysLevel: 0.25, keysFit: true, keysArp: null, keysArpBeats: 0.5, drumsStay: true, gate: DEFAULT_STUDIO.gate,
+    rack: ["scope", "vu"], tapeLook: "boombox", vuReference: -18, sweepMs: 5, scopeView: "xy", tubes: true, padBeats: 2, padsRepeat: true, padsBackwards: true, padsOnBeat: false, keysVoice: "organ", keysOwn: DEFAULT_STUDIO.keysOwn, keysKept: [], keysOctave: 2, keysLevel: 0.25, keysFit: true, keysArp: null, keysArpBeats: 0.5, drumsStay: true, gate: DEFAULT_STUDIO.gate,
   });
   expect(readStudio('{"rack":[]}').rack).toEqual([]);
 });

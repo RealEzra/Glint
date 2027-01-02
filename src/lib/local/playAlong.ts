@@ -311,6 +311,7 @@ export class PlayAlong {
   }
 
   private beat() {
+    this.instrument?.setBeat(this.tempo.beat / this.tempo.rate);
     this.runLoops();
     this.arpeggiate();
     const { host, instrument } = this;
