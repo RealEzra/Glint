@@ -8,6 +8,7 @@ import { Moments } from "@/components/foryou/Moments";
 import { MusicMapCard } from "@/components/foryou/MusicMap";
 import { QuizCard } from "@/components/foryou/QuizCard";
 import { WeekRecapCard } from "@/components/foryou/Recap";
+import { RadioHour } from "@/components/foryou/RadioHour";
 import { SmartDj } from "@/components/foryou/SmartDj";
 import { tintStyle } from "@/components/foryou/tint";
 import { Mixtapes } from "@/components/tape/Mixtapes";
@@ -55,6 +56,7 @@ export function ForYouView() {
         <WeekRecapCard />
       </div>
       {hasSongs && <DailySong tracks={tracks} />}
+      {hasSongs && hasHistory && <RadioHour />}
       {hasHistory ? <><Memories /><Evenings /></> : (
         <div className="fy-empty">
           <History aria-hidden className="h-7 w-7 shrink-0 text-primary" />
