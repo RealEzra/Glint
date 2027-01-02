@@ -454,3 +454,17 @@ test("summarizeTrack aggregates plays, totalMs, completionRate, and first/last t
     lastPlayedAt: null,
   });
 });
+
+test("keys as Traktor writes them, and with sharp and flat as words", () => {
+  const camelot = (key: string) => keyToCamelot(key)?.camelot;
+  expect(["1m", "1d", "4d", "6m", "12m", "01m"].map(camelot)).toEqual(["8A", "8B", "11B", "1A", "7A", "8A"]);
+  expect(["A-Flat Major", "a flat minor", "F-sharp minor", "F Sharp"].map(camelot)).toEqual(["4B", "1A", "11A", "2B"]);
+});
+
+test("a play from an empty clock doesn't stretch the chart to 1970", () => {
+  const today = day("2026-12-23");
+  const s = statsFor([play("Old", new Date(1970, 0, 6)), play("New", new Date(2026, 11, 20))], { kind: "all" }, today);
+  expect(s.totalPlays).toBe(2);
+  expect(s.unit).toBe("day");
+  expect(s.trend).toHaveLength(14);
+});

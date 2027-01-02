@@ -282,16 +282,23 @@ const NOTE_SEMITONE: Record<string, number> = {
 const MAJOR_CAMELOT = ["8B", "3B", "10B", "5B", "12B", "7B", "2B", "9B", "4B", "11B", "6B", "1B"] as const;
 const MINOR_CAMELOT = ["5A", "12A", "7A", "2A", "9A", "4A", "11A", "6A", "1A", "8A", "3A", "10A"] as const;
 
-/** Maps standard musical keys (e.g. "C minor", "Cm", "F# major", "A", "Eb min", "Bb") or Camelot codes to Camelot wheel + mode. */
+/** Maps standard musical keys (e.g. "C minor", "Cm", "F# major", "A-flat", "Eb min", "Bb"), Open Key or Camelot codes to Camelot wheel + mode. */
 export function keyToCamelot(key?: string): { camelot: string; mode: "major" | "minor" } | null {
   if (!key) return null;
-  const cleaned = key.trim().replace(/♯/g, "#").replace(/♭/g, "b");
+  const cleaned = key.trim().replace(/♯|[\s-]*sharp\b/gi, "#").replace(/♭|[\s-]*flat\b/gi, "b");
   if (!cleaned) return null;
 
   const camelotMatch = cleaned.match(/^(1[0-2]|[1-9])([ab])$/i);
   if (camelotMatch) {
     const letter = camelotMatch[2].toUpperCase();
     return { camelot: `${camelotMatch[1]}${letter}`, mode: letter === "A" ? "minor" : "major" };
+  }
+
+  // Open Key, as Traktor writes it: 1m is A minor, and 1d is C major
+  const openKey = cleaned.match(/^0?(1[0-2]|[1-9])([md])$/i);
+  if (openKey) {
+    const minor = openKey[2].toLowerCase() === "m";
+    return { camelot: `${((Number(openKey[1]) + 6) % 12) + 1}${minor ? "A" : "B"}`, mode: minor ? "minor" : "major" };
   }
 
   const match = cleaned.match(/^([a-g])([#b]?)\s*(maj(?:or)?|min(?:or)?|m)?$/i);
@@ -408,6 +415,7 @@ const TOP = 8;
 const RECENT = 10;
 /** A new history still gets a chart with some room. */
 const MIN_ALL_DAYS = 14;
+const FIRST_CHART_DAY = Date.UTC(2000, 0, 1) / DAY_MS;
 
 interface Counted {
   plays: number;
@@ -783,7 +791,8 @@ export function statsFor(history: readonly ListeningRecord[], range: StatsRange,
     dayHourMsMatrix[weekday][hour] += ms;
 
     const day = dayOf(date);
-    firstDay = Math.min(firstDay, day);
+    // A computer with an empty clock battery is in 1970. Such a play counts, but the chart doesn't begin there.
+    if (day >= FIRST_CHART_DAY) firstDay = Math.min(firstDay, day);
     const played = perDay.get(day);
     if (played) {
       played.plays++;
