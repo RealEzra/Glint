@@ -2,11 +2,13 @@ import { Ban, Check, ListMusic, X } from "lucide-react";
 import { ProgramNote } from "@/components/foryou/ProgramNote";
 import { SteerDj } from "@/components/foryou/SteerDj";
 import { ContinueQueue } from "@/components/library/ContinueQueue";
+import { JamUpNext } from "@/components/jam/JamQueue";
 import { PlayerPanel } from "@/components/player/PlayerPanel";
 import { QueueActions } from "@/components/player/QueueActions";
 import { QueueList } from "@/components/player/QueueList";
 import { Button } from "@/components/ui/button";
 import { canPlayLocal, isMainWindow } from "@/lib/runtime";
+import { cn } from "@/lib/utils";
 import type { SongRequest } from "@/lib/stream/requests";
 import { isJamOn, useJamStore } from "@/store/jamStore";
 import { useMessageStore } from "@/store/messageStore";
@@ -30,7 +32,11 @@ function formatQueueSummary(count: number, totalMs: number, more: boolean): stri
 
 /** What plays next, above the player bar. */
 export function UpNextPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const queue = usePlayerStore((s) => s.queue);
+  // While a Jam is on, its own queue says what's next
+  const inJam = useJamStore(isJamOn);
+  const own = usePlayerStore((s) => s.queue);
+  const shared = useJamStore((s) => s.queue);
+  const queue = inJam ? shared : own;
   const count = queue.length;
   const totalMs = queue.reduce((sum, item) => sum + (item.durationMs > 0 ? item.durationMs : 0), 0);
   const localActive = usePlayerStore((s) => s.localActive);
@@ -71,16 +77,17 @@ export function UpNextPanel({ open, onClose }: { open: boolean; onClose: () => v
           <h2 className="text-base font-semibold leading-tight">Up next</h2>
           {count > 0 && (
             <p className="text-xs text-muted-foreground tabular-nums">
-              {formatQueueSummary(count, totalMs, localActive && count >= MOST_LISTED)}
+              {formatQueueSummary(count, totalMs, !inJam && localActive && count >= MOST_LISTED)}
             </p>
           )}
         </div>
-        <QueueActions />
+        {!inJam && <QueueActions />}
         <Button aria-label="Close up next" variant="ghost" size="icon-sm" className="rounded-full" onClick={onClose}><X /></Button>
       </div>
-      <SteerDj className="shrink-0 px-4 pb-3" />
-      <ProgramNote className="mx-4 mb-3 shrink-0" />
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      {!inJam && <SteerDj className="shrink-0 px-4 pb-3" />}
+      {!inJam && <ProgramNote className="mx-4 mb-3 shrink-0" />}
+      {/* The last songs can be scrolled out from under the Jam's bar */}
+      <div className={cn("min-h-0 flex-1 overflow-y-auto px-4", inJam ? "pb-14" : "pb-4")}>
         {pendingRequests.length > 0 && (
           <section aria-label="Pending song requests" className="mb-3 rounded-2xl border border-primary/25 bg-primary/5 p-2.5">
             <div className="mb-2 flex items-center justify-between px-1">
@@ -141,7 +148,9 @@ export function UpNextPanel({ open, onClose }: { open: boolean; onClose: () => v
             </ul>
           </section>
         )}
-        {count > 0 ? (
+        {inJam ? (
+          <JamUpNext />
+        ) : count > 0 ? (
           <QueueList editable={editable} />
         ) : (
           <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-sm text-muted-foreground">

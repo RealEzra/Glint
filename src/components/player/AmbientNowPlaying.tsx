@@ -70,8 +70,10 @@ import { SleepTimerDialog } from "@/components/player/SleepTimerDialog";
 import { PlayPauseButton } from "@/components/player/PlayPauseButton";
 import { ProgramNote } from "@/components/foryou/ProgramNote";
 import { SteerDj } from "@/components/foryou/SteerDj";
+import { JamUpNext } from "@/components/jam/JamQueue";
 import { QueueActions } from "@/components/player/QueueActions";
 import { QueueList } from "@/components/player/QueueList";
+import { isJamOn, useJamStore } from "@/store/jamStore";
 import { PlayerThemePanel } from "@/components/player/PlayerThemePanel";
 import { ReactPrompt } from "@/components/player/ReactPrompt";
 import { SeekRow } from "@/components/player/SeekRow";
@@ -154,7 +156,11 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
   const localActive = usePlayerStore((s) => s.localActive);
   const queueEditable = (canPlayLocal() && localActive) || (isMainWindow() && soloistStatus === "connected");
   // On Android, the queue only works for Glint's own music
-  const canReorder = !isAndroidRuntime() || localActive;
+  // While a Jam is on, its own queue says what's next
+  const inJam = useJamStore(isJamOn);
+  const jamCount = useJamStore((s) => s.queue.length);
+  const waiting = inJam ? jamCount : queue.length;
+  const canReorder = !isAndroidRuntime() || localActive || inJam;
   const canShuffle = usePlayerStore(canShuffleAndRepeat);
   const [queueOpen, setQueueOpen] = useState(false);
   const [sleepOpen, setSleepOpen] = useState(false);
@@ -452,12 +458,12 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
                         Up next
                       </h3>
                       <span className="text-xs text-muted-foreground">
-                        {localActive ? isAndroid ? "Music on this phone" : "Files on this computer" : soloistStatus === "connected" ? "Live via Spotify Soloist" : "Connect Soloist in Settings"}
+                        {inJam ? "In the Jam" : localActive ? isAndroid ? "Music on this phone" : "Files on this computer" : soloistStatus === "connected" ? "Live via Spotify Soloist" : "Connect Soloist in Settings"}
                       </span>
                     </div>
                     <div className="flex items-center gap-1">
-                      <QueueActions />
-                      {soloistStatus === "connected" && !localActive && (
+                      {!inJam && <QueueActions />}
+                      {soloistStatus === "connected" && !localActive && !inJam && (
                         <Button
                           variant="ghost"
                           size="sm"
@@ -479,11 +485,11 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
                       </Button>
                     </div>
                   </div>
-                  <SteerDj />
-                  <ProgramNote />
+                  {!inJam && <SteerDj />}
+                  {!inJam && <ProgramNote />}
 
                   {/* Add to Queue form */}
-                  {soloistStatus === "connected" && !localActive && (
+                  {soloistStatus === "connected" && !localActive && !inJam && (
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -517,7 +523,9 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
                     </form>
                   )}
 
-                  {queue.length === 0 ? (
+                  {inJam ? (
+                    <JamUpNext />
+                  ) : queue.length === 0 ? (
                     <div className="flex flex-col items-center justify-center gap-2 py-14 text-center text-sm text-muted-foreground">
                       <ListMusic className="h-8 w-8 opacity-40" />
                       <p>
@@ -667,7 +675,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
                 size="sm"
                 className={cn("h-7 rounded-full px-2.5 text-xs tabular-nums", queueOpen && "text-primary")}
                 title="Up next"
-                aria-label={queue.length > 0 ? `Up next, ${queue.length} ${queue.length === 1 ? "song" : "songs"}` : "Up next"}
+                aria-label={waiting > 0 ? `Up next, ${waiting} ${waiting === 1 ? "song" : "songs"}` : "Up next"}
                 aria-expanded={queueOpen}
                 onClick={() => {
                   setSettingsOpen(false);
@@ -676,7 +684,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
                 }}
               >
                 <ListMusic className="h-3.5 w-3.5" />
-                {queue.length > 0 && queue.length}
+                {waiting > 0 && waiting}
               </Button>
             )}
             {effectsWork && !small && (
@@ -970,7 +978,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
               <h3 className="mr-auto text-sm font-semibold text-foreground/80">
                 Up next
               </h3>
-              <QueueActions />
+              {!inJam && <QueueActions />}
               <Button aria-label="Close up next"
                 variant="ghost"
                 size="icon-sm"
@@ -980,10 +988,12 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
                 <X className="h-4 w-4" />
               </Button>
             </div>
-            <SteerDj className="mb-3" />
-            <ProgramNote className="mb-3" />
+            {!inJam && <SteerDj className="mb-3" />}
+            {!inJam && <ProgramNote className="mb-3" />}
             <ScrollArea className="flex-1 min-h-0">
-              {queue.length === 0 ? (
+              {inJam ? (
+                <JamUpNext />
+              ) : queue.length === 0 ? (
                 <p className="py-10 text-center text-xs text-muted-foreground">
                   Nothing up next.
                 </p>
