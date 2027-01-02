@@ -1,7 +1,8 @@
 import { useEffect, useRef, type PointerEvent, type RefObject } from "react";
 import { isAndroidRuntime } from "@/lib/runtime";
+import { aheadIn, useEffectPrefs } from "@/lib/effects/prefs";
 import type { BuildHand } from "@/lib/local/buildHand";
-import { beatNear, type Road } from "@/lib/local/road";
+import { type Road, type Snap, snapTo } from "@/lib/local/road";
 import { scratch } from "@/lib/local/scratch";
 import { usePlayerStore } from "@/store/playerStore";
 
@@ -36,6 +37,14 @@ export function gripAt(builds: Pick<BuildHand, "landing" | "aimed" | "place">, r
   const beat = road.drops.filter((drop) => near(road.beats[drop])).sort((a, b) => Math.abs(toX(road.beats[a]) - x) - Math.abs(toX(road.beats[b]) - x))[0];
   return beat === undefined ? { on: "song" } : { on: "drop", beat, others: road.drops.filter((drop) => drop !== beat) };
 }
+
+/** With Alt, a hand moves by single beats for a moment. */
+const snapNow = (e: { altKey: boolean }): Snap => (e.altKey ? "beat" : useEffectPrefs.getState().snap);
+
+/** More than 1 shows more of the song. Where the song is stays where it is. */
+export const zoomBy = (times: number, from = useEffectPrefs.getState().ahead) => useEffectPrefs.getState().set({ ahead: aheadIn(from * times) });
+/** How far the wheel turns for twice as much. */
+const WHEEL_DOUBLE = 400;
 
 const songNow = () => usePlayerStore.getState().track;
 
@@ -77,6 +86,9 @@ class Follower {
 export function useStripHand(el: RefObject<HTMLElement | null>, buildsNow: () => BuildHand | null, windowOf: (road: Road, place: number) => Window) {
   const gesture = useRef<Gesture | null>(null);
   const follower = useRef<Follower | null>(null);
+  /** Every finger on the strip, and how far two of them were apart when they started to zoom. */
+  const fingers = useRef(new Map<number, number>());
+  const pinch = useRef<{ apart: number; ahead: number } | null>(null);
 
   const scaleOf = (road: Road, place: number) => {
     const box = el.current!.getBoundingClientRect();
@@ -112,15 +124,51 @@ export function useStripHand(el: RefObject<HTMLElement | null>, buildsNow: () =>
   leave.current = end;
   useEffect(() => () => leave.current(false), []);
 
+  useEffect(() => {
+    const strip = el.current;
+    if (!strip) return;
+    // The panel scrolls with the wheel too, so it only zooms with Ctrl or after a click on the strip
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && document.activeElement !== strip) return;
+      e.preventDefault();
+      const pixels = e.deltaY * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 33 : 1);
+      zoomBy(2 ** (pixels / WHEEL_DOUBLE));
+    };
+    strip.addEventListener("wheel", onWheel, { passive: false });
+    return () => strip.removeEventListener("wheel", onWheel);
+  }, [el]);
+
+  const apart = () => {
+    const [a, b] = [...fingers.current.values()];
+    return Math.max(20, Math.abs(a - b));
+  };
+  const lift = (e: PointerEvent) => {
+    fingers.current.delete(e.pointerId);
+    if (fingers.current.size === 0) pinch.current = null;
+  };
+
   return {
     onPointerDown(e: PointerEvent) {
       const builds = buildsNow();
       const road = builds?.road;
-      if (e.button !== 0 || gesture.current || !builds || !road) return;
+      if (e.button !== 0) return;
+      fingers.current.set(e.pointerId, e.clientX);
+      if (fingers.current.size === 2) {
+        end(false);
+        e.currentTarget.setPointerCapture(e.pointerId);
+        pinch.current = { apart: apart(), ahead: useEffectPrefs.getState().ahead };
+      }
+      if (pinch.current || gesture.current || !builds || !road) return;
       e.currentTarget.setPointerCapture(e.pointerId);
       gesture.current = { ...look(e, builds, road), pointer: e.pointerId, x: e.clientX, place: builds.place, song: songNow()?.id, moved: false };
     },
     onPointerMove(e: PointerEvent) {
+      if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, e.clientX);
+      // The finger that stays longer does nothing more
+      if (pinch.current) {
+        if (fingers.current.size === 2) zoomBy(pinch.current.apart / apart(), pinch.current.ahead);
+        return;
+      }
       const builds = buildsNow();
       const road = builds?.road;
       if (!builds || !road) return;
@@ -136,9 +184,9 @@ export function useStripHand(el: RefObject<HTMLElement | null>, buildsNow: () =>
         if (held.on === "song") [held.x, held.place] = [e.clientX, builds.place];
       }
       const { toTime, perPixel } = scaleOf(road, builds.place);
-      if (held.on === "landing") return builds.dragLanding(toTime(e.clientX));
+      if (held.on === "landing") return builds.dragLanding(toTime(e.clientX), snapNow(e));
       if (held.on === "start") return builds.dragStart(toTime(e.clientX));
-      if (held.on === "drop") return builds.setDrops([...held.others, Math.min(road.beats.length - 1, beatNear(road, toTime(e.clientX)))], false);
+      if (held.on === "drop") return builds.setDrops([...held.others, snapTo(road, toTime(e.clientX), snapNow(e))], false);
       const last = Math.max(0, (songNow()?.durationMs ?? 0) / 1000 - KEEP_FROM_END);
       const at = Math.max(0, Math.min(last, held.place - (e.clientX - held.x) * perPixel));
       builds.scrub(at);
@@ -146,14 +194,21 @@ export function useStripHand(el: RefObject<HTMLElement | null>, buildsNow: () =>
       usePlayerStore.getState().setProgressPreview(Math.round(at * 1000));
     },
     onPointerUp(e: PointerEvent) {
+      lift(e);
       const held = gesture.current;
       if (held?.pointer !== e.pointerId) return;
       const builds = buildsNow();
       const tapped = !held.moved && held.on !== "landing" && held.on !== "start";
       end(true);
-      if (tapped && builds?.road) builds.aimAt(held.on === "drop" ? builds.road.beats[held.beat] : scaleOf(builds.road, builds.place).toTime(e.clientX));
+      if (tapped && builds?.road) builds.aimAt(held.on === "drop" ? builds.road.beats[held.beat] : scaleOf(builds.road, builds.place).toTime(e.clientX), held.on === "drop" ? "beat" : snapNow(e));
     },
-    onPointerCancel: () => end(false),
-    onLostPointerCapture: () => end(false),
+    onPointerCancel(e: PointerEvent) {
+      lift(e);
+      end(false);
+    },
+    onLostPointerCapture(e: PointerEvent) {
+      lift(e);
+      if (gesture.current?.pointer === e.pointerId) end(false);
+    },
   };
 }

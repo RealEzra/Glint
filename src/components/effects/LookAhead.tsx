@@ -1,20 +1,24 @@
 import { type KeyboardEvent, type RefObject, useCallback, useEffect, useRef, useSyncExternalStore } from "react";
-import { Flag, FlagOff, RotateCcw } from "lucide-react";
+import { Flag, FlagOff, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { create } from "zustand";
-import { useStripHand, type Window } from "@/components/effects/stripHand";
+import { useStripHand, type Window, zoomBy } from "@/components/effects/stripHand";
+import { Segmented } from "@/components/settings/controls";
 import { Button } from "@/components/ui/button";
+import { USUAL_AHEAD, useEffectPrefs } from "@/lib/effects/prefs";
 import type { BuildHand } from "@/lib/local/buildHand";
-import { beatFrom, beginsBar, type Road } from "@/lib/local/road";
+import { beatFrom, beginsBar, type Road, type Snap } from "@/lib/local/road";
 import { formatDuration } from "@/lib/utils";
 import { usePlayerStore } from "@/store/playerStore";
 
-/** What's shown, in beats: a little of what was, and what comes. */
-const BEHIND = 4;
-const AHEAD = 32;
-/** The same without a clear beat, in seconds. */
-const SECONDS_BEHIND = 2;
-const SECONDS_AHEAD = 16;
+/** This much of what was is shown too, for as much of what comes. */
+const BEHIND = 1 / 8;
+/** Without a clear beat, as if there were two each second. */
+const USUAL_BEAT = 0.5;
 const COLUMN = 3;
+/** Lines closer than this, in pixels, would only be a gray band. */
+const TICKS_APART = 4;
+
+const SNAPS = [{ id: "bar", label: "Bar" }, { id: "beat", label: "Beat" }] as const satisfies { id: Snap; label: string }[];
 
 /** Strips on screen, so there aren't two of them at once. */
 const useStrips = create<{ shown: number }>(() => ({ shown: 0 }));
@@ -41,13 +45,13 @@ function says(builds: BuildHand | null): string {
   const { landing } = builds;
   if (landing) return `${landing.sure ? "Lands" : "Let go to land"} in ${count(Math.max(0, beatFrom(road, landing.at - 0.01) - now))}`;
   const drop = road.drops.find((beat) => beat > now);
-  return drop === undefined ? "" : drop - now > AHEAD * 2 ? `Next drop at ${formatDuration(road.beats[drop] * 1000)}` : `Drop in ${count(drop - now)}`;
+  return drop === undefined ? "" : drop - now > USUAL_AHEAD * 2 ? `Next drop at ${formatDuration(road.beats[drop] * 1000)}` : `Drop in ${count(drop - now)}`;
 }
 
-function paint(ctx: CanvasRenderingContext2D, width: number, height: number, builds: BuildHand, road: Road, grips: boolean) {
+function paint(ctx: CanvasRenderingContext2D, width: number, height: number, builds: BuildHand, road: Road, grips: boolean, ahead: number) {
   ctx.clearRect(0, 0, width, height);
   const { place, landing } = builds;
-  const { from, span } = windowOf(road, place);
+  const { from, span } = windowOf(road, place, ahead);
   const x = (at: number) => ((at - from) / span) * width;
   const style = getComputedStyle(ctx.canvas);
   const [ink, accent] = [style.color, style.getPropertyValue("--primary")];
@@ -85,8 +89,10 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, bui
     ctx.fillRect(left, ground - deep * (ground - 9) * 0.55, COLUMN - 1, deep * (ground - 9) * 0.55);
   }
 
+  const beatWide = (width * beatOf(road)) / span;
   for (let beat = beatFrom(road, from); beat < road.beats.length && road.beats[beat] <= from + span; beat++) {
     const bar = beginsBar(road, beat);
+    if (!bar && beatWide < TICKS_APART) continue;
     draw(ink, bar ? 0.7 : 0.3);
     ctx.fillRect(x(road.beats[beat]) - 0.5, height - (bar ? 5 : 3), 1, bar ? 5 : 3);
   }
@@ -120,11 +126,13 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, bui
 }
 
 /** Which part of the song is shown. */
-function windowOf({ beats }: Road, place: number): Window {
-  if (beats.length < 2) return { from: place - SECONDS_BEHIND, span: SECONDS_BEHIND + SECONDS_AHEAD };
-  const beat = (beats[beats.length - 1] - beats[0]) / (beats.length - 1);
-  return { from: place - BEHIND * beat, span: (BEHIND + AHEAD) * beat };
+function windowOf(road: Road, place: number, ahead: number): Window {
+  const seconds = ahead * beatOf(road);
+  return { from: place - BEHIND * seconds, span: (1 + BEHIND) * seconds };
 }
+const beatOf = ({ beats }: Road) => (beats.length < 2 ? USUAL_BEAT : (beats[beats.length - 1] - beats[0]) / (beats.length - 1));
+/** As far as someone zoomed. */
+const zoomedWindow = (road: Road, place: number) => windowOf(road, place, useEffectPrefs.getState().ahead);
 
 function Strip({ moves, grips = false, words }: { moves: boolean; grips?: boolean; words: RefObject<HTMLOutputElement | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -138,7 +146,7 @@ function Strip({ moves, grips = false, words }: { moves: boolean; grips?: boolea
       if (words.current && words.current.textContent !== text) words.current.textContent = text;
       if (!ctx || !el.clientWidth) return;
       ctx.setTransform(el.width / el.clientWidth, 0, 0, el.height / el.clientHeight, 0, 0);
-      if (builds?.road) paint(ctx, el.clientWidth, el.clientHeight, builds, builds.road, grips);
+      if (builds?.road) paint(ctx, el.clientWidth, el.clientHeight, builds, builds.road, grips, grips ? useEffectPrefs.getState().ahead : USUAL_AHEAD);
       else ctx.clearRect(0, 0, el.clientWidth, el.clientHeight);
     };
     const fit = () => {
@@ -181,9 +189,15 @@ export function LookAhead({ visible }: { visible: boolean }) {
   const leadsTo = useBuilds((b) => b?.leadsTo ?? null);
   const ownsDrops = useBuilds((b) => b?.ownsDrops ?? false);
   const strip = useRef<HTMLDivElement>(null);
-  const hand = useStripHand(strip, buildsNow, windowOf);
+  const hand = useStripHand(strip, buildsNow, zoomedWindow);
   const onKey = (e: KeyboardEvent) => {
     const builds = buildsNow();
+    const zoom = { "+": 0.5, "=": 0.5, "-": 2 }[e.key];
+    if (zoom && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      return zoomBy(zoom);
+    }
     const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
     if (!builds || (!by && e.key !== "Delete" && e.key !== "Backspace")) return;
     e.preventDefault();
@@ -221,12 +235,32 @@ export function LookAhead({ visible }: { visible: boolean }) {
       >
         <Strip moves={visible} grips words={words} />
       </div>
+      <StripOptions />
       <p className="mt-1.5 text-xs text-muted-foreground">
         {aimedAt !== null
           ? "Drag the line to land somewhere else, or the dot to start sooner or later. Tap Build-up again to call it off."
           : sight === "ready" ? "Tap Build-up to land on the next drop, or click where it should land. Drag to move through the song, or drag a flag to move a drop." : "Tap Build-up, and it lands by itself."}
       </p>
     </section>
+  );
+}
+
+/** What dragging and clicking hold on to, and how much of the song is shown. */
+function StripOptions() {
+  const snap = useEffectPrefs((s) => s.snap);
+  const ahead = useEffectPrefs((s) => s.ahead);
+  const set = useEffectPrefs((s) => s.set);
+  const bars = Math.round(ahead / 4);
+  return (
+    <div className="mt-2 flex items-center gap-2">
+      <span aria-hidden className="text-xs text-muted-foreground">Snap to</span>
+      <div title="Hold Alt while you drag to move by single beats"><Segmented label="Snap to" options={SNAPS} value={snap} onChange={(next) => set({ snap: next })} /></div>
+      <div role="group" aria-label="Zoom" className="ml-auto flex items-center">
+        <Button variant="ghost" size="icon-sm" aria-label="Show more of the song" title="Show more of the song (-)" disabled={ahead >= 128} onClick={() => zoomBy(2)}><ZoomOut /></Button>
+        <button type="button" className="w-14 cursor-pointer rounded-md py-1 text-center text-xs tabular-nums text-muted-foreground hover:text-foreground" title="Back to 8 bars" aria-label={`${bars} bars shown. Back to 8`} onClick={() => set({ ahead: USUAL_AHEAD })}>{bars} bars</button>
+        <Button variant="ghost" size="icon-sm" aria-label="Show less, but larger" title="Show less, but larger (+)" disabled={ahead <= 8} onClick={() => zoomBy(0.5)}><ZoomIn /></Button>
+      </div>
+    </div>
   );
 }
 

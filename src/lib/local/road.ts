@@ -158,10 +158,22 @@ export function beatNear(road: Pick<Road, "beats">, at: number): number {
 /** There's still time to build up to this beat. */
 export const canLandOn = (road: Pick<Road, "beats">, at: number, beat: number) => beat < road.beats.length && beat - beatFrom(road, at) >= SOONEST;
 
-/** The beat someone points at, if there's still time to build up to it. */
-export function landingNear(road: Road, at: number, pointed: number): number | null {
-  const near = beatNear(road, pointed);
-  // The start of a bar is what they mean when it's right beside
-  const bar = [near, near + 1, near - 1].find((beat) => beginsBar(road, beat) && beat < road.beats.length) ?? near;
-  return canLandOn(road, at, bar) ? bar : null;
+/** What a hand on the song ahead puts things on. */
+export type Snap = "bar" | "beat";
+
+/** The closest beat, or the closest one that begins a bar. */
+export function snapTo(road: Pick<Road, "beats" | "first">, at: number, snap: Snap): number {
+  const near = Math.min(road.beats.length - 1, beatNear(road, at));
+  if (snap === "beat") return near;
+  let best = near;
+  for (let beat = Math.max(0, near - BEATS_PER_BAR); beat <= near + BEATS_PER_BAR && beat < road.beats.length; beat++) {
+    if (beginsBar(road, beat) && (!beginsBar(road, best) || Math.abs(road.beats[beat] - at) < Math.abs(road.beats[best] - at))) best = beat;
+  }
+  return best;
+}
+
+/** The place someone points at, if there's still time to build up to it. */
+export function landingNear(road: Road, at: number, pointed: number, snap: Snap): number | null {
+  const beat = snapTo(road, pointed, snap);
+  return canLandOn(road, at, beat) ? beat : null;
 }

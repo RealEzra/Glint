@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { gripAt } from "../src/components/effects/stripHand";
 import { readDrops, withDrops } from "../src/lib/local/ownDrops";
-import { beatNear, canLandOn } from "../src/lib/local/road";
+import { beatNear, canLandOn, snapTo } from "../src/lib/local/road";
 
 const road = { beats: Array.from({ length: 101 }, (_, i) => i * 0.5), drops: [30, 62] };
 const toX = (at: number) => at * 20;
@@ -38,4 +38,11 @@ test("damaged drops are left out", () => {
   expect(readDrops("{")).toEqual([]);
   expect(readDrops('{"a":1}')).toEqual([]);
   expect(readDrops('[["a",[1,"2",null,-3]],[4,[]],"x"]')).toEqual([["a", [1]]]);
+});
+
+test("a hand puts things on the closest bar, or on the closest beat", () => {
+  const bars = { beats: road.beats, first: 2 };
+  // Bars begin at 1, 3, 5 and so on
+  expect([0, 1.9, 2.1, 6.8, 49.2, 60].map((at) => snapTo(bars, at, "bar"))).toEqual([2, 2, 6, 14, 98, 98]);
+  expect([0, 1.9, 2.1, 6.8, 49.2, 60].map((at) => snapTo(bars, at, "beat"))).toEqual([0, 4, 4, 14, 98, 100]);
 });

@@ -60,10 +60,10 @@ test("letting go lands on the start of a bar, also a little late", () => {
 });
 
 test("someone can point at a place, and the bar beside it is meant", () => {
-  expect(landingNear(road, 0, 14.4 * BEAT)).toBe(14);
-  expect(landingNear(road, 0, 15.2 * BEAT)).toBe(14);
-  expect(landingNear(road, 0, 16.1 * BEAT)).toBe(16);
-  expect(landingNear(road, 13 * BEAT, 14 * BEAT)).toBeNull();
+  expect(landingNear(road, 0, 14.4 * BEAT, "bar")).toBe(14);
+  expect(landingNear(road, 0, 15.2 * BEAT, "bar")).toBe(14);
+  expect(landingNear(road, 0, 16.1 * BEAT, "beat")).toBe(16);
+  expect(landingNear(road, 13 * BEAT, 14 * BEAT, "bar")).toBeNull();
   expect(landings(road, 0).slice(0, 3)).toEqual([6, 10, 14]);
 });
 

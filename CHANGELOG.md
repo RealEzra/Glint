@@ -23,6 +23,9 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - Roles in a Jam: the DJ's effects are heard by everyone, a co-host controls the music and the queue, and a listener only listens. The host can also let everyone change the effects
 - Add a whole album, folder or playlist to a Jam
 
+### Improved
+- Zoom the graph of what's coming with the buttons, the mouse wheel, two fingers, or + and -, and choose whether build-ups and drops snap to bars or beats
+
 ### Fixed
 - A new loop in **Keys** no longer skips its first note the first time it repeats.
 - On Windows, Glint no longer stays black after it froze. Its leftover processes now end with it, a page that crashed loads again, and opening a frozen Glint a second time restarts it.

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { Snap } from "@/lib/local/road";
 
 const KEY = "glint_effects_v1";
 
@@ -9,6 +10,10 @@ interface Saved {
   padKeeps: boolean;
   /** How much of the singer karaoke takes away. */
   karaoke: number;
+  /** Where a hand on the song ahead puts things. */
+  snap: Snap;
+  /** How many beats of it are shown. */
+  ahead: number;
 }
 
 interface EffectPrefs extends Saved {
@@ -19,6 +24,9 @@ interface EffectPrefs extends Saved {
 }
 
 export const MIN_KARAOKE = 0.3;
+export const USUAL_AHEAD = 32;
+const [LEAST_AHEAD, MOST_AHEAD] = [8, 128];
+export const aheadIn = (beats: number) => Math.max(LEAST_AHEAD, Math.min(MOST_AHEAD, beats));
 
 function read(): Saved {
   let saved: Partial<Saved> = {};
@@ -27,11 +35,13 @@ function read(): Saved {
   } catch {
     // Start over
   }
-  const { karaoke } = saved;
+  const { karaoke, ahead } = saved;
   return {
     padUp: saved.padUp === "reverb" ? "reverb" : "echo",
     padKeeps: saved.padKeeps === true,
     karaoke: typeof karaoke === "number" && karaoke >= MIN_KARAOKE && karaoke <= 1 ? karaoke : 0.9,
+    snap: saved.snap === "beat" ? "beat" : "bar",
+    ahead: typeof ahead === "number" && ahead > 0 ? aheadIn(ahead) : USUAL_AHEAD,
   };
 }
 
@@ -40,9 +50,9 @@ export const useEffectPrefs = create<EffectPrefs>((set, get) => ({
   climbing: false,
   set: (patch) => {
     set(patch);
-    const { padUp, padKeeps, karaoke } = get();
+    const { padUp, padKeeps, karaoke, snap, ahead } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ padUp, padKeeps, karaoke }));
+      localStorage.setItem(KEY, JSON.stringify({ padUp, padKeeps, karaoke, snap, ahead }));
     } catch {
       // It still works until Glint closes
     }

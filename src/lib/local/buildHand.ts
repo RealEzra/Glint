@@ -4,7 +4,7 @@ import { BUILD_BEATS, BUILD_EVENT, type BuildDetail, type BuildUp, dropWait, SHO
 import type { Deck } from "@/lib/local/deck";
 import { beatMs } from "@/lib/local/effects";
 import { keepDrops, ownDrops } from "@/lib/local/ownDrops";
-import { barToLandOn, beatFrom, beatNear, canLandOn, landingNear, landings, LATE_SECONDS, nextLanding, type Road, studyRoad } from "@/lib/local/road";
+import { barToLandOn, beatFrom, beatNear, canLandOn, landingNear, landings, LATE_SECONDS, nextLanding, type Road, type Snap, snapTo, studyRoad } from "@/lib/local/road";
 import type { SongSound } from "@/lib/local/songSound";
 import type { SoundRack } from "@/lib/local/soundRack";
 
@@ -234,10 +234,10 @@ export class BuildHand {
   }
 
   /** Builds up to a place that someone pointed at, in seconds of the song. */
-  aimAt(at: number) {
+  aimAt(at: number, snap: Snap) {
     const { clearRoad: road } = this;
     if (!road || !this.host.playing()) return;
-    const beat = landingNear(road, this.now, at);
+    const beat = landingNear(road, this.now, at, snap);
     if (beat !== null) this.aimAtBeat(road, beat);
   }
 
@@ -267,10 +267,10 @@ export class BuildHand {
   // ---- With a hand on the strip ----
 
   /** Shows where it would land. Nothing is heard of it before `place`. */
-  dragLanding(at: number) {
+  dragLanding(at: number, snap: Snap) {
     const { clearRoad: road, aim } = this;
     if (!road || !aim) return;
-    const beat = beatNear(road, at);
+    const beat = snapTo(road, at, snap);
     if (canLandOn(road, this.now, beat)) this.outline({ beat, length: aim.length ?? BUILD_BEATS });
   }
 
