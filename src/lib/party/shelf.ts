@@ -25,6 +25,7 @@ export const SHELF = [
   { id: "constellation", name: "Your own constellation", met: "Draw a closed loop on the Music map", hint: "On the Music map, end where you began." },
   { id: "worn", name: "A loved tape", met: "Mixtapes wear in with every time", hint: "Play the same mixtape to its end, over and over." },
   { id: "ribbon", name: "A ribbon", met: "On a mixtape, on the day that's on its label", hint: "Make a mixtape for someone, and come back in a year." },
+  { id: "ears", name: "Ears up", met: "When it's suddenly very loud", hint: "Two of your visitors have sharp ears. Don't scare them too often." },
   { id: "rainbow", name: "A rainbow", met: "When the rain is over", hint: "What comes after a song about rain?" },
   { id: "halloween", name: "Lights out", met: "On the evening of October 31", hint: "The Ambient player, on the spookiest evening of the year." },
   { id: "birthday", name: "A candle", met: "Each year on the day you began", hint: "Glint remembers the day of your first song." },

@@ -195,6 +195,11 @@ const SHOW: Record<Surprise, Show> = {
     const now = new Date();
     return madeUpTape({ label: "For someone special", createdAt: new Date(now.getFullYear() - 1, now.getMonth(), now.getDate(), 12).getTime(), sides: [[{ path: "made up", title: "A song", artist: "Someone", album: "", durationMs: 200_000 }], []] })();
   },
+  ears: () => {
+    app().setAmbientOpen(false);
+    party().callPets("everyone");
+    return thenSummon("ears", () => party().sendPetsAway());
+  },
   rainbow: arrives("rainbow"),
   halloween: arrives("halloween"),
   birthday: arrives("birthday"),

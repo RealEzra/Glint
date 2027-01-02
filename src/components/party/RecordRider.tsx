@@ -14,6 +14,7 @@ export function RecordRider({ onBat }: { onBat: () => void }) {
 function Rider({ onBat }: { onBat: () => void }) {
   useMet("rider");
   const [awake, setAwake] = useState(false);
+  const disco = usePartyStore((s) => s.disco);
   useEffect(() => {
     if (!awake) return;
     const timer = window.setTimeout(() => setAwake(false), AWAKE_MS);
@@ -33,7 +34,7 @@ function Rider({ onBat }: { onBat: () => void }) {
         onBat();
       }}
     >
-      {awake ? <LunaSitting /> : <LunaSleeping />}
+      {awake ? <LunaSitting /> : <LunaSleeping oneEye={disco} />}
     </button>
   );
 }

@@ -490,6 +490,43 @@
 .party-pets .bunny.bunny-second {
   animation-delay: 130ms;
 }
+/* Frozen, with the ears as far up as they go. A floppy pair gets about halfway. One foot waits for the beat. */
+.party-pet[data-startled] .bunny {
+  transform: none;
+  animation: none !important;
+}
+:is(.party-pet[data-startled="frozen"], .shelf-picture[data-of="ears"]) .bunny-ears {
+  transform: scale(0.94, 1.13);
+}
+:is(.party-pet[data-startled="frozen"], .shelf-picture[data-of="ears"]) .bunny-second .bunny-ears {
+  transform: scale(1.16, 0.7);
+}
+.party-pet[data-startled="frozen"] .bunny-eyes {
+  animation: none;
+  transform: scale(1.1);
+}
+.party-pet[data-startled="frozen"] .bunny-foot {
+  transform: rotate(21deg);
+  transition: transform 500ms ease-out 300ms;
+}
+@keyframes bunny-thump {
+  from { transform: rotate(21deg); }
+  14%, 44% { transform: none; }
+  60% { transform: rotate(14deg); }
+  70%, to { transform: none; }
+}
+@keyframes bunny-thumps {
+  0%, 24%, 72%, to { transform: none; }
+  14% { transform: translateY(1.2px); }
+  66% { transform: translateY(0.7px); }
+}
+.party-pet[data-startled="thump"] .bunny-foot {
+  animation: bunny-thump 620ms linear;
+}
+.party-pet[data-startled="thump"] > svg {
+  animation: bunny-thumps 620ms linear;
+}
+
 /* One pair of earphones, so both nod to the same beat and nobody jumps */
 .party-pet[data-sharing] .bunny {
   transform: none;
@@ -996,10 +1033,10 @@
   stroke-width: 1.4;
 }
 /* Pets sit on the edge, and hold still */
-.shelf-picture:is([data-of="luna"], [data-of="bunnies"], [data-of="earphones"]) {
+.shelf-picture:is([data-of="luna"], [data-of="bunnies"], [data-of="earphones"], [data-of="ears"]) {
   background: color-mix(in oklab, var(--primary) 14%, var(--muted));
 }
-.shelf-picture:is([data-of="luna"], [data-of="bunnies"], [data-of="earphones"]) > svg {
+.shelf-picture:is([data-of="luna"], [data-of="bunnies"], [data-of="earphones"], [data-of="ears"]) > svg {
   top: auto;
   height: 84%;
   transition: transform 260ms ease-out;

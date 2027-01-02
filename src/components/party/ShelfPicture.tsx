@@ -321,7 +321,7 @@ function Morning() {
 }
 
 const PICTURES: Record<Surprise, () => ReactNode> = {
-  luna: LunaSitting,
+  luna: () => <LunaSitting />,
   bunnies: () => <BunniesSitting />,
   snow: Snow,
   rain: Rain,
@@ -343,6 +343,7 @@ const PICTURES: Record<Surprise, () => ReactNode> = {
   constellation: Constellation,
   worn: LovedTape,
   ribbon: Ribboned,
+  ears: () => <BunniesSitting />,
   rainbow: RainbowOver,
   halloween: EyesInTheDark,
   birthday: BirthdayCandle,

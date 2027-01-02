@@ -11,6 +11,7 @@ import { MilestoneCard } from "@/components/party/MilestoneCard";
 import { NewYear } from "@/components/party/NewYear";
 import { PlayerPets } from "@/components/party/PlayerPets";
 import { Rainbow } from "@/components/party/Rainbow";
+import { Startle } from "@/components/party/Startle";
 import { Sunrise } from "@/components/party/Sunrise";
 import { useMusicPulse } from "@/hooks/useMusicPulse";
 import { SecretKeys } from "@/lib/party/keys";
@@ -50,6 +51,7 @@ export function Party() {
           <FullShelf />
           <Earphones />
           <PlayerPets />
+          <Startle />
         </>
       )}
       <MilestoneCard quiet={!surprises} />
