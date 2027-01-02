@@ -401,12 +401,20 @@ section > .fx-heading:first-child {
 }
 .fx-ahead-slider {
   border-radius: 10px;
-  cursor: pointer;
-  outline: none;
-  touch-action: manipulation;
-}
-.fx-ahead-slider[aria-disabled="true"] {
   cursor: default;
+  outline: none;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.fx-ahead-slider[data-grip="song"] {
+  cursor: grab;
+}
+.fx-ahead-slider[data-grip="held"] {
+  cursor: grabbing;
+}
+.fx-ahead-slider[data-grip="line"] {
+  cursor: ew-resize;
 }
 .fx-ahead-slider:focus-visible {
   box-shadow: 0 0 0 2px var(--ring);

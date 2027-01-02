@@ -1,5 +1,8 @@
-import { type KeyboardEvent, type PointerEvent, type RefObject, useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { type KeyboardEvent, type RefObject, useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { Flag, FlagOff, RotateCcw } from "lucide-react";
 import { create } from "zustand";
+import { useStripHand, type Window } from "@/components/effects/stripHand";
+import { Button } from "@/components/ui/button";
 import type { BuildHand } from "@/lib/local/buildHand";
 import { beatFrom, beginsBar, type Road } from "@/lib/local/road";
 import { formatDuration } from "@/lib/utils";
@@ -31,7 +34,8 @@ const count = (beats: number) => `${beats} ${beats === 1 ? "beat" : "beats"}`;
 function says(builds: BuildHand | null): string {
   if (!builds || builds.sight === "none") return "";
   if (builds.sight === "reading") return "Looking ahead…";
-  if (builds.sight === "no-beat") return "No clear beat in this song";
+  if (builds.sight === "no-beat" && !builds.scrubbing) return "No clear beat in this song";
+  if (builds.scrubbing) return formatDuration(builds.place * 1000);
   const road = builds.road!;
   const now = beatFrom(road, builds.place);
   const { landing } = builds;
@@ -40,7 +44,7 @@ function says(builds: BuildHand | null): string {
   return drop === undefined ? "" : drop - now > AHEAD * 2 ? `Next drop at ${formatDuration(road.beats[drop] * 1000)}` : `Drop in ${count(drop - now)}`;
 }
 
-function paint(ctx: CanvasRenderingContext2D, width: number, height: number, builds: BuildHand, road: Road) {
+function paint(ctx: CanvasRenderingContext2D, width: number, height: number, builds: BuildHand, road: Road, grips: boolean) {
   ctx.clearRect(0, 0, width, height);
   const { place, landing } = builds;
   const { from, span } = windowOf(road, place);
@@ -100,6 +104,15 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, bui
   if (landing) {
     draw(accent, 1);
     ctx.fillRect(x(landing.at) - 1.5, 0, 3, height);
+    if (grips && builds.aimed) {
+      const grip = (left: number, top: number, wide: number, tall: number) => {
+        ctx.beginPath();
+        ctx.roundRect(left - wide / 2, top - tall / 2, wide, tall, wide / 2);
+        ctx.fill();
+      };
+      grip(x(landing.at), height / 2, 9, 22);
+      if (landing.from > place) grip(x(landing.from), ground - 5, 10, 10);
+    }
   }
   draw(ink, 1);
   ctx.fillRect(x(place) - 1, 0, 2, height);
@@ -107,13 +120,13 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, bui
 }
 
 /** Which part of the song is shown. */
-function windowOf({ beats }: Road, place: number): { from: number; span: number } {
+function windowOf({ beats }: Road, place: number): Window {
   if (beats.length < 2) return { from: place - SECONDS_BEHIND, span: SECONDS_BEHIND + SECONDS_AHEAD };
   const beat = (beats[beats.length - 1] - beats[0]) / (beats.length - 1);
   return { from: place - BEHIND * beat, span: (BEHIND + AHEAD) * beat };
 }
 
-function Strip({ moves, words }: { moves: boolean; words: RefObject<HTMLOutputElement | null> }) {
+function Strip({ moves, grips = false, words }: { moves: boolean; grips?: boolean; words: RefObject<HTMLOutputElement | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!moves) return;
@@ -125,7 +138,7 @@ function Strip({ moves, words }: { moves: boolean; words: RefObject<HTMLOutputEl
       if (words.current && words.current.textContent !== text) words.current.textContent = text;
       if (!ctx || !el.clientWidth) return;
       ctx.setTransform(el.width / el.clientWidth, 0, 0, el.height / el.clientHeight, 0, 0);
-      if (builds?.road) paint(ctx, el.clientWidth, el.clientHeight, builds, builds.road);
+      if (builds?.road) paint(ctx, el.clientWidth, el.clientHeight, builds, builds.road, grips);
       else ctx.clearRect(0, 0, el.clientWidth, el.clientHeight);
     };
     const fit = () => {
@@ -147,7 +160,7 @@ function Strip({ moves, words }: { moves: boolean; words: RefObject<HTMLOutputEl
       observer.disconnect();
       cancelAnimationFrame(request);
     };
-  }, [moves, words]);
+  }, [moves, grips, words]);
   return (
     <span className="fx-ahead">
       <canvas ref={canvas} aria-hidden />
@@ -155,7 +168,7 @@ function Strip({ moves, words }: { moves: boolean; words: RefObject<HTMLOutputEl
   );
 }
 
-/** The song ahead, with its bars and drops. A click says where the build-up should land. */
+/** The song ahead, with its bars and drops. A click says where the build-up should land, and dragging moves the song or what's under the hand. */
 export function LookAhead({ visible }: { visible: boolean }) {
   const words = useRef<HTMLOutputElement>(null);
   const sight = useBuilds((b) => b?.sight ?? "none");
@@ -165,13 +178,10 @@ export function LookAhead({ visible }: { visible: boolean }) {
     useStrips.setState(({ shown }) => ({ shown: shown + 1 }));
     return () => useStrips.setState(({ shown }) => ({ shown: shown - 1 }));
   }, [visible]);
-  const point = (e: PointerEvent<HTMLElement>) => {
-    const builds = buildsNow();
-    if (e.button !== 0 || !builds?.road) return;
-    const box = e.currentTarget.getBoundingClientRect();
-    const { from, span } = windowOf(builds.road, builds.place);
-    builds.aimAt(from + ((e.clientX - box.left) / box.width) * span);
-  };
+  const leadsTo = useBuilds((b) => b?.leadsTo ?? null);
+  const ownsDrops = useBuilds((b) => b?.ownsDrops ?? false);
+  const strip = useRef<HTMLDivElement>(null);
+  const hand = useStripHand(strip, buildsNow, windowOf);
   const onKey = (e: KeyboardEvent) => {
     const builds = buildsNow();
     const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
@@ -179,31 +189,42 @@ export function LookAhead({ visible }: { visible: boolean }) {
     e.preventDefault();
     e.stopPropagation();
     if (!by) return builds.cancel();
-    builds.aimFurther(by as 1 | -1);
+    if (e.shiftKey) builds.lengthen(-by as 1 | -1);
+    else builds.aimFurther(by as 1 | -1);
   };
   return (
     <section aria-labelledby="fx-ahead-title">
-      <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h3 id="fx-ahead-title" className="fx-heading">What's coming</h3>
+      <div className="mb-2 flex items-center gap-1">
+        <h3 id="fx-ahead-title" className="fx-heading mr-auto whitespace-nowrap">What's coming</h3>
+        {/* In this line, so the buttons below stay where they are when one of these comes */}
+        {ownsDrops && <Button variant="ghost" size="icon-sm" className="-my-2" aria-label="Put the drops back" title="Put the drops back" onClick={() => buildsNow()?.resetDrops()}><RotateCcw /></Button>}
+        {leadsTo && (
+          <Button variant="ghost" size="sm" className="-my-2 px-2 text-xs" title={leadsTo === "drop" ? "Not a drop" : "Mark as drop"} onClick={() => buildsNow()?.toggleDrop()}>
+            {leadsTo === "drop" ? <><FlagOff /> <span className="max-sm:sr-only">Not a drop</span></> : <><Flag /> <span className="max-sm:sr-only">Mark as drop</span></>}
+          </Button>
+        )}
         <output ref={words} aria-live="off" className="fx-readout tabular-nums" />
       </div>
       <div
+        ref={strip}
         role="slider"
         tabIndex={sight === "ready" ? 0 : -1}
-        aria-label="Where the build-up lands"
+        aria-label="Where the build-up lands. With Shift, the arrow keys change where it starts"
         aria-disabled={sight !== "ready"}
         aria-valuemin={0}
         aria-valuemax={Math.round(Math.max(1, aimedAt ?? 0))}
         aria-valuenow={Math.round(aimedAt ?? 0)}
         aria-valuetext={aimedAt === null ? "Nothing planned" : `At ${formatDuration(aimedAt * 1000)}`}
         className="fx-ahead-slider"
-        onPointerDown={point}
+        {...hand}
         onKeyDown={onKey}
       >
-        <Strip moves={visible} words={words} />
+        <Strip moves={visible} grips words={words} />
       </div>
       <p className="mt-1.5 text-xs text-muted-foreground">
-        {aimedAt !== null ? "Tap Build-up again to call it off." : sight === "ready" ? "Tap Build-up to land on the next drop, or click where it should land." : "Tap Build-up, and it lands by itself."}
+        {aimedAt !== null
+          ? "Drag the line to land somewhere else, or the dot to start sooner or later. Tap Build-up again to call it off."
+          : sight === "ready" ? "Tap Build-up to land on the next drop, or click where it should land. Drag to move through the song, or drag a flag to move a drop." : "Tap Build-up, and it lands by itself."}
       </p>
     </section>
   );

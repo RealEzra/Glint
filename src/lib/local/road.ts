@@ -149,11 +149,19 @@ export function barToLandOn(road: Road, at: number, late: number): number | null
   return barFrom(road, beatFrom(road, at));
 }
 
+/** The beat that's closest to a place. */
+export function beatNear(road: Pick<Road, "beats">, at: number): number {
+  const after = beatFrom(road, at);
+  return after > 0 && at - road.beats[after - 1] < (road.beats[after] ?? Infinity) - at ? after - 1 : after;
+}
+
+/** There's still time to build up to this beat. */
+export const canLandOn = (road: Pick<Road, "beats">, at: number, beat: number) => beat < road.beats.length && beat - beatFrom(road, at) >= SOONEST;
+
 /** The beat someone points at, if there's still time to build up to it. */
 export function landingNear(road: Road, at: number, pointed: number): number | null {
-  const after = beatFrom(road, pointed);
-  const near = after > 0 && pointed - road.beats[after - 1] < (road.beats[after] ?? Infinity) - pointed ? after - 1 : after;
+  const near = beatNear(road, pointed);
   // The start of a bar is what they mean when it's right beside
   const bar = [near, near + 1, near - 1].find((beat) => beginsBar(road, beat) && beat < road.beats.length) ?? near;
-  return bar < road.beats.length && bar - beatFrom(road, at) >= SOONEST ? bar : null;
+  return canLandOn(road, at, bar) ? bar : null;
 }

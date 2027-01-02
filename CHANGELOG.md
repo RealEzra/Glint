@@ -11,6 +11,14 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - **Open in Glint:** links to a Jam or a mixtape have a button that opens them in the app. Glint always asks before it joins or keeps anything.
 - **Your music server in a Jam:** under the Jam's **Options**, add a guest account on your server to the link. Friends on a computer then hear songs they don't have from there, until the Jam is over. Glint shows them whose server it is and asks first.
 
+### Improved
+- **What's coming in Effects:** drag the strip to move through the song and hear it under your hand. Once a build-up is planned, drag its line to land somewhere else, or the dot at its foot to start it sooner or later. If a drop is in the wrong place, drag its flag. You can also mark any beat as a drop, and Glint remembers it for that song.
+- **Piano in the Studio:** **Keys** now sounds like a grand piano instead of an electric one.
+
+### Fixed
+- **Pump** in the Studio's **Step gate** no longer silences the song.
+- Choosing **Your sound** in **Keys** no longer stretches the tools beside it. With enough room, its controls are next to the piano.
+
 ## 0.10.0 - 2027-01-02
 
 ### New
