@@ -58,6 +58,8 @@ mod sylt;
 #[cfg(target_os = "windows")]
 mod taskbar_icon;
 #[cfg(desktop)]
+mod wake;
+#[cfg(desktop)]
 mod soloist;
 #[cfg(any(target_os = "android", test))]
 mod song_file;
@@ -655,6 +657,9 @@ pub fn run() {
                 keep_audio_samples,
                 stop_audio_samples,
                 alarm::set_alarm,
+                wake::get_wake_info,
+                wake::open_wake_settings,
+                wake::keep_awake,
                 output::allow_output_choice,
                 output::get_output_device,
                 output::listen_to_output,

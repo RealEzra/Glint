@@ -3,6 +3,8 @@ import { say } from "@/dev/sims/show";
 import { ensureSong } from "@/dev/sims/song";
 import type { Sim } from "@/dev/sims/types";
 import { beginSimulation, endSimulation } from "@/lib/dev/simulating";
+import type { WakeInfo } from "@/lib/alarm/wake";
+import { setRule } from "@/lib/dev/rules";
 import { MILESTONES } from "@/lib/party/surprises";
 import { endSnooze, useAlarmStore } from "@/store/alarmStore";
 import { useAppStore } from "@/store/appStore";
@@ -28,11 +30,30 @@ function ring() {
   tryOut();
 }
 
-/** Only the alarm's own window tells about it, and that needs something to play. */
-function missed() {
+/** The alarm's own window only has something to say when there's something to play. */
+function needSongs() {
   if (useLibraryStore.getState().tracks.length === 0 && !useServerStore.getState().server) throw new Error("The alarm needs songs. Add some to the library first, or make them up under Data.");
+}
+
+function missed() {
+  needSongs();
   beginSimulation({ id: "missed", name: "A missed alarm", stop: () => useAlarmStore.getState().forgetMissed() });
   useAlarmStore.setState({ missedAt: Date.now() - 3 * 3_600_000 });
+  useWindowStore.getState().ask("alarm");
+}
+
+const WAKES: { id: string; name: string; info: WakeInfo }[] = [
+  { id: "yes", name: "It may", info: { pluggedIn: true, onBattery: null } },
+  { id: "battery", name: "Not on battery", info: { pluggedIn: true, onBattery: false } },
+  { id: "no", name: "It may not", info: { pluggedIn: false, onBattery: false } },
+  { id: "never", name: "No such thing here", info: { pluggedIn: null, onBattery: null } },
+];
+
+function wakes(id: string) {
+  needSongs();
+  const { info } = WAKES.find((w) => w.id === id) ?? WAKES[0];
+  beginSimulation({ id: "wakes", name: "Waking the computer", stop: () => setRule("wakes", null) });
+  setRule("wakes", /^(get_wake_info|open_wake_settings)$/, { answer: (_, command) => (command === "get_wake_info" ? info : null) });
   useWindowStore.getState().ask("alarm");
 }
 
@@ -59,6 +80,7 @@ export const MILESTONE_SIMS: Sim[] = [
     },
   },
   { id: "alarm-missed", group, name: "Alarm was missed", about: "The computer slept. The alarm's window says so.", run: missed },
+  { id: "alarm-wakes", group, name: "Alarm may wake the computer", about: "What the alarm's window says about it.", choices: WAKES, run: wakes },
   {
     id: "sleep-ends", group, name: "Sleep timer ends in 10 seconds", about: "The music fades and pauses.",
     run: () => {
