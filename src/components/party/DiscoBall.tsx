@@ -4,6 +4,7 @@ import { Met } from "@/components/party/Met";
 import { useEstimatedBpm } from "@/lib/audio/beatSync";
 import { useAudioVisualizerStore } from "@/lib/audio/systemAudioVisualizer";
 import { useReducedMotion } from "@/lib/motion";
+import { usePartyStore } from "@/lib/party/partyStore";
 import { DISCO_MS, NO_DISCO, watchForDisco } from "@/lib/party/surprises";
 import { useSummon } from "@/lib/party/summon";
 import { useAppStore } from "@/store/appStore";
@@ -11,6 +12,7 @@ import { usePlayerStore } from "@/store/playerStore";
 
 const LOOK_MS = 2000;
 const LEAVE_MS = 2600;
+const LOOKS_UP_MS = 7000;
 
 /** What was seen of the current song. Kept while the Ambient player closes, so a song only gets one chance. */
 let watch = NO_DISCO;
@@ -31,7 +33,8 @@ export function DiscoBall({ open }: { open: boolean }) {
       const { track, isPlaying } = usePlayerStore.getState();
       const song = isPlaying && track ? `${track.title}\n${track.artist}` : null;
       const seen = watchForDisco(watch, { song, bpm: useEstimatedBpm.getState().bpm, at: Date.now() }, Math.random);
-      if (song === null || seen.watch.song !== watch.song) setPhase((p) => (p === "here" ? "leaving" : p));
+      // The first song that's looked at isn't a change
+      if (song === null || (watch.song !== null && seen.watch.song !== watch.song)) setPhase((p) => (p === "here" ? "leaving" : p));
       watch = seen.watch;
       if (seen.lower) setPhase("here");
     }, LOOK_MS);
@@ -44,6 +47,17 @@ export function DiscoBall({ open }: { open: boolean }) {
     const timer = window.setTimeout(() => setPhase(phase === "here" ? "leaving" : "away"), phase === "here" ? DISCO_MS : LEAVE_MS);
     return () => window.clearTimeout(timer);
   }, [phase]);
+
+  // Luna sleeps on the record below it, and looks up
+  useEffect(() => {
+    if (!looks || phase !== "here") return;
+    usePartyStore.setState({ disco: true });
+    const timer = window.setTimeout(() => usePartyStore.setState({ disco: false }), LOOKS_UP_MS);
+    return () => {
+      window.clearTimeout(timer);
+      usePartyStore.setState({ disco: false });
+    };
+  }, [looks, phase]);
 
   if (!looks || phase === "away") return null;
   return (

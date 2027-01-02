@@ -43,6 +43,56 @@
   opacity: 0.6;
 }
 
+/* A tape that was played often. The writing fades, but never so far that it's hard to read. */
+.tape-wear {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tape[data-worn] .tape-label :is(b, span) {
+  color: color-mix(in srgb, #1d1d22 calc(100% - var(--faded, 8%)), #f6f0e2);
+}
+.tape[data-worn="2"] {
+  --faded: 15%;
+}
+.tape[data-worn="3"] {
+  --faded: 22%;
+}
+.tape-fold, .tape-fold-shade, .tape-torn-edge {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.75);
+  stroke-width: 0.5;
+}
+.tape-fold-shade {
+  stroke: rgb(70 50 20 / 0.22);
+  stroke-width: 1.3;
+  transform: translate(0.6px, 0.4px);
+}
+.tape-torn {
+  fill: #26262c;
+}
+.tape-torn-edge {
+  stroke: #fffdf6;
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+.tape-strip {
+  fill: rgb(228 205 140 / 0.5);
+  stroke: rgb(255 255 255 / 0.35);
+  stroke-width: 0.3;
+}
+
+.tape-ribbon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35));
+}
+
 .tape-window {
   position: absolute;
   top: 36%;

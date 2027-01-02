@@ -490,6 +490,74 @@
 .party-pets .bunny.bunny-second {
   animation-delay: 130ms;
 }
+/* Frozen, with the ears as far up as they go. A floppy pair gets about halfway. One foot waits for the beat. */
+.party-pet[data-startled] .bunny {
+  transform: none;
+  animation: none !important;
+}
+:is(.party-pet[data-startled="frozen"], .shelf-picture[data-of="ears"]) .bunny-ears {
+  transform: scale(0.94, 1.13);
+}
+:is(.party-pet[data-startled="frozen"], .shelf-picture[data-of="ears"]) .bunny-second .bunny-ears {
+  transform: scale(1.16, 0.7);
+}
+.party-pet[data-startled="frozen"] .bunny-eyes {
+  animation: none;
+  transform: scale(1.1);
+}
+.party-pet[data-startled="frozen"] .bunny-foot {
+  transform: rotate(21deg);
+  transition: transform 500ms ease-out 300ms;
+}
+@keyframes bunny-thump {
+  from { transform: rotate(21deg); }
+  14%, 44% { transform: none; }
+  60% { transform: rotate(14deg); }
+  70%, to { transform: none; }
+}
+@keyframes bunny-thumps {
+  0%, 24%, 72%, to { transform: none; }
+  14% { transform: translateY(1.2px); }
+  66% { transform: translateY(0.7px); }
+}
+.party-pet[data-startled="thump"] .bunny-foot {
+  animation: bunny-thump 620ms linear;
+}
+.party-pet[data-startled="thump"] > svg {
+  animation: bunny-thumps 620ms linear;
+}
+
+/* One pair of earphones, so both nod to the same beat and nobody jumps */
+.party-pet[data-sharing] .bunny {
+  transform: none;
+  animation: none !important;
+}
+.party-pet[data-sharing] :is(.bunny-head, .bunny-second .bunny-head), .bunny-buds {
+  transform: translateY(calc(var(--beat, 0) * 2.5px));
+}
+.bunny-buds {
+  opacity: 0;
+  transition: transform 90ms ease-out, opacity 600ms ease-in-out;
+}
+.bunny-buds[data-on="true"] {
+  opacity: 1;
+}
+.bunny-cord, .bunny-cord-edge {
+  fill: none;
+  stroke: #fbfaf7;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+/* Or it gets lost in front of a white bunny */
+.bunny-cord-edge {
+  stroke: #8d867c;
+  stroke-width: 1.7;
+}
+.bunny-bud {
+  fill: #fff;
+  stroke: #8d867c;
+  stroke-width: 0.6;
+}
 .bunny-breath {
   animation: cat-breath 5.2s ease-in-out 36;
 }
@@ -965,10 +1033,10 @@
   stroke-width: 1.4;
 }
 /* Pets sit on the edge, and hold still */
-.shelf-picture:is([data-of="luna"], [data-of="bunnies"]) {
+.shelf-picture:is([data-of="luna"], [data-of="bunnies"], [data-of="earphones"], [data-of="ears"]) {
   background: color-mix(in oklab, var(--primary) 14%, var(--muted));
 }
-.shelf-picture:is([data-of="luna"], [data-of="bunnies"]) > svg {
+.shelf-picture:is([data-of="luna"], [data-of="bunnies"], [data-of="earphones"], [data-of="ears"]) > svg {
   top: auto;
   height: 84%;
   transition: transform 260ms ease-out;
@@ -995,6 +1063,11 @@
 .shelf-picture[data-of="hidden"] { --scene: linear-gradient(#14161f, #2c2f45); }
 .shelf-picture[data-of="silence"] { --scene: linear-gradient(#f3efe6, #ded7c8); }
 .shelf-picture[data-of="rider"] { --scene: linear-gradient(135deg, #4a3a30, #251d19); }
+.shelf-picture[data-of="crate"] { --scene: linear-gradient(#6b4a33, #2c1b11); }
+.shelf-picture[data-of="crate"] > svg:nth-child(2) { inset: 2% auto auto 30%; width: 46%; height: auto; }
+.shelf-picture[data-of="constellation"] { --scene: linear-gradient(#0c1030, #2a2450); }
+.shelf-picture[data-of="worn"] { --scene: linear-gradient(135deg, #7a5a45, #3a2a22); }
+.shelf-picture[data-of="ribbon"] { --scene: linear-gradient(135deg, #5b6d8f, #2c3550); }
 .shelf-picture[data-of="rainbow"] { --scene: linear-gradient(#4b6f9c, #a9c3d8); }
 .shelf-picture[data-of="halloween"] { --scene: #060408; }
 .shelf-picture[data-of="birthday"] { --scene: radial-gradient(#6a4526, #1c130d); }

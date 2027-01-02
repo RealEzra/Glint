@@ -10,7 +10,8 @@ import { summon } from "@/lib/party/summon";
 import { type AppPrefs, useAppStore } from "@/store/appStore";
 import { useEffectsStore } from "@/store/effectsStore";
 import { usePlayerStore } from "@/store/playerStore";
-import { useWindowStore } from "@/store/windowStore";
+import type { Mixtape } from "@/lib/tape/mixtape";
+import { type AskedWindow, useWindowStore } from "@/store/windowStore";
 
 const app = useAppStore.getState;
 const party = usePartyStore.getState;
@@ -62,6 +63,32 @@ const onDay = (month: number, day: number, hour: number, minute = 0, second = 0)
 const arrives = (id: Surprise, patch?: Partial<AppPrefs>): Show => () => {
   ensureSong();
   return thenSummon(id, ambient(patch));
+};
+
+/** In a window of For you, which only opens when there's something in it. */
+const inForYou = (id: Surprise, window: AskedWindow, shows: string, empty: string): Show => async () => {
+  ensureSong();
+  const back = () => page({ type: "home" });
+  page({ type: "foryou" });
+  await settle();
+  useWindowStore.getState().ask(window);
+  if (await until(() => document.querySelector(shows), 2500)) return thenSummon(id, back);
+  back();
+  throw new Error(empty);
+};
+
+/** A mixtape that's only there for as long as this runs. */
+const madeUpTape = (more: Partial<Mixtape>): Show => async () => {
+  const { newTape } = await import("@/lib/tape/mixtape");
+  const { useTapeStore } = await import("@/store/tapeStore");
+  const tape = { ...newTape(2, "glint-made-up"), ...more };
+  const back = () => void useTapeStore.getState().remove(tape.id);
+  back();
+  useTapeStore.setState((s) => ({ tapes: [tape, ...s.tapes] }));
+  page({ type: "foryou" });
+  await settle();
+  document.getElementById("fy-tapes")?.scrollIntoView({ block: "start" });
+  return back;
 };
 
 /** Every surprise of the shelf has to be here, or this doesn't compile. */
@@ -152,6 +179,26 @@ const SHOW: Record<Surprise, Show> = {
       party().sendPetsAway();
       back();
     };
+  },
+  crate: inForYou("crate", "crate", ".fy-crate", "The crate is empty. It needs whole albums that were never played."),
+  constellation: inForYou("constellation", "map", ".fy-sky", "The map is empty. It needs songs whose tempo is known."),
+  earphones: () => {
+    app().setAmbientOpen(false);
+    return thenSummon("earphones", () => {
+      usePartyStore.setState({ sharing: false });
+      // They put them away and go by themselves, but not while they nap
+      window.setTimeout(() => !party().sharing && party().sendPetsAway("bunnies"), 2200);
+    });
+  },
+  worn: madeUpTape({ label: "Summer in the car", heard: 90 }),
+  ribbon: () => {
+    const now = new Date();
+    return madeUpTape({ label: "For someone special", createdAt: new Date(now.getFullYear() - 1, now.getMonth(), now.getDate(), 12).getTime(), sides: [[{ path: "made up", title: "A song", artist: "Someone", album: "", durationMs: 200_000 }], []] })();
+  },
+  ears: () => {
+    app().setAmbientOpen(false);
+    party().callPets("everyone");
+    return thenSummon("ears", () => party().sendPetsAway());
   },
   rainbow: arrives("rainbow"),
   halloween: arrives("halloween"),

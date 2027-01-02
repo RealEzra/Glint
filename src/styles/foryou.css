@@ -529,7 +529,33 @@ button.fy-game-card:focus-visible {
     transform: translateX(46%) rotate(360deg);
   }
 }
-:root:is([data-reduce-motion="true"], [data-motion="minimal"]) :is(.fy-sleeve, .fy-sleeve-record) {
+/* Luna between two records. From the side, only her ears can be seen. */
+.fy-cat {
+  --side: clamp(-1, var(--place), 1);
+  position: absolute;
+  bottom: 15%;
+  left: calc(50% - var(--sleeve) * 0.46);
+  width: calc(var(--sleeve) * 0.92);
+  transform: translateX(calc(var(--side) * var(--sleeve) * 0.5 + var(--place) * var(--sleeve) * 0.13));
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+.fy-cat > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  transform-origin: 50% 100%;
+}
+.fy-cat[data-ears] {
+  top: 2.5%;
+  bottom: auto;
+  left: calc(50% - var(--sleeve) * 0.16);
+  width: calc(var(--sleeve) * 0.32);
+}
+.fy-cat[data-waking] > svg {
+  animation: cat-stretch 1400ms ease-in-out;
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) :is(.fy-sleeve, .fy-sleeve-record, .fy-cat, .fy-cat *) {
   transition: none;
   animation: none;
 }
@@ -599,6 +625,35 @@ button.fy-game-card:focus-visible {
 .fy-sky-name {
   font-size: 0.7rem;
   opacity: 0.65;
+}
+/* The name of a constellation someone drew */
+.fy-sky-joined {
+  position: absolute;
+  max-width: 9rem;
+  padding: 0.25rem 0.5rem;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  color: #dbe1ff;
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  line-height: 1.25;
+  text-align: center;
+  text-shadow: 0 0 0.5rem #080a1c, 0 0 0.25rem #080a1c;
+  animation: note-shows 1.6s ease-out;
+}
+.fy-sky-joined:is(:focus-visible, [data-state="open"]) {
+  background: rgb(8 10 28 / 0.7);
+  outline: 1.5px solid rgb(255 255 255 / 0.7);
+}
+@media (hover: hover) {
+  .fy-sky-joined:hover {
+    background: rgb(8 10 28 / 0.7);
+  }
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .fy-sky-joined {
+  animation: none;
 }
 .fy-sky-hint {
   inset: auto 0 12%;

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
  * Luna, a real cat: a long-haired brown tabby with a white chin and a freckle on her nose.
  * Her colors are her own in every theme. They're in party.css, and so is what moves.
  */
-export function LunaSitting() {
+export function LunaSitting({ oneEye }: { /** She isn't impressed. */ oneEye?: boolean }) {
   return (
     <svg viewBox="0 0 96 82" width="80" height="68" aria-hidden>
       <g className="cat-tail">
@@ -22,14 +22,14 @@ export function LunaSitting() {
       <path className="luna-stripe luna-thin" d="M31 51q0 6 3 10.5M35.5 53q0 7 2 12M39.5 56q0 6 1 10M53 51q0 6 -3 10.5M48.5 53q0 7 -2 12M44.5 56q0 6 -1 10" />
       <path className="luna-strand" d="M29 49q0 6 3 10M33 52q0 6 2.5 11M37 54q0 6 1.5 12M26.5 47q-1 5 1 8M55 49q0 6 -3 10M51 52q0 6 -2.5 11M47 54q0 6 -1.5 12M57.5 47q1 5 -1 8" />
       <g className="cat-head">
-        <LunaHead eyes={<OpenEyes />} />
+        <LunaHead eyes={oneEye ? <OneEye /> : <OpenEyes />} />
       </g>
     </svg>
   );
 }
 
 /** Curled up, with the tail around her. */
-export function LunaSleeping() {
+export function LunaSleeping({ oneEye }: { oneEye?: boolean }) {
   return (
     <svg viewBox="0 0 96 82" width="80" height="68" aria-hidden>
       <g className="cat-breath">
@@ -42,7 +42,7 @@ export function LunaSleeping() {
       <path className="luna-stripe luna-wide" d="M66.5 73q2.5 4 .5 8.5M76 71.5q4 3.5 4.5 8.5M83.5 66q5.5 2 8 6" />
       <g transform="translate(-7.5 40.6) scale(.82)">
         <g className="cat-sleepy-head">
-          <LunaHead eyes={<path className="luna-line luna-shut" d="M28.3 29q4.7 4 9.4.3M55.7 29q-4.7 4-9.4.3" />} />
+          <LunaHead eyes={oneEye ? <OneEye /> : <path className="luna-line luna-shut" d="M28.3 29q4.7 4 9.4.3M55.7 29q-4.7 4-9.4.3" />} />
         </g>
       </g>
     </svg>
@@ -77,6 +77,20 @@ function LunaHead({ eyes }: { eyes: ReactNode }) {
       <circle className="pet-black" cx="41.2" cy="37.3" r=".3" />
       <path className="luna-line" d="M42 39.8v1.5q-2 1.9-4.5.9M42 41.3q2 1.9 4.5.9" />
       <path className="luna-whiskers" d="M33 39.5q-10 -2 -21 3M33 40.8q-9 0 -19 8.5M33.8 42q-8 2 -14 13M51 39.5q10 -2 21 3M51 40.8q9 0 19 8.5M50.2 42q8 2 14 13" />
+    </>
+  );
+}
+
+/** The other one stays shut. */
+function OneEye() {
+  return (
+    <>
+      <path className="luna-line luna-shut" d="M28.3 29q4.7 4 9.4.3" />
+      <ellipse className="pet-black" cx="51" cy="29.3" rx="5.3" ry="4.9" />
+      <ellipse className="luna-iris" cx="51" cy="29.6" rx="4.3" ry="4" />
+      <ellipse className="pet-black" cx="51" cy="29.5" rx="1.6" ry="3.4" />
+      <circle className="pet-light" cx="52.2" cy="28.3" r=".8" />
+      <path className="pet-black" d="M56.7 28.3q-3-4-11.2-.4l.6-2.6q6.5-3.3 10.3 1Z" />
     </>
   );
 }

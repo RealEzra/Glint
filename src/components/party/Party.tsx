@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { AmbientWeather, ShootingStar } from "@/components/party/AmbientWeather";
 import { SongWatch } from "@/components/party/CoverDust";
 import { DiscoBall } from "@/components/party/DiscoBall";
+import { Earphones } from "@/components/party/Earphones";
 import { FullShelf } from "@/components/party/FullShelf";
 import { Halloween } from "@/components/party/Halloween";
 import { HiddenTrack } from "@/components/party/HiddenTrack";
@@ -10,6 +11,7 @@ import { MilestoneCard } from "@/components/party/MilestoneCard";
 import { NewYear } from "@/components/party/NewYear";
 import { PlayerPets } from "@/components/party/PlayerPets";
 import { Rainbow } from "@/components/party/Rainbow";
+import { Startle } from "@/components/party/Startle";
 import { Sunrise } from "@/components/party/Sunrise";
 import { useMusicPulse } from "@/hooks/useMusicPulse";
 import { SecretKeys } from "@/lib/party/keys";
@@ -47,7 +49,9 @@ export function Party() {
           <Halloween open={ambientOpen} />
           <Sunrise open={ambientOpen} />
           <FullShelf />
+          <Earphones />
           <PlayerPets />
+          <Startle />
         </>
       )}
       <MilestoneCard quiet={!surprises} />

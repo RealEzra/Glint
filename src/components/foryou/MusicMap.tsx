@@ -1,14 +1,17 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { CassetteTape, ChevronDown, ListEnd, ListPlus, Loader2, Map as MapIcon, Play, RotateCcw } from "lucide-react";
+import { CassetteTape, ChevronDown, ListEnd, ListPlus, Loader2, Map as MapIcon, Play, RotateCcw, X } from "lucide-react";
 import { tintStyle } from "@/components/foryou/tint";
 import { useGameFocus } from "@/components/foryou/useGameFocus";
 import { NameDialog } from "@/components/library/NameDialog";
 import { LocalCover } from "@/components/library/LocalCover";
+import { useMet } from "@/components/party/Met";
 import { TapeEditor } from "@/components/tape/TapeEditor";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { addConstellation, type Constellation, constellationOf, extrasOf, isLoop, readConstellations, saveConstellations } from "@/lib/foryou/constellation";
 import { type Point, ROUTES, songsAlong, type Star, starAt, starMap } from "@/lib/foryou/starMap";
 import type { LocalTrack } from "@/lib/local/types";
+import { useSummon } from "@/lib/party/summon";
 import { isMainWindow } from "@/lib/runtime";
 import { fillTape, type Mixtape, newTape, TAPE_MINUTES } from "@/lib/tape/mixtape";
 import { useAppStore } from "@/store/appStore";
@@ -32,7 +35,7 @@ interface Size {
   height: number;
 }
 
-function paint(canvas: HTMLCanvasElement, size: Size, stars: Star[], line: Point[], picked: Star[], hovered: Star | null) {
+function paint(canvas: HTMLCanvasElement, size: Size, stars: Star[], line: Point[], picked: Star[], hovered: Star | null, joined: Joined[]) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const { width, height } = size;
@@ -59,11 +62,29 @@ function paint(canvas: HTMLCanvasElement, size: Size, stars: Star[], line: Point
     }
   }
   ctx.lineCap = ctx.lineJoin = "round";
-  const trace = (points: Point[]) => {
+  const connect = (spots: [number, number][]) => {
     ctx.beginPath();
-    points.forEach((p, i) => (i === 0 ? ctx.moveTo(...at(p)) : ctx.lineTo(...at(p))));
+    spots.forEach((p, i) => (i === 0 ? ctx.moveTo(...p) : ctx.lineTo(...p)));
     ctx.stroke();
   };
+  const trace = (points: Point[]) => connect(points.map(at));
+  ctx.strokeStyle = ctx.fillStyle = "#cdd6ff";
+  for (const { stars: own, has } of joined) {
+    const spots = own.map(at);
+    const extras = extrasOf(has, spots, width);
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 1;
+    connect([...spots, spots[0]]);
+    extras.forEach(connect);
+    ctx.globalAlpha = 0.95;
+    for (const [i, list] of [spots, ...extras].entries()) {
+      for (const [x, y] of list) {
+        ctx.beginPath();
+        ctx.arc(x, y, i === 0 ? 2.6 : 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
   if (line.length > 1) {
     ctx.globalAlpha = 0.35;
     ctx.strokeStyle = "#fff";
@@ -92,6 +113,11 @@ function paint(canvas: HTMLCanvasElement, size: Size, stars: Star[], line: Point
   if (hovered) ring(hovered, 7);
 }
 
+/** A constellation with the stars it has today. Songs move a little as they're played. */
+interface Joined extends Constellation {
+  stars: Star[];
+}
+
 const isCoarse = () => window.matchMedia("(pointer: coarse)").matches;
 
 /** A tape with these songs, on the shortest one that holds them all. */
@@ -101,6 +127,8 @@ function tapeOf(tracks: LocalTrack[]): Mixtape {
   const { minutes, sides } = tries.find((t) => t.left === 0) ?? tries[tries.length - 1];
   return { ...tape, minutes, sides };
 }
+
+const middleOf = (stars: Star[]) => (Math.min(...stars.map((s) => s.x)) + Math.max(...stars.map((s) => s.x))) / 2;
 
 function Sky({ stars, onClose, onTape }: { stars: Star[]; onClose: () => void; onTape: (tape: Mixtape) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -117,6 +145,33 @@ function Sky({ stars, onClose, onTape }: { stars: Star[]; onClose: () => void; o
   const aspect = size.width / size.height;
   const picked = useMemo(() => (line.length > 1 ? songsAlong(stars, line, aspect) : []), [stars, line, aspect]);
   const on = useMemo(() => stars.find((s) => s.song.track.path === playing) ?? null, [stars, playing]);
+  const surprises = useAppStore((s) => s.surprises);
+  const [sky, setSky] = useState(readConstellations);
+  const joined = useMemo((): Joined[] => {
+    if (!surprises || sky.length === 0) return [];
+    const known = new Map(stars.map((s) => [s.song.track.path, s]));
+    // With songs that left the library it may be too small to see
+    return sky.map((c) => ({ ...c, stars: c.paths.flatMap((p) => known.get(p) ?? []) })).filter((c) => c.stars.length > 2);
+  }, [surprises, sky, stars]);
+  useMet("constellation", joined.length > 0);
+  /** Songs that were drawn around stay joined. */
+  const join = (loop: Point[], keep: boolean) => {
+    const made = surprises && isLoop(loop, aspect) ? constellationOf(loop, songsAlong(stars, loop, aspect), stars) : null;
+    if (!made) return;
+    const more = addConstellation(sky, made);
+    setSky(more);
+    if (keep) saveConstellations(more);
+  };
+  const forget = (name: string) => {
+    const fewer = sky.filter((c) => c.name !== name);
+    setSky(fewer);
+    saveConstellations(fewer);
+  };
+  useSummon("constellation", () => {
+    const most = stars.reduce((a, b) => (b.song.plays > a.song.plays ? b : a));
+    const middle = { x: Math.max(0.25, Math.min(0.75, most.x)), y: Math.max(0.3, Math.min(0.6, most.y)) };
+    join(Array.from({ length: 25 }, (_, i) => ({ x: middle.x + (Math.cos((i * Math.PI) / 12) * 0.28) / aspect, y: middle.y + Math.sin((i * Math.PI) / 12) * 0.28 })), false);
+  });
   const began = useRef<{ x: number; y: number } | null>(null);
 
   useLayoutEffect(() => {
@@ -135,8 +190,8 @@ function Sky({ stars, onClose, onTape }: { stars: Star[]; onClose: () => void; o
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    if (canvas.current) paint(canvas.current, size, stars, line, picked, hovered ?? tapped);
-  }, [size, stars, line, picked, hovered, tapped]);
+    if (canvas.current) paint(canvas.current, size, stars, line, picked, hovered ?? tapped, joined);
+  }, [size, stars, line, picked, hovered, tapped, joined]);
 
   const pointOf = (e: React.PointerEvent): Point => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -185,7 +240,7 @@ function Sky({ stars, onClose, onTape }: { stars: Star[]; onClose: () => void; o
             setDrawing(false);
             const from = began.current;
             began.current = null;
-            if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > CLICK_PX || line.length > 4) return;
+            if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > CLICK_PX || line.length > 4) return join(line, true);
             setLine([]);
             const star = starAt(stars, pointOf(e), aspect, e.pointerType === "mouse" ? 0.05 : 0.09);
             // Where there's no star, the way there begins at the song that's on
@@ -198,6 +253,17 @@ function Sky({ stars, onClose, onTape }: { stars: Star[]; onClose: () => void; o
           onPointerLeave={() => setHovered(null)}
         />
         {on && <span aria-hidden className="fy-sky-now" data-plays={isPlaying} style={{ left: `${on.x * 100}%`, top: `${(1 - on.y) * 100}%` }} />}
+        {!drawing && joined.map((c) => (
+          <DropdownMenu key={c.name}>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className="fy-sky-joined" style={{ left: `clamp(4.5rem, ${middleOf(c.stars) * 100}%, calc(100% - 4.5rem))`, top: `min(${(1 - Math.min(...c.stars.map((s) => s.y))) * 100}% + 1.1rem, 100% - 1.1rem)` }}>{c.name}</button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center">
+              <DropdownMenuItem onSelect={() => (void usePlayerStore.getState().playLocalTracks(c.stars.map((s) => s.song.track), { startIndex: 0, shuffle: false }), onClose())}><Play /> Play its songs</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => forget(c.name)}><X /> Let it go</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ))}
         <span aria-hidden className="fy-sky-name left-3 top-2">Lively</span>
         <span aria-hidden className="fy-sky-name bottom-2 left-3">Calm and slow</span>
         <span aria-hidden className="fy-sky-name bottom-2 right-3">Fast</span>
@@ -213,7 +279,7 @@ function Sky({ stars, onClose, onTape }: { stars: Star[]; onClose: () => void; o
             )}
           </div>
         )}
-        {line.length === 0 && !shown && <p aria-hidden className="fy-sky-hint">{on ? `Draw a line, or ${coarse ? "tap" : "click"} where the music should go` : coarse ? "Draw a line, or tap a star" : "Draw a line, or click a star to play it"}</p>}
+        {line.length === 0 && !shown && joined.length === 0 && <p aria-hidden className="fy-sky-hint">{on ? `Draw a line, or ${coarse ? "tap" : "click"} where the music should go` : coarse ? "Draw a line, or tap a star" : "Draw a line, or click a star to play it"}</p>}
       </div>
       <div className="fy-sky-row">
         {ROUTES.map(({ id, label, line: route }) => <button key={id} type="button" className="fy-chip" onClick={() => (setTapped(null), setLine(route))}>{label}</button>)}

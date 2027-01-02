@@ -1,14 +1,21 @@
 import { useEffect, useState } from "react";
 import { useMet } from "@/components/party/Met";
-import { HIDDEN_AFTER_MS, justEnded, LULLABY, LULLABY_BEAT_MS } from "@/lib/party/eggs";
+import { calendarNow } from "@/lib/clock";
+import { simulations } from "@/lib/dev/simulating";
+import { HIDDEN_AFTER_MS, justEnded } from "@/lib/party/eggs";
+import { boxTune, countHeard, timesHeard } from "@/lib/party/musicBox";
 import { usePartyStore } from "@/lib/party/partyStore";
+import { keyNow } from "@/lib/party/shelfTune";
 import { useSummon } from "@/lib/party/summon";
 import { Instrument } from "@/lib/studio/instrument";
+import { useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 /** Much quieter than the music was, since nobody expects it. */
 const LOUDNESS = 0.35;
+/** Whoever plays along in Keys goes first. After this long without a note, the music box goes on. */
+const LISTENS_MS = 1800;
 
 const listening = () => {
   const { track, isPlaying, progressMs, queue } = usePlayerStore.getState();
@@ -22,8 +29,11 @@ const listening = () => {
 export function HiddenTrack({ open }: { open: boolean }) {
   const [phase, setPhase] = useState<"no" | "waiting" | "playing">("no");
 
+  // Keys is in the Studio, and the music box can be heard there too
+  const stays = useAppStore((s) => s.route.type === "studio");
+  const here = open || (stays && phase === "playing");
   useEffect(() => {
-    if (!open) return setPhase("no");
+    if (!here) return setPhase("no");
     let before = listening();
     return usePlayerStore.subscribe(() => {
       const now = listening();
@@ -31,7 +41,7 @@ export function HiddenTrack({ open }: { open: boolean }) {
       else if (now.isPlaying || now.song !== before.song) setPhase("no");
       before = now;
     });
-  }, [open]);
+  }, [here]);
 
   useSummon("hidden", () => setPhase("playing"));
   useEffect(() => {
@@ -53,12 +63,17 @@ export function HiddenTrack({ open }: { open: boolean }) {
     }
     box.setVolume(volume * LOUDNESS);
     let timer = 0;
+    // In the key of the song that ended
+    const { key, cents } = keyNow();
+    const tune = boxTune(timesHeard(), calendarNow(), key);
+    if (simulations().length === 0) countHeard();
     const next = (i: number) => {
-      if (i === LULLABY.length) return void (timer = window.setTimeout(() => setPhase("no"), 4000));
-      const [note, beats] = LULLABY[i];
-      // An octave up, like the small comb of a music box
-      box.play(note + 12, "bells", { strength: 0.55 });
-      timer = window.setTimeout(() => next(i + 1), beats * LULLABY_BEAT_MS);
+      if (i === tune.length) return void (timer = window.setTimeout(() => setPhase("no"), 4000));
+      const played = usePlayerStore.getState().along()?.sound?.playedAt ?? -Infinity;
+      const waits = played + LISTENS_MS - performance.now();
+      if (waits > 0) return void (timer = window.setTimeout(() => next(i), waits));
+      box.play(tune[i].note, "bells", { cents, strength: 0.55 });
+      timer = window.setTimeout(() => next(i + 1), tune[i].ms);
     };
     next(0);
     return () => {
@@ -67,7 +82,7 @@ export function HiddenTrack({ open }: { open: boolean }) {
     };
   }, [phase]);
 
-  const plays = open && phase === "playing";
+  const plays = here && phase === "playing";
   useMet("hidden", plays);
   // Under the title, where no layout covers it
   useEffect(() => {

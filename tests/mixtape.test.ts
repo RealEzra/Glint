@@ -3,7 +3,7 @@ import { djSong, rankEnergy } from "../src/lib/foryou/smartDj";
 import { evenly, songsAlong, starAt, starMap } from "../src/lib/foryou/starMap";
 import { TrackFinder } from "../src/lib/local/playlists";
 import type { LocalTrack } from "../src/lib/local/types";
-import { type DeckSeen, fillTape, mergeTapes, moveSong, newTape, readTapeFile, readTapes, sideMs, sideRoom, stepDeck, tapeFile, tapeSongs } from "../src/lib/tape/mixtape";
+import { type DeckSeen, fillTape, mergeTapes, moveSong, newTape, readTapeFile, readTapes, sideMs, sideRoom, stepDeck, tapeFile, tapeSongs, wearOf } from "../src/lib/tape/mixtape";
 
 const track = (n: number, more: Partial<LocalTrack> = {}): LocalTrack => ({ path: `/${n}.mp3`, title: `Song ${n}`, artist: `Artist ${n}`, album: `Album ${n}`, durationMs: 240_000, ...more });
 const songs = Array.from({ length: 40 }, (_, i) => track(i));
@@ -116,5 +116,23 @@ describe("the music map", () => {
     expect(evenly([{ x: 0, y: 0 }, { x: 0.1, y: 0 }, { x: 1, y: 0 }], 3, 1).map((p) => p.x)).toEqual([0, 0.5, 1]);
     expect(starAt(stars, stars[12], 1.6)).toBe(stars[12]);
     expect(starAt(stars, { x: 0.9, y: 0.1 }, 1.6)).toBeNull();
+  });
+});
+
+describe("a loved tape", () => {
+  const song = { path: "/a.mp3", title: "A", artist: "B", album: "", durationMs: 200_000 };
+  const tape = (heard: number, sides: [typeof song[], typeof song[]] = [[song], [song]]) => ({ ...newTape(1, "t"), heard, sides });
+
+  test("wears in after 5, 15 and 40 times through, and a time has as many sides as the tape", () => {
+    expect([9, 10, 29, 30, 79, 80].map((heard) => wearOf(tape(heard)))).toEqual([0, 1, 1, 2, 2, 3]);
+    expect([4, 5].map((heard) => wearOf(tape(heard, [[song], []])))).toEqual([0, 1]);
+    expect(wearOf(newTape(1, "t"))).toBe(0);
+  });
+
+  test("is remembered here, and new for whoever gets it", () => {
+    expect(readTapes(JSON.parse(JSON.stringify([tape(31)])))[0].heard).toBe(31);
+    expect(readTapes([{ ...tape(1), heard: "many" }])[0].heard).toBe(undefined);
+    expect(tapeFile(tape(31))).not.toContain("heard");
+    expect(readTapeFile(tapeFile(tape(31)), 1, "n").heard).toBe(undefined);
   });
 });

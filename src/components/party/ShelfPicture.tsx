@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { BunniesSitting } from "@/components/party/Bunnies";
 import { Ball } from "@/components/party/DiscoBall";
-import { LunaSitting, LunaSleeping } from "@/components/party/Luna";
+import { LunaPeeking, LunaSitting, LunaSleeping } from "@/components/party/Luna";
 import { METALS } from "@/components/shared/VinylRecord";
 import { usePartyStore } from "@/lib/party/partyStore";
 import type { Surprise } from "@/lib/party/shelf";
@@ -227,6 +227,70 @@ function TypingBunnies() {
   );
 }
 
+function InTheCrate() {
+  return (
+    <>
+      <Scene><rect x="9" y="17" width="40" height="40" rx="2" fill="#d9825b" transform="rotate(-5 29 37)" /></Scene>
+      <LunaPeeking />
+      <Scene>
+        <rect x="40" y="25" width="38" height="38" rx="2" fill="#4f7f93" transform="rotate(4 59 44)" />
+        <circle cx="60" cy="43" r="9" fill="#f0d8a8" />
+        <path d="M0 54h96v18H0z" fill="#3b2415" />
+        <path d="M0 54h96" stroke="#fff" strokeOpacity="0.2" />
+      </Scene>
+    </>
+  );
+}
+
+function Constellation() {
+  const head = [[38, 40], [55, 38], [64, 50], [56, 62], [40, 62], [30, 51]];
+  const ears = [[[38, 40], [30, 22], [33, 9], [42, 24], [38, 40]], [[55, 38], [54, 21], [64, 8], [65, 24], [55, 38]]];
+  const line = (spots: number[][]) => spots.map(([x, y]) => `${x},${y}`).join(" ");
+  return (
+    <Scene>
+      {scattered(22, 91).map(({ x, y, near }, i) => <circle key={i} cx={x * 96} cy={y * 72} r={0.3 + near * 0.5} fill="#fff" opacity={0.25 + near * 0.35} />)}
+      <g fill="none" stroke="#cdd6ff" strokeOpacity="0.55" strokeWidth="0.7">
+        <polygon points={line(head)} />
+        {ears.map((ear, i) => <polyline key={i} points={line(ear)} />)}
+      </g>
+      {[...head, ...ears.flatMap((ear) => ear.slice(1, 4))].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i < 6 ? 1.5 : 1} fill="#eef1ff" />)}
+    </Scene>
+  );
+}
+
+function LovedTape() {
+  return (
+    <Scene>
+      <rect x="15" y="14" width="66" height="44" rx="4" fill="#26262c" stroke="#fff" strokeOpacity="0.2" />
+      <path d="M20 18.5h56v20l-2 1.5.4 2-2.6 1-.4 2.3-2 .7H20z" fill="#efe6d2" />
+      <path d="M20 37.5h54l-1.5 8H20z" fill="#3fa34d" opacity="0.85" />
+      <path d="M25 26c4-4 6 3 10 0s6 2 10-1 7 2 12 0" fill="none" stroke="#4a463f" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M62 18.5c-1 9 2 18 1 27" fill="none" stroke="#8b7a55" strokeOpacity="0.4" />
+      <rect x="31" y="31" width="34" height="10" rx="5" fill="#17171b" />
+      {[38, 58].map((x) => <circle key={x} cx={x} cy="36" r="2.8" fill="none" stroke="#ece6d6" strokeWidth="1.5" strokeDasharray="1.5 1.43" />)}
+      <rect x="-12" y="-3.5" width="24" height="7" fill="#e9d393" opacity="0.62" transform="translate(70 20) rotate(28)" />
+    </Scene>
+  );
+}
+
+function Ribboned() {
+  return (
+    <Scene>
+      <rect x="13" y="10" width="70" height="46" rx="4" fill="#26262c" stroke="#fff" strokeOpacity="0.2" />
+      <rect x="18" y="14.5" width="60" height="26" rx="2" fill="#f6f0e2" />
+      <text x="48" y="23.5" textAnchor="middle" fontSize="8" fontStyle="italic" fontWeight="700" fill="#3a3630">For …</text>
+      <rect x="31" y="27.5" width="34" height="10" rx="5" fill="#17171b" />
+      {[38, 58].map((x) => <circle key={x} cx={x} cy="32.5" r="2.8" fill="none" stroke="#ece6d6" strokeWidth="1.5" strokeDasharray="1.5 1.43" />)}
+      <rect x="12.5" y="44" width="71" height="5.5" fill="#d5566b" />
+      <g transform="translate(66 46.5)">
+        <path d="M-1 1q-3 9-10 14l5 0 2 4q6-8 5-18zM1 1q3 8 9 13l-5 0-1 4q-6-8-5-17z" fill="#9c2a3f" />
+        <path d="M0 0C-4-8-13-10-15-6s0 9 4 10S-3 2 0 0ZM0 0C4-8 13-10 15-6s0 9-4 10S3 2 0 0Z" fill="#e8667a" stroke="#8f2338" strokeWidth="0.6" />
+        <rect x="-2.6" y="-3.2" width="5.2" height="6.4" rx="2" fill="#c8485e" />
+      </g>
+    </Scene>
+  );
+}
+
 function RainbowOver() {
   return (
     <Scene>
@@ -281,8 +345,8 @@ function Morning() {
 }
 
 const PICTURES: Record<Surprise, () => ReactNode> = {
-  luna: LunaSitting,
-  bunnies: BunniesSitting,
+  luna: () => <LunaSitting />,
+  bunnies: () => <BunniesSitting />,
   snow: Snow,
   rain: Rain,
   newyear: NewYear,
@@ -298,6 +362,12 @@ const PICTURES: Record<Surprise, () => ReactNode> = {
   hidden: MusicBox,
   silence: Silence,
   rider: Rider,
+  crate: InTheCrate,
+  earphones: () => <BunniesSitting earphones />,
+  constellation: Constellation,
+  worn: LovedTape,
+  ribbon: Ribboned,
+  ears: () => <BunniesSitting />,
   rainbow: RainbowOver,
   halloween: EyesInTheDark,
   birthday: BirthdayCandle,

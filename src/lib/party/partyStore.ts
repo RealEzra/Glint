@@ -17,6 +17,12 @@ interface PartyStore {
   callPets: (who: PetChoice | "any") => void;
   /** Without a name, all of them. */
   sendPetsAway: (pet?: Pet) => void;
+  /** The bunnies have earphones in, one each. */
+  sharing: boolean;
+  /** The disco ball is on its way down. Luna takes a look. */
+  disco: boolean;
+  /** Something gave them a fright, and they listen until the next beat. */
+  startled: "frozen" | "thump" | null;
   /** Who was petted last since Glint started. They leave prints in the lyrics. */
   petted: Pet | null;
   setPetted: (pet: Pet) => void;
@@ -79,6 +85,9 @@ export const usePartyStore = create<PartyStore>((set, get) => ({
     if (useAppStore.getState().surprises) set({ pets: petsOf(who === "any" ? anyPets(get().pets, Math.random()) : who) });
   },
   sendPetsAway: (pet) => set({ pets: pet ? get().pets.filter((p) => p !== pet) : [] }),
+  sharing: false,
+  disco: false,
+  startled: null,
   petted: null,
   setPetted: (pet) => set({ petted: pet }),
   dusty: null,

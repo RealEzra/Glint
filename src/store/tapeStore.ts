@@ -109,6 +109,11 @@ export const useTapeStore = create<TapeStore>((set, get) => {
       // A repeating queue has begun again by now
       const player = usePlayerStore.getState();
       if (player.isPlaying) void player.togglePlay();
+      try {
+        store(get().tapes.map((t) => (t.id === tape.id ? { ...t, heard: (t.heard ?? 0) + 1 } : t)));
+      } catch {
+        // No room left, so it stays as new as it is
+      }
       if (deck.side === 1 || tape.sides[1].length === 0) return eject();
       if (get().auto) void get().play(deck.id, 1);
       else set({ deck: { ...deck, waiting: true } });
@@ -202,7 +207,8 @@ export const useTapeStore = create<TapeStore>((set, get) => {
     auto: loadAuto(),
     save: (tape) => {
       const { tapes } = get();
-      store(tapes.some((t) => t.id === tape.id) ? tapes.map((t) => (t.id === tape.id ? tape : t)) : [tape, ...tapes]);
+      // It may have been played while someone wrote on it
+      store(tapes.some((t) => t.id === tape.id) ? tapes.map((t) => (t.id === tape.id ? { ...tape, ...(t.heard && { heard: t.heard }) } : t)) : [tape, ...tapes]);
       get().dropDraft(tape.id);
     },
     remove: (id) => {
