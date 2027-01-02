@@ -1,9 +1,9 @@
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { Save, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { Save, Trash2, X } from "lucide-react";
 import { useKeysMidiStore } from "@/components/studio/useKeysMidi";
-import { Knob, type KnobLearn } from "@/components/studio/Knob";
-import { KEYS_PADS, midiLabel, type MidiTarget, targetName } from "@/lib/effects/midi";
-import { hasMidi, useMidiStore } from "@/lib/effects/midiController";
+import { Knob } from "@/components/studio/Knob";
+import { MapButton, Mapping, type MidiPlace, useLearn } from "@/components/studio/MidiMapping";
+import { KEYS_PADS } from "@/lib/effects/midi";
 import {
   cutoffAt, cutoffPart, envelopePath, FILTERS, filterPath, isSameSound, keepSound, LIMITS, MAX_SOUND_NAME, MOST_KEPT, type OwnSound, rangeOf, SOUND_BEATS, type SoundBeats, soundName, SOUNDS, USUAL_SOUND, type Wave, WAVES
 } from "@/lib/studio/ownSound";
@@ -14,6 +14,9 @@ const change = (patch: Partial<OwnSound>) => {
   const { keysOwn, change } = useStudioStore.getState();
   change({ keysOwn: { ...keysOwn, ...patch } });
 };
+
+/** What has no knob on the screen. */
+const PLACES: MidiPlace[] = [["keys-cutoff", "Cutoff"], ["keys-resonance", "Resonance"], ["keys-volume", "Volume"], ...KEYS_PADS.map((p): MidiPlace => [`press-${p.id}`, p.label])];
 
 const WAVE_PATHS: Record<Wave, string> = {
   sawtooth: "M1 11L9 2V11L17 2V11",
@@ -30,14 +33,14 @@ const hertz = (v: number) => (v < 995 ? `${Math.round(v)} Hz` : `${(v / 1000).to
 export function OwnSoundPanel() {
   const sound = useStudioStore((s) => s.keysOwn);
   const away = useKeysMidiStore((s) => s.away);
-  const learn = useLearn();
+  const learn = useLearn("sound");
   const knob = (name: keyof typeof LIMITS, label: string, full: string, shown: string) => (
     <Knob label={label} name={full} value={sound[name]} shown={shown} {...rangeOf(name)} hardware={away[name]} learn={learn(`keys-${name}`)} usual={USUAL_SOUND[name]} onChange={(value) => change({ [name]: value })} />
   );
   return (
     <section aria-label="Your sound" className="studio-own">
       <Sounds sound={sound} />
-      <Mapping />
+      <Mapping part="sound" places={PLACES} hint="Click a knob here, then move the one on your controller that should turn it." />
       <div className="studio-own-parts">
         <Part name="Waves">
           <Waves label="First wave" value={sound.wave} onPick={(wave) => change({ wave })} />
@@ -159,70 +162,6 @@ function FilterPad({ sound }: { sound: OwnSound }) {
   );
 }
 
-/** What moves a control now, for the knob on the screen that stands for it. */
-function useLearn() {
-  const { learning, map, learn } = useMidiStore();
-  const mapping = useKeysMidiStore((s) => s.mapping);
-  return (target: MidiTarget): KnobLearn | undefined => {
-    if (!mapping) return undefined;
-    const source = map[target];
-    const waiting = learning === target;
-    return { waiting, shown: waiting ? "Move it" : source ? midiLabel(source) : "Not set", onPick: () => learn(waiting ? null : target) };
-  };
-}
-
-/** Starts giving out the controls of a controller. */
-function MapButton() {
-  const { status, names, connect } = useMidiStore();
-  const { mapping, setMapping } = useKeysMidiStore();
-  if (!hasMidi() && status !== "on") return null;
-  const press = async () => {
-    if (mapping) return setMapping(false);
-    if (status !== "on") await connect();
-    if (useMidiStore.getState().status === "on") setMapping(true);
-  };
-  return (
-    <button type="button" className="studio-key" aria-pressed={mapping} disabled={status === "asking"} title="Let the knobs and pads on your controller move these. They work while Keys is open with Your sound." onClick={() => void press()}>
-      <SlidersHorizontal aria-hidden /> {mapping ? "Done" : status === "on" && names.length === 0 ? "Map MIDI (no controller)" : "Map MIDI"}
-    </button>
-  );
-}
-
-/** Everything that has no knob on the screen, and how to forget one. */
-function Mapping() {
-  const mapping = useKeysMidiStore((s) => s.mapping);
-  const { learning, map, forget } = useMidiStore();
-  const learn = useLearn();
-  useEffect(() => {
-    if (!mapping) return;
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      if (useMidiStore.getState().learning) useMidiStore.getState().learn(null);
-      else useKeysMidiStore.getState().setMapping(false);
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [mapping]);
-  if (!mapping) return null;
-  const waits = learning && targetName(learning);
-  const others: [MidiTarget, string][] = [["keys-cutoff", "Cutoff"], ["keys-resonance", "Resonance"], ["keys-volume", "Volume"], ...KEYS_PADS.map((p): [MidiTarget, string] => [`press-${p.id}`, p.label])];
-  return (
-    <div className="studio-own-map">
-      <p role="status" className="text-xs">
-        {waits ? `${learning.startsWith("press-") ? "Press a pad or key" : "Turn a knob or move a fader"} on your controller for ${waits}.` : "Click a knob here, then move the one on your controller that should turn it."}
-      </p>
-      <div className="flex flex-wrap gap-1.5">
-        {others.map(([target, label]) => {
-          const { waiting, shown, onPick } = learn(target)!;
-          return <button key={target} type="button" className="studio-key" aria-pressed={waiting} onClick={onPick}>{label}: {shown}</button>;
-        })}
-        {learning && map[learning] && <button type="button" className="studio-key" onClick={() => { forget(learning); useMidiStore.getState().learn(null); }}><X aria-hidden /> Forget {targetName(learning)}</button>}
-      </div>
-    </div>
-  );
-}
-
 /** Sounds to start from, and the ones that someone kept. */
 function Sounds({ sound }: { sound: OwnSound }) {
   const kept = useStudioStore((s) => s.keysKept);
@@ -261,7 +200,7 @@ function Sounds({ sound }: { sound: OwnSound }) {
         <>
           <button type="button" className="studio-key" disabled={!!value} title="Keep this sound under a name" onClick={() => setNaming("")}><Save aria-hidden /> Save</button>
           {mine && <button type="button" className="studio-key" onClick={remove}><Trash2 aria-hidden /> Remove</button>}
-          <MapButton />
+          <MapButton part="sound" title="Let the knobs and pads on your controller move these. They work while Keys is open with Your sound." />
         </>
       ) : (
         <form

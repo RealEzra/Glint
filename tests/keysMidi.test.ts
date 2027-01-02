@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { KEYS_PADS, learnMidi, midiAction, type MidiTarget, readBend, readMidiMap, targetName } from "../src/lib/effects/midi";
+import { DRUM_PADS, KEYS_PADS, learnMidi, midiAction, type MidiTarget, readBend, readMidiMap, targetName } from "../src/lib/effects/midi";
 import { Pickup } from "../src/lib/effects/pickup";
 import { knobPart, knobValue } from "../src/lib/studio/dsp";
 import { type Amount, LIMITS, rangeOf } from "../src/lib/studio/ownSound";
@@ -15,7 +15,7 @@ test("every knob of someone's own sound can be learned, and is still there after
   const again = readMidiMap(JSON.parse(JSON.stringify(map)));
   expect(again).toEqual(map);
   AMOUNTS.forEach((name, i) => expect(midiAction(again, knob(i, 127))).toEqual({ turn: name, part: 1 }));
-  expect(midiAction(again, { type: "note", channel: 9, number: 0, value: 0 })).toEqual({ press: "next", on: false });
+  expect(midiAction(again, { type: "note", channel: 9, number: 0, value: 0 })).toEqual({ press: "next", on: false, strength: 0 });
   for (const target of Object.keys(again)) expect(targetName(target as MidiTarget)).not.toContain("-");
 });
 
@@ -53,4 +53,15 @@ test("a hardware knob takes over when it gets to the value, from either side", (
   expect(up.turn("a", 0.1, 0.2)).toBe(true);
   const down = new Pickup<"a">();
   expect([0.9, 0.6, 0.51].map((part) => down.turn("a", part, 0.5))).toEqual([false, false, true]);
+});
+
+test("pads play the drums as hard as they're hit, and survive saving", () => {
+  let map = {};
+  DRUM_PADS.forEach(({ id }, i) => (map = learnMidi(map, `press-${id}`, { type: "note", channel: 9, number: 36 + i, value: 90 })!));
+  const again = readMidiMap(JSON.parse(JSON.stringify(map)));
+  expect(Object.keys(again)).toHaveLength(DRUM_PADS.length);
+  expect(midiAction(again, { type: "note", channel: 9, number: 36, value: 127 })).toEqual({ press: "drum-kick", on: true, strength: 1 });
+  expect(DRUM_PADS.map(({ id }) => targetName(`press-${id}`))).toContain("Cowbell");
+  // The same key on another channel still plays the piano
+  expect(midiAction(again, { type: "note", channel: 0, number: 36, value: 90 })).toBeNull();
 });

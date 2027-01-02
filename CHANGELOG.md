@@ -15,6 +15,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - A drum machine in Keys: draw beats step by step on eight drums, with four patterns that can take turns, swing, ready-made beats, and a button that turns the beat into a loop
 - The Ambient player and Up next show the Jam's queue while you're in one, and you can add songs there
 - A Jam's code is hidden until you press the eye, so it doesn't show when you stream or share your screen. Copy link works while it's hidden
+- Pads on a MIDI controller can play the drums in Keys, start the drum machine and change its pattern
 
 ### Fixed
 - A new loop in **Keys** no longer skips its first note the first time it repeats.

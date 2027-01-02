@@ -92,6 +92,16 @@ test("the drum machine waits for the bar when something else plays", async () =>
   expect(along.machinePlace).toMatchObject({ pattern: 0, step: 5 });
 });
 
+test("a pad hits a drum once, and a loop keeps how hard", async () => {
+  const along = await make();
+  along.loops.bars = 1;
+  along.pressLoop(0);
+  along.tap("cowbell", 0.4);
+  go(along, 3.1);
+  expect(along.loops.loops[0]).toMatchObject({ state: "playing", events: [{ sound: { drum: "cowbell", strength: 0.4 } }] });
+  expect(times("cowbell")).toHaveLength(2);
+});
+
 test("drums go on without a song, from the first hit", async () => {
   const along = await make();
   along.ownBpm = 60;

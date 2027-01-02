@@ -4,6 +4,8 @@ import type { KeysKnob, KeysPad } from "@/lib/effects/midi";
 import { onKeysMidi, useMidiStore } from "@/lib/effects/midiController";
 import { Pickup } from "@/lib/effects/pickup";
 import { knobPart, knobValue } from "@/lib/studio/dsp";
+import { PATTERN_NAMES } from "@/lib/studio/drumMachine";
+import { KIT } from "@/lib/studio/instrument";
 import { FILTERS, rangeOf, SOUNDS, WAVES } from "@/lib/studio/ownSound";
 import { useStudioStore } from "@/lib/studio/studioStore";
 import { useMessageStore } from "@/store/messageStore";
@@ -12,17 +14,18 @@ import { usePlayerStore } from "@/store/playerStore";
 /** The pitch wheel goes this far each way, in cents. */
 const BEND = 200;
 
+/** What the controls on the hardware are given out for. */
+export type MappedPart = "sound" | "drums";
 interface KeysMidi {
-  /** Controls on the hardware are being given out. */
-  mapping: boolean;
-  setMapping: (mapping: boolean) => void;
+  mapping: MappedPart | null;
+  setMapping: (mapping: MappedPart | null) => void;
   /** Hardware knobs that haven't been turned to their value yet, and where they are. */
   away: Partial<Record<KeysKnob, number>>;
 }
 export const useKeysMidiStore = create<KeysMidi>((set) => ({
-  mapping: false,
+  mapping: null,
   setMapping: (mapping) => {
-    if (!mapping) useMidiStore.getState().learn(null);
+    useMidiStore.getState().learn(null);
     set({ mapping });
   },
   away: {},
@@ -30,8 +33,15 @@ export const useKeysMidiStore = create<KeysMidi>((set) => ({
 
 const after = <T,>(all: readonly T[], now: T): T => all[(all.indexOf(now) + 1) % all.length];
 
-function press(pad: KeysPad) {
-  const { keysVoice, keysOwn, keysKept, change } = useStudioStore.getState();
+function press(pad: KeysPad, strength: number) {
+  const { keysVoice, keysOwn, keysKept, keysDrums, change } = useStudioStore.getState();
+  const along = usePlayerStore.getState().along();
+  const drum = KIT.find((d) => pad === `drum-${d.id}`);
+  // Even a soft tap has to be heard
+  if (drum) return along?.tap(drum.id, 0.25 + strength * 0.75);
+  if (pad === "machine") return along?.machineRuns ? along.stopMachine() : along?.startMachine();
+  const pattern = PATTERN_NAMES.findIndex((name) => pad === `pattern-${name}`);
+  if (pattern >= 0) return change({ keysDrums: { ...keysDrums, shown: pattern } });
   if (keysVoice !== "own") return;
   if (pad === "next" || pad === "previous") {
     const all = [...keysKept, ...SOUNDS];
@@ -40,7 +50,7 @@ function press(pad: KeysPad) {
     change({ keysOwn: { ...all[to].sound } });
     useMessageStore.getState().show(all[to].name);
   } else if (pad === "filter") change({ keysOwn: { ...keysOwn, filter: after(FILTERS.map((f) => f.id), keysOwn.filter) } });
-  else change({ keysOwn: { ...keysOwn, [pad]: after(WAVES.map((w) => w.id), keysOwn[pad]) } });
+  else if (pad === "wave" || pad === "second") change({ keysOwn: { ...keysOwn, [pad]: after(WAVES.map((w) => w.id), keysOwn[pad]) } });
 }
 
 /** Knobs, pads, the pedal and the pitch wheel, while Keys is open. `release` lets a key go that the pedal held. */
@@ -82,7 +92,7 @@ export function useKeysMidi(release: (by: string) => void) {
       held.clear();
       pedal.current.down = false;
       useKeysMidiStore.setState({ away: {} });
-      useKeysMidiStore.getState().setMapping(false);
+      useKeysMidiStore.getState().setMapping(null);
     };
   }, [release]);
 

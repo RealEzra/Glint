@@ -272,9 +272,16 @@ export class PlayAlong {
     this.loops.ended(note, this.heardAt(0));
   }
 
-  private hit(drum: Drum, wait = 0) {
-    this.instrument?.hit(drum, wait);
-    this.loops.played({ drum }, this.heardAt(wait));
+  private hit(drum: Drum, wait = 0, strength?: number) {
+    this.instrument?.hit(drum, wait, strength);
+    this.loops.played(strength === undefined ? { drum } : { drum, strength }, this.heardAt(wait));
+  }
+
+  /** Hits a drum once. Loops record it. */
+  tap(drum: Drum, strength: number) {
+    this.begin();
+    this.hit(drum, 0, strength);
+    this.onHit(drum);
   }
 
   private count() {

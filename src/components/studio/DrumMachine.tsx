@@ -1,9 +1,11 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { ArrowRight, Infinity as Endless, Play, Plus, Square, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { MapButton, Mapping, type MidiPlace } from "@/components/studio/MidiMapping";
 import { useFrames } from "@/components/studio/Screen";
 import { useDrawing } from "@/components/studio/useDrawing";
 import { useSongPlays } from "@/components/studio/useSongPlays";
 import { Slider } from "@/components/ui/slider";
+import { DRUM_PADS } from "@/lib/effects/midi";
 import { BEATS, emptyPattern, type Hit, isEmpty, type Machine, MACHINE_STEPS, MOST_TURNS, type Pattern, PATTERN_NAMES, sameHits } from "@/lib/studio/drumMachine";
 import { type Drum, KIT } from "@/lib/studio/instrument";
 import { useStudioStore } from "@/lib/studio/studioStore";
@@ -11,6 +13,7 @@ import { useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 const STEPS = Array.from({ length: MACHINE_STEPS }, (_, i) => i);
+const PLACES = DRUM_PADS.map((p): MidiPlace => [`press-${p.id}`, p.label]);
 const SAYS = ["off", "on", "loud"];
 const along = () => usePlayerStore.getState().along();
 const now = () => useStudioStore.getState().keysDrums;
@@ -129,7 +132,9 @@ export function DrumMachine() {
           <span className="studio-engraved">Swing</span>
           <Slider min={0} max={100} value={[Math.round(swing * 100)]} aria-label="Swing" onValueChange={([v]) => change({ swing: v / 100 })} />
         </label>
+        <MapButton part="drums" title="Let the pads on your controller play the drums. They work while Keys is open." />
       </div>
+      <Mapping part="drums" places={PLACES} hint="Click a drum here, then press the pad on your controller that should play it." />
 
       <div role="group" aria-label="Drum" className="studio-machine-choice">
         {KIT.map(({ id, name }) => (

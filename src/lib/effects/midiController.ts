@@ -39,7 +39,8 @@ export function onMidiNote(then: (played: MidiNote) => void): () => void {
 export interface KeysHands {
   /** Knobs, from 0 to 1. Only the last place of each one, once per frame. */
   turn(knobs: [KeysKnob, number][]): void;
-  press(pad: KeysPad): void;
+  /** `strength` is from 0 to 1. */
+  press(pad: KeysPad, strength: number): void;
   /** The sustain pedal. */
   pedal(down: boolean): void;
   /** The pitch wheel, from -1 to 1. */
@@ -130,7 +131,7 @@ export const useMidiStore = create<MidiStore>((set, get) => {
     const action = midiAction(map, message);
     if (!action && message.type === "note") players.forEach((play) => play({ note: message.number, strength: message.value / 127 }));
     if (!action && message.type === "cc" && message.number === PEDAL) hands.forEach((h) => h.pedal(message.value >= 64));
-    if (action && "press" in action) return void (action.on && hands.forEach((h) => h.press(action.press)));
+    if (action && "press" in action) return void (action.on && hands.forEach((h) => h.press(action.press, action.strength)));
     if (action && "turn" in action) {
       if (hands.size > 0) turned.set(action.turn, action.part);
       timer ||= window.setTimeout(turnKnobs, KNOB_MS);

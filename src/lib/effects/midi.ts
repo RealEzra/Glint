@@ -1,3 +1,5 @@
+import { PATTERN_NAMES } from "@/lib/studio/drumMachine";
+import { KIT } from "@/lib/studio/instrument";
 import { type Amount, LIMITS } from "@/lib/studio/ownSound";
 import { type CutId, CUTS, type Effects, HOLD_EFFECTS, type HoldEffect } from "@/lib/local/effects";
 
@@ -21,7 +23,14 @@ export const KEYS_PADS = [
   { id: "second", label: "Second wave" },
   { id: "filter", label: "Kind of filter" },
 ] as const;
-export type KeysPad = (typeof KEYS_PADS)[number]["id"];
+/** The same for its drums. */
+export const DRUM_PADS = [
+  ...KIT.map(({ id, name }) => ({ id: `drum-${id}` as const, label: name })),
+  { id: "machine" as const, label: "Play or stop" },
+  ...PATTERN_NAMES.map((name) => ({ id: `pattern-${name}` as const, label: `Pattern ${name}` })),
+];
+const PADS = [...KEYS_PADS, ...DRUM_PADS];
+export type KeysPad = (typeof PADS)[number]["id"];
 export type MidiTarget = MidiKnob | `keys-${KeysKnob}` | `press-${KeysPad}` | HoldEffect | CutId;
 
 /** One knob, pad or key on the hardware. */
@@ -41,7 +50,7 @@ export interface MidiMessage extends MidiSource {
 }
 
 const KEYS_KNOBS = [...Object.keys(LIMITS), "volume"].map((name) => `keys-${name}` as `keys-${KeysKnob}`);
-const TARGETS: MidiTarget[] = [...MIDI_KNOBS.map((k) => k.id), ...KEYS_KNOBS, ...KEYS_PADS.map((p) => `press-${p.id}` as const), ...HOLD_EFFECTS.map((e) => e.id), ...CUTS.map((c) => c.id)];
+const TARGETS: MidiTarget[] = [...MIDI_KNOBS.map((k) => k.id), ...KEYS_KNOBS, ...PADS.map((p) => `press-${p.id}` as const), ...HOLD_EFFECTS.map((e) => e.id), ...CUTS.map((c) => c.id)];
 const isKnob = (target: MidiTarget): target is MidiKnob | `keys-${KeysKnob}` => target.startsWith("keys-") || MIDI_KNOBS.some((k) => k.id === target);
 const same = (a: MidiSource | undefined, b: MidiSource) => a?.type === b.type && a.channel === b.channel && a.number === b.number;
 
@@ -57,7 +66,7 @@ export const PEDAL = 64;
 
 /** What a target is called, for saying that it lost its control. */
 export function targetName(target: MidiTarget): string {
-  const pad = KEYS_PADS.find((p) => target === `press-${p.id}`);
+  const pad = PADS.find((p) => target === `press-${p.id}`);
   if (pad) return pad.label;
   if (target.startsWith("keys-")) return KEYS_NAMES[target.slice(5) as KeysKnob];
   return [...MIDI_KNOBS, ...HOLD_EFFECTS, ...CUTS].find((t) => t.id === target)?.label ?? target;
@@ -95,7 +104,7 @@ export function learnMidi(map: MidiMap, target: MidiTarget, message: MidiMessage
   return { ...rest, [target]: source };
 }
 
-export type MidiAction = { knob: MidiKnob; value: number } | { turn: KeysKnob; part: number } | { press: KeysPad; on: boolean } | { hold: HoldEffect; on: boolean } | { cut: CutId; on: boolean };
+export type MidiAction = { knob: MidiKnob; value: number } | { turn: KeysKnob; part: number } | { press: KeysPad; on: boolean; strength: number } | { hold: HoldEffect; on: boolean } | { cut: CutId; on: boolean };
 
 const isCut = (target: MidiTarget): target is CutId => CUTS.some((c) => c.id === target);
 
@@ -106,7 +115,7 @@ export function midiAction(map: MidiMap, message: MidiMessage): MidiAction | nul
   const { type, value } = message;
   const on = type === "note" ? value > 0 : value >= 64;
   if (isCut(target)) return { cut: target, on };
-  if (target.startsWith("press-")) return { press: target.slice(6) as KeysPad, on };
+  if (target.startsWith("press-")) return { press: target.slice(6) as KeysPad, on, strength: value / 127 };
   if (target.startsWith("keys-")) return { turn: target.slice(5) as KeysKnob, part: value / 127 };
   if (!isKnob(target)) return { hold: target as HoldEffect, on };
   return { knob: target as MidiKnob, value: target === "filter" ? filterValue(value) : Math.round((value / 127) * 100) / 100 };
