@@ -1,4 +1,4 @@
-import { ambient, hurrySunrise, lend, openStudio } from "@/dev/sims/show";
+import { ambient, hurrySunrise, lend, openStudio, page, until } from "@/dev/sims/show";
 import { ensureSong, playMadeUp } from "@/dev/sims/song";
 import type { Sim } from "@/dev/sims/types";
 import { moveCalendar } from "@/lib/clock";
@@ -10,6 +10,7 @@ import { summon } from "@/lib/party/summon";
 import { type AppPrefs, useAppStore } from "@/store/appStore";
 import { useEffectsStore } from "@/store/effectsStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { useWindowStore } from "@/store/windowStore";
 
 const app = useAppStore.getState;
 const party = usePartyStore.getState;
@@ -177,6 +178,14 @@ const SHOW: Record<Surprise, Show> = {
     app().navigate({ type: "foryou" });
     // Once more sends them away
     return thenSummon("streak", () => void summon("streak"));
+  },
+  typing: async () => {
+    ensureSong();
+    page({ type: "lyrics" });
+    await settle();
+    useWindowStore.getState().ask("type");
+    await until(() => document.querySelector(".type-bunnies"));
+    return thenSummon("typing", () => void summon("typing"));
   },
   party: () => {
     app().setAmbientOpen(false);

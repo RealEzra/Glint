@@ -454,3 +454,57 @@
   inset-block: 0.2rem;
   background: var(--foreground);
 }
+
+/* Two bunnies between the line and its time. They need room, and take it only while they're here. */
+.type-bunnies {
+  position: relative;
+  height: 0;
+  transition: height 300ms var(--ease-out);
+  pointer-events: none;
+}
+.type-bunnies:not([data-phase="away"]) {
+  height: 3.75rem;
+  margin-bottom: -1.25rem;
+}
+.type-bunnies > span {
+  position: absolute;
+  bottom: 0;
+  width: 4.5rem;
+  transition: left 200ms ease-out;
+}
+.type-bunnies svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.type-bunnies span span {
+  display: block;
+  transform-origin: 50% 100%;
+}
+.type-bunnies [data-hop="0"] {
+  animation: type-hop-a 260ms ease-out;
+}
+.type-bunnies [data-hop="1"] {
+  animation: type-hop-b 260ms ease-out;
+}
+.type-bunnies[data-phase="leaves"] > span {
+  animation: type-bunnies-leave 700ms ease-in forwards;
+}
+/* Twice the same, so the next key can begin it again */
+@keyframes type-hop-a {
+  40% { transform: translateY(-38%) rotate(-5deg); }
+}
+@keyframes type-hop-b {
+  40% { transform: translateY(-38%) rotate(-5deg); }
+}
+@keyframes type-bunnies-leave {
+  25% { transform: translate(18%, -35%); }
+  50% { transform: translate(40%, 0); }
+  75% { opacity: 1; transform: translate(70%, -35%); }
+  100% { opacity: 0; transform: translate(110%, 0); }
+}
+:root:is([data-reduce-motion="true"], [data-motion="minimal"]) .type-bunnies :is(span, [data-hop]) {
+  animation: none;
+  transition: none;
+}

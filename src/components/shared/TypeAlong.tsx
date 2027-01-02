@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Languages, Pause, RotateCcw, X } from "lucide-react";
+import { TypeBunnies } from "@/components/party/TypeBunnies";
 import { Button } from "@/components/ui/button";
 import { useLyrics } from "@/hooks/useLyrics";
 import { useRomanized } from "@/hooks/useRomanized";
@@ -242,6 +243,7 @@ export function TypeAlong({ song: track, onEnd }: { song: NonNullable<Track>; on
               <span className="type-due" key={game.wrong} data-wrong={game.wrong > 0 || undefined}>{line.chars[behind]}</span>
               <span>{line.chars.slice(behind + 1).join("")}</span>
             </p>
+            <TypeBunnies clean={game.clean} hits={game.hits} part={behind / line.chars.length} />
             <span aria-hidden className="type-time"><span ref={bar} /></span>
             <p aria-hidden className="type-next">{lines[game.line + 1]?.chars.join("") ?? ""}</p>
             {/* Over the lines, so a click or tap anywhere brings the keyboard back */}

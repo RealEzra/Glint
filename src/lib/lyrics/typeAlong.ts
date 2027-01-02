@@ -44,9 +44,13 @@ export interface TypeGame {
   /** How many of those in a row. */
   streak: number;
   bestStreak: number;
+  /** Whether a wrong key was hit in this line. */
+  slipped: boolean;
+  /** Whole lines in a row without any wrong key. */
+  clean: number;
 }
 
-export const NEW_GAME: TypeGame = { line: 0, at: 0, skipped: false, hits: 0, wrong: 0, done: 0, streak: 0, bestStreak: 0 };
+export const NEW_GAME: TypeGame = { line: 0, at: 0, skipped: false, hits: 0, wrong: 0, done: 0, streak: 0, bestStreak: 0, slipped: false, clean: 0 };
 
 /** Letters that aren't on other keyboards, as people type them there. Accents are gone by then. */
 const OTHER_LETTERS: Record<string, string> = { ß: "ss", ø: "o", æ: "ae", œ: "oe", ł: "l", đ: "d", ð: "d", ħ: "h", ŧ: "t", ı: "i", þ: "th" };
@@ -84,7 +88,7 @@ export const mayType = (lines: readonly TypeLine[], { line }: TypeGame, atMs: nu
 
 function nextLine(game: TypeGame, whole: boolean): TypeGame {
   const streak = whole ? game.streak + 1 : 0;
-  return { ...game, line: game.line + 1, at: 0, skipped: false, done: game.done + (whole ? 1 : 0), streak, bestStreak: Math.max(game.bestStreak, streak) };
+  return { ...game, line: game.line + 1, at: 0, skipped: false, done: game.done + (whole ? 1 : 0), streak, bestStreak: Math.max(game.bestStreak, streak), slipped: false, clean: whole && !game.slipped ? game.clean + 1 : 0 };
 }
 
 /** What was typed since the last time. A wrong letter doesn't count as typed, and a space gives up on the word. */
@@ -101,9 +105,9 @@ export function typeText(lines: readonly TypeLine[], game: TypeGame, text: strin
       if (!inWord || letters[letters.length - 1].word === 0) continue;
       let at = now.at;
       while (letters[at]?.word === due.word) at++;
-      now = { ...now, at, skipped: true };
+      now = { ...now, at, skipped: true, clean: 0 };
     } else if (key === due.key) now = { ...now, at: now.at + 1, hits: now.hits + 1 };
-    else now = { ...now, wrong: now.wrong + 1 };
+    else now = { ...now, wrong: now.wrong + 1, slipped: true, clean: 0 };
     if (now.at >= letters.length) now = nextLine(now, !now.skipped);
   }
   return now;

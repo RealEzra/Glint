@@ -22,6 +22,17 @@ describe("typing along", () => {
     expect(accuracy(game)).toBe(75);
   });
 
+  test("lines without any wrong key are counted until the first mistake", () => {
+    const first = typeText(lines, NEW_GAME, "dont stop cafe", 1000);
+    expect(first.clean).toBe(1);
+    const slip = typeText(lines, first, "x", 6000);
+    expect(slip).toMatchObject({ clean: 0, streak: 1 });
+    // The line with the mistake doesn't count either, although it's whole
+    expect(typeText(lines, slip, "turn the dial up", 6000)).toMatchObject({ clean: 0, streak: 2 });
+    expect(typeText(lines, first, "turn the dial up", 6000).clean).toBe(2);
+    expect(passTime(lines, first, 12_000).clean).toBe(0);
+  });
+
   test("a space gives up on a word, and the line isn't whole then", () => {
     const skipped = typeText(lines, NEW_GAME, "do ", 1000);
     expect(skipped).toMatchObject({ at: 4, skipped: true });

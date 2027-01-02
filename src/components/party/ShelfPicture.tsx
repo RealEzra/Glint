@@ -216,6 +216,17 @@ function WarmSpot() {
   );
 }
 
+function TypingBunnies() {
+  return (
+    <>
+      <Scene>
+        {[0, 1, 2].map((row) => <g key={row} fill="#fff" opacity={0.22 + row * 0.08}>{[0, 1, 2, 3, 4, 5, 6].map((i) => <rect key={i} x={6 + i * 12 + row * 2.5} y={34 + row * 12} width="10" height="10" rx="2.5" />)}</g>)}
+      </Scene>
+      <BunniesSitting />
+    </>
+  );
+}
+
 function RainbowOver() {
   return (
     <Scene>
@@ -293,6 +304,7 @@ const PICTURES: Record<Surprise, () => ReactNode> = {
   speed: FortyFive,
   morning: Morning,
   streak: WarmSpot,
+  typing: TypingBunnies,
   party: () => null,
 };
 
