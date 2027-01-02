@@ -681,21 +681,6 @@
   transition: transform 90ms ease-out;
 }
 
-/* ---- A hidden track ---- */
-
-.party-hidden {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 12%;
-  z-index: 1;
-  text-align: center;
-  font-size: 0.8rem;
-  letter-spacing: 0.02em;
-  color: var(--foreground);
-  opacity: 0.55;
-  animation: note-shows 4s ease-out;
-}
-
 /* ---- 4′33″ ---- */
 
 .party-pet[data-still="true"] * {

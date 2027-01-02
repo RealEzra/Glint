@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { InBackdrop } from "@/components/party/InBackdrop";
-import { Met } from "@/components/party/Met";
+import { useMet } from "@/components/party/Met";
 import { HIDDEN_AFTER_MS, justEnded, LULLABY, LULLABY_BEAT_MS } from "@/lib/party/eggs";
+import { usePartyStore } from "@/lib/party/partyStore";
 import { useSummon } from "@/lib/party/summon";
 import { Instrument } from "@/lib/studio/instrument";
 import { useExtrasStore } from "@/store/extrasStore";
@@ -36,7 +36,8 @@ export function HiddenTrack({ open }: { open: boolean }) {
   useSummon("hidden", () => setPhase("playing"));
   useEffect(() => {
     if (phase !== "waiting") return;
-    const timer = window.setTimeout(() => setPhase("playing"), HIDDEN_AFTER_MS);
+    // Nobody wants a music box out of a window they put away
+    const timer = window.setTimeout(() => setPhase(document.hidden ? "no" : "playing"), HIDDEN_AFTER_MS);
     return () => window.clearTimeout(timer);
   }, [phase]);
 
@@ -66,11 +67,18 @@ export function HiddenTrack({ open }: { open: boolean }) {
     };
   }, [phase]);
 
-  if (!open || phase !== "playing") return null;
-  return (
-    <InBackdrop>
-      <Met id="hidden" />
-      <p role="status" className="party-hidden">A hidden track</p>
-    </InBackdrop>
-  );
+  const plays = open && phase === "playing";
+  useMet("hidden", plays);
+  // Under the title, where no layout covers it
+  useEffect(() => {
+    const song = usePlayerStore.getState().track?.id;
+    if (!plays || !song) return;
+    const { note: before, setNote } = usePartyStore.getState();
+    const note = { song, text: "A hidden track" };
+    setNote(note);
+    return () => {
+      if (usePartyStore.getState().note === note) setNote(before);
+    };
+  }, [plays]);
+  return null;
 }
