@@ -12,6 +12,7 @@ import java.io.File
 class SavedQueue(dir: File) {
   private val queueFile = File(dir, "last-queue.json")
   private val placeFile = File(dir, "last-queue-place.json")
+  private val soundFile = File(dir, "last-sound.json")
 
   /** `queue` looks like QueueSnapshot in src/lib/local/localQueue.ts. */
   @Synchronized
@@ -20,6 +21,12 @@ class SavedQueue(dir: File) {
   /** {track, upcoming, positionMs, finished} */
   @Synchronized
   fun writePlace(place: JSONObject) = write(placeFile, place)
+
+  /** Speed, equalizer and so on, which the page sends with each queue. Without the page it's the last ones. */
+  @Synchronized
+  fun writeSound(sound: JSONObject) = write(soundFile, sound)
+
+  fun readSound(): JSONObject? = read(soundFile)
 
   fun readQueue(): JSONObject? = read(queueFile)
 

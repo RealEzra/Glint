@@ -125,11 +125,23 @@
             android:name=".LocalPlaybackService"
             android:foregroundServiceType="mediaPlayback"
             android:process=":player"
-            android:exported="false">
+            android:exported="true">
+            <!-- Android asks for the last song, to show it in Quick Settings. The service turns other apps away. -->
             <intent-filter>
-                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- Play on a headset while Glint is closed -->
+        <receiver
+            android:name=".ResumeReceiver"
+            android:process=":player"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".JamService"
