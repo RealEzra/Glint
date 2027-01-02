@@ -56,6 +56,10 @@ export class HandsSender {
     if (build !== this.hands.build) this.change({ build });
   }
 
+  loop(loop: boolean) {
+    if (loop !== this.hands.loop) this.change({ loop });
+  }
+
   press(pad: number) {
     this.change({ pad: { pad, tap: ++this.taps, down: true } });
   }
@@ -66,8 +70,8 @@ export class HandsSender {
   }
 
   letGo() {
-    const { touch, build, pad } = this.hands;
-    if (touch || build || pad?.down) this.change({ touch: null, build: false, pad: pad && { ...pad, down: false } });
+    const { touch, build, loop, pad } = this.hands;
+    if (touch || build || loop || pad?.down) this.change({ touch: null, build: false, ...(loop && { loop: false }), pad: pad && { ...pad, down: false } });
   }
 
   /** The computer said something outside of this, like after cutting the pads. */
@@ -82,8 +86,8 @@ export class HandsSender {
     if (this.stopped) return;
     this.stopped = true;
     clearTimeout(this.timer);
-    const { touch, build, pad } = this.hands;
-    if (touch || build || pad || this.sending) void this.ends.send(EMPTY).catch(() => {});
+    const { touch, build, loop, pad } = this.hands;
+    if (touch || build || loop || pad || this.sending) void this.ends.send(EMPTY).catch(() => {});
   }
 
   private change(patch: Partial<Hands>) {
@@ -95,8 +99,8 @@ export class HandsSender {
   private plan() {
     if (this.sending || this.stopped) return;
     clearTimeout(this.timer);
-    const { touch, build, pad } = this.hands;
-    const gap = this.misses > 0 ? AGAIN_MS : this.fresh ? SEND_MS : touch || build || pad ? HOLD_MS : this.cutting ? CUTTING_MS : LOOK_MS;
+    const { touch, build, loop, pad } = this.hands;
+    const gap = this.misses > 0 ? AGAIN_MS : this.fresh ? SEND_MS : touch || build || loop || pad ? HOLD_MS : this.cutting ? CUTTING_MS : LOOK_MS;
     this.timer = setTimeout(() => void this.send(), Math.max(0, this.sentAt + gap - performance.now()));
   }
 

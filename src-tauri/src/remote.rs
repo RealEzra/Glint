@@ -88,15 +88,18 @@ pub struct Hands {
     pub touch: Option<Touch>,
     /// Holds Build-up.
     pub build: bool,
+    /// Holds a loop of the last beats.
+    #[serde(rename = "loop", default, skip_serializing_if = "std::ops::Not::not")]
+    pub looping: bool,
     pub pad: Option<PadTap>,
 }
 
-/// Where a finger is on the pad, in percent: the filter to both sides, and echo or reverb going up.
+/// Where a finger is on the pad, in percent: the filter to both sides, and echo or reverb going up. A dial only has the filter.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Touch {
     x: Percent<-100>,
-    y: Percent<0>,
+    y: Option<Percent<0>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

@@ -72,8 +72,8 @@ export const HOLD_EFFECTS = [
   { id: "rewind", label: "Rewind" },
 ] as const;
 
-/** An effect that only lasts while a button is held. */
-export type HoldEffect = (typeof HOLD_EFFECTS)[number]["id"];
+/** An effect that only lasts while a button is held. "loop" is the Car Thing's, and has no button here. */
+export type HoldEffect = (typeof HOLD_EFFECTS)[number]["id"] | "loop";
 
 export const MOODS: { id: string; label: string; effects: Partial<Effects> }[] = [
   { id: "slowed", label: "Slowed + reverb", effects: { tempo: 0.85, pitchFollowsSpeed: true, reverb: 0.45 } },

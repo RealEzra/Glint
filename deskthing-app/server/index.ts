@@ -6,7 +6,7 @@ import { LyricsFollower, type TimedLine as LyricLine } from "../../src/lib/lyric
 import { findOnlineLyrics } from "../src/onlineLyrics";
 import { pickPrefs, withPrefs } from "./prefs";
 import { type DesktopControl, DesktopPlayer, type DesktopState, type DeskThingTrack, noPlayback, type Playback } from "./desktop";
-import { askLibrary, coverAddress } from "./library";
+import { askHands, askLibrary, coverAddress } from "./library";
 import { Outbox } from "./outbox";
 
 export type UiStyle =
@@ -58,6 +58,8 @@ export interface GlintDeskThingState extends Playback {
   animationPreset: AnimationPreset;
   /** Small surprises are on in Glint. */
   surprises: boolean;
+  /** Glint plays this song itself, so it can be remixed. */
+  own: boolean;
 }
 
 function extractEntityName(entity: any): string {
@@ -301,6 +303,7 @@ const state: GlintDeskThingState = {
   showOnScreenControls: false,
   animationPreset: "expressive",
   surprises: false,
+  own: false,
 };
 
 // Both are followed on their own, and `state` has the one that the Car Thing shows
@@ -394,7 +397,7 @@ function broadcastState() {
 function showPlayback() {
   const fromDesktop = showsDesktop();
   const before = state.track?.id;
-  Object.assign(state, fromDesktop ? desktop.state : soloist);
+  Object.assign(state, fromDesktop ? desktop.state : soloist, { own: fromDesktop && desktop.own });
   // First, so a new song isn't sent with the last one's lyrics. Without a version this asks the computer each time, and Soloist reports a lot.
   if (fromDesktop) void lyricsFollower.update(state.track, companionUrl(), lyricsVersion);
   else if (state.track?.id !== before) void lyricsFollower.update(state.track, companionUrl());
@@ -788,6 +791,7 @@ const start = async () => {
       { id: "cycle_layout", name: "Cycle Widget Layout", description: "Switch between Split Karaoke, Pill, Big Art, and Vinyl Card", enabled: true },
       { id: "cycle_theme", name: "Cycle Theme", description: "Switch to the next theme", enabled: true },
       { id: "open_library", name: "Open Library", description: "Choose music from Glint's library, or see what's up next", enabled: true },
+      { id: "open_remix", name: "Open Remix", description: "Turn the dial for the filter and hold it for a loop, while Glint plays your own music", enabled: true },
       { id: "toggle_controls", name: "Toggle On-Screen Controls", description: "Show or hide on-screen media buttons", enabled: true },
     ] as any);
   } catch {
@@ -916,6 +920,9 @@ DeskThing.on("glint_cmd" as any, (data: any) => {
     case "cover":
       void answerCover(payload);
       break;
+    case "hands":
+      void askHands(companionUrl(), payload.hands).then((answer) => sendAnswer(payload.id, answer));
+      break;
     case "toggle_play":
       void sendSoloistCommand(state.isPlaying ? "pause" : "play");
       break;
@@ -1021,6 +1028,9 @@ DeskThing.on(DESKTHING_EVENTS.ACTION, (data: any) => {
       break;
     case "open_library":
       DeskThing.send({ type: "glint_open_library", payload: {} } as any);
+      break;
+    case "open_remix":
+      if (state.own) DeskThing.send({ type: "glint_open_remix", payload: {} } as any);
       break;
     case "toggle_controls":
       state.showOnScreenControls = !state.showOnScreenControls;

@@ -1105,6 +1105,119 @@ body,
   margin-right: 7px;
 }
 
+/* Remix: the filter on the dial */
+.dt-remix {
+  padding-bottom: 14px;
+}
+
+.dt-remix-middle {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 34px;
+}
+
+.dt-remix-words {
+  min-height: 72px;
+  margin-bottom: 18px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dt-remix-bar {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.dt-remix-words[role="alert"] {
+  font-size: 21px;
+}
+
+/* The middle, where nothing changes */
+.dt-remix-bar::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 2px;
+  height: 32px;
+  margin-left: -1px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.dt-remix-fill {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 7px;
+  background: var(--accent);
+}
+
+.dt-remix-knob {
+  position: absolute;
+  top: -13px;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  border-radius: 50%;
+  background: #f5f7fa;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+.dt-remix-bar input {
+  position: absolute;
+  top: -28px;
+  left: -20px;
+  width: calc(100% + 40px);
+  height: 70px;
+  margin: 0;
+  opacity: 0;
+}
+
+.dt-remix-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 26px;
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.dt-remix-loop {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 84px;
+  border: 2px solid var(--panel-border);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  touch-action: none;
+}
+
+.dt-remix-loop svg {
+  flex: none;
+  margin-right: 12px;
+}
+
+.dt-remix-loop[data-on="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
 .dt-row {
   display: flex;
   align-items: center;

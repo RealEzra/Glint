@@ -9,6 +9,10 @@ import { EQUALIZER_BANDS, EQUALIZER_Q, equalizerHeadroom, FLAT } from "@/lib/loc
 /** Long enough that moving a slider doesn't click. */
 const EASE_SECONDS = 0.02;
 const MAX_ECHO_SECONDS = 2;
+/** The song goes through this much memory all the time. */
+const LONGEST_LOOP = 2;
+/** A moment for the old piece to fade before its length changes. */
+const LOOP_FADES = 0.05;
 /** Short, or the first moment of a drum gets lost. */
 const PAD_EASE = 0.0015;
 /** After this many times the easing time, a control goes to its exact value. The rest of the way is less than anyone can hear. */
@@ -115,9 +119,11 @@ export class SoundRack {
   private build: BuildUp | null = null;
   private beatSeconds = 0.5;
   private longTail = false;
+  private madeAt: number;
 
   constructor(context = new AudioContext({ latencyHint: "playback" })) {
     this.context = context;
+    this.madeAt = context.currentTime;
     playThrough(context);
     const gain = (value = 1) => new GainNode(context, { gain: value });
 
@@ -168,8 +174,8 @@ export class SoundRack {
     this.pitch = { from: afterSide, dry: gain(), to: afterPitch, shifter: null };
     afterSide.connect(this.pitch.dry).connect(afterPitch);
 
-    // Stutter: a short piece goes around while nothing new comes in
-    this.loop = { input: gain(), dry: gain(), delay: new DelayNode(context, { maxDelayTime: 2, delayTime: 0.25 }), feedback: gain(0), wet: gain(0) };
+    // Stutter and loop: the last piece goes around while nothing new comes in
+    this.loop = { input: gain(), dry: gain(), delay: new DelayNode(context, { maxDelayTime: LONGEST_LOOP, delayTime: 0.25 }), feedback: gain(0), wet: gain(0) };
     const afterLoop = gain();
     afterPitch.connect(this.loop.dry).connect(afterLoop);
     afterPitch.connect(this.loop.input).connect(this.loop.delay);
@@ -461,6 +467,12 @@ export class SoundRack {
   hold(effect: HoldEffect | null) {
     const started = effect !== this.held;
     this.held = effect;
+    if (started && effect === "loop") {
+      // All at once, as it would be heard moving there
+      const { delayTime } = this.loop.delay;
+      delayTime.cancelScheduledValues(0);
+      delayTime.setValueAtTime(loopSeconds(this.beatSeconds, this.context.currentTime - this.madeAt), this.context.currentTime);
+    }
     this.apply();
     if (effect !== "echo-out" || !started) return;
     // What just played goes into the echo, then only the echo is left
@@ -575,8 +587,8 @@ export class SoundRack {
     this.blend(this.warmth, fx.warmth);
     this.blend(this.orbit, fx.orbit * 0.9, 0.2);
 
-    const stutter = held === "stutter";
-    if (!stutter) this.ease(this.loop.delay.delayTime, Math.min(2, this.beatSeconds / 2), 0.001);
+    const stutter = held === "stutter" || held === "loop";
+    if (!stutter) this.ease(this.loop.delay.delayTime, Math.min(LONGEST_LOOP, this.beatSeconds / 2), 0.001, { at: this.context.currentTime + LOOP_FADES });
     this.ease(this.loop.input.gain, stutter ? 0 : 1, 0.002);
     this.ease(this.loop.feedback.gain, stutter ? 1 : 0, 0.002);
     this.ease(this.loop.dry.gain, stutter ? 0 : 1, 0.004);
@@ -637,4 +649,10 @@ function roomSound(context: BaseAudioContext): AudioBuffer {
     for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
   }
   return buffer;
+}
+
+/** How long "loop" goes back: up to four beats, and never to before there was any sound. */
+export function loopSeconds(beat: number, heard: number): number {
+  const longest = Math.min(LONGEST_LOOP, heard);
+  return [4, 2, 1].map((beats) => beats * beat).find((seconds) => seconds <= longest) ?? Math.min(LONGEST_LOOP, beat / 2);
 }
