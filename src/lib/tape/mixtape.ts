@@ -24,6 +24,8 @@ export interface Mixtape {
   minutes: TapeMinutes;
   sides: [TapeSong[], TapeSong[]];
   createdAt: number;
+  /** How many of its sides were heard to the end. It wears in a little. A tape that's given away is new again. */
+  heard?: number;
 }
 
 export const MAX_LABEL = 40;
@@ -145,9 +147,16 @@ export function readTapes(saved: unknown): Mixtape[] {
   return (Array.isArray(saved) ? saved : []).filter(isObject).flatMap((t) => {
     if (typeof t.id !== "string" || !t.id || ids.has(t.id)) return [];
     ids.add(t.id);
-    return [{ ...readTape(t, true), id: t.id, createdAt: typeof t.createdAt === "number" && Number.isFinite(t.createdAt) ? t.createdAt : 0 }];
+    return [{ ...readTape(t, true), id: t.id, createdAt: typeof t.createdAt === "number" && Number.isFinite(t.createdAt) ? t.createdAt : 0, ...(place(t.heard) && { heard: place(t.heard) }) }];
   });
 }
+
+/** So many times through for a fold, then a worn corner, then a strip of sticky tape. */
+const WORN_AFTER = [5, 15, 40];
+
+/** How worn its label is, from 0 to 3. */
+export const wearOf = ({ heard = 0, sides }: Partial<Pick<Mixtape, "heard" | "sides">>) =>
+  WORN_AFTER.filter((times) => heard >= times * Math.max(1, (sides ?? []).filter((s) => s.length > 0).length)).length;
 
 /** Whether anyone would miss it. */
 export const isBlank = ({ label, note, sides }: Mixtape) => !label.trim() && !note.trim() && sides[0].length + sides[1].length === 0;

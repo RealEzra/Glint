@@ -10,6 +10,7 @@ import { summon } from "@/lib/party/summon";
 import { type AppPrefs, useAppStore } from "@/store/appStore";
 import { useEffectsStore } from "@/store/effectsStore";
 import { usePlayerStore } from "@/store/playerStore";
+import type { Mixtape } from "@/lib/tape/mixtape";
 import { type AskedWindow, useWindowStore } from "@/store/windowStore";
 
 const app = useAppStore.getState;
@@ -74,6 +75,20 @@ const inForYou = (id: Surprise, window: AskedWindow, shows: string, empty: strin
   if (await until(() => document.querySelector(shows), 2500)) return thenSummon(id, back);
   back();
   throw new Error(empty);
+};
+
+/** A mixtape that's only there for as long as this runs. */
+const madeUpTape = (more: Partial<Mixtape>): Show => async () => {
+  const { newTape } = await import("@/lib/tape/mixtape");
+  const { useTapeStore } = await import("@/store/tapeStore");
+  const tape = { ...newTape(2, "glint-made-up"), ...more };
+  const back = () => void useTapeStore.getState().remove(tape.id);
+  back();
+  useTapeStore.setState((s) => ({ tapes: [tape, ...s.tapes] }));
+  page({ type: "foryou" });
+  await settle();
+  document.getElementById("fy-tapes")?.scrollIntoView({ block: "start" });
+  return back;
 };
 
 /** Every surprise of the shelf has to be here, or this doesn't compile. */
@@ -175,6 +190,7 @@ const SHOW: Record<Surprise, Show> = {
       window.setTimeout(() => !party().sharing && party().sendPetsAway("bunnies"), 2200);
     });
   },
+  worn: madeUpTape({ label: "Summer in the car", heard: 90 }),
   rainbow: arrives("rainbow"),
   halloween: arrives("halloween"),
   birthday: arrives("birthday"),

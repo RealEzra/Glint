@@ -234,6 +234,21 @@ function Constellation() {
   );
 }
 
+function LovedTape() {
+  return (
+    <Scene>
+      <rect x="15" y="14" width="66" height="44" rx="4" fill="#26262c" stroke="#fff" strokeOpacity="0.2" />
+      <path d="M20 18.5h56v20l-2 1.5.4 2-2.6 1-.4 2.3-2 .7H20z" fill="#efe6d2" />
+      <path d="M20 37.5h54l-1.5 8H20z" fill="#3fa34d" opacity="0.85" />
+      <path d="M25 26c4-4 6 3 10 0s6 2 10-1 7 2 12 0" fill="none" stroke="#4a463f" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M62 18.5c-1 9 2 18 1 27" fill="none" stroke="#8b7a55" strokeOpacity="0.4" />
+      <rect x="31" y="31" width="34" height="10" rx="5" fill="#17171b" />
+      {[38, 58].map((x) => <circle key={x} cx={x} cy="36" r="2.8" fill="none" stroke="#ece6d6" strokeWidth="1.5" strokeDasharray="1.5 1.43" />)}
+      <rect x="-12" y="-3.5" width="24" height="7" fill="#e9d393" opacity="0.62" transform="translate(70 20) rotate(28)" />
+    </Scene>
+  );
+}
+
 function RainbowOver() {
   return (
     <Scene>
@@ -308,6 +323,7 @@ const PICTURES: Record<Surprise, () => ReactNode> = {
   crate: InTheCrate,
   earphones: () => <BunniesSitting earphones />,
   constellation: Constellation,
+  worn: LovedTape,
   rainbow: RainbowOver,
   halloween: EyesInTheDark,
   birthday: BirthdayCandle,
