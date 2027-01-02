@@ -239,6 +239,8 @@ export class KaraokeNight {
     this.claps.clear();
     this.silentSince = null;
     this.now = this.list.shift() ?? null;
+    // Whoever left during their own song
+    this.singers = this.singers.filter((s) => s.player !== "");
     if (!this.now) {
       this.phase = "lobby";
       return;
@@ -269,6 +271,9 @@ export class KaraokeNight {
     if (player === null) throw new QuizProblem("This screen shows the words. Join with a phone.");
     const name = readName(typed);
     if (!name) throw new QuizProblem("Type your name first.");
+    // Back while the song they left is still on
+    const left = this.singers.find((s) => s.player === "" && s.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+    if (left && !this.singers.some((s) => s.player === player)) left.player = player;
     if (this.singers.some((s) => s.player !== player && s.name.toLocaleLowerCase() === name.toLocaleLowerCase())) throw new QuizProblem("Someone already has that name.");
     const now = this.tools.now();
     const me = this.singers.find((s) => s.player === player);

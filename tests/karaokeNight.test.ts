@@ -168,3 +168,28 @@ test("without a TV the night ends, and everything is as before", async () => {
   expect(night.over).toBe(true);
   expect(log).toEqual(["pause", "restore"]);
 });
+
+test("who leaves during their own song is gone after it, and can come back at any time", async () => {
+  const names = () => look().singers.map((s) => s.name);
+  const toSong = async () => {
+    await act(null, { type: "next" });
+    await act(null, { type: "next" });
+  };
+  await sing("Ann", "a1");
+  await toSong();
+  await act("Ann", { type: "leave" });
+  expect(names()).toContain("Ann");
+  night.songEnded();
+  now += APPLAUSE_MS;
+  expect(names()).toEqual(["Bo", "Cy"]);
+  await act("Ann", { type: "join", name: "Ann" });
+  expect(names()).toEqual(["Bo", "Cy", "Ann"]);
+
+  await sing("Ann", "a2");
+  await act(null, { type: "next" });
+  expect(look().phase).toBe("singing");
+  await act("Ann", { type: "leave" });
+  await act("Ann", { type: "join", name: "ann" });
+  expect(names().filter((n) => n.toLowerCase() === "ann")).toHaveLength(1);
+  expect(look("Ann").you).toBe(look().now!.singer);
+});
