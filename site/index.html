@@ -6,12 +6,12 @@
     <title>Glint — Media Player</title>
     <meta
       name="description"
-      content="Music library, ambient player, synced karaoke lyrics, audio-reactive visualizers, DeskThing v0.11+ plugin, and OBS overlays for whatever's playing."
+      content="Play your music and play with it: karaoke lyrics, two decks, a remix studio, mixtapes, visualizers, and overlays for your stream or Car Thing."
     />
     <meta property="og:title" content="Glint — Media Player" />
     <meta
       property="og:description"
-      content="Music library, ambient player, synced karaoke lyrics, 10 themes, audio visualizers, DeskThing, Android, and OBS overlays."
+      content="Play your music and play with it: karaoke lyrics, two decks, a remix studio, mixtapes, visualizers, and overlays for your stream or Car Thing."
     />
     <meta property="og:url" content="https://glintmedia.app" />
     <meta property="og:type" content="website" />
@@ -40,6 +40,7 @@
 
         <nav class="nav-links" id="navLinks" aria-label="Main">
           <a href="#screenshots">Screenshots</a>
+          <a href="#play">Play</a>
           <a href="#features">Features</a>
           <a href="#platforms">Every screen</a>
           <a href="./looks">Looks</a>
@@ -105,7 +106,7 @@
         <div class="shots" tabindex="0" role="group" aria-label="Screenshots">
           <div class="shot-row">
             <a href="https://demo.glintmedia.app/?view=library" class="shot ">
-              <img src="./screenshots/library.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="Glint library showing a grid of eight album covers, with the player bar below" />
+              <img src="./screenshots/library.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="Glint library showing a grid of nine album covers, with the player bar below" />
               <span class="shot-text"><strong>Your library.</strong> Browse and search the music on your computer.</span>
             </a>
             <a href="https://demo.glintmedia.app/?view=library" class="shot shot-phone">
@@ -129,11 +130,52 @@
               <span class="shot-text"><strong>Visualizers.</strong> Neon Grid behind the Liquid Glass theme.</span>
             </a>
             <a href="https://demo.glintmedia.app/?view=stats" class="shot ">
-              <img src="./screenshots/stats.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="Listening stats with total time, day streak and a 14-day chart" />
+              <img src="./screenshots/stats.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="Listening stats with total time, day streak and a chart of each week" />
               <span class="shot-text"><strong>Listening stats.</strong> Kept on your device.</span>
             </a>
           </div>
         </div>
+      </section>
+
+      <!-- Hands-on -->
+      <section id="play" class="section container">
+        <div class="section-head">
+          <h2>Play with your music</h2>
+          <p>There's more to do than press play. Click one to try it in your browser.</p>
+        </div>
+
+        <div class="shots" tabindex="0" role="group" aria-label="Ways to play with your music">
+          <div class="shot-row">
+            <a href="https://demo.glintmedia.app/?view=decks" class="shot">
+              <img src="./screenshots/decks.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="Two records side by side with a mixer between them, matched to the same beat" />
+              <span class="shot-text"><strong>Two decks.</strong> Put the next song on a second record, match the beat and slide over.</span>
+            </a>
+            <a href="https://demo.glintmedia.app/?view=lyrics&amp;open=type" class="shot">
+              <img src="./screenshots/type-along.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="A line of lyrics, typed up to the word that is being sung" />
+              <span class="shot-text"><strong>Type along.</strong> Type each line while it’s being sung, and see how much you catch.</span>
+            </a>
+          </div>
+          <div class="shot-row">
+            <a href="https://demo.glintmedia.app/?view=foryou&amp;open=tape" class="shot">
+              <img src="./screenshots/mixtape.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="A cassette with a handwritten label and the songs on its two sides" />
+              <span class="shot-text"><strong>Mixtapes.</strong> Fill both sides, write the label, and turn it over halfway.</span>
+            </a>
+            <a href="https://demo.glintmedia.app/?view=foryou&amp;open=map" class="shot">
+              <img src="./screenshots/music-map.webp" width="1920" height="1200" loading="lazy" decoding="async" alt="Songs as stars in a night sky, with a line drawn through twelve of them" />
+              <span class="shot-text"><strong>Music map.</strong> Every star is a song. Draw a line, and it becomes your queue.</span>
+            </a>
+          </div>
+        </div>
+
+        <ul class="play-list">
+          <li><strong>Studio.</strong> Loop a beat, play parts of the song on pads, and record your remix.</li>
+          <li><strong>Keys.</strong> Play piano along with the song, with only the keys that fit.</li>
+          <li><strong>Practice.</strong> Slow a song down, change its key, and repeat the hard part.</li>
+          <li><strong>Guess the song.</strong> Play on your TV, with up to six people on their phones.</li>
+          <li><strong>Jam.</strong> Hear the same song as your friends, and vote on what comes next.</li>
+          <li><strong>Lights.</strong> Let your smart lights and keyboard follow the music.</li>
+        </ul>
+        <p class="play-note">Two decks, pads, keys, practice and lights are in the desktop app. Whatever changes the sound needs music that Glint plays itself.</p>
       </section>
 
       <!-- Features Grid -->

@@ -403,6 +403,27 @@ code {
   color: var(--fg);
 }
 
+.play-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px 28px;
+  margin: 36px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.play-list strong {
+  color: var(--fg);
+}
+
+.play-note {
+  margin-top: 24px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
 .platform-shot {
   display: block;
   width: 100%;
@@ -653,6 +674,7 @@ a.dl-cta:hover {
     padding-top: 44px;
   }
   .feature-grid,
+  .play-list,
   .platform-grid {
     grid-template-columns: 1fr;
   }
