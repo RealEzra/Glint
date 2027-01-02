@@ -268,6 +268,25 @@ function Ribboned() {
   );
 }
 
+function BarLamps() {
+  return (
+    <Scene>
+      <linearGradient id="shelf-lamp" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#ffd79a" stopOpacity="0.75" /><stop offset="1" stopColor="#ffb566" stopOpacity="0" /></linearGradient>
+      {[20, 48, 76].map((x) => (
+        <g key={x}>
+          <path d={`M${x - 6} 23L${x - 17} 62H${x + 17}L${x + 6} 23Z`} fill="url(#shelf-lamp)" />
+          <path d={`M${x} 0v12`} stroke="#0d0907" strokeWidth="1" />
+          <path d={`M${x - 8} 23a8 11 0 0 1 16 0z`} fill="#6f2f28" />
+          <ellipse cx={x} cy="23" rx="5" ry="2" fill="#fff2cf" />
+        </g>
+      ))}
+      <path d="M0 61h96v11H0z" fill="#5a3623" />
+      <path d="M0 61h96" stroke="#c98f5c" strokeWidth="0.8" />
+      <path d="M57 48h8l-1 13h-6z" fill="#f3dcae" opacity="0.75" />
+    </Scene>
+  );
+}
+
 function RainbowOver() {
   return (
     <Scene>
@@ -346,6 +365,7 @@ const PICTURES: Record<Surprise, () => ReactNode> = {
   ribbon: Ribboned,
   ears: () => <BunniesSitting />,
   moon: MoonFace,
+  lastcall: BarLamps,
   rainbow: RainbowOver,
   halloween: EyesInTheDark,
   birthday: BirthdayCandle,

@@ -8,6 +8,7 @@ import { FullShelf } from "@/components/party/FullShelf";
 import { Halloween } from "@/components/party/Halloween";
 import { HiddenTrack } from "@/components/party/HiddenTrack";
 import { Hush } from "@/components/party/Hush";
+import { LastCall } from "@/components/party/LastCall";
 import { MilestoneCard } from "@/components/party/MilestoneCard";
 import { NewYear } from "@/components/party/NewYear";
 import { PlayerPets } from "@/components/party/PlayerPets";
@@ -49,6 +50,7 @@ export function Party() {
           <Rainbow open={ambientOpen} />
           <Halloween open={ambientOpen} />
           <Sunrise open={ambientOpen} />
+          <LastCall open={ambientOpen} />
           <FullMoon open={ambientOpen} />
           <FullShelf />
           <Earphones />

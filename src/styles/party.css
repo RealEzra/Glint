@@ -845,6 +845,30 @@
   animation: sun-rises 720s ease-out both;
 }
 
+/* ---- Last call ---- */
+
+@keyframes lamps-go-up {
+  from { opacity: 0; }
+  /* They flicker once, as old ones do */
+  30% { opacity: 0.5; }
+  36% { opacity: 0.3; }
+}
+.party-lamps {
+  background:
+    radial-gradient(34% 62% at 18% -6%, rgb(255 205 138 / 0.5), rgb(255 170 96 / 0.16) 52%, transparent 78%),
+    radial-gradient(34% 62% at 50% -6%, rgb(255 205 138 / 0.5), rgb(255 170 96 / 0.16) 52%, transparent 78%),
+    radial-gradient(34% 62% at 82% -6%, rgb(255 205 138 / 0.5), rgb(255 170 96 / 0.16) 52%, transparent 78%),
+    rgb(255 190 120 / 0.1);
+  animation: lamps-go-up 5s ease-out;
+  transition: opacity 5.5s ease-in-out;
+}
+.party-lamps[data-lamps="down"] {
+  opacity: 0;
+}
+:root:is([data-motion="minimal"], [data-reduce-motion="true"]) .party-lamps {
+  animation: none;
+}
+
 /* ---- Full moon ---- */
 
 @keyframes moon-crosses {
@@ -1138,6 +1162,7 @@
 .shelf-picture[data-of="constellation"] { --scene: linear-gradient(#0c1030, #2a2450); }
 .shelf-picture[data-of="worn"] { --scene: linear-gradient(135deg, #7a5a45, #3a2a22); }
 .shelf-picture[data-of="ribbon"] { --scene: linear-gradient(135deg, #5b6d8f, #2c3550); }
+.shelf-picture[data-of="lastcall"] { --scene: linear-gradient(#3a2418, #17100c); }
 .shelf-picture[data-of="moon"] {
   --scene: linear-gradient(#0e1330, #2b2f58);
   --moon-1: #fffaf0;
