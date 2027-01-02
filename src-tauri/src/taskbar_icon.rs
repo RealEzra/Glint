@@ -55,7 +55,7 @@ pub fn shortcut_id(folder: &std::path::Path, exe: &std::path::Path) -> Option<St
     }
 }
 
-/// Sets the window's ICON_BIG, which Windows uses for the taskbar and Alt+Tab. `rgba` must hold exactly `width * height * 4` bytes.
+/// Sets the window's ICON_BIG, for Alt+Tab and, depending on the version of Windows, the taskbar. `rgba` must hold exactly `width * height * 4` bytes.
 pub fn set(hwnd: isize, rgba: &[u8], width: u32, height: u32) {
     let mut bgra = rgba.to_vec();
     let mut and_mask = Vec::with_capacity(rgba.len() / 4);

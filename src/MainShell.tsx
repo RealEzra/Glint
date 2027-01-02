@@ -39,7 +39,7 @@ import { useReducedMotion } from "@/lib/motion";
 import { AndroidUpdateNotice } from "@/components/settings/AndroidUpdates";
 import { applyShortcuts } from "@/components/settings/ShortcutsCard";
 import { ShortcutsDialog } from "@/components/settings/ShortcutsDialog";
-import { buildGlintLogoSvgString } from "@/components/shared/GlintLogo";
+import { buildGlintLogoSvgString } from "@/lib/logoSvg";
 import { useScreenRate } from "@/hooks/useScreenRate";
 import { useAndroidBack } from "@/hooks/useAndroidBack";
 import { useAndroidDock } from "@/hooks/useAndroidDock";
@@ -225,7 +225,7 @@ export function MainShell() {
     if (!isTauriRuntime() || isAndroidRuntime()) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+      const blob = new Blob([buildGlintLogoSvgString(appIcon, iconHex, true)], { type: "image/svg+xml;charset=utf-8" });
       const blobUrl = URL.createObjectURL(blob);
       const img = new Image();
       img.onload = () => {

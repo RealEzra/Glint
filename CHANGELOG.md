@@ -2,6 +2,11 @@
 
 What's new in each version of Glint. The app shows this file too, so write it for the people who use Glint.
 
+## Unreleased
+
+### Fixed
+- **Taskbar icon:** it follows the colors of the music again. Windows 11 left it out because it was too dark, so its background is colored too now.
+
 ## 0.9.0 - 2027-01-01
 
 ### New

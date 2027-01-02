@@ -512,7 +512,7 @@ async fn set_app_icon(
         let img = tauri::image::Image::new_owned(rgba, width, height);
         if let Some(win) = app_handle.get_webview_window("main") {
             let _ = win.set_icon(img.clone());
-            // Tauri only sets the small title-bar icon on Windows; the taskbar uses the big one
+            // Tauri only sets the small icon. Newer Windows 11 shows that one on the taskbar, older ones the big one
             #[cfg(target_os = "windows")]
             if let Ok(hwnd) = win.hwnd() {
                 taskbar_icon::set(hwnd.0 as isize, img.rgba(), width, height);
