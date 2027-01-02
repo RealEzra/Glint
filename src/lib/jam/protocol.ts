@@ -1,7 +1,8 @@
 /**
- * What Glint and the Jam server say to each other. Both use this file, so it has no imports from the app.
+ * What Glint and the Jam server say to each other. Both use this file, so neither has imports from the app.
  * A song is only described here. Its sound never leaves anyone's computer.
  */
+import { type DuelTheme, isDuelTheme } from "./duel";
 
 export const JAM_VERSION = 1;
 export const MAX_MEMBERS = 16;
@@ -33,6 +34,8 @@ export interface JamEntry extends JamSong {
   /** The member who added it, and the name for when that person is gone. */
   by: number;
   byName: string;
+  /** It won a song duel, so it plays before the others. */
+  duel?: true;
 }
 
 export type HasSong = "looking" | "yes" | "no";
@@ -44,6 +47,8 @@ export interface JamMember {
   here: boolean;
   /** Whether this person has the song that plays now. */
   has: HasSong;
+  /** Their Glint knows song duels. */
+  duels?: boolean;
 }
 
 export interface JamPlaying {
@@ -90,6 +95,21 @@ export interface JamAux {
   last: { title: string; byName: string; stars: number } | null;
 }
 
+/** Two people pick a song for the same theme, and the others vote which one plays. */
+export interface JamDuel {
+  theme: string;
+  by: [number, number];
+  phase: "picking" | "voting" | "over";
+  /** When this phase ends, in the server's time. */
+  until: number;
+  picked: [boolean, boolean];
+  /** Null while they're picked. One can be missing when someone took too long. */
+  songs: [JamSong | null, JamSong | null] | null;
+  /** Who voted, not for what. */
+  voted: number[];
+  result: { votes: [number, number]; winners: (0 | 1)[] } | null;
+}
+
 /** Everything that everyone in a Jam sees. */
 export interface JamState {
   members: JamMember[];
@@ -103,10 +123,12 @@ export interface JamState {
   settings: JamSettings;
   /** Null unless the aux is passed around. */
   aux: JamAux | null;
+  /** Null when there's none. Jam servers from before song duels don't send it. */
+  duel?: JamDuel | null;
 }
 
 export type ClientMessage =
-  | { type: "join"; version: number; name: string; token?: string }
+  | { type: "join"; version: number; name: string; token?: string; duels?: true }
   | { type: "leave" }
   | { type: "clock"; sent: number }
   | { type: "add"; song: JamSong; positionMs: number }
@@ -121,6 +143,10 @@ export type ClientMessage =
   | { type: "has"; id: number; has: HasSong }
   | { type: "react"; reaction: Reaction }
   | { type: "score"; id: number; stars: number }
+  | { type: "duel"; theme: DuelTheme; by: [number, number] }
+  | { type: "duelPick"; song: JamSong }
+  | { type: "duelVote"; side: 0 | 1 }
+  | { type: "duelEnd" }
   | { type: "settings"; change: Partial<JamSettings> }
   | { type: "host"; member: number }
   | { type: "kick"; member: number }
@@ -250,12 +276,24 @@ export function readClientMessage(data: unknown): ClientMessage | null {
       const { version, token } = from;
       const name = cleanName(from.name);
       if (!isWhole(version) || !name) return null;
-      if (token === undefined) return { type, version, name };
-      return typeof token === "string" && /^[a-f0-9]{32}$/.test(token) ? { type, version, name, token } : null;
+      const join = { type, version, name, ...(from.duels === true && { duels: true as const }) };
+      if (token === undefined) return join;
+      return typeof token === "string" && /^[a-f0-9]{32}$/.test(token) ? { ...join, token } : null;
     }
     case "leave":
     case "end":
+    case "duelEnd":
       return { type };
+    case "duel": {
+      const by = Array.isArray(from.by) && from.by.length === 2 && from.by.every(isWhole) ? (from.by as [number, number]) : null;
+      return by && isDuelTheme(from.theme) ? { type, theme: from.theme, by } : null;
+    }
+    case "duelPick": {
+      const song = readSong(from.song);
+      return song && { type, song };
+    }
+    case "duelVote":
+      return from.side === 0 || from.side === 1 ? { type, side: from.side } : null;
     case "skip":
       return id === undefined ? { type } : isWhole(id) ? { type, id } : null;
     case "clock":

@@ -1,4 +1,5 @@
 /** One Jam: who's in it, what plays and what comes next. It knows nothing about connections, so tests and the demo can use it too. */
+import { PICK_MS, RESULT_MS, type SavedDuel, showDuel, VOTE_MS, winnersOf } from "./duel";
 import {
   type ClientMessage,
   type CloseReason,
@@ -39,6 +40,7 @@ interface Member {
   token: string;
   goneAt: number | null;
   has: HasSong;
+  duels?: boolean;
 }
 
 /** What's kept while the server sleeps. */
@@ -60,6 +62,7 @@ export interface SavedRoom {
   known?: (string | { token: string; id: number })[];
   /** Only while the aux is passed around. */
   aux?: SavedAux | null;
+  duel?: SavedDuel | null;
 }
 
 interface SavedAux {
@@ -150,7 +153,7 @@ export class JamRoom {
   state(): JamState {
     const { members, host, now, votes, settings } = this.s;
     return {
-      members: members.map(({ id, name, goneAt, has }) => ({ id, name, here: goneAt === null, has })),
+      members: members.map(({ id, name, goneAt, has, duels }) => ({ id, name, here: goneAt === null, has, duels: Boolean(duels) })),
       host,
       queue: this.upcoming(),
       now,
@@ -159,6 +162,7 @@ export class JamRoom {
       // A Jam may have begun before the newest settings existed
       settings: { ...DEFAULT_SETTINGS, ...settings },
       aux: this.s.aux ? showAux(this.s.aux) : null,
+      duel: this.s.duel ? showDuel(this.s.duel) : null,
     };
   }
 
@@ -181,6 +185,7 @@ export class JamRoom {
       if (known) s.known = s.known?.filter((k) => k !== known);
     }
     member.goneAt = null;
+    member.duels = message.duels;
     s.emptySince = null;
     s.host ??= member.id;
     this.touch("members", "host", "votesNeeded", ...(this.inTurn() ? ["queue" as const] : []));
@@ -219,7 +224,7 @@ export class JamRoom {
         return void this.out.push({ message: { type: "reaction", by: id, reaction: message.reaction } });
       case "add": {
         if (s.settings.hostAdds && !isHost) return refuse("not-allowed");
-        const pick = s.settings.aux ? s.queue.findIndex((song) => song.by === id) : -1;
+        const pick = s.settings.aux ? s.queue.findIndex((song) => song.by === id && !song.duel) : -1;
         if (pick >= 0) {
           // One song each, so this is a change of mind
           s.queue = s.queue.map((song, i) => (i === pick ? { ...message.song, id: s.nextId++, by: id, byName: member.name } : song));
@@ -286,6 +291,33 @@ export class JamRoom {
         s.aux.given = [...s.aux.given.filter((g) => g.member !== id), { member: id, stars: message.stars }];
         return this.touch("aux");
       }
+      case "duel": {
+        if (!controls) return refuse("not-allowed");
+        const two = message.by.map((who) => this.member(who));
+        if (two[0] === two[1] || !two.every((m) => m?.duels && m.goneAt === null) || (s.duel && s.duel.phase !== "over")) return;
+        s.duel = { theme: message.theme, by: message.by, picks: [null, null], votes: [], phase: "picking", until: now + PICK_MS };
+        return this.touch("duel");
+      }
+      case "duelPick": {
+        const side = s.duel?.by.indexOf(id) ?? -1;
+        if (side < 0 || s.duel?.phase !== "picking") return;
+        s.duel.picks[side] = message.song;
+        if (s.duel.picks.every(Boolean)) Object.assign(s.duel, { phase: "voting", until: now + VOTE_MS });
+        this.touch("duel");
+        return this.countDuel(now);
+      }
+      case "duelVote": {
+        const { duel } = s;
+        if (duel?.phase !== "voting" || duel.by.includes(id)) return;
+        duel.votes = [...duel.votes.filter((v) => v.member !== id), { member: id, side: message.side }];
+        this.touch("duel");
+        return this.countDuel(now);
+      }
+      case "duelEnd":
+        if (!controls && !s.duel?.by.includes(id)) return refuse("not-allowed");
+        if (!s.duel || s.duel.phase === "over") return;
+        s.duel = null;
+        return this.touch("duel");
       case "settings": {
         if (!isHost) return refuse("not-allowed");
         s.settings = { ...s.settings, ...message.change };
@@ -324,8 +356,13 @@ export class JamRoom {
     for (const m of s.members.filter((m) => m.goneAt !== null && now >= m.goneAt + KEEP_PLACE_MS)) this.remove(m.id, now);
     this.passHost(now);
     if (s.emptySince !== null && now >= s.emptySince + EMPTY_MS) return this.end();
-    // While the server slept, several songs may have ended
-    for (let endsAt = this.songEnd(); endsAt !== null && endsAt <= now; endsAt = this.songEnd()) this.next(endsAt);
+    // While the server slept, several songs may have ended, and a duel too
+    for (;;) {
+      const [song, duel] = [this.songEnd() ?? Infinity, s.duel?.until ?? Infinity];
+      if (Math.min(song, duel) > now) return;
+      if (duel <= song) this.duelDue(duel);
+      else this.next(song);
+    }
   }
 
   /** When `tick` has something to do next. */
@@ -334,6 +371,7 @@ export class JamRoom {
     const times = [s.createdAt + MAX_AGE_MS];
     if (s.emptySince !== null) times.push(s.emptySince + EMPTY_MS);
     else times.push(this.songEnd() ?? Infinity);
+    if (s.duel) times.push(s.duel.until);
     for (const { id, goneAt } of s.members) {
       if (goneAt === null) continue;
       times.push(goneAt + KEEP_PLACE_MS);
@@ -355,8 +393,43 @@ export class JamRoom {
   }
 
   private upcoming(): JamEntry[] {
-    const { queue, members, now, lastBy } = this.s;
-    return this.inTurn() ? takeTurns(queue, members.map((m) => m.id), now?.song.by ?? lastBy) : queue;
+    const { queue, members } = this.s;
+    if (!this.inTurn()) return queue;
+    // Songs that won a duel aren't part of the turns
+    return [...queue.filter((q) => q.duel), ...takeTurns(queue.filter((q) => !q.duel), members.map((m) => m.id), this.lastTurn())];
+  }
+
+  private lastTurn() {
+    const { now, lastBy } = this.s;
+    return now && !now.song.duel ? now.song.by : lastBy;
+  }
+
+  /** Over as soon as everyone who can vote has. */
+  private countDuel(now: number) {
+    const { duel } = this.s;
+    if (duel?.phase !== "voting") return;
+    const waiting = this.here().some((m) => m.duels && !duel.by.includes(m.id) && !duel.votes.some((v) => v.member === m.id));
+    if (!waiting) this.endDuel(duel, now);
+  }
+
+  private duelDue(now: number) {
+    const { duel } = this.s;
+    // Someone who was alone in picking wins
+    if (duel && duel.phase !== "over" && duel.picks.some(Boolean)) return this.endDuel(duel, now);
+    this.s.duel = null;
+    this.touch("duel");
+  }
+
+  private endDuel(duel: SavedDuel, now: number) {
+    const { s } = this;
+    const songs = winnersOf(duel).map((side): JamEntry => {
+      const by = duel.by[side];
+      return { ...duel.picks[side]!, id: s.nextId++, by, byName: this.member(by)?.name ?? "", duel: true };
+    });
+    s.queue = [...songs, ...s.queue];
+    Object.assign(duel, { phase: "over", until: now + RESULT_MS });
+    this.touch("duel", "queue");
+    if (!s.now) this.next(now);
   }
 
   private touch(...parts: (keyof JamState)[]) {
@@ -383,7 +456,7 @@ export class JamRoom {
     const [song] = this.upcoming();
     if (song) return this.start(song, now, positionMs);
     this.countScores();
-    this.s.lastBy = this.s.now?.song.by ?? this.s.lastBy;
+    this.s.lastBy = this.lastTurn();
     this.s.now = null;
     this.newSong();
   }
@@ -394,7 +467,7 @@ export class JamRoom {
     s.queue = s.queue.filter((q) => q !== song);
     // Someone who starts a Jam with the song they're playing shouldn't hear a gap
     s.now = { song, playing: true, positionMs, at: positionMs > 0 ? now : now + GAP_MS };
-    s.lastBy = song.by;
+    if (!song.duel) s.lastBy = song.by;
     this.newSong();
   }
 
@@ -433,6 +506,10 @@ export class JamRoom {
     s.members = s.members.filter((m) => m.id !== id);
     s.votes = s.votes.filter((v) => v !== id);
     if (s.host === id) s.host = this.here()[0]?.id ?? null;
+    if (s.duel && s.duel.phase !== "over" && s.duel.by.includes(id)) {
+      s.duel = null;
+      this.touch("duel");
+    }
     this.touch("members", "host", "votes", "queue");
     this.afterLeaving(now);
   }
@@ -440,7 +517,10 @@ export class JamRoom {
   private afterLeaving(now: number) {
     this.touch("votesNeeded");
     if (this.here().length === 0) this.s.emptySince ??= now;
-    else this.countVotes(now);
+    else {
+      this.countVotes(now);
+      this.countDuel(now);
+    }
   }
 
   private passHost(now: number) {
