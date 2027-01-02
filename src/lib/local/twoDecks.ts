@@ -100,6 +100,8 @@ interface Plate {
 /** Two records to mix by hand. One is the player's song, the other the next in the queue. */
 export class TwoDecks {
   on = false;
+  /** The page is closed, and both records play on until one of them is left. */
+  private away = false;
   private host: DecksHost;
   private plates: Record<Side, Plate> | null = null;
   private fader = 0;
@@ -116,6 +118,8 @@ export class TwoDecks {
   private steppedAt = 0;
   private toldAt = 0;
   onChange: (view: DecksView) => void = () => {};
+  /** The mix goes on without its page, or that's over. */
+  onAway: (away: boolean) => void = () => {};
 
   constructor(host: DecksHost) {
     this.host = host;
@@ -131,7 +135,12 @@ export class TwoDecks {
 
   open() {
     const { host } = this;
-    if (this.on || !host.rack()) return;
+    if (this.on) {
+      this.setAway(false);
+      this.tell();
+      return;
+    }
+    if (!host.rack()) return;
     host.settle();
     this.on = true;
     host.rack()?.setLouder("decks", true);
@@ -149,11 +158,28 @@ export class TwoDecks {
     this.tell();
   }
 
+  /** The page was closed. A mix where both are heard goes on, and ends by itself once one record is left. */
+  leave() {
+    if (this.on && this.mixing && (this.glide || SIDES.every((side) => this.levelOf(side) > 0))) this.setAway(true);
+    else this.close();
+  }
+
+  private get mixing() {
+    return this.otherPlays || this.otherWaits;
+  }
+
+  private setAway(away: boolean) {
+    if (this.away === away) return;
+    this.away = away;
+    this.onAway(away);
+  }
+
   /** The louder record plays on, and the other one is put away. With `stops`, nothing plays on. */
   close(stops = false) {
     if (!this.on || !this.plates) return;
     if (!stops && this.otherPlays && this.levelOf(otherSide(this.mainSide)) > this.levelOf(this.mainSide)) this.handOver();
     this.on = false;
+    this.setAway(false);
     this.host.rack()?.setLouder("decks", false);
     this.glide = null;
     this.stopOther();
@@ -463,6 +489,7 @@ export class TwoDecks {
       this.check();
     }
 
+    if (this.away && !this.mixing && !this.glide) this.close();
     if (!this.on && main.rate === 1) {
       window.clearInterval(this.timer);
       this.timer = undefined;

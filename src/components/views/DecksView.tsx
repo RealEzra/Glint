@@ -17,12 +17,13 @@ import { followColors } from "@/lib/studio/ink";
 import { formatDuration } from "@/lib/utils";
 import { useAppStore } from "@/store/appStore";
 import { useLibraryStore } from "@/store/libraryStore";
+import { useMixStore } from "@/store/mixStore";
 import { usePlayerStore } from "@/store/playerStore";
 
 const NAMES: Record<Side, string> = { left: "Left", right: "Right" };
 const SHOWN = 40;
 
-/** Opens the decks for as long as the page is shown. */
+/** Opens the decks for as long as the page is shown, or longer while both records play. */
 function useDecks(): { decks: TwoDecks | null; view: View | null } {
   const local = usePlayerStore((s) => s.localActive);
   const [view, setView] = useState<View | null>(null);
@@ -32,10 +33,11 @@ function useDecks(): { decks: TwoDecks | null; view: View | null } {
     setDecks(mine);
     if (!mine) return;
     mine.onChange = setView;
+    mine.onAway = (away) => useMixStore.setState({ away });
     mine.open();
     return () => {
       mine.onChange = () => {};
-      mine.close();
+      mine.leave();
       setView(null);
     };
   }, [local]);

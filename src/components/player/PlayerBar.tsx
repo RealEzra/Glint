@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlarmClock,
+  Blend,
   ExternalLink,
   GraduationCap,
   Info,
@@ -60,6 +61,7 @@ import { cn, formatDuration, formatLength } from "@/lib/utils";
 import { canWake } from "@/store/alarmStore";
 import { type LibraryPage, useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
+import { useMixStore } from "@/store/mixStore";
 import { canShuffleAndRepeat, usePlayerStore } from "@/store/playerStore";
 import { useAskedWindow, useWindowStore } from "@/store/windowStore";
 
@@ -186,7 +188,9 @@ export function PlayerBar() {
   const pomodoroRemainingSec = useExtrasStore((s) => s.pomodoroRemainingSec);
 
   const loopOn = loopA !== null && loopB !== null;
-  const toolOn = loopOn || pomodoroRunning;
+  const mixing = useMixStore((s) => s.away) && localActive;
+  const openDecks = () => navigate({ type: "decks" });
+  const toolOn = loopOn || pomodoroRunning || mixing;
   const anyToolActive = sleep !== null || toolOn || playbackSpeed !== 1 || equalizerOn;
 
   const speedLabel = `${Number(playbackSpeed.toFixed(2))}×`;
@@ -248,6 +252,11 @@ export function PlayerBar() {
         {sleep && (
           <Button aria-label={sleep.full} variant="ghost" size="icon-sm" className="-mr-1 shrink-0 text-primary" onClick={() => setSleepOpen(true)}>
             <Moon className="h-4 w-4" />
+          </Button>
+        )}
+        {mixing && (
+          <Button aria-label="Two records play. Open Two decks" variant="ghost" size="icon-sm" className="shrink-0 text-primary" onClick={openDecks}>
+            <Blend className="h-4 w-4" />
           </Button>
         )}
         {effectsWork && <EffectsSign open={effectsOpen} onClick={toggleEffects} className="shrink-0" />}
@@ -403,6 +412,20 @@ export function PlayerBar() {
                     </button>
                   </TooltipTrigger>
                   <TooltipContent>Equalizer active</TooltipContent>
+                </Tooltip>
+              )}
+              {mixing && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={openDecks}
+                      className="hidden h-6 shrink-0 items-center whitespace-nowrap rounded-full border border-primary/30 bg-primary/10 px-2 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/20 cursor-pointer lg:inline-flex"
+                    >
+                      Two decks
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>Both records play on. Go back to them</TooltipContent>
                 </Tooltip>
               )}
               {loopOn && (

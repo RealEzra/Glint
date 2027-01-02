@@ -1,4 +1,4 @@
-import { Disc3, Heart, ListEnd, ListPlus, ListStart, MoreHorizontal, Plus, Sparkles, Users } from "lucide-react";
+import { Blend, Disc3, Heart, ListEnd, ListPlus, ListStart, MoreHorizontal, Plus, Sparkles, Users } from "lucide-react";
 import { RatingSubmenu } from "@/components/library/Rating";
 import { useRatings } from "@/components/library/useRatings";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { albumKey, artistKey } from "@/lib/local/libraryIndex";
+import { useEffectsWork } from "@/lib/effects/available";
 import type { TrackRef } from "@/lib/local/playlists";
 import type { LocalTrack } from "@/lib/local/types";
 import { isServerPath } from "@/lib/server/serverSong";
@@ -48,7 +49,10 @@ export function SongMenu({ tracks, label, onNewPlaylist, favorite, children, cla
   const rate = useLibraryStore((s) => s.rate);
   const ratings = useRatings();
   const queueLocalTracks = usePlayerStore((s) => s.queueLocalTracks);
+  const localActive = usePlayerStore((s) => s.localActive);
   const navigate = useAppStore((s) => s.navigate);
+
+  const canMix = useEffectsWork() && localActive;
 
   const single = tracks.length === 1 ? tracks[0] : null;
   const onServer = single?.onServer;
@@ -93,6 +97,17 @@ export function SongMenu({ tracks, label, onNewPlaylist, favorite, children, cla
         <DropdownMenuItem disabled={playable.length === 0} onSelect={() => void queue("end")}>
           <ListEnd /> Add to queue
         </DropdownMenuItem>
+        {single && canMix && (
+          <DropdownMenuItem
+            disabled={playable.length === 0}
+            onSelect={() => {
+              void queue("next");
+              navigate({ type: "decks" });
+            }}
+          >
+            <Blend /> Put on the other deck
+          </DropdownMenuItem>
+        )}
         {single && !isServerPath(single.path) && (
           <DropdownMenuItem
             disabled={single.missing}

@@ -229,3 +229,33 @@ test("a song that was still being read when the page closed is read again", asyn
   pass(200);
   expect(view().sync).toBe("unknown");
 });
+
+test("leaving the page keeps a mix going until one record is left", () => {
+  const { decks, queue, first, second, view } = setUp("ABC");
+  const news: boolean[] = [];
+  decks.onAway = (away) => news.push(away);
+  decks.toggle("right");
+  decks.setFader(0.5);
+  decks.leave();
+  pass(4000);
+  expect([decks.on, first.audio.paused, second.audio.paused]).toEqual([true, false, false]);
+  // Back on the page, it's the same mix
+  decks.open();
+  expect([view().fader, view().right.playing]).toEqual([0.5, true]);
+  decks.leave();
+  expect(decks.ended()).toBe(true);
+  pass(1000);
+  expect([decks.on, queue.current?.title, second.audio.paused]).toEqual([false, "B", false]);
+  expect(news).toEqual([true, false, true, false]);
+});
+
+test("leaving with only one record to hear puts the other away", () => {
+  const { decks, queue, second } = setUp("ABC");
+  decks.leave();
+  expect(decks.on).toBe(false);
+  decks.open();
+  decks.toggle("right");
+  // It plays, but the slider never went there
+  decks.leave();
+  expect([decks.on, queue.current?.title, second.track]).toEqual([false, "A", null]);
+});
