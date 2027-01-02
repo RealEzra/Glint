@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { accuracy, charsBehind, composed, endsWithSong, keepBest, mayType, NEW_GAME, passTime, readBests, typedPart, typeLines, typeText } from "@/lib/lyrics/typeAlong";
+import { accuracy, charsBehind, composed, endsWithSong, hasOwnKeyboard, keepBest, mayType, NEW_GAME, originalBehind, passTime, readBests, typedPart, typeLines, typeText } from "@/lib/lyrics/typeAlong";
 
 const lines = typeLines([
   { timeMs: 1000, text: "Don’t stop, café!" },
@@ -91,4 +91,25 @@ test("letters that other keyboards don't have can be typed the usual way, or as 
   for (const [line, typed] of [["Große Straße", "grosse strasse"], ["smørrebrød æble", "smorrebrod aeble"], ["Łódź", "lodz"], ["ışık Þú", "isik thu"]]) {
     for (const way of [typed, line]) expect(typeText(at(line), NEW_GAME, way, 100)).toMatchObject({ done: 1, wrong: 0 });
   }
+});
+
+describe("the original above its Latin letters", () => {
+  const behind = (original: string, latin: string, at: number) => Array.from(original).slice(0, originalBehind(Array.from(original), typeLines([{ timeMs: 0, text: latin }], 5000)[0], at)).join("");
+
+  test("goes word by word where the words are the same", () => {
+    expect(behind("Я иду домой", "Ya idu domoy", 2)).toBe("Я ");
+    expect(behind("Я иду домой", "Ya idu domoy", 3)).toBe("Я и");
+    expect(behind("Я иду домой", "Ya idu domoy", 10)).toBe("Я иду домой");
+  });
+
+  test("and by how much is typed where there are no spaces", () => {
+    expect(behind("夜に駆ける", "yoru ni kakeru", 0)).toBe("");
+    expect(behind("夜に駆ける", "yoru ni kakeru", 6)).toBe("夜に");
+    expect(behind("夜に駆ける", "yoru ni kakeru", 12)).toBe("夜に駆ける");
+  });
+
+  test("people with such a language keep their own keyboard at first", () => {
+    expect(hasOwnKeyboard(["en-US", "ja"])).toBe(true);
+    expect(hasOwnKeyboard(["en-US", "de-DE"])).toBe(false);
+  });
 });

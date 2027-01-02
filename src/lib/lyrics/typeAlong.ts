@@ -138,6 +138,32 @@ export const accuracy = ({ hits, wrong }: TypeGame): number => (hits + wrong > 0
 /** How many of a line's characters are behind. The ones that needn't be typed go with the letter before them. */
 export const charsBehind = ({ chars, letters }: TypeLine, at: number): number => letters[at]?.char ?? chars.length;
 
+/**
+ * How many characters of the original line are behind when its Latin letters are typed up to `at`. Word by word where
+ * both have the same words, and otherwise by how much of the line is done.
+ */
+export function originalBehind(original: readonly string[], { letters }: TypeLine, at: number): number {
+  if (at >= letters.length) return original.length;
+  const words: [from: number, to: number][] = [];
+  original.forEach((c, i) => {
+    if (/\s/.test(c)) return;
+    const last = words[words.length - 1];
+    if (last && last[1] === i) last[1] = i + 1;
+    else words.push([i, i + 1]);
+  });
+  if (words.length < 2 || words.length !== letters[letters.length - 1].word + 1) return Math.floor((original.length * at) / letters.length);
+  const { word } = letters[at];
+  const first = letters.findIndex((l) => l.word === word);
+  const size = letters.filter((l) => l.word === word).length;
+  const [from, to] = words[word];
+  return from + Math.floor(((to - from) * (at - first)) / size);
+}
+
+/** The languages written in letters that Latin ones can stand in for. */
+const OTHER_SCRIPTS = /^(ja|ko|zh|ru|uk|be|bg|sr|mk|kk|ky|mn|el)\b/i;
+/** Whoever has Glint or the computer in such a language likely has the keyboard for it too. */
+export const hasOwnKeyboard = (languages: readonly string[]) => languages.some((l) => OTHER_SCRIPTS.test(l));
+
 export type TypeBests = Record<string, number>;
 
 export function readBests(saved: unknown): TypeBests {
