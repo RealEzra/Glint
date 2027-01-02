@@ -5,6 +5,7 @@ use crate::{
     control_playback, devtools,
     guests::{self, GuestRequest, NoGuest, SharedGuests},
     host_remote::{self, HostAction, NotDone},
+    karaoke::{KaraokeRequest, SharedKaraoke},
     lights::SharedLights,
     overlay::OverlayState,
     pairing::{PairRequest, Refused, SharedPairing},
@@ -204,6 +205,7 @@ struct Server {
     /// Turns the lights on or off, or only looks. Nothing when there are none.
     lights: Box<dyn Fn(Option<bool>) -> Result<Option<bool>, String> + Send + Sync>,
     quiz: SharedQuiz,
+    karaoke: SharedKaraoke,
 }
 
 #[cfg(desktop)]
@@ -311,7 +313,24 @@ fn answer_quiz(stream: &mut TcpStream, server: &Server, token: Option<&str>, bod
         return write_error(stream, "400 Bad Request", "Glint doesn't know that request");
     };
     let player = quiz::player(token.and_then(|t| server.pairing.device(t)), from.ip().to_canonical());
-    match server.quiz.ask(Some(player), request, &server.ask) {
+    write_game(stream, server.quiz.ask(Some(player), request, &server.ask));
+}
+
+/// Karaoke night, in the same way.
+#[cfg(desktop)]
+fn answer_karaoke(stream: &mut TcpStream, server: &Server, token: Option<&str>, body: &[u8]) {
+    let Ok(from) = stream.peer_addr() else { return };
+    let request = serde_json::from_slice::<KaraokeRequest>(body).ok().filter(|_| body.len() <= remote::MAX_REQUEST_BYTES);
+    let Some(request) = request else {
+        return write_error(stream, "400 Bad Request", "Glint doesn't know that request");
+    };
+    let player = quiz::player(token.and_then(|t| server.pairing.device(t)), from.ip().to_canonical());
+    write_game(stream, server.karaoke.ask(Some(player), request, &server.ask));
+}
+
+#[cfg(desktop)]
+fn write_game(stream: &mut TcpStream, answer: Result<serde_json::Value, NoAnswer>) {
+    match answer {
         Ok(answer) => {
             let status = if answer["ok"] == true { "200 OK" } else { "409 Conflict" };
             write_response(stream, status, "application/json", &answer.to_string());
@@ -636,6 +655,7 @@ fn handle_connection(mut stream: TcpStream, server: &Server) {
         }
         ("GET" | "POST", "/api/host") => answer_host(&mut stream, server, method, token.as_deref(), &body),
         ("POST", "/api/quiz") => answer_quiz(&mut stream, server, token.as_deref(), &body),
+        ("POST", "/api/karaoke") => answer_karaoke(&mut stream, server, token.as_deref(), &body),
         ("GET", "/api/quiz/cover") => {
             let Some(round) = query(raw_path, "round").and_then(|round| round.parse().ok()) else {
                 return write_error(&mut stream, "400 Bad Request", "Glint doesn't know that cover");
@@ -866,6 +886,7 @@ pub fn start_companion_server(
     std::thread::spawn(move || {
         let pulses = listen_for_pulses(&app);
         let quiz = tauri::Manager::state::<SharedQuiz>(&app).inner().clone();
+        let karaoke = tauri::Manager::state::<SharedKaraoke>(&app).inner().clone();
         let (assets, window, main, jukebox, lamps) = (app.clone(), app.clone(), app.clone(), app.clone(), app.clone());
         let server = Server {
             overlay,
@@ -887,6 +908,7 @@ pub fn start_companion_server(
                 lamps.try_state::<SharedLights>().map_or(Ok(None), |lights| lights.switch(on))
             }),
             quiz,
+            karaoke,
         };
         keep_serving(server, &status, Ipv4Addr::UNSPECIFIED, COMPANION_SERVER_PORT);
     });
@@ -978,6 +1000,7 @@ mod tests {
                         Some("guestAdd") => Ok(serde_json::json!({ "ok": true, "added": true, "say": "Added it." })),
                         Some("stream") => Ok(serde_json::json!({ "ok": true, "say": "/ban\nSecret song" })),
                         Some("quiz") => Ok(serde_json::json!({ "ok": true, "on": true, "choices": ["Secret song"] })),
+                        Some("karaoke") => Ok(serde_json::json!({ "ok": true, "on": true, "list": ["Secret song"] })),
                         Some("quizCover") => Ok(serde_json::json!({ "ok": true, "cover": "data:image/png;base64,U2VjcmV0" })),
                         _ => Ok(serde_json::json!({ "ok": true, "items": ["Secret song"] })),
                     }
@@ -998,6 +1021,7 @@ mod tests {
                 }
             }),
             quiz: SharedQuiz::default(),
+            karaoke: SharedKaraoke::default(),
         };
         (TestServer { port, overlay, pairing, controls, lookups, asked, tools, guests, turned, pulses, listening, lights }, server)
     }
@@ -1636,6 +1660,36 @@ mod tests {
         asked();
         post("", join);
         assert_eq!(asked()[0]["player"], "address 127.0.0.1");
+    }
+
+    #[test]
+    fn only_devices_that_were_let_in_sing_and_never_for_each_other() {
+        let server = start("http-karaoke", true);
+        let post = |headers: &str, body: &str| server.ask("POST", "/api/karaoke", headers, body);
+        let asked = || std::mem::take(&mut *server.asked.lock().unwrap());
+        let (open, sing) = (r#"{"screen":true,"action":{"type":"open"}}"#, r#"{"action":{"type":"sing","song":"a-1","key":1}}"#);
+        let guest = as_guest(&guest_secret(&server));
+        for headers in ["", &guest] {
+            assert!(post(headers, open).starts_with("HTTP/1.1 401 ") && post(headers, sing).starts_with("HTTP/1.1 401 "));
+        }
+        let paired = || {
+            let link = server.pairing.0.new_link(Instant::now()).unwrap();
+            cookie_from(&server.pair(serde_json::json!({ "link": link })))
+        };
+        let (tv, phone) = (paired(), paired());
+        // Without a karaoke night nothing reaches the main window, also not while a quiz is on
+        assert!(server.ask("POST", "/api/quiz", &tv, r#"{"screen":true,"action":{"type":"open","game":"cover"}}"#).contains("Secret song"));
+        asked();
+        assert!(post(&phone, sing).ends_with(r#"{"ok":true,"on":false}"#) && asked().is_empty());
+        assert!(post(&tv, open).contains("Secret song") && post(&phone, sing).starts_with("HTTP/1.1 200 "));
+        let players: Vec<_> = asked().iter().map(|r| r["player"].as_str().unwrap().to_string()).collect();
+        assert!(players[0] != players[1] && players.iter().all(|p| p.starts_with("device ")));
+        assert!(server.ask("POST", "/api/library", &phone, r#"{"type":"karaoke","player":"device a","screen":false,"action":null}"#).starts_with("HTTP/1.1 400 "));
+        for body in [r#"{"player":"device a"}"#, r#"{"action":{"type":"clap","times":500}}"#, "x"] {
+            assert!(post(&phone, body).starts_with("HTTP/1.1 400 "), "{body}");
+        }
+        assert!(post(&format!("{phone}Origin: https://example.com\r\n"), sing).starts_with("HTTP/1.1 403 "));
+        assert!(asked().is_empty());
     }
 
     fn wait_for(status: &ServerStatus, wanted: ServerState) {
