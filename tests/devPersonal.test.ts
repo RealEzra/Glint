@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { frameRate, slowCalls } from "../src/dev/performance";
-import { cleanPersonal, namesToHide, withoutPersonal } from "../src/dev/personal";
+import { namesIn } from "../src/dev/findNames";
+import { cleanEntry, cleanPersonal, namesToHide, withoutPersonal } from "../src/dev/personal";
 import type { Entry } from "../src/lib/dev/record";
 
 describe("a snapshot without personal details", () => {
@@ -24,6 +25,30 @@ describe("a snapshot without personal details", () => {
   test("goes by the name of a value too, and says how many there were", () => {
     const clean = withoutPersonal({ info: { system: { browser: "Chrome", "time zone": "Europe/Berlin" }, glint: { version: "0.8.0", "data folder": "/x/y" } }, state: { Player: { track: { title: "Up", artist: "", durationMs: 5 }, isPlaying: true }, Library: { folders: ["/a", "/b"] } } }, names);
     expect(clean).toEqual({ info: { system: { browser: "Chrome", "time zone": "(hidden)" }, glint: { version: "0.8.0", "data folder": "(hidden)" } }, state: { Player: { track: { title: "(hidden)", artist: "", durationMs: 5 }, isPlaying: true }, Library: { folders: "(2 hidden)" } } });
+  });
+
+  test("keeps the log readable, and takes names out of it", () => {
+    const line = { at: "x", level: "info", area: "native", text: 'set_discord_status {"title":"Up","on":true} Solstice Club', details: {
+      jamUrl: "https://glintmedia.app/jam/ABCD-2345", artist_name: "IU", track_name: "Up", "release-name": "Up", isrcs: ["GBUM71029604"], spotify_id: "https://open.spotify.com/track/4uLU6hMCjMI", volume: 40,
+    } };
+    expect(cleanEntry(line, names)).toEqual({ at: "x", level: "info", area: "native", text: 'set_discord_status {"title":"(hidden)","on":true} (hidden)', details: {
+      jamUrl: "(hidden)", artist_name: "(hidden)", track_name: "(hidden)", "release-name": "(hidden)", isrcs: "(1 hidden)", spotify_id: "https://open.spotify.com/(hidden)", volume: 40,
+    } });
+    expect(cleanEntry({ text: "Error: undefined is not a function" }, names)).toEqual({ text: "Error: undefined is not a function" });
+  });
+
+  test("hides the way into a Jam, what was played, and somebody's own server", () => {
+    expect(cleanPersonal("joined https://glintmedia.app/jam/ABCD-2345 with spotify:track:4uLU6hMCjMI", [])).toBe("joined https://glintmedia.app/jam/(hidden) with spotify:track:(hidden)");
+    expect(cleanPersonal("GET https://music.family.example:4533/rest/ping", [])).toBe("GET https://(address):4533/rest/ping");
+    expect(cleanPersonal("GET https://api.listenbrainz.org/1/submit-listens http://ipc.localhost/x ws://[fe80::1]:80/a", [])).toBe("GET https://api.listenbrainz.org/1/submit-listens http://ipc.localhost/x ws://(address):80/a");
+  });
+
+  test("finds the few names that are in a long log quickly", () => {
+    const many = Array.from({ length: 50_000 }, (_, i) => `Song number ${i} of the ${i % 7 ? "night" : "day"}`);
+    const log = `${Array.from({ length: 30_000 }, (_, i) => `line ${i} says that something was played for a while`).join("\n")} Song number 41 of the night, ${JSON.stringify('The "Best" of')} 夜に駆ける`;
+    const start = performance.now();
+    expect(namesIn(log, [...many, 'The "Best" of', "夜に駆ける", "Not there"])).toEqual(["Song number 41 of the night", 'The "Best" of', "夜に駆ける"]);
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 });
 

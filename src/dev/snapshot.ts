@@ -1,7 +1,8 @@
 /** Everything that helps to find a bug, in one file. */
 import { readInfo } from "@/dev/info";
+import { namesIn } from "@/dev/findNames";
 import { measurePerformance } from "@/dev/performance";
-import { namesToHide, withoutPersonal } from "@/dev/personal";
+import { cleanEntry, namesToHide, withoutPersonal } from "@/dev/personal";
 import { readState } from "@/dev/state";
 import { devFacts } from "@/lib/dev/facts";
 import { type Entry, recorder } from "@/lib/dev/record";
@@ -11,6 +12,7 @@ import { useExtrasStore } from "@/store/extrasStore";
 import { useJamStore } from "@/store/jamStore";
 import { useLibraryStore } from "@/store/libraryStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { useServerStore } from "@/store/serverStore";
 import { useTapeStore } from "@/store/tapeStore";
 
 /** Songs, people and lists that may be anywhere in the log. */
@@ -31,8 +33,11 @@ function knownNames(): string[] {
     for (const p of useExtrasStore.getState().listeningHistory) yield* [p.name, p.artist, p.album];
   };
   // A library can have a hundred thousand names, and hardly any of them are in the log
-  return namesToHide(names()).filter((n) => text.includes(n) || text.includes(JSON.stringify(n).slice(1, -1)) || n === track?.title || n === track?.artist);
+  return [...new Set([...namesToHide([track?.title, track?.artist, serverHost()]), ...namesIn(text, namesToHide(names()))])].sort((a, b) => b.length - a.length);
 }
+
+/** Errors can name the music server without "https" in front. */
+const serverHost = () => useServerStore.getState().server?.address.replace(/^\w+:\/\//, "").split(/[/:]/)[0];
 
 const readable = ({ at, ...entry }: Entry) => ({ at: new Date(at).toISOString(), ...entry });
 
@@ -47,8 +52,10 @@ export async function makeSnapshot(keepPersonal: boolean): Promise<string> {
     simulating: simulations().map((s) => s.id),
     info, performance, state: readState(), logs,
   };
-  const { about, taken, personalDetails, simulating, ...rest } = snapshot;
-  return JSON.stringify(keepPersonal ? snapshot : { about, taken, personalDetails, simulating, ...(withoutPersonal(rest, knownNames()) as object) }, null, 2);
+  if (keepPersonal) return JSON.stringify(snapshot, null, 2);
+  const { about, taken, personalDetails, simulating, logs: _, ...rest } = snapshot;
+  const names = knownNames();
+  return JSON.stringify({ about, taken, personalDetails, simulating, ...(withoutPersonal(rest, names) as object), logs: logs.map((e) => cleanEntry(e, names)) }, null, 2);
 }
 
 /** False when the person closed the window that asks where. */
