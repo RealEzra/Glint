@@ -70,6 +70,8 @@ export class Instrument {
   /** Made for the first note that needs it. */
   private own: OwnSynth | null = null;
   private beat = 0.5;
+  /** The pitch wheel, in cents. Only for keys that are played, and not for loops. */
+  private bend: ConstantSourceNode;
   private stopTuning: (() => void) | null = null;
 
   constructor() {
@@ -78,6 +80,8 @@ export class Instrument {
     this.out = new GainNode(context, { gain: 0.6 });
     // Many notes at once don't get too loud
     this.out.connect(new DynamicsCompressorNode(context, { threshold: -14, ratio: 6, knee: 10, attack: 0.003, release: 0.15 })).connect(context.destination);
+    this.bend = new ConstantSourceNode(context, { offset: 0 });
+    this.bend.start();
     this.noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
     const samples = this.noise.getChannelData(0);
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
@@ -119,7 +123,17 @@ export class Instrument {
     this.wake();
     this.playedAt = performance.now();
     this.stop(note);
-    this.start(note, voice, cents, strength, this.context.currentTime);
+    const { sources } = this.start(note, voice, cents, strength, this.context.currentTime);
+    for (const source of sources) {
+      if (!("detune" in source)) continue;
+      const detune = source.detune as AudioParam;
+      this.bend.connect(detune);
+      source.addEventListener("ended", () => this.bend.disconnect(detune));
+    }
+  }
+
+  setBend(cents: number) {
+    this.bend.offset.setTargetAtTime(cents, this.context.currentTime, 0.005);
   }
 
   /** A note that ends by itself. `wait` and `length` are in seconds. */

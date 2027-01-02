@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { CUTOFF_KNOB, learnMidi, midiAction } from "../src/lib/effects/midi";
+import { learnMidi, midiAction } from "../src/lib/effects/midi";
 import { cutoffAt, cutoffPart, envelopePath, filterGain, filterPath, isSameSound, keepSound, LIMITS, MOST_KEPT, type OwnSound, readKept, readSound, SOUNDS, USUAL_SOUND } from "../src/lib/studio/ownSound";
 
 test("every sound to start from can be saved and read again", () => {
@@ -57,7 +57,7 @@ test("curves stay in their pictures at every end", () => {
 
 test("a knob on a controller turns the cutoff, and a key can't", () => {
   const knob = { type: "cc", channel: 0, number: 21, value: 127 } as const;
-  const map = learnMidi({}, CUTOFF_KNOB, knob)!;
-  expect(midiAction(map, knob)).toEqual({ cutoff: 1 });
-  expect(learnMidi({}, CUTOFF_KNOB, { ...knob, type: "note" })).toBeNull();
+  const map = learnMidi({}, "keys-cutoff", knob)!;
+  expect(midiAction(map, knob)).toEqual({ turn: "cutoff", part: 1 });
+  expect(learnMidi({}, "keys-cutoff", { ...knob, type: "note" })).toBeNull();
 });

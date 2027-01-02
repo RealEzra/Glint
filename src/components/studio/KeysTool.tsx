@@ -1,5 +1,6 @@
 import { type CSSProperties, type PointerEvent, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Infinity as Endless, Keyboard, Magnet, Piano } from "lucide-react";
+import { useKeysMidi } from "@/components/studio/useKeysMidi";
 import { MidiCheck } from "@/components/studio/MidiCheck";
 import { hasMidi, onMidiNote, useMidiStore } from "@/lib/effects/midiController";
 import { isCovered, isTyping } from "@/lib/playerKeys";
@@ -86,7 +87,12 @@ export function KeysTool() {
     if (!hold(held()) && !held().includes(before.note)) along()?.stop(before.note);
     show();
   }, [hold]);
-  const releaseAll = useCallback(() => [...playing.current.keys()].forEach(release), [release]);
+  const midi = useRef<ReturnType<typeof useKeysMidi>>(null!);
+  midi.current = useKeysMidi(release);
+  const releaseAll = useCallback(() => {
+    midi.current.forget();
+    [...playing.current.keys()].forEach(release);
+  }, [release]);
 
   useEffect(() => {
     window.addEventListener("blur", releaseAll);
@@ -95,7 +101,13 @@ export function KeysTool() {
       releaseAll();
     };
   }, [releaseAll]);
-  useEffect(() => onMidiNote(({ note, strength }) => (strength > 0 ? press(`midi${note}`, note, 0.25 + strength * 0.75) : release(`midi${note}`))), [press, release]);
+  useEffect(() => onMidiNote(({ note, strength }) => {
+    const by = `midi${note}`;
+    if (strength > 0) {
+      midi.current.strikes(by);
+      press(by, note, 0.25 + strength * 0.75);
+    } else if (!midi.current.holds(by)) release(by);
+  }), [press, release]);
 
   const first = (keysOctave + 1) * 12;
   const octave = OCTAVES.indexOf(keysOctave);

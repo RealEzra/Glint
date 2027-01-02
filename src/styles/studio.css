@@ -470,6 +470,22 @@
   stroke: var(--primary);
 }
 
+/* Where the knob on someone's controller is, until it's turned to the value */
+.studio-knob-turn .studio-knob-hardware {
+  stroke: var(--foreground);
+  stroke-width: 7;
+}
+
+.studio-knob-learn {
+  cursor: pointer;
+  outline: 1.5px dashed color-mix(in oklab, var(--foreground) 45%, transparent);
+  outline-offset: -2px;
+}
+
+.studio-knob-learn:is([aria-pressed="true"], :focus-visible) {
+  outline: 2.5px solid var(--primary);
+}
+
 .studio-knob-cap {
   position: absolute;
   inset: 17%;
@@ -1935,6 +1951,15 @@
   padding: 0.75rem;
   border: 1px solid var(--studio-edge);
   border-radius: 9px;
+}
+
+.studio-own-map {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.625rem;
+  border-radius: 7px;
+  background: color-mix(in oklab, var(--primary) 12%, transparent);
 }
 
 .studio-own-parts {

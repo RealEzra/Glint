@@ -1,4 +1,5 @@
 /** The sound that someone makes for Keys themselves. Only its settings are here; `ownSynth.ts` plays them. */
+import { type KnobRange } from "@/lib/studio/dsp";
 
 export const WAVES = [
   { id: "sawtooth", name: "Saw" },
@@ -49,7 +50,20 @@ export const LIMITS = {
   echo: [0, 1],
   reverb: [0, 1],
 } as const;
-type Amounts = Record<keyof typeof LIMITS, number>;
+export type Amount = keyof typeof LIMITS;
+type Amounts = Record<Amount, number>;
+
+const STEPS: Partial<Record<Amount, Pick<KnobRange, "step" | "multiply">>> = {
+  apart: { step: 1 },
+  attack: { step: 0.001, multiply: true },
+  decay: { step: 0.01, multiply: true },
+  release: { step: 0.01, multiply: true },
+  cutoff: { step: 1, multiply: true },
+  resonance: { step: 0.1 },
+  sweep: { step: 0.1 },
+};
+/** How a knob turns each of them, on the screen and on hardware. */
+export const rangeOf = (name: Amount): KnobRange => ({ min: LIMITS[name][0], max: LIMITS[name][1], step: 0.01, ...STEPS[name] });
 
 export interface OwnSound extends Amounts {
   wave: Wave;

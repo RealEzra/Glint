@@ -1,11 +1,12 @@
 import { create } from "zustand";
 import { effectsWork } from "@/lib/effects/available";
 import { pressCut, releaseCut } from "@/lib/effects/cuts";
-import { learnMidi, type MidiKnob, type MidiMap, midiAction, type MidiTarget, readMidi, readMidiMap } from "@/lib/effects/midi";
+import { type KeysKnob, type KeysPad, learnMidi, type MidiKnob, type MidiMap, midiAction, midiLabel, type MidiTarget, PEDAL, readBend, readMidi, readMidiMap, targetName } from "@/lib/effects/midi";
 import { Channel, invoke } from "@/lib/ipc";
 import { isMainWindow } from "@/lib/runtime";
 import type { MidiMeter } from "@/lib/effects/midiCheck";
 import { useEffectsStore } from "@/store/effectsStore";
+import { useMessageStore } from "@/store/messageStore";
 
 const KEY = "glint_midi_v1";
 /** A fast knob sends more messages than anyone can hear. */
@@ -34,12 +35,22 @@ export function onMidiNote(then: (played: MidiNote) => void): () => void {
   return () => void players.delete(then);
 }
 
-const turners = new Set<(part: number) => void>();
+/** What else a controller does for Keys. */
+export interface KeysHands {
+  /** Knobs, from 0 to 1. Only the last place of each one, once per frame. */
+  turn(knobs: [KeysKnob, number][]): void;
+  press(pad: KeysPad): void;
+  /** The sustain pedal. */
+  pedal(down: boolean): void;
+  /** The pitch wheel, from -1 to 1. */
+  bend(to: number): void;
+}
+const hands = new Set<KeysHands>();
 
-/** Hears the knob for the cutoff of someone's own sound, from 0 to 1. Returns a way to stop. */
-export function onMidiCutoff(then: (part: number) => void): () => void {
-  turners.add(then);
-  return () => void turners.delete(then);
+/** Returns a way to stop. */
+export function onKeysMidi(then: KeysHands): () => void {
+  hands.add(then);
+  return () => void hands.delete(then);
 }
 
 interface MidiStore {
@@ -76,6 +87,7 @@ export const useMidiStore = create<MidiStore>((set, get) => {
   let looking = 0;
   let waiting: Partial<Record<MidiKnob, number>> = {};
   let timer = 0;
+  const turned = new Map<KeysKnob, number>();
 
   const save = () => {
     try {
@@ -88,7 +100,12 @@ export const useMidiStore = create<MidiStore>((set, get) => {
     timer = 0;
     const patch = waiting;
     waiting = {};
-    if (effectsWork()) useEffectsStore.getState().setEffects(patch);
+    if (turned.size > 0) {
+      const knobs = [...turned];
+      turned.clear();
+      hands.forEach((h) => h.turn(knobs));
+    }
+    if (Object.keys(patch).length > 0 && effectsWork()) useEffectsStore.getState().setEffects(patch);
   };
   const onMessage = (e: Event) => {
     const { data, timeStamp } = e as MIDIMessageEvent;
@@ -96,19 +113,29 @@ export const useMidiStore = create<MidiStore>((set, get) => {
   };
   const receive = (data: ArrayLike<number>, waited: number) => {
     meter?.hear(data, waited, performance.now());
+    const bend = readBend(data);
+    if (bend !== null) return hands.forEach((h) => h.bend(bend));
     const message = readMidi(data);
     if (!message) return;
     const { learning, map } = get();
     if (learning) {
       const learned = learnMidi(map, learning, message);
       if (!learned) return;
+      const lost = (Object.keys(map) as MidiTarget[]).find((id) => id !== learning && !learned[id]);
+      if (lost) useMessageStore.getState().show(`${midiLabel(message)} no longer controls ${targetName(lost)}`);
       set({ map: learned, learning: null });
       save();
       return;
     }
     const action = midiAction(map, message);
     if (!action && message.type === "note") players.forEach((play) => play({ note: message.number, strength: message.value / 127 }));
-    if (action && "cutoff" in action) return turners.forEach((turn) => turn(action.cutoff));
+    if (!action && message.type === "cc" && message.number === PEDAL) hands.forEach((h) => h.pedal(message.value >= 64));
+    if (action && "press" in action) return void (action.on && hands.forEach((h) => h.press(action.press)));
+    if (action && "turn" in action) {
+      if (hands.size > 0) turned.set(action.turn, action.part);
+      timer ||= window.setTimeout(turnKnobs, KNOB_MS);
+      return;
+    }
     if (!action || !effectsWork()) return;
     if ("knob" in action) {
       waiting[action.knob] = action.value;
@@ -129,8 +156,15 @@ export const useMidiStore = create<MidiStore>((set, get) => {
   };
   const hasNames = (names: string[]) => {
     // The key to let go may be on the controller that was just unplugged
-    if (names.length < get().names.length) useEffectsStore.getState().releaseAll();
+    if (names.length < get().names.length) letGo();
     set({ names });
+  };
+  const letGo = () => {
+    useEffectsStore.getState().releaseAll();
+    hands.forEach((h) => {
+      h.pedal(false);
+      h.bend(0);
+    });
   };
   const listenDirectly = async () => {
     const mine = ++way;
@@ -207,7 +241,8 @@ export const useMidiStore = create<MidiStore>((set, get) => {
       window.clearTimeout(timer);
       timer = 0;
       waiting = {};
-      useEffectsStore.getState().releaseAll();
+      turned.clear();
+      letGo();
       set({ status: "off", names: [], learning: null });
       save();
     },

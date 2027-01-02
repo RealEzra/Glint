@@ -1,5 +1,5 @@
 import { type KeyboardEvent, useRef } from "react";
-import { clamp } from "@/lib/studio/dsp";
+import { knobPart, type KnobRange, knobValue } from "@/lib/studio/dsp";
 
 /** Steps for the keys that move a slider: 1 or -1 for arrows, 5 for pages, and the ends. Null for other keys. */
 export function sliderSteps(e: KeyboardEvent): number | null {
@@ -13,32 +13,48 @@ export function sliderSteps(e: KeyboardEvent): number | null {
 const DRAG_PX = 170;
 const SWEEP = 270;
 
-interface KnobProps {
+/** While controls on hardware are given out, a click chooses the knob instead of turning it. */
+export interface KnobLearn {
+  /** What moves it now. */
+  shown: string;
+  waiting: boolean;
+  onPick: () => void;
+}
+
+interface KnobProps extends KnobRange {
   label: string;
   /** Read out in place of the label, when several knobs share one. */
   name?: string;
   value: number;
   shown: string;
-  min: number;
-  max: number;
-  step: number;
   /** Double-click goes back to this. */
   usual: number;
-  /** For times: equal turns multiply instead of adding, so short ones are easy to set. */
-  multiply?: boolean;
+  /** Where the knob on the hardware is, from 0 to 1, until it's turned to here. */
+  hardware?: number;
+  learn?: KnobLearn;
   onChange: (value: number) => void;
 }
 
-export function Knob({ label, name = label, value, shown, min, max, step, usual, multiply, onChange }: KnobProps) {
+export function Knob({ label, name = label, value, shown, min, max, step, usual, multiply, hardware, learn, onChange }: KnobProps) {
   const drag = useRef<{ y: number; x: number; part: number } | null>(null);
-  const toPart = (v: number) => (multiply ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min));
+  const range = { min, max, step, multiply };
   const change = (part: number) => {
-    const at = clamp(part, 0, 1);
-    const raw = multiply ? min * (max / min) ** at : min + at * (max - min);
-    const next = clamp(Number((Math.round(raw / step) * step).toFixed(4)), min, max);
+    const next = knobValue(part, range);
     if (next !== value) onChange(next);
   };
-  const part = clamp(toPart(value), 0, 1);
+  const part = knobPart(value, range);
+
+  if (learn) {
+    return (
+      <div className="studio-knob">
+        <span aria-hidden className="studio-engraved">{label}</span>
+        <button type="button" className="studio-knob-turn studio-knob-learn" aria-label={`${name}: ${learn.shown}`} aria-pressed={learn.waiting} style={{ "--turn": `${(part - 0.5) * SWEEP}deg` } as React.CSSProperties} onClick={learn.onPick}>
+          <span className="studio-knob-cap"><i /></span>
+        </button>
+        <span aria-hidden className="studio-knob-shown">{learn.shown}</span>
+      </div>
+    );
+  }
 
   return (
     <div className="studio-knob">
@@ -58,7 +74,7 @@ export function Knob({ label, name = label, value, shown, min, max, step, usual,
           if (steps === null) return;
           if (!Number.isFinite(steps)) change(steps > 0 ? 1 : 0);
           else if (multiply) change(part + steps / 40);
-          else change(toPart(value + steps * step));
+          else change(knobPart(value + steps * step, range));
         }}
         onDoubleClick={() => onChange(usual)}
         onPointerDown={(e) => {
@@ -76,6 +92,7 @@ export function Knob({ label, name = label, value, shown, min, max, step, usual,
         <svg viewBox="0 0 64 64" aria-hidden>
           <circle className="studio-knob-track" cx="32" cy="32" r="28" pathLength="360" strokeDasharray={`${SWEEP} 360`} />
           <circle className="studio-knob-value" cx="32" cy="32" r="28" pathLength="360" strokeDasharray={`${SWEEP * part} 360`} />
+          {hardware !== undefined && <circle className="studio-knob-hardware" cx="32" cy="32" r="28" pathLength="360" strokeDasharray="1 359" strokeDashoffset={-SWEEP * hardware} />}
         </svg>
         <span className="studio-knob-cap"><i /></span>
       </div>

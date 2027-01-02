@@ -7,6 +7,22 @@ export const toDb = (amplitude: number) => (amplitude > 1e-6 ? 20 * Math.log10(a
 export const powerToDb = (power: number) => (power > 1e-12 ? 10 * Math.log10(power) : SILENCE_DB);
 export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
+/** What a knob goes through on its way around. */
+export interface KnobRange {
+  min: number;
+  max: number;
+  step: number;
+  /** Equal turns multiply instead of adding, so short times and low frequencies are easy to set. */
+  multiply?: boolean;
+}
+/** How far around a knob is, from 0 to 1. */
+export const knobPart = (value: number, { min, max, multiply }: KnobRange) => clamp(multiply ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min), 0, 1);
+export function knobValue(part: number, { min, max, step, multiply }: KnobRange): number {
+  const at = clamp(part, 0, 1);
+  const raw = multiply ? min * (max / min) ** at : min + at * (max - min);
+  return clamp(Number((Math.round(raw / step) * step).toFixed(4)), min, max);
+}
+
 // ---------------------------------------------------------------- Spectrum
 
 const turns = new Map<number, { cos: Float64Array; sin: Float64Array }>();
