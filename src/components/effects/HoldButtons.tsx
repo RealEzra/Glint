@@ -4,7 +4,7 @@ import { useBuildPhase } from "@/hooks/useBuildPhase";
 import { HOLD_EFFECTS, type HoldEffect } from "@/lib/local/effects";
 import { useEffectsStore } from "@/store/effectsStore";
 
-const ICONS: Record<HoldEffect, LucideIcon> = {
+const ICONS: Record<Exclude<HoldEffect, "loop">, LucideIcon> = {
   underwater: Waves, "next-room": DoorClosed, "echo-out": Undo2, stutter: Repeat2, "tape-stop": TrendingDown, "build-up": ChevronsUp, rewind: Rewind,
 };
 
@@ -16,7 +16,7 @@ export function HoldButtons() {
   );
 }
 
-function HoldButton({ id, label, number }: { id: HoldEffect; label: string; number: number }) {
+function HoldButton({ id, label, number }: { id: keyof typeof ICONS; label: string; number: number }) {
   const on = useEffectsStore((s) => s.held === id);
   const down = useRef(false);
   const press = () => {

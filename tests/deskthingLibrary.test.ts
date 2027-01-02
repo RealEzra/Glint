@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
-import { askLibrary, coverAddress } from "../deskthing-app/server/library";
+import { askHands, askLibrary, coverAddress } from "../deskthing-app/server/library";
 import { type DialMove, takeDial } from "../deskthing-app/src/dial";
+import { filterWords, turnFilter } from "../deskthing-app/src/filterDial";
 
 const realFetch = globalThis.fetch;
 afterEach(() => void (globalThis.fetch = realFetch));
@@ -34,12 +35,50 @@ test("the Car Thing says what to do when Glint can't answer", async () => {
   expect(await askLibrary("", { type: "queue", offset: 0, limit: 60 })).toMatchObject({ ok: false, error: expect.not.stringContaining("ECONNREFUSED") });
 });
 
+test("the Remix view tells Glint what the dial holds, and hears only whether it works", async () => {
+  const hands = { touch: { x: -40, y: null }, build: false, loop: true, pad: null };
+  const asked = answers(200, '{"ok":true,"works":true,"pads":[{"bars":"123","says":""}]}');
+  expect(await askHands("http://127.0.0.1:1", hands)).toEqual({ ok: true, works: true });
+  expect(asked).toEqual([{ url: "http://127.0.0.1:1/api/host", body: { type: "effects", hands } }]);
+  // An older Glint doesn't know the loop, and a busy one is asked again
+  for (const status of [400, 403, 404]) {
+    answers(status, '{"ok":false}');
+    expect(await askHands("", hands)).toMatchObject({ ok: false, refused: true, error: expect.stringContaining("Update Glint") });
+  }
+  answers(503, '{"ok":false}');
+  expect(await askHands("", hands)).not.toHaveProperty("refused");
+});
+
+test("the dial passes the middle of the filter exactly and stops at both ends", () => {
+  let filter = -20;
+  const seen = [1, 1, 1].map(() => (filter = turnFilter(filter, 1)));
+  expect(seen).toEqual([-10, 0, 10]);
+  expect([turnFilter(100, 1), turnFilter(-100, -1)]).toEqual([100, -100]);
+  expect([0, -10, -40, 80].map(filterWords)).toEqual(["The song as it is", "A little more bass", "Mostly bass", "Only treble"]);
+});
+
 test("covers only come from Glint or Spotify", () => {
   const at = (cover: unknown) => coverAddress("http://127.0.0.1:1", cover);
   expect(at("/api/cover?id=a-1")).toBe("http://127.0.0.1:1/api/cover?id=a-1");
   expect(at("https://i.scdn.co/image/ab")).toBe("https://i.scdn.co/image/ab");
   expect(at("https://image-cdn-ak.spotifycdn.com/image/ab")).toBe("https://image-cdn-ak.spotifycdn.com/image/ab");
   for (const other of ["/api/state", "https://example.com/i.scdn.co/", "https://i.scdn.co.example.com/x", "http://192.168.1.1/", null, 5]) expect(at(other)).toBeNull();
+});
+
+test("what the dial holds ends when it's let go, also after it was given back", () => {
+  const target = new EventTarget();
+  const did: string[] = [];
+  const release = takeDial((move) => did.push(move), target, () => did.push("let go"));
+  const key = (type: string, key: string) => target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { key }));
+  key("keydown", "Enter");
+  key("keyup", "Enter");
+  key("keydown", "ArrowDown");
+  key("keyup", "ArrowDown");
+  expect(did).toEqual(["press", "let go", "next"]);
+  key("keydown", "Enter");
+  release();
+  key("keyup", "Enter");
+  expect(did).toEqual(["press", "let go", "next", "press"]);
 });
 
 const dial = () => {

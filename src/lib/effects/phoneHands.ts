@@ -32,6 +32,7 @@ const taps = new Map<string, number>();
 /** What was on before the first finger came down. */
 let before: Partial<Effects> | null = null;
 let building = false;
+let looping = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** The pads that a phone uses. */
 let board: PadBoard | null = null;
@@ -48,7 +49,7 @@ function play() {
   if (finger) {
     const { padUp } = useEffectPrefs.getState();
     before ??= { filter: effects.filter, echo: effects.echo, reverb: effects.reverb };
-    const next = { filter: snapFilter(finger.x / 100), [padUp]: finger.y / 100 };
+    const next = { filter: snapFilter(finger.x / 100), [padUp]: finger.y === null ? before[padUp] : finger.y / 100 };
     if (next.filter !== effects.filter || next[padUp] !== effects[padUp]) setEffects(next);
   } else if (before) {
     const back = before;
@@ -58,6 +59,9 @@ function play() {
   const build = all.some((p) => p.hands.build);
   if (build !== building) (build ? press : release)("build-up");
   building = build;
+  const loop = all.some((p) => p.hands.loop);
+  if (loop !== looping) (loop ? press : release)("loop");
+  looping = loop;
 }
 
 function tap(from: string, phone: Phone, { pad, tap, down }: NonNullable<Hands["pad"]>) {
@@ -98,7 +102,7 @@ function look() {
   timer = setTimeout(look, Math.max(20, next - now));
 }
 
-const holds = ({ touch, build }: Hands) => touch !== null || build;
+const holds = ({ touch, build, loop }: Hands) => touch !== null || build || loop === true;
 
 /** The whole song is in memory for the pads, so it goes when nobody plays with them. */
 function leavePads() {
@@ -117,6 +121,8 @@ export function phoneHands(from: string, hands: Hands): PadAnswer {
     return answer();
   }
   const phone = phones.get(from) ?? { hands: EMPTY, heardAt: 0, touchedAt: 0, pad: null };
+  // A loop goes back to what was heard, which Glint only knows from here on
+  if (hands.loop !== undefined && !phones.has(from)) usePlayerStore.getState().openSoundRack();
   phones.set(from, phone);
   const now = Date.now();
   if (hands.touch && !phone.hands.touch) phone.touchedAt = now;

@@ -239,7 +239,7 @@ function readMove(m: unknown): RemixMove[] {
   const { at } = m;
   if (isObject(m.fx)) return [{ at, fx: readEffects(m.fx) }];
   if (m.hold === null) return [{ at, hold: null }];
-  const held = HOLD_EFFECTS.find((effect) => effect.id === m.hold);
+  const held = m.hold === "loop" ? ({ id: "loop" } as const) : HOLD_EFFECTS.find((effect) => effect.id === m.hold);
   if (held) return [{ at, hold: held.id, ...(isNumber(m.forMs) && m.forMs >= 0 && { forMs: m.forMs }) }];
   if (isPad(m.pad)) return [{ at, pad: m.pad, ...(m.repeat === true && { repeat: true }), ...(m.backwards === true && { backwards: true }) }];
   if (isPad(m.up)) return [{ at, up: m.up }];

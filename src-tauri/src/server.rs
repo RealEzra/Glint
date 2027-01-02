@@ -283,7 +283,13 @@ fn answer_guest(stream: &mut TcpStream, server: &Server, method: &str, secret: &
 /// also not on this computer or while all devices are let in.
 #[cfg(desktop)]
 fn answer_host(stream: &mut TcpStream, server: &Server, method: &str, token: Option<&str>, body: &[u8]) {
-    let may = token.map(|t| server.pairing.may(t)).unwrap_or_default();
+    let mut may = token.map(|t| server.pairing.may(t)).unwrap_or_default();
+    let mut from = token.and_then(|t| server.pairing.device(t)).unwrap_or_default();
+    // The Car Thing plays with the effects through DeskThing on this computer, which has no place to pair
+    if token.is_none() && method == "POST" && (server.is_this_computer)(stream) {
+        may.effects = true;
+        from = "this computer".into();
+    }
     let done = if method == "GET" {
         host_remote::state(may, &server.ask, &server.lights)
     } else {
@@ -291,7 +297,6 @@ fn answer_host(stream: &mut TcpStream, server: &Server, method: &str, token: Opt
         let Some(action) = action else {
             return write_error(stream, "400 Bad Request", "Glint doesn't know that request");
         };
-        let from = token.and_then(|t| server.pairing.device(t)).unwrap_or_default();
         host_remote::act(may, &from, action, &server.ask, &server.lights)
     };
     match done {
@@ -1594,6 +1599,26 @@ mod tests {
         server.pairing.0.set_allow_all(true).unwrap();
         assert!(post("", light).starts_with("HTTP/1.1 403 ") && get("").contains(r#""lights":null"#));
         assert!(asked().is_empty());
+    }
+
+    #[test]
+    fn a_program_on_this_computer_only_gets_the_effects() {
+        let (local, remote) = (start("http-host-local", false), start("http-host-remote", true));
+        remote.pairing.0.set_allow_all(true).unwrap();
+        let dial = r#"{"type":"effects","hands":{"touch":{"x":-40,"y":null},"build":false,"loop":true,"pad":null}}"#;
+        assert!(local.ask("POST", "/api/host", "", dial).starts_with("HTTP/1.1 200 "));
+        let hands = serde_json::json!({ "touch": { "x": -40, "y": null }, "build": false, "loop": true, "pad": null });
+        assert_eq!(*local.asked.lock().unwrap(), [serde_json::json!({ "type": "effects", "from": "this computer", "hands": hands })]);
+        for body in [r#"{"type":"answer","id":"ab-1","accept":true}"#, r#"{"type":"lights","on":true}"#] {
+            assert!(local.ask("POST", "/api/host", "", body).starts_with("HTTP/1.1 403 "));
+        }
+        for website in ["Origin: https://example.com\r\n", "Sec-Fetch-Site: cross-site\r\n"] {
+            assert!(local.ask("POST", "/api/host", website, dial).starts_with("HTTP/1.1 403 "));
+        }
+        assert_eq!(local.asked.lock().unwrap().len(), 1);
+        // Another device doesn't, also when every device is let in without pairing
+        assert!(remote.ask("POST", "/api/host", "", dial).starts_with("HTTP/1.1 403 "));
+        assert!(remote.asked.lock().unwrap().is_empty());
     }
 
     #[test]

@@ -34,9 +34,11 @@ export type RemoteRequest =
 
 /** Everything a phone's fingers hold right now, so a lost message never leaves something on. */
 export interface Hands {
-  /** In percent: the filter from -100 to 100, and echo or reverb from 0 to 100. */
-  touch: { x: number; y: number } | null;
+  /** In percent: the filter from -100 to 100, and echo or reverb from 0 to 100. A dial only has the filter, and leaves the other alone. */
+  touch: { x: number; y: number | null } | null;
   build: boolean;
+  /** Holds a loop of the last beats. Left out by phones, which have no button for it. */
+  loop?: boolean;
   /** The pad that was pressed last. `tap` goes up with each press. */
   pad: { pad: number; tap: number; down: boolean } | null;
 }

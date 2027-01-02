@@ -107,6 +107,25 @@ test("with two phones the newest finger counts, and Build-up ends with the last 
   expect(filter()).toBe(0);
 });
 
+test("the Car Thing's dial only moves the filter, and its press holds a loop until it's let go or quiet", () => {
+  const { setEffects } = effects.getState();
+  setEffects({ echo: 0.4 });
+  let opened = 0;
+  player.setState({ openSoundRack: () => (opened++, true) });
+  const dial = (x: number | null, loop: boolean) => pad.phoneHands("car", { touch: x === null ? null : { x, y: null }, build: false, loop, pad: null });
+  dial(null, false);
+  dial(-30, true);
+  // Only once, as the song is opened again for it
+  expect(opened).toBe(1);
+  expect(effects.getState()).toMatchObject({ held: "loop", effects: { filter: -0.3, echo: 0.4 } });
+  dial(-40, false);
+  expect(effects.getState()).toMatchObject({ held: null, effects: { filter: -0.4, echo: 0.4 } });
+  dial(-40, true);
+  pass(1100);
+  expect(effects.getState()).toMatchObject({ held: null, effects: { filter: 0, echo: 0.4 } });
+  setEffects({ echo: 0 });
+});
+
 test("each press of a pad plays once, also when only its end arrives", () => {
   const tap = (n: number, tap: number, down: boolean) => pad.phoneHands("taps", hands({ pad: { pad: n, tap, down } }));
   tap(3, 100, true);

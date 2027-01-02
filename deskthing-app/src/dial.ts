@@ -15,8 +15,9 @@ function moveOf(e: Event): DialMove | null {
 /**
  * Takes the dial, its press and the Back button from DeskThing, which would change the volume, pause or leave.
  * DeskThing listens at the document, so this has to be further out. Call what it returns to give them back.
+ * `onLetGo` is for what lasts as long as the dial is pressed.
  */
-export function takeDial(onMove: (move: DialMove) => void, target: EventTarget = window): () => void {
+export function takeDial(onMove: (move: DialMove) => void, target: EventTarget = window, onLetGo?: () => void): () => void {
   let taken = true;
   const held = new Set<string>();
   const options = { capture: true, passive: false };
@@ -36,7 +37,11 @@ export function takeDial(onMove: (move: DialMove) => void, target: EventTarget =
   };
   const onUp = (e: Event) => {
     // DeskThing acts on letting go too, but only has to hear about presses that were its own
-    if (held.delete((e as KeyboardEvent).key)) stop(e);
+    const { key } = e as KeyboardEvent;
+    if (held.delete(key)) {
+      stop(e);
+      if (taken && moveOf(e) === "press") onLetGo?.();
+    }
     if (!taken && held.size === 0) leave();
   };
   const leave = () => {

@@ -14,6 +14,7 @@ import {
   Repeat,
   Repeat1,
   Shuffle,
+  SlidersHorizontal,
   SkipBack,
   SkipForward,
   Volume2,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import { CarPets } from "./CarPets";
 import { Library } from "./Library";
+import { Remix } from "./Remix";
 
 type UiStyle =
   | "classic"
@@ -76,6 +78,8 @@ interface GlintDeskThingState {
   animationPreset: AnimationPreset;
   /** Small surprises are on in Glint. */
   surprises: boolean;
+  /** Glint plays this song itself, so it can be remixed. */
+  own: boolean;
 }
 
 const INITIAL_STATE: GlintDeskThingState = {
@@ -102,6 +106,7 @@ const INITIAL_STATE: GlintDeskThingState = {
   showOnScreenControls: false,
   animationPreset: "expressive",
   surprises: false,
+  own: false,
 };
 
 /** Not for a button that was only tapped: pressing the dial still plays and pauses then. */
@@ -202,6 +207,7 @@ export default function App() {
   const [trayOpen, setTrayOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [remixOpen, setRemixOpen] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
   const swipeStartYRef = useRef<number | null>(null);
   const swipeFromTopRef = useRef(false);
@@ -242,11 +248,19 @@ export default function App() {
     const offLibrary = DeskThing.on("glint_open_library" as any, () => {
       setTrayOpen(false);
       setCustomizeOpen(false);
+      setRemixOpen(false);
       setLibraryOpen(true);
+    });
+    const offRemix = DeskThing.on("glint_open_remix" as any, () => {
+      setTrayOpen(false);
+      setCustomizeOpen(false);
+      setLibraryOpen(false);
+      setRemixOpen(true);
     });
     sendCmd("sync");
     return () => {
       if (typeof offLibrary === "function") offLibrary();
+      if (typeof offRemix === "function") offRemix();
       if (typeof offState === "function") offState();
       if (typeof offMusic === "function") offMusic();
     };
@@ -384,6 +398,7 @@ export default function App() {
   }, [activeLyricIndex, state.track?.id]);
 
   const closeLibrary = useCallback(() => setLibraryOpen(false), []);
+  const closeRemix = useCallback(() => setRemixOpen(false), []);
 
   const setPref = (patch: Partial<GlintDeskThingState>) => {
     setState((prev) => ({ ...prev, ...patch }));
@@ -511,7 +526,7 @@ export default function App() {
   const handleSwipeEnd = (clientY: number) => {
     const startY = swipeStartYRef.current;
     swipeStartYRef.current = null;
-    if (startY === null || !swipeFromTopRef.current || libraryOpen) return;
+    if (startY === null || !swipeFromTopRef.current || libraryOpen || remixOpen) return;
     const dy = clientY - startY;
     if (!trayOpen && dy >= 36) {
       setTrayOpen(true);
@@ -647,6 +662,19 @@ export default function App() {
             <ListMusic size={13} />
             <span>Library</span>
           </button>
+          {state.own && (
+            <button
+              type="button"
+              className="dt-chip active"
+              onClick={() => {
+                setTrayOpen(false);
+                setRemixOpen(true);
+              }}
+            >
+              <SlidersHorizontal size={13} />
+              <span>Remix</span>
+            </button>
+          )}
           <button
             type="button"
             className="dt-chip active"
@@ -867,6 +895,7 @@ export default function App() {
       )}
 
       {libraryOpen && <Library song={state.track?.id ?? ""} onClose={closeLibrary} />}
+      {remixOpen && <Remix title={state.track?.title ?? "Remix"} onClose={closeRemix} />}
 
       {/* On-Device Theme & Widget Customizer */}
       {customizeOpen && (

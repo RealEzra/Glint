@@ -112,6 +112,27 @@ test("effects cost nothing until they're used", () => {
   expect(intoRoom.gain.events.at(-1)).toMatchObject({ kind: "set", value: 0 });
 });
 
+test("a loop goes back four beats, or fewer when the song is slow or only just started", () => {
+  const { rack, context } = makeRack();
+  const delay = made.find((n) => n instanceof kinds.DelayNode && n.delayTime.value === 0.25)!;
+  const length = (beatMs: number, at: number) => {
+    context.currentTime = at;
+    rack.setBeat(beatMs);
+    rack.hold("loop");
+    const { value, kind } = delay.delayTime.events.at(-1)!;
+    // A new tempo doesn't change the piece that goes around
+    rack.setBeat(beatMs / 2);
+    expect(delay.delayTime.events.at(-1)).toMatchObject({ value, kind });
+    rack.hold(null);
+    return value;
+  };
+  expect(length(400, 0.3)).toBe(0.2);
+  expect(length(400, 1)).toBe(0.8);
+  expect(length(400, 10)).toBe(1.6);
+  expect(length(700, 20)).toBe(1.4);
+  expect(length(1200, 30)).toBe(1.2);
+});
+
 test("the sound is only limited while something adds to it", () => {
   const { rack, context } = makeRack();
   const limited = () => made.filter((n) => n instanceof kinds.DynamicsCompressorNode).length === 2;
