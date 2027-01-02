@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BarChart3, CalendarDays, Disc3, type LucideIcon, MessageSquareQuote, Mic2, Play, Trophy, Volume2 } from "lucide-react";
+import { BarChart3, CalendarDays, CalendarHeart, Disc3, type LucideIcon, MessageSquareQuote, Mic2, Play, Trophy, Volume2 } from "lucide-react";
 import { QuizDialog } from "@/components/foryou/QuizDialog";
 import { type TintName, tintStyle } from "@/components/foryou/tint";
 import { MIN_SONGS, type QuizMode } from "@/lib/foryou/quiz";
@@ -15,6 +15,7 @@ const GAMES: { mode: QuizMode; title: string; desc: string; icon: LucideIcon; ti
   { mode: "finish", title: "Finish the lyric", desc: "What's the next line?", icon: MessageSquareQuote, tint: "rose" },
   { mode: "first", title: "Which came first?", desc: "Four songs, one is the oldest", icon: CalendarDays, tint: "blue" },
   { mode: "plays", title: "Which did you play more?", desc: "How well do you know yourself?", icon: BarChart3, tint: "violet" },
+  { mode: "since", title: "When did it start?", desc: "The month you first heard a song", icon: CalendarHeart, tint: "orange" },
 ];
 
 /** Guess the song, with songs from the library. */

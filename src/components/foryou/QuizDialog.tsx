@@ -6,8 +6,9 @@ import { useTint } from "@/components/foryou/tint";
 import { LocalCover } from "@/components/library/LocalCover";
 import { useTrackFinder } from "@/components/library/useLibrary";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { type Answer, allAnswers, hasHints, HINTS, MIN_ROUNDS, pointsFor, type QuizMode, ROUNDS, sameAnswer, SNIPPETS, suggest, verdict } from "@/lib/foryou/quiz";
+import { type Answer, allAnswers, askedKey, hasHints, HINTS, MIN_ROUNDS, pointsFor, type QuizMode, ROUNDS, sameAnswer, SNIPPETS, suggest, verdict } from "@/lib/foryou/quiz";
 import { lyricsKey, prepareRounds, type QuizRound, rightAnswer } from "@/lib/foryou/quizRounds";
+import { dueNow } from "@/lib/foryou/quizMissed";
 import { SnippetPlayer, type SnippetState } from "@/lib/foryou/snippetPlayer";
 import { countPlays } from "@/lib/local/smartPlaylists";
 import type { LocalTrack } from "@/lib/local/types";
@@ -30,6 +31,7 @@ interface Played {
 function describe(round: QuizRound, mode: QuizMode): { label: string; detail: string } {
   const { label, detail, fact } = rightAnswer(round, mode);
   if (mode === "finish") return { label: `“${label}”`, detail: `${round.track.title} · ${round.track.artist}` };
+  if (mode === "since") return { label: round.track.title, detail: `${round.track.artist} · First played ${fact}` };
   return { label, detail: [detail, fact].filter(Boolean).join(" · ") };
 }
 
@@ -62,6 +64,18 @@ function Clue({ mode, round, hints, over, snippet, onListen }: {
       <div className="flex flex-col items-center gap-5 text-center">
         <Icon aria-hidden className="h-16 w-16 opacity-90" strokeWidth={1.5} />
         <p className="text-balance text-2xl font-bold leading-snug sm:text-3xl">{QUESTIONS[mode]}</p>
+      </div>
+    );
+  }
+  if (mode === "since") {
+    return (
+      <div className="flex w-full max-w-lg flex-col items-center gap-4 text-center">
+        <LocalCover track={round.track} className="h-36 w-36 rounded-2xl text-4xl shadow-xl sm:h-44 sm:w-44" />
+        <div className="w-full">
+          <p className="truncate text-xl font-bold">{round.track.title}</p>
+          <p className="truncate text-sm opacity-85">{round.track.artist}</p>
+        </div>
+        <p className="text-balance text-lg font-semibold">When did you first hear this?</p>
       </div>
     );
   }
@@ -159,10 +173,11 @@ function Round({ mode, round, streak, typing, answers, snippet, listen, last, on
           <div role="status" className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 text-sm font-semibold">
               {right ? <Check aria-hidden className="h-4 w-4" /> : <X aria-hidden className="h-4 w-4" />}
-              {right ? `Right! ${result.points} points` : result.picked ? "Not this time. It was" : "It was"}
+              {right ? `Right! ${result.points} points` : mode === "since" ? "Not this time" : result.picked ? "Not this time. It was" : "It was"}
             </p>
             <p className="truncate font-bold">{told.label}</p>
             <p className="truncate text-sm opacity-85">{told.detail}</p>
+            {round.again && <p className="text-xs opacity-85">{right ? "You missed this one last time." : "You missed this one before. It comes back in a few days."}</p>}
           </div>
           <button type="button" data-next className="fy-button" onClick={onNext}>{last ? "See result" : "Next"} <ArrowRight /></button>
         </div>
@@ -201,7 +216,7 @@ function Round({ mode, round, streak, typing, answers, snippet, listen, last, on
                 <span aria-hidden className="fy-answer-key">{over && choice.key === answer.key ? <Check /> : over && choice.key === result.picked ? <X /> : i + 1}</span>
                 <span className="min-w-0 text-left">
                   <span className={mode === "finish" ? "line-clamp-2 text-sm font-semibold" : "block truncate text-sm font-semibold"}>{choice.label}</span>
-                  {mode !== "finish" && <span className="block truncate text-xs opacity-80">{over && choice.fact ? `${choice.fact} · ${choice.detail}` : choice.detail}</span>}
+                  {mode !== "finish" && <span className="block truncate text-xs opacity-80">{[over && choice.fact, choice.detail].filter(Boolean).join(" · ")}</span>}
                 </span>
               </button>
             </li>
@@ -264,6 +279,7 @@ const TOO_FEW: Record<QuizMode, { title: string; text: string }> = {
   cover: { title: "Not enough albums with covers", text: "This game needs a few different albums with cover art." },
   sound: { title: "Not enough songs to play", text: "Glint couldn't open enough songs. Check that your music folder or server can be reached." },
   first: { title: "Not enough songs with a year", text: "This game needs songs by different artists whose files say when they came out." },
+  since: { title: "Not enough history yet", text: "This game needs half a year of listening history, and songs that you found in that time." },
   plays: { title: "Not enough plays yet", text: "Listen for a while longer. This game needs songs that you've played often, and some that you haven't." },
 };
 
@@ -289,7 +305,9 @@ function Game({ mode, tracks, onAgain, onClose }: { mode: QuizMode; tracks: Loca
         if (data) seenLyrics.set(lyricsKey(String(key[2] ?? ""), String(key[3] ?? "")), data);
       }
     }
-    const counts = countPlays(useExtrasStore.getState().listeningHistory, start.finder);
+    const history = useExtrasStore.getState().listeningHistory;
+    const counts = countPlays(history, start.finder);
+    const now = Date.now();
     void loadWords().then(() => prepareRounds(
       mode,
       {
@@ -298,6 +316,8 @@ function Game({ mode, tracks, onAgain, onClose }: { mode: QuizMode; tracks: Loca
         songLyrics: useSongLyricsStore.getState().songs,
         seenLyrics,
         knownWords: linesOf,
+        first: { at: (t) => counts.get(t.path)?.first, since: history.reduce((first, p) => Math.min(first, p.playedAt), now), now },
+        again: dueNow(useForYouStore.getState().missed, mode, now),
         playing: usePlayerStore.getState().track,
       },
       Math.random,
@@ -388,7 +408,11 @@ function Game({ mode, tracks, onAgain, onClose }: { mode: QuizMode; tracks: Loca
         snippet={snippet}
         listen={(seconds) => player.current?.play(seconds)}
         last={index === total - 1}
-        onAnswer={(right, got) => setPlayed([...played, { round, right, points: got }])}
+        onAnswer={(right, got) => {
+          setPlayed([...played, { round, right, points: got }]);
+          // Those ask about four songs at once
+          if (mode !== "first" && mode !== "plays") useForYouStore.getState().noteAnswer(mode, askedKey(round.track, mode), right);
+        }}
         onNext={() => {
           player.current?.stop();
           setIndex(index + 1);
@@ -398,8 +422,8 @@ function Game({ mode, tracks, onAgain, onClose }: { mode: QuizMode; tracks: Loca
   );
 }
 
-const TITLES: Record<QuizMode, string> = { sound: "Guess the song", lyrics: "Guess from the lyrics", cover: "Guess the album", finish: "Finish the lyric", first: "Which came first?", plays: "Which did you play more?" };
-const SPARE_TINT = { sound: "orange", lyrics: "violet", cover: "teal", finish: "rose", first: "blue", plays: "violet" } as const;
+const TITLES: Record<QuizMode, string> = { sound: "Guess the song", lyrics: "Guess from the lyrics", cover: "Guess the album", finish: "Finish the lyric", first: "Which came first?", plays: "Which did you play more?", since: "When did it start?" };
+const SPARE_TINT = { sound: "orange", lyrics: "violet", cover: "teal", finish: "rose", first: "blue", plays: "violet", since: "orange" } as const;
 
 export function QuizDialog({ mode, tracks, onClose }: { mode: QuizMode; tracks: LocalTrack[]; onClose: () => void }) {
   const [game, setGame] = useState(0);

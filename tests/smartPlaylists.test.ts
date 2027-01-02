@@ -25,7 +25,7 @@ test("counts plays, also when another app names or measures the song a little di
   const tracks = [song("Déjà Vu"), song("Live", { durationMs: 400_000 })];
   const history = [play("Déjà Vu", 3), play("DEJA VU", 1, { durationMs: 201_000 }), play("Live", 2), play("Gone", 1)];
   const counts = countPlays(history, new TrackFinder(tracks));
-  expect([...counts]).toEqual([["/Déjà Vu", { plays: 2, last: NOW - DAY }]]);
+  expect([...counts]).toEqual([["/Déjà Vu", { plays: 2, first: NOW - 3 * DAY, last: NOW - DAY }]]);
 });
 
 test("ranks by plays, and only by recent ones when asked", () => {

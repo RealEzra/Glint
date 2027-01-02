@@ -41,7 +41,7 @@ afterAll(() => putBack());
 const day = (d: number, kind = "right") => ({ day: d, path: "/a.mp3", tries: [{ kind }] });
 const fill = () => {
   put("glint_typing_v1", { "a|b": 90, "c|d": 40 });
-  put("glint_foryou_v1", { best: { sound: { points: 50, right: 5, rounds: 10 } }, closedRecap: 7, askedTransitions: true });
+  put("glint_foryou_v1", { best: { sound: { points: 50, right: 5, rounds: 10 } }, missed: [{ mode: "sound", song: "a|b", at: 5 }], closedRecap: 7, askedTransitions: true });
   put("glint_daily_v1", { today: day(100), streak: 9, best: 12, wonDay: 100, past: ["x", "y"] });
   put("glint_found_v1", ["birthday", "silence"]);
   put("glint_milestone_v1", 1000);
@@ -60,6 +60,7 @@ test("best results, streaks, surprises and the alarm come back after Glint was i
   await glint.restoreBackup(backup, true);
   expect(read("glint_typing_v1")).toEqual({ "a|b": 90, "c|d": 40 });
   expect(glint.forYou.getState().best.sound?.points).toBe(50);
+  expect(glint.forYou.getState().missed).toEqual([{ mode: "sound", song: "a|b", at: 5 }]);
   expect(glint.daily.getState()).toMatchObject({ streak: 9, best: 12, wonDay: 100 });
   expect(glint.usePartyStore.getState().found).toEqual(["birthday", "silence"]);
   expect(glint.usePartyStore.getState().reached).toBe(1000);

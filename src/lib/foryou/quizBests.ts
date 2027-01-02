@@ -8,7 +8,7 @@ export interface QuizBest {
 
 export type QuizBests = Partial<Record<QuizMode, QuizBest>>;
 
-const MODES = ["sound", "lyrics", "cover", "finish", "first", "plays"] as const satisfies readonly QuizMode[];
+export const MODES = ["sound", "lyrics", "cover", "finish", "first", "plays", "since"] satisfies readonly QuizMode[] as readonly QuizMode[];
 
 /** The best games that were saved. Anything that isn't a result is left out. */
 export function readQuizBests(saved: unknown): QuizBests {

@@ -4,7 +4,7 @@ import { tintStyle } from "@/components/foryou/tint";
 import { QrCode } from "@/components/shared/QrCode";
 import { followQuiz, LETTERS, ranking, useQuizCover, useQuizStore, useSecondsLeft } from "@/lib/companion/quiz";
 import { playerColor } from "@/lib/quiz/colors";
-import { MOST_PLAYERS, PARTY_GAMES, PARTY_QUESTIONS, type PartyGame, QUESTION_MS, type QuizPlayerView, type QuizView } from "@/lib/quiz/party";
+import { countsDouble, MOST_PLAYERS, PARTY_GAMES, PARTY_QUESTIONS, type PartyGame, QUESTION_MS, type QuizPlayerView, type QuizView } from "@/lib/quiz/party";
 
 const ICONS: Record<PartyGame, LucideIcon> = { cover: Disc3, sound: AudioLines, finish: MessageSquareQuote, first: CalendarDays, plays: BarChart3 };
 const TINTS = { cover: "teal", sound: "orange", finish: "rose", first: "blue", plays: "violet" } as const;
@@ -113,7 +113,7 @@ function Question({ view }: { view: QuizView }) {
       </div>
       <ul className="tv-quiz-players" aria-label="Players">{view.players.map((p) => <Player key={p.color} player={p} over={over} />)}</ul>
       <div data-tv-row className="items-center">
-        <span className="tv-quiz-text mt-0! mr-[1em]">{view.round} of {view.rounds}</span>
+        <span className="tv-quiz-text mt-0! mr-[1em]">{countsDouble(view) ? "Last round, double points" : `${view.round} of ${view.rounds}`}</span>
         <button type="button" data-main onClick={() => void act({ type: "next" })}>{over ? <><SkipForward /> Next</> : "Show the answer"}</button>
       </div>
     </>

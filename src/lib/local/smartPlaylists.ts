@@ -153,6 +153,7 @@ export function readRules(saved: unknown): SmartRules | null {
 export interface PlayCount {
   plays: number;
   /** Milliseconds since 1970. */
+  first: number;
   last: number;
 }
 
@@ -167,15 +168,16 @@ export function countPlays(history: ListeningRecord[], finder: TrackFinder, sinc
     if (song) {
       song.plays++;
       song.last = Math.max(song.last, play.playedAt);
-    } else bySong.set(key, { plays: 1, last: play.playedAt, play });
+      song.first = Math.min(song.first, play.playedAt);
+    } else bySong.set(key, { plays: 1, first: play.playedAt, last: play.playedAt, play });
   }
   const counts = new Map<string, PlayCount>();
-  for (const { play, plays, last } of bySong.values()) {
+  for (const { play, plays, first, last } of bySong.values()) {
     const path = finder.findSong(play.name, play.artist, play.durationMs)?.path;
     if (!path) continue;
     // Apps can round a song's length differently
     const known = counts.get(path);
-    counts.set(path, { plays: plays + (known?.plays ?? 0), last: Math.max(last, known?.last ?? 0) });
+    counts.set(path, { plays: plays + (known?.plays ?? 0), first: Math.min(first, known?.first ?? Infinity), last: Math.max(last, known?.last ?? 0) });
   }
   return counts;
 }

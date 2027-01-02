@@ -3,7 +3,7 @@ import { splitGenres } from "@/lib/history/statsRange";
 import { albumKey, normalizeText } from "@/lib/local/libraryIndex";
 import type { LocalTrack } from "@/lib/local/types";
 
-export type QuizMode = "sound" | "lyrics" | "cover" | "finish" | "first" | "plays";
+export type QuizMode = "sound" | "lyrics" | "cover" | "finish" | "first" | "plays" | "since";
 
 /** Games about a single song's name, with hints. The others ask one question with four answers. */
 const NAMING: readonly QuizMode[] = ["sound", "lyrics", "cover"];
@@ -38,6 +38,9 @@ export function answerFor(track: LocalTrack, mode: QuizMode): Answer {
 }
 
 const nameOf = ({ label, detail }: Pick<Answer, "label" | "detail">) => normalizeText(`${label}|${detail}`);
+
+/** What a question was about, to know it again in another game. */
+export const askedKey = (track: LocalTrack, mode: QuizMode) => nameOf(answerFor(track, mode));
 
 /** An album that's there twice, such as in two formats, may have a key for each. Nobody can tell those apart. */
 export const sameAnswer = (a: Answer, b: Answer) => a.key === b.key || nameOf(a) === nameOf(b);
