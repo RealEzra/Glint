@@ -10,7 +10,8 @@ export interface NamedLyrics {
   path?: string;
 }
 
-const safeName = (name: string) => name.replace(/[\\/:*?"<>|\p{Cc}]+/gu, " ").replace(/\s+/g, " ").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 120);
+/** Without what Windows doesn't allow in the name of a file. */
+export const safeName = (name: string) => name.replace(/[\\/:*?"<>|\p{Cc}]+/gu, " ").replace(/\s+/g, " ").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 120);
 
 /** Players look for lyrics next to a song under the same name. */
 function nameFor({ title, artist, path }: NamedLyrics): string {

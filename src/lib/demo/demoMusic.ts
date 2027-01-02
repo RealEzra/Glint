@@ -1,3 +1,4 @@
+import { makeWav } from "@/lib/studio/wav";
 /** Writes and plays the web demo's songs: made-up music from a genre, a tempo and a key, so the demo needs no sound files. */
 
 export const MUSIC_RATE = 32_000;
@@ -366,7 +367,7 @@ export function composeSong(plan: SongPlan): ArrayBuffer {
   for (let i = 0; i < length; i += 7) power += loop.reduce((sum, { left }) => sum + left[i], 0) ** 2;
   const gain = LOUD / Math.sqrt(power / (length / 7) || 1);
 
-  const wav = makeWav(total);
+  const wav = makeWav(total, MUSIC_RATE);
   const out = new Int16Array(wav, 44);
   // Without drums, a song starts as loud as it goes on
   const most = STYLES[plan.genre] && !STYLES[plan.genre].kick ? 1.1 : 2;
@@ -398,24 +399,4 @@ export function composeSong(plan: SongPlan): ArrayBuffer {
 function limit(v: number): number {
   const x = v < -1.5 ? -1.5 : v > 1.5 ? 1.5 : v;
   return (x - (x * x * x) / 6.75) * 31_000;
-}
-
-function makeWav(samples: number): ArrayBuffer {
-  const bytes = samples * 4;
-  const wav = new ArrayBuffer(44 + bytes);
-  const view = new DataView(wav);
-  const write = (at: number, text: string) => [...text].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
-  write(0, "RIFF");
-  view.setUint32(4, 36 + bytes, true);
-  write(8, "WAVEfmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 2, true);
-  view.setUint32(24, MUSIC_RATE, true);
-  view.setUint32(28, MUSIC_RATE * 4, true);
-  view.setUint16(32, 4, true);
-  view.setUint16(34, 16, true);
-  write(36, "data");
-  view.setUint32(40, bytes, true);
-  return wav;
 }

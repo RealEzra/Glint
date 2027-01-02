@@ -129,6 +129,12 @@ export function levelOf(left: Float32Array, right: Float32Array, rate: number): 
 /** What was made for each instrument. It goes when the instrument does, since it's a few dozen megabytes. */
 const made = new WeakMap<BaseAudioContext, Map<number, AudioBuffer>>();
 
+/** Lets another context use the notes that were made for this one. They only work out a little faster or slower there. */
+export function lendPiano(from: BaseAudioContext, to: BaseAudioContext) {
+  const notes = made.get(from);
+  if (notes) made.set(to, new Map(notes));
+}
+
 /** Low notes have nothing that high, so they need half as many samples. */
 const rateFor = (context: BaseAudioContext, from: number) => (from < 60 ? context.sampleRate / 2 : context.sampleRate);
 

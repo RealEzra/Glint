@@ -61,13 +61,15 @@ interface Sounding {
  * skip and answers too late to play on.
  */
 export class Instrument {
-  readonly context = new AudioContext({ latencyHint: "interactive" });
+  readonly context: BaseAudioContext;
+  /** Null when it only works out a file. */
+  readonly live: AudioContext | null;
   /** When somebody played a note last, by `performance.now()`. */
   playedAt = -Infinity;
   private out: GainNode;
   private notes: Sounding[] = [];
   private noise: AudioBuffer;
-  private unplug: () => void;
+  private unplug: () => void = () => {};
   private ownSound: OwnSound = USUAL_SOUND;
   /** Made for the first note that needs it. */
   private own: OwnSynth | null = null;
@@ -78,12 +80,15 @@ export class Instrument {
   private open: { level: GainNode; at: number }[] = [];
   private stopTuning: (() => void) | null = null;
 
-  constructor() {
-    const { context } = this;
-    this.unplug = playThrough(context);
+  /** Without `file` it plays. With it, everything goes into that context, and `plain` leaves it as loud as it is. */
+  constructor(file?: { context: OfflineAudioContext; plain: boolean }) {
+    this.live = file ? null : new AudioContext({ latencyHint: "interactive" });
+    const context = (this.context = this.live ?? file!.context);
+    if (this.live) this.unplug = playThrough(this.live);
     this.out = new GainNode(context, { gain: 0.6 });
     // Many notes at once don't get too loud
-    this.out.connect(new DynamicsCompressorNode(context, { threshold: -14, ratio: 6, knee: 10, attack: 0.003, release: 0.15 })).connect(context.destination);
+    if (file?.plain) this.out.connect(context.destination);
+    else this.out.connect(new DynamicsCompressorNode(context, { threshold: -14, ratio: 6, knee: 10, attack: 0.003, release: 0.15 })).connect(context.destination);
     this.bend = new ConstantSourceNode(context, { offset: 0 });
     this.bend.start();
     this.noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
@@ -116,11 +121,11 @@ export class Instrument {
 
   /** How long until it's heard, in seconds. */
   get delay(): number {
-    return Math.min(0.5, this.context.outputLatency || this.context.baseLatency || 0);
+    return Math.min(0.5, this.live?.outputLatency || this.live?.baseLatency || 0);
   }
 
   wake() {
-    if (this.context.state === "suspended") void this.context.resume();
+    if (this.live?.state === "suspended") void this.live.resume();
   }
 
   play(note: number, voice: Voice, { cents = 0, strength = 0.8 } = {}) {
@@ -148,10 +153,11 @@ export class Instrument {
   }
 
   private start(note: number, voice: Voice, cents: number, strength: number, now: number): Sounding {
-    while (this.notes.length >= MOST_NOTES) this.stop(this.notes[0].note);
+    // In a file, notes from all over the song are started at once
+    while (this.live && this.notes.length >= MOST_NOTES) this.stop(this.notes[0].note);
     if (voice === "own") {
       if (!this.own) {
-        this.own = new OwnSynth(this.context, this.out, this.ownSound);
+        this.own = new OwnSynth(this.context, this.out, this.ownSound, this.live ? undefined : Infinity);
         this.own.setBeat(this.beat);
       }
       return this.keep({ note, voice, release: this.ownSound.release, ...this.own.start(note, hertz(note, cents), strength, now) });
@@ -342,6 +348,6 @@ export class Instrument {
     this.stopTuning?.();
     this.stopAll();
     this.unplug();
-    void this.context.close();
+    void this.live?.close();
   }
 }

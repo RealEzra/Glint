@@ -26,7 +26,7 @@ export function MidiCheck({ onClose }: { onClose: () => void }) {
     };
   }, [meter]);
 
-  const sound = usePlayerStore.getState().along()?.sound?.context;
+  const sound = usePlayerStore.getState().along()?.sound?.live;
   const { waits } = meter;
   const rates = Object.entries(meter.rates(performance.now()));
   const rows: [string, string][] = [

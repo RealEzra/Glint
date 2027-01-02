@@ -88,23 +88,33 @@ fn write(path: &Path, bytes: &[u8], private: bool) -> Result<(), String> {
     save().map_err(|e| format!("Couldn't save {}: {e}", path.display()))
 }
 
-/// Text is saved as it is. Pictures and videos arrive as base64, and must really be PNG and MP4 files.
+/// Text is saved as it is. Pictures, videos, sounds and MIDI files arrive as base64, and must really be what they say.
 #[cfg(any(desktop, test))]
 fn file_bytes(extension: &str, contents: String) -> Result<Vec<u8>, String> {
     use base64::{engine::general_purpose::STANDARD, Engine};
     let fits: fn(&[u8]) -> bool = match extension {
         "png" => |bytes| bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
         "mp4" => |bytes| bytes.get(4..8) == Some(b"ftyp"),
+        "wav" => |bytes| bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WAVE"),
+        "mid" => |bytes| bytes.starts_with(b"MThd"),
         _ => return Ok(contents.into_bytes()),
     };
     STANDARD
         .decode(contents)
         .ok()
         .filter(|bytes| fits(bytes))
-        .ok_or_else(|| format!("The {} is damaged.", if extension == "png" { "picture" } else { "video" }))
+        .ok_or_else(|| {
+            let what = match extension {
+                "png" => "picture",
+                "mp4" => "video",
+                "wav" => "sound",
+                _ => "MIDI file",
+            };
+            format!("The {what} is damaged.")
+        })
 }
 
-/// Asks where to save a backup, playlist, picture, video, lyrics or list of songs. Returns false when the person closed the window.
+/// Asks where to save a backup, playlist, picture, video, sound, lyrics or list of songs. Returns false when the person closed the window.
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn save_file(
@@ -118,6 +128,8 @@ pub async fn save_file(
         Some("m3u8") => ("Playlist", "m3u8"),
         Some("png") => ("PNG image", "png"),
         Some("mp4") => ("Video", "mp4"),
+        Some("wav") => ("Sound (WAV)", "wav"),
+        Some("mid") => ("MIDI file", "mid"),
         Some("txt") => ("Text file", "txt"),
         Some("lrc") => ("Lyrics", "lrc"),
         Some("csv") => ("Spreadsheet (CSV)", "csv"),
@@ -176,5 +188,10 @@ mod tests {
         assert!(file_bytes("png", "aGVsbG8=".into()).is_err());
         assert_eq!(file_bytes("mp4", "AAAAGGZ0eXA=".into()).unwrap(), b"\0\0\0\x18ftyp");
         assert!(file_bytes("mp4", "iVBORw0KGgoA/w==".into()).is_err());
+        assert_eq!(file_bytes("wav", "UklGRiQAAABXQVZF".into()).unwrap(), b"RIFF$\0\0\0WAVE");
+        assert_eq!(file_bytes("wav", "iVBORw0KGgoA/w==".into()).unwrap_err(), "The sound is damaged.");
+        assert!(file_bytes("wav", "UklGRg==".into()).is_err());
+        assert_eq!(file_bytes("mid", "TVRoZAAAAAY=".into()).unwrap(), b"MThd\0\0\0\x06");
+        assert!(file_bytes("mid", "UklGRiQAAABXQVZF".into()).is_err());
     }
 }

@@ -76,7 +76,14 @@ export function readLoopBook(saved: unknown): LoopSet[] {
 
 /** What to keep of the loops. Null when nothing plays in them. */
 export function toSet(name: string, loops: readonly Loop[], more: { bpm: number; tidy: boolean; drums: Machine; own: OwnSound; now: number; id: string }): LoopSet | null {
-  const kept = loops.map(({ state, beats, events }) => (state === "playing" || state === "muted" ? { beats, muted: state === "muted", events } : null));
+  const plays = ({ state }: Loop) => state === "playing" || state === "muted";
+  // Later they all begin together, so where each one is in the longest one goes into its notes
+  const longest = loops.filter(plays).reduce<Loop | null>((a, b) => (a && a.beats >= b.beats ? a : b), null);
+  const kept = loops.map((loop) => {
+    if (!longest || !plays(loop)) return null;
+    const { beats, events, state, start } = loop;
+    return { beats, muted: state === "muted", events: events.map((e) => ({ ...e, at: (((e.at + start - longest.start) % beats) + beats) % beats })) };
+  });
   const own = kept.some((loop) => loop?.events.some(({ sound }) => "voice" in sound && sound.voice === "own"));
   const { bpm, tidy, drums, now, id } = more;
   // The same as after reading it again

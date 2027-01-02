@@ -29,6 +29,14 @@ test("someone's own sound is only kept when a loop plays it", () => {
   expect(toSet("x", [EMPTY, EMPTY, EMPTY, EMPTY], more)).toBeNull();
 });
 
+test("loops that began at different bars stay where they were to each other", () => {
+  const at = (start: number, beats: number): Loop => ({ state: "playing", start, beats, events: [{ ...note, at: 1 }] });
+  const kept = toSet("x", [at(12, 8), at(20, 16), at(24, 4), EMPTY], more)!;
+  // The one of 16 beats is the longest, and the first one began a whole round before it
+  expect(kept.loops.map((l) => l?.events[0].at)).toEqual([1, 1, 1, undefined]);
+  expect(toSet("x", [at(16, 8), at(20, 16), EMPTY, EMPTY], more)!.loops[0]!.events[0].at).toBe(5);
+});
+
 test("only the damaged set is left out", () => {
   const bad = (patch: object, id: string) => ({ ...set, id, ...patch });
   const loop = (patch: object) => ({ loops: [{ ...set.loops[0], ...patch }, null, null, null] });

@@ -41,7 +41,7 @@ export class OwnSynth {
   private last: number | null = null;
   private beat = 0.5;
 
-  constructor(context: BaseAudioContext, out: AudioNode, private sound: OwnSound) {
+  constructor(context: BaseAudioContext, out: AudioNode, private sound: OwnSound, private most = MOST_RINGING) {
     this.context = context;
     this.out = out;
     this.into = new GainNode(context);
@@ -113,7 +113,7 @@ export class OwnSynth {
   /** Starts a note, which goes on until its level is turned down. */
   start(note: number, frequency: number, strength: number, at: number): { level: GainNode; sources: OscillatorNode[] } {
     const { context, sound } = this;
-    while (this.ringing.length >= MOST_RINGING) this.cut(this.ringing[0]);
+    while (this.ringing.length >= this.most) this.cut(this.ringing[0]);
     const filter = new BiquadFilterNode(context, { type: sound.filter, frequency: sound.cutoff, Q: filterQ(sound) });
     const makeWave = (type: OscillatorType, detune: number, gain: number): [OscillatorNode, GainNode] => {
       const wave = new OscillatorNode(context, { type, frequency, detune });
