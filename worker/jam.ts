@@ -35,10 +35,24 @@ export interface JamEnv {
   JAM?: { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } };
   JAM_LIMIT?: Limit;
   JAM_START_LIMIT?: Limit;
+  /** For everyone together. */
+  JAM_ALL_LIMIT?: Limit;
 }
 
 /** The app on Windows and Android, on macOS and Linux, while it's being developed, and the web demo. */
 const ORIGINS = ["http://tauri.localhost", "tauri://localhost", "http://localhost:1420", "https://demo.glintmedia.app"];
+
+/** One home has endless IPv6 addresses, but they all begin with the same four groups. */
+export function limitKey(address: string | null): string {
+  const ip = address?.trim().toLowerCase();
+  if (!ip) return "unknown";
+  if (!ip.includes(":") || ip.includes(".")) return ip.replace(/^.*:/, "");
+  const [start, end] = ip.split("::");
+  const groups = start ? start.split(":") : [];
+  const last = end ? end.split(":") : [];
+  while (end !== undefined && groups.length + last.length < 8) groups.push("0");
+  return [...groups, ...last].slice(0, 4).map((group) => group.replace(/^0+(?=.)/, "")).join(":");
+}
 
 /** `POST /api/jam` starts a Jam and answers with its code. `/api/jam/<code>` is the connection to one. */
 export async function answerJam(request: Request, env: JamEnv): Promise<Response> {
@@ -58,11 +72,13 @@ export async function answerJam(request: Request, env: JamEnv): Promise<Response
   if (!JAM) return reply(503, { error: "Not set up" });
   const { pathname } = new URL(request.url);
   // Only counted for a minute, and never saved with the Jam
-  const key = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const key = limitKey(request.headers.get("CF-Connecting-IP"));
 
   if (pathname === "/api/jam") {
     if (request.method !== "POST") return reply(405, { error: "Use POST" });
     if ((await env.JAM_START_LIMIT?.limit({ key }))?.success === false) return reply(429, { error: "Too many requests" });
+    // Each Jam costs a little, so a script with many addresses can't start them without end
+    if ((await env.JAM_ALL_LIMIT?.limit({ key: "all" }))?.success === false) return reply(429, { error: "Too many requests" });
     for (let i = 0; i < 3; i++) {
       const code = newCode();
       const made = await JAM.get(JAM.idFromName(code)).fetch(new Request(`https://jam/${code}`, { method: "POST" }));
