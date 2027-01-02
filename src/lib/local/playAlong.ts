@@ -77,7 +77,11 @@ export class PlayAlong {
   private host: AlongHost;
   private instrument: Instrument | null = null;
   private ear: { path: string; deck: Deck; beat: BeatListener; tap: NonNullable<ReturnType<SoundRack["listenTo"]>>; chroma: number[]; looks: number; visits: number; grid: Grid | null } | null = null;
-  private timers: number[] = [];
+  private beatTimer = 0;
+  private earTimer = 0;
+  /** How many listen for the key and beat. */
+  private ears = 0;
+  private unhear: () => void = () => {};
   /** Where each drum that goes on was hit last, in seconds of the song. */
   private beating = new Map<Drum, number | null>();
   private arp: (Arpeggio & { step: number; before: number | null; last: number | null; due: number | null; inSong: boolean }) | null = null;
@@ -98,16 +102,42 @@ export class PlayAlong {
   open() {
     if (this.instrument) return;
     this.instrument = new Instrument();
-    this.timers = [window.setInterval(() => this.listen(), LISTEN_MS), window.setInterval(() => this.beat(), DRUM_LOOK_MS)];
+    this.unhear = this.hear();
+    this.beatTimer = window.setInterval(() => this.beat(), DRUM_LOOK_MS);
+  }
+
+  /** Listens for the song's key and beat until the function it returns is called. */
+  hear(): () => void {
+    if (this.ears++ === 0) this.earTimer = window.setInterval(() => this.listen(), LISTEN_MS);
+    let gone = false;
+    return () => {
+      if (gone) return;
+      gone = true;
+      if (--this.ears > 0) return;
+      window.clearInterval(this.earTimer);
+      this.deafen();
+    };
+  }
+
+  get bpm(): number | null {
+    return this.host.bpm();
+  }
+
+  /** How far what's heard is past the nearest beat, from -0.5 to 0.5. `ago` is in seconds and below 0 for earlier. */
+  beatOff(ago: number): number | null {
+    const grid = this.ear?.grid;
+    if (!grid || !this.host.playing()) return null;
+    const heard = this.host.deck().audio.currentTime + (ago - (this.host.rack()?.delay ?? 0)) * this.host.rate();
+    const beats = ((heard - grid.beatAt) / 60) * grid.bpm;
+    return beats - Math.round(beats);
   }
 
   close() {
-    this.timers.forEach((timer) => window.clearInterval(timer));
-    this.timers = [];
+    window.clearInterval(this.beatTimer);
+    this.unhear();
     this.beating.clear();
     this.arp = null;
     this.loops.rest();
-    this.deafen();
     this.instrument?.close();
     this.instrument = null;
     this.onChange = () => {};

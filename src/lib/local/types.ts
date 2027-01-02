@@ -99,6 +99,8 @@ export interface LocalPlayerApi {
   soundRack?(): SoundRack | null;
   readonly pads?: PadBoard;
   readonly along?: PlayAlong;
+  /** Speed and volume on top of what's set, for as long as someone conducts. 1 and 1 is normal. */
+  conduct?(speed: number, level: number): void;
   readonly words?: WordBoard;
   readonly decks?: TwoDecks;
   readonly gate?: StepGate;

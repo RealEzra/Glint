@@ -352,6 +352,8 @@ interface PlayerStore {
   setSound: (sound: SoundSettings) => void;
   /** Use `effectsStore` instead, which also remembers what's on. */
   setEffects: (effects: Effects) => void;
+  /** Speed and volume on top of what's set. 1 and 1 is normal. */
+  conduct: (speed: number, level: number) => void;
   /** Part of the volume of Glint's own songs, for the alarm. Also for a player that isn't there yet. */
   setLocalRise: (level: number) => void;
   localHeard: () => boolean;
@@ -1765,6 +1767,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => {
       effects = next;
       localPlayer?.setEffects?.(next);
     },
+    conduct: (speed, level) => localPlayer?.conduct?.(speed, level),
     setLocalRise: (level) => {
       rise = level;
       localPlayer?.setRise?.(level);

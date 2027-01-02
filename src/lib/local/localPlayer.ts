@@ -121,6 +121,8 @@ export class LocalPlayer implements LocalPlayerApi {
   private soft = new SoftSwitch(() => this.applyVolume());
   /** For the alarm, which starts quietly. Also on top. */
   private rise = 1;
+  /** What someone who conducts wants, on top of the speed and volume that are set. */
+  private baton = { speed: 1, level: 1, told: 1 };
 
   private host = {
     rack: () => {
@@ -430,6 +432,25 @@ export class LocalPlayer implements LocalPlayerApi {
     this.emit();
   }
 
+  conduct(speed: number, level: number) {
+    const { baton } = this;
+    if (level !== baton.level) {
+      baton.level = level;
+      this.applyVolume();
+    }
+    // Every change is a small seam in the sound, so the tiniest ones wait
+    if (Math.abs(speed - baton.speed) < 0.004 && speed !== 1) return;
+    if (speed === baton.speed) return;
+    baton.speed = speed;
+    this.applyRate();
+    // Lyrics and everything else that runs along has to know
+    if (Math.abs(speed - baton.told) < 0.01 && speed !== 1) return;
+    baton.told = speed;
+    this.applyBeat();
+    this.watchEnd();
+    this.emit();
+  }
+
   /** Lasts until it's called with null. */
   hold(effect: HoldEffect | null) {
     if (effect && effect !== "tape-stop") this.needRack();
@@ -554,7 +575,7 @@ export class LocalPlayer implements LocalPlayerApi {
 
   /** How fast songs play, without the tape effect. */
   private get rate(): number {
-    return this.sound.speed * this.effects.tempo;
+    return this.sound.speed * this.effects.tempo * this.baton.speed;
   }
 
   private applyRate() {
@@ -625,7 +646,7 @@ export class LocalPlayer implements LocalPlayerApi {
 
   private applyVolume() {
     for (const deck of [this.deck, this.spare]) {
-      deck.level = evenedVolume(this.volume, this.sound.evenVolume, deck.gain) * this.sleepFade.level * this.rise * this.soft.level * Math.min(1, this.tape * 4);
+      deck.level = evenedVolume(this.volume, this.sound.evenVolume, deck.gain) * this.sleepFade.level * this.rise * this.soft.level * this.baton.level * Math.min(1, this.tape * 4);
       deck.audio.volume = deck.level * deck.fade;
     }
     this.hand.setVolume(this.deck.level);
