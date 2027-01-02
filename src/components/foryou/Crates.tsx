@@ -17,6 +17,7 @@ import { useAppStore } from "@/store/appStore";
 import { useExtrasStore } from "@/store/extrasStore";
 import { nameSongs, useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { useAskedWindow } from "@/store/windowStore";
 
 /** Records drawn on each side of the one in front. The others are too far back to see. */
 const NEAR = 4;
@@ -188,6 +189,7 @@ function Crate({ albums, since, onClose }: { albums: CrateAlbum[]; since: string
 /** Albums that were added and then forgotten, to flip through like in a record store. */
 export function CratesCard({ tracks }: { tracks: LocalTrack[] }) {
   const found = useCrate(tracks);
+  useAskedWindow({ crate: () => setAlbums(found) }, found.length > 0);
   // Playing one takes it out of the crate, but not while someone is still looking
   const [albums, setAlbums] = useState<CrateAlbum[] | null>(null);
   const since = useExtrasStore((s) => (knowsLongAgo(s.listeningHistory, Date.now()) ? "never played" : "haven't played in Glint yet"));

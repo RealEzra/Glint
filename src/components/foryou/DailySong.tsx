@@ -18,6 +18,7 @@ import { useExtrasStore } from "@/store/extrasStore";
 import { useLibraryStore } from "@/store/libraryStore";
 import { useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
+import { useAskedWindow } from "@/store/windowStore";
 
 /** For phones, where another service plays the music: the cover gets clearer instead. */
 const BLUR_PX = [34, 26, 18, 12, 7, 3];
@@ -224,7 +225,9 @@ const TodayBoxes = ({ begun }: { begun: boolean }) => (begun ? <Boxes size="h-2"
 /** One song to guess each day, the same all day long. */
 export function DailySong({ tracks }: { tracks: LocalTrack[] }) {
   const { daily, saved, over, streak, begin, dialog } = useDaily(tracks);
-  if (tracks.length < MIN_SONGS) return null;
+  const enough = tracks.length >= MIN_SONGS;
+  useAskedWindow({ daily: begin }, enough);
+  if (!enough) return null;
   return (
     <>
       <button type="button" onClick={begin} disabled={over && !saved} className="fy-card fy-game-card fy-daily" style={tintStyle(null, "rose")}>

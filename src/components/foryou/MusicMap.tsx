@@ -17,6 +17,7 @@ import { useLibraryStore } from "@/store/libraryStore";
 import { nameSongs, useMessageStore } from "@/store/messageStore";
 import { usePlayerStore } from "@/store/playerStore";
 import { useTapeStore } from "@/store/tapeStore";
+import { useAskedWindow } from "@/store/windowStore";
 
 /** Shorter than this is a click on a star. */
 const CLICK_PX = 8;
@@ -287,6 +288,7 @@ export function MusicMapCard() {
   const [open, setOpen] = useState(false);
   const [tape, setTape] = useState<Mixtape | null>(null);
   const focus = useGameFocus();
+  useAskedWindow({ map: () => setOpen(true) });
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="fy-card fy-game-card" style={tintStyle(null, "blue")}>

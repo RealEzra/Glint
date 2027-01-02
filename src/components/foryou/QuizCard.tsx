@@ -10,6 +10,7 @@ import type { LocalTrack } from "@/lib/local/types";
 import { isDemoMode, isMainWindow } from "@/lib/runtime";
 import { useExtrasStore } from "@/store/extrasStore";
 import { useForYouStore } from "@/store/forYouStore";
+import { type AskedWindow, useAskedWindow } from "@/store/windowStore";
 
 const GAMES: { mode: QuizMode; title: string; desc: string; icon: LucideIcon; tint: TintName }[] = [
   { mode: "sound", title: "From the sound", desc: "One second is all you get", icon: Volume2, tint: "orange" },
@@ -32,6 +33,11 @@ export function QuizCard({ tracks }: { tracks: LocalTrack[] }) {
   }, [tracks, history, finder]);
   // Snippets need files that Glint's own page can open. On Android, another service plays the music.
   const games = GAMES.filter((g) => g.mode !== "sound" || isMainWindow() || isDemoMode());
+
+  useAskedWindow(
+    Object.fromEntries(games.filter((g) => g.mode !== "plays" || knowsPlays).map((g): [AskedWindow, () => void] => [`quiz-${g.mode}`, () => setMode(g.mode)])),
+    tracks.length >= MIN_SONGS
+  );
 
   return (
     <section aria-labelledby="fy-quiz" className="space-y-3">
