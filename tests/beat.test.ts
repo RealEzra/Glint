@@ -127,6 +127,7 @@ test("another speed means another tempo", () => {
   for (const { at, bands } of frames(drums(128))) hearLevels(bands, at);
   expect(useEstimatedBpm.getState().bpm).toBe(128);
   usePlayerStore.setState({ speed: 1.25 });
-  expect(useEstimatedBpm.getState().bpm).toBeNull();
+  // It's known from before, until the new beat is heard
+  expect(useEstimatedBpm.getState().bpm).toBe(160);
   usePlayerStore.setState({ speed: 1 });
 });

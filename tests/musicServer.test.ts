@@ -20,7 +20,7 @@ const file: LocalTrack = { path: "/music/song.flac", title: "Song", artist: "Art
 type Answer = (args: Record<string, any>) => unknown;
 let native: Record<string, Answer> = {};
 let asked: { command: string; args: Record<string, any> }[] = [];
-const keep = { window: Object.getOwnPropertyDescriptor(globalThis, "window"), Audio: globalThis.Audio, fetch: globalThis.fetch };
+const keep = { window: Object.getOwnPropertyDescriptor(globalThis, "window"), Audio: globalThis.Audio, media: globalThis.HTMLMediaElement, fetch: globalThis.fetch };
 
 class FakeAudio extends EventTarget {
   src = "";
@@ -48,6 +48,7 @@ beforeAll(() => {
   };
   Object.defineProperty(globalThis, "window", { configurable: true, value: { __TAURI_INTERNALS__: internals, location: { search: "" } } });
   globalThis.Audio = FakeAudio as unknown as typeof Audio;
+  Object.assign(globalThis, { HTMLMediaElement: { HAVE_FUTURE_DATA: 3 } });
 });
 beforeEach(() => {
   native = {};
@@ -57,6 +58,7 @@ afterAll(() => {
   if (keep.window) Object.defineProperty(globalThis, "window", keep.window);
   else delete (globalThis as { window?: unknown }).window;
   globalThis.Audio = keep.Audio;
+  Object.assign(globalThis, { HTMLMediaElement: keep.media });
   globalThis.fetch = keep.fetch;
 });
 
