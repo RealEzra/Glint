@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canFindWords, findWords, type SongWords, toSongWords } from "../src/lib/lyrics/findWords";
+import { canFindWords, findWords, prepareWords, type SongWords, toSongWords } from "../src/lib/lyrics/findWords";
 
 const song = (title: string, lines: string[], times: number[] | null = null): SongWords => ({ key: title, title, artist: "Ada", durationMs: 1000, lines, times });
 const songs = [
@@ -40,5 +40,22 @@ describe("finding songs by their words", () => {
     expect(toSongWords(name, { ...base, syncedLines: [{ timeMs: 1.4, text: " Hi there " }, { timeMs: 9, text: "♪" }], plainLyrics: "x" })).toMatchObject({ key: "river|ada", lines: ["Hi there"], times: [1] });
     expect(toSongWords(name, { ...base, syncedLines: [], plainLyrics: "One\n\nTwo" })).toMatchObject({ lines: ["One", "Two"], times: null });
     expect(toSongWords(name, { ...base, instrumental: true, syncedLines: [], plainLyrics: null })).toBeNull();
+  });
+
+  test("songs that don't count aren't among the most that are found", () => {
+    const many = [...Array.from({ length: 12 }, (_, i) => song(`Streamed ${i}`, ["I love you so"])), song("Mine", ["Say I love you"])];
+    expect(findWords(many, "i love you", 5, (s) => s.title === "Mine").map((f) => f.song.title)).toEqual(["Mine"]);
+  });
+
+  test("gets songs ready in pieces, and stops when search is closed", async () => {
+    const many = Array.from({ length: 1000 }, (_, i) => song(`S${i}`, ["A line of words"]));
+    let rests = 0;
+    await prepareWords(many, async () => void rests++, () => false);
+    expect(rests).toBe(5);
+    // Ready ones take no time
+    await prepareWords(many, async () => void rests++, () => false);
+    expect(rests).toBe(5);
+    await prepareWords(many.map((s) => ({ ...s })), async () => void rests++, () => true);
+    expect(rests).toBe(6);
   });
 });

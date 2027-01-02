@@ -71,8 +71,20 @@ function readyText(song: SongWords): Ready {
   return found;
 }
 
+/** Gets songs ready for the first search, a few hundred at a time, because thousands at once would hold up the typing. */
+export async function prepareWords(songs: Iterable<SongWords>, rest: () => Promise<unknown>, stopped: () => boolean, atOnce = 200): Promise<void> {
+  let n = 0;
+  for (const song of songs) {
+    if (ready.has(song)) continue;
+    readyText(song);
+    if (++n % atOnce > 0) continue;
+    await rest();
+    if (stopped()) return;
+  }
+}
+
 /** Songs with these words in a row, also across two lines. Ones where a word is only half typed at the end count too. */
-export function findWords(songs: Iterable<SongWords>, typed: string, most: number): FoundWords[] {
+export function findWords(songs: Iterable<SongWords>, typed: string, most: number, wanted: (song: SongWords) => boolean = () => true): FoundWords[] {
   if (!canFindWords(typed)) return [];
   const query = ` ${plainWords(typed)}`;
   const spaceless = !/^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N} ]+$/u.test(query);
@@ -83,7 +95,8 @@ export function findWords(songs: Iterable<SongWords>, typed: string, most: numbe
     if (at >= 0) at++;
     // Languages without spaces have no word to begin with
     else if (spaceless) at = text.indexOf(query.trim());
-    if (at < 0) continue;
+    // Only asked about songs that fit, since it takes longer
+    if (at < 0 || !wanted(song)) continue;
     let line = 0;
     while (line + 1 < starts.length && starts[line + 1] <= at) line++;
     found.push({ song, line: song.lines[line], timeMs: song.times?.[line] ?? null });
