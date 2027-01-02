@@ -9,9 +9,11 @@ import { KnockAnswer } from "@/components/party/KnockAnswer";
 import { ArpeggioRow, useArpeggio } from "@/components/studio/ArpeggioRow";
 import { KeysTempo } from "@/components/studio/KeysTempo";
 import { DrumMachine, useMachine } from "@/components/studio/DrumMachine";
+import { RecordRow } from "@/components/studio/RecordRow";
 import { LoopsRow } from "@/components/studio/LoopsRow";
 import { OwnSoundPanel } from "@/components/studio/OwnSoundPanel";
 import { Slider } from "@/components/ui/slider";
+import { useRecorder } from "@/lib/studio/recorder";
 import { knocked } from "@/lib/party/knock";
 import { type Drum, DRUMS, type Voice, VOICES } from "@/lib/studio/instrument";
 import { fits, type MusicKey, nameKey, NOTES, playedNote, readKey, wrap12 } from "@/lib/studio/musicKey";
@@ -52,6 +54,7 @@ export function KeysTool() {
     const timer = window.setInterval(() => look((n) => n + 1), 1000);
     return () => {
       window.clearInterval(timer);
+      useRecorder.getState().cutOff();
       player.close();
     };
   }, []);
@@ -193,6 +196,7 @@ export function KeysTool() {
       </div>
       <LoopsRow />
       <KeysTempo />
+      <RecordRow />
       <div className="flex items-center gap-3">
         <span aria-hidden className="studio-engraved">Volume</span>
         <Slider min={0} max={100} value={[Math.round(keysLevel * 100)]} aria-label="Volume of the instruments" onValueChange={([v]) => change({ keysLevel: v / 100 })} />

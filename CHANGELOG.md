@@ -18,6 +18,7 @@ What's new in each version of Glint. The app shows this file too, so write it fo
 - Pads on a MIDI controller can play the drums in Keys, start the drum machine and change its pattern
 - Keep your loops in Keys: save them with their tempo, drums and sound, and open them again later. They're in your backup too
 - Export loops from Keys as a sound file (WAV) that repeats without a gap, or as notes (MIDI) for your music program, all in one file or one file per loop
+- Record what you play in Keys, up to 5 minutes, only you or together with the song, and save it as a sound file
 
 ### Fixed
 - A new loop in **Keys** no longer skips its first note the first time it repeats.

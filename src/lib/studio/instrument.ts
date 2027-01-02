@@ -67,6 +67,8 @@ export class Instrument {
   /** When somebody played a note last, by `performance.now()`. */
   playedAt = -Infinity;
   private out: GainNode;
+  /** Everything, as it goes to the speakers. */
+  private last: AudioNode;
   private notes: Sounding[] = [];
   private noise: AudioBuffer;
   private unplug: () => void = () => {};
@@ -87,8 +89,8 @@ export class Instrument {
     if (this.live) this.unplug = playThrough(this.live);
     this.out = new GainNode(context, { gain: 0.6 });
     // Many notes at once don't get too loud
-    if (file?.plain) this.out.connect(context.destination);
-    else this.out.connect(new DynamicsCompressorNode(context, { threshold: -14, ratio: 6, knee: 10, attack: 0.003, release: 0.15 })).connect(context.destination);
+    this.last = file?.plain ? this.out : this.out.connect(new DynamicsCompressorNode(context, { threshold: -14, ratio: 6, knee: 10, attack: 0.003, release: 0.15 }));
+    this.last.connect(context.destination);
     this.bend = new ConstantSourceNode(context, { offset: 0 });
     this.bend.start();
     this.noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
@@ -117,6 +119,12 @@ export class Instrument {
   setBeat(seconds: number) {
     this.beat = seconds;
     this.own?.setBeat(seconds);
+  }
+
+  /** Lets someone listen to everything it plays. Returns a way to stop. */
+  tap(node: AudioNode): () => void {
+    this.last.connect(node);
+    return () => this.last.disconnect(node);
   }
 
   /** How long until it's heard, in seconds. */

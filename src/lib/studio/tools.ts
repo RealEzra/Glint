@@ -84,6 +84,8 @@ export interface StudioSettings {
   keysLoopBars: LoopBars | null;
   keysDrums: Machine;
   keysDrumsOpen: boolean;
+  /** Whether a recording has the song in it, too. */
+  keysWithSong: boolean;
   /** Drums go on until they're pressed again. */
   drumsStay: boolean;
   /** The last rhythm of the step gate. */
@@ -95,7 +97,7 @@ export const MIN_TEMPO = 40;
 export const MAX_TEMPO = 240;
 export const OCTAVES = [2, 3, 4, 5, 6] as const;
 
-export const DEFAULT_STUDIO: StudioSettings = { rack: DEFAULT_RACK, tapeLook: "deck", vuReference: -10, sweepMs: 25, scopeView: "wave", tubes: false, padBeats: 1, padsRepeat: false, padsBackwards: false, padsOnBeat: true, keysVoice: "piano", keysOwn: USUAL_SOUND, keysKept: [], keysOctave: 4, keysTranspose: 0, keysLevel: 0.7, keysFit: false, keysArp: null, keysArpBeats: 0.5, keysTempo: null, keysClick: false, keysLoopBars: null, keysDrums: DEFAULT_MACHINE, keysDrumsOpen: false, drumsStay: false, gate: DEFAULT_GATE };
+export const DEFAULT_STUDIO: StudioSettings = { rack: DEFAULT_RACK, tapeLook: "deck", vuReference: -10, sweepMs: 25, scopeView: "wave", tubes: false, padBeats: 1, padsRepeat: false, padsBackwards: false, padsOnBeat: true, keysVoice: "piano", keysOwn: USUAL_SOUND, keysKept: [], keysOctave: 4, keysTranspose: 0, keysLevel: 0.7, keysFit: false, keysArp: null, keysArpBeats: 0.5, keysTempo: null, keysClick: false, keysLoopBars: null, keysDrums: DEFAULT_MACHINE, keysDrumsOpen: false, keysWithSong: false, drumsStay: false, gate: DEFAULT_GATE };
 
 const oneOf = <T,>(options: readonly T[], saved: unknown, usual: T): T => (options.includes(saved as T) ? (saved as T) : usual);
 
@@ -132,6 +134,7 @@ export function readStudio(saved: string | null): StudioSettings {
     keysLoopBars: oneOf([null, ...LOOP_BARS], raw.keysLoopBars, null),
     keysDrums: readMachine(raw.keysDrums),
     keysDrumsOpen: raw.keysDrumsOpen === true,
+    keysWithSong: raw.keysWithSong === true,
     drumsStay: raw.drumsStay === true,
     gate: readGate(raw.gate) ?? DEFAULT_GATE,
   };

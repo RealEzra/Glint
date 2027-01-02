@@ -179,6 +179,11 @@ export class PlayAlong {
     this.onMachine = () => {};
   }
 
+  /** What the song goes through, made now if it has to be. */
+  get songRack(): SoundRack | null {
+    return this.host.rack();
+  }
+
   get sound(): Instrument | null {
     return this.instrument;
   }

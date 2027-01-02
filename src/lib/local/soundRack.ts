@@ -551,6 +551,12 @@ export class SoundRack {
     this.speakers.gain.value = muted ? 0 : 1;
   }
 
+  /** Lets someone listen to everything that goes to the speakers. Returns a way to stop. */
+  tap(node: AudioNode): () => void {
+    this.speakers.connect(node);
+    return () => this.speakers.disconnect(node);
+  }
+
   /** Lets go of the speakers while nothing plays. */
   rest() {
     this.setLouder("build-up", false);
