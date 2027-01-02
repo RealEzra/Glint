@@ -6,7 +6,7 @@ import { useDjStore } from "@/store/djStore";
 
 const WAYS: { how: Steer; label: string; title: string; Icon: typeof Flame }[] = [
   { how: "calmer", label: "Calmer", title: "Calmer songs from the next one on", Icon: Leaf },
-  { how: "same", label: "More like this", title: "More songs like the one that's playing", Icon: Repeat2 },
+  { how: "same", label: "Like this", title: "More songs like the one that's playing", Icon: Repeat2 },
   { how: "livelier", label: "Livelier", title: "Livelier songs from the next one on", Icon: Flame },
 ];
 const DONE: Record<Steer, string> = { calmer: "Calmer now", same: "More like this", livelier: "Livelier now" };
@@ -19,7 +19,7 @@ export function SteerDj({ small = false, className }: { small?: boolean; classNa
     small ? (
       <Button key={how} variant="ghost" size="icon-sm" aria-label={title} title={title} disabled={steering} onClick={() => void steer(how)}><Icon className="h-4 w-4" /></Button>
     ) : (
-      <Button key={how} variant="secondary" size="sm" title={title} disabled={steering} onClick={() => void steer(how)} className="h-8 min-w-0 flex-1 rounded-full px-2.5 text-xs pointer-coarse:h-10">
+      <Button key={how} variant="secondary" size="sm" title={title} disabled={steering} onClick={() => void steer(how)} className="h-8 min-w-0 flex-auto rounded-full px-2.5 text-xs pointer-coarse:h-10">
         <Icon /> <span className="truncate">{label}</span>
       </Button>
     )
