@@ -16,6 +16,10 @@ use tauri::{AppHandle, Manager};
 
 const SETTINGS: &str = "devtools.json";
 const TEST_FOLDER: &str = "test-data";
+/// Filled first and then renamed, so a copy that stopped halfway isn't taken for a whole one.
+const NEW_FOLDER: &str = "test-data.new";
+/// Held by the Glint that uses the test data, for as long as it runs.
+const LOCK: &str = "devtools.lock";
 const ENABLED: &str = "enableDevToolsIKnowWhatImDoing";
 /// A development build and an installed Glint share the file, and each remembers its own choice.
 const DATA: &str = if cfg!(debug_assertions) { "dataInDevelopment" } else { "data" };
@@ -79,8 +83,31 @@ fn decide(settings: &Map<String, Value>, development: bool, data_key: &str) -> D
     DevState { enabled, test_data, development, reset: None }
 }
 
+static HELD: OnceLock<std::fs::File> = OnceLock::new();
+
+/// False while another Glint uses the test data. Opening Glint twice only shows the first one, but the second gets this
+/// far before it notices. With `wait`, one that is just closing for a restart gets a moment.
+fn only_one(folder: &Path, wait: bool) -> bool {
+    let Ok(file) = std::fs::create_dir_all(folder).and_then(|()| std::fs::File::create(folder.join(LOCK))) else { return true };
+    for turn in 0..if wait { 30 } else { 1 } {
+        if turn > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        match file.try_lock() {
+            Ok(()) => {
+                let _ = HELD.set(file);
+                return true;
+            }
+            Err(std::fs::TryLockError::WouldBlock) => {}
+            // Some disks can't lock
+            Err(std::fs::TryLockError::Error(_)) => return true,
+        }
+    }
+    false
+}
+
 /// Reads the file, and begins the test data again when that was asked for. Runs before Glint opens anything.
-fn load(folder: &Path, development: bool) -> DevState {
+fn load(folder: &Path, development: bool, only_one: impl FnOnce(bool) -> bool) -> DevState {
     let mut settings = read(folder);
     let mut state = decide(&settings, development, DATA);
     if !state.test_data {
@@ -90,7 +117,8 @@ fn load(folder: &Path, development: bool) -> DevState {
     state.reset = began(&settings);
     let asked = settings.get(RESET).and_then(Value::as_str).map(str::to_string);
     let first = !folder.join(TEST_FOLDER).exists();
-    if !first && asked.is_none() {
+    let again = first || asked.is_some();
+    if !only_one(again) || !again {
         return state;
     }
     // The first test data is a copy, so Glint looks the same as before
@@ -119,18 +147,27 @@ fn load(folder: &Path, development: bool) -> DevState {
 
 /// Only ever removes the test folder, and only reads from the real one.
 fn begin_again(folder: &Path, start: Start) -> std::io::Result<()> {
-    let test = folder.join(TEST_FOLDER);
-    // A link could lead to the real data
-    if test.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink()) {
-        return Err(std::io::Error::other("the test-data folder is a link"));
+    let (test, new) = (folder.join(TEST_FOLDER), folder.join(NEW_FOLDER));
+    for old in [&test, &new] {
+        // A link could lead to the real data
+        if old.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink()) {
+            return Err(std::io::Error::other("the test-data folder is a link"));
+        }
+    }
+    if new.exists() {
+        std::fs::remove_dir_all(&new)?;
+    }
+    std::fs::create_dir_all(&new)?;
+    if start == Start::Copy {
+        copy_into(folder, &new)?;
     }
     if test.exists() {
         std::fs::remove_dir_all(&test)?;
     }
-    std::fs::create_dir_all(&test)?;
-    if start == Start::Empty {
-        return Ok(());
-    }
+    std::fs::rename(&new, &test)
+}
+
+fn copy_into(folder: &Path, test: &Path) -> std::io::Result<()> {
     let android = folder.join("files");
     let files = COPIED.iter().map(|name| (folder.join(name), name)).chain(COPIED_ANDROID.iter().map(|name| (android.join(name), name)));
     for (from, name) in files {
@@ -150,7 +187,7 @@ fn now() -> u64 {
 pub fn prepare(identifier: &str) -> DevState {
     // Where Tauri puts it too
     let folder = dirs::data_dir().map(|dir| dir.join(identifier));
-    STATE.get_or_init(|| folder.map_or_else(DevState::default, |folder| load(&folder, cfg!(debug_assertions)))).clone()
+    STATE.get_or_init(|| folder.map_or_else(DevState::default, |folder| load(&folder, cfg!(debug_assertions), |wait| only_one(&folder, wait)))).clone()
 }
 
 /// Tells every window of Glint, before its own scripts run.
@@ -165,7 +202,7 @@ pub fn plugin<R: tauri::Runtime>(state: &DevState) -> tauri::plugin::TauriPlugin
 }
 
 fn state(app: &AppHandle) -> &'static DevState {
-    STATE.get_or_init(|| app.path().app_data_dir().map_or_else(|_| DevState::default(), |folder| load(&folder, cfg!(debug_assertions))))
+    STATE.get_or_init(|| app.path().app_data_dir().map_or_else(|_| DevState::default(), |folder| load(&folder, cfg!(debug_assertions), |wait| only_one(&folder, wait))))
 }
 
 fn inside(folder: PathBuf, state: &DevState) -> PathBuf {
@@ -371,6 +408,10 @@ mod tests {
         value.as_object().cloned().unwrap()
     }
 
+    fn load(folder: &Path, development: bool) -> DevState {
+        super::load(folder, development, |_| true)
+    }
+
     struct Folder(PathBuf);
     impl Folder {
         fn new(name: &str) -> Self {
@@ -483,6 +524,48 @@ mod tests {
         folder.put(SETTINGS, r#"{ "dataInDevelopment": "mine", "reset": "empty" }"#);
         assert!(!load(&folder.0, true).test_data);
         assert!(folder.get("test-data/library.json").is_some());
+    }
+
+    #[test]
+    fn a_second_glint_leaves_the_test_data_of_the_first_alone() {
+        let folder = Folder::new("second");
+        folder.put("library.json", "songs");
+        load(&folder.0, true);
+        // The first one runs, and asked for a reset at the next start
+        let first = std::fs::File::create(folder.0.join(LOCK)).unwrap();
+        first.try_lock().unwrap();
+        folder.put("test-data/library.json", "in use");
+        folder.put(SETTINGS, r#"{ "reset": "empty", "began": { "from": "empty", "id": 9 } }"#);
+        let second = super::load(&folder.0, true, |_| only_one(&folder.0, false));
+        assert!(second.test_data);
+        assert_eq!(folder.get("test-data/library.json").as_deref(), Some("in use"));
+        assert!(read(&folder.0).contains_key(RESET));
+        // A restart waits until the old one is gone
+        let old = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            drop(first);
+        });
+        super::load(&folder.0, true, |wait| only_one(&folder.0, wait));
+        old.join().unwrap();
+        assert_eq!(folder.get("test-data/library.json"), None);
+        assert!(!read(&folder.0).contains_key(RESET));
+    }
+
+    #[test]
+    fn a_copy_that_stopped_halfway_is_made_again() {
+        let folder = Folder::new("halfway");
+        folder.put("library.json", "songs");
+        folder.put("test-data.new/library.json", "so");
+        folder.put("test-data.new/rest.json", "old");
+        load(&folder.0, true);
+        assert_eq!(folder.get("test-data/library.json").as_deref(), Some("songs"));
+        assert_eq!(folder.get("test-data/rest.json"), None);
+        assert!(!folder.0.join(NEW_FOLDER).exists());
+        // And when it can't be made, what's there stays
+        folder.put("test-data/library.json", "mine");
+        folder.put(NEW_FOLDER, "a file in the way");
+        assert!(begin_again(&folder.0, Start::Copy).is_err());
+        assert_eq!(folder.get("test-data/library.json").as_deref(), Some("mine"));
     }
 
     #[cfg(unix)]
