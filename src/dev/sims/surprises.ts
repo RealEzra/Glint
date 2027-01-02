@@ -4,7 +4,7 @@ import type { Sim } from "@/dev/sims/types";
 import { moveCalendar } from "@/lib/clock";
 import { beginSimulation, endSimulation } from "@/lib/dev/simulating";
 import { AT_45 } from "@/lib/party/eggs";
-import { usePartyStore } from "@/lib/party/partyStore";
+import { lockAgain, unlockAll, usePartyStore } from "@/lib/party/partyStore";
 import { SHELF, type Surprise } from "@/lib/party/shelf";
 import { summon } from "@/lib/party/summon";
 import { type AppPrefs, useAppStore } from "@/store/appStore";
@@ -178,12 +178,29 @@ const SHOW: Record<Surprise, Show> = {
   },
 };
 
+function needSurprises() {
+  if (!app().surprises) throw new Error("Small surprises are off. Turn them on in Settings, under Appearance.");
+}
+
 const group = "Small surprises" as const;
 export const SURPRISE_SIMS: Sim[] = [
+  {
+    id: "surprise-unlock", group, name: "Unlock them all", about: "Fills the shelf in Settings. What you really found is kept.",
+    run: () => {
+      needSurprises();
+      unlockAll();
+    },
+  },
+  {
+    id: "surprise-lock", group, name: "Lock them again", about: "Back to what you really found.",
+    run: () => {
+      if (!lockAgain()) throw new Error("Nothing was unlocked.");
+    },
+  },
   ...SHELF.map(({ id, name, met }): Sim => ({
     id: `surprise-${id}`, group, name, about: met,
     run: async () => {
-      if (!app().surprises) throw new Error("Small surprises are off. Turn them on in Settings, under Appearance.");
+      needSurprises();
       let end: (() => void) | null = null;
       let over = false;
       // First, so nothing it does can count as found
@@ -201,7 +218,7 @@ export const SURPRISE_SIMS: Sim[] = [
   {
     id: "surprise-reset", group, name: "Empty the shelf", about: "Every surprise can be found again.", changesData: true,
     run: () => {
-      for (const key of ["glint_found_v1", "glint_milestone_v1", "glint_full_shelf_v1", "glint_candle_v1"]) localStorage.removeItem(key);
+      for (const key of ["glint_found_v1", "glint_milestone_v1", "glint_full_shelf_v1", "glint_candle_v1", "glint_found_own_v1"]) localStorage.removeItem(key);
       localStorage.setItem("glint_found_v1", "[]");
       usePartyStore.setState({ found: [], reached: 0, pets: [], petted: null });
       app().applyPrefs({ partyMode: false, partyFound: false });

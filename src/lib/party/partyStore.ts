@@ -1,11 +1,14 @@
 import { create } from "zustand";
 import { anyPets, type Award, type Pet, type PetChoice, petsOf, readReached } from "@/lib/party/surprises";
 import { simulations } from "@/lib/dev/simulating";
-import { readFound, type Surprise } from "@/lib/party/shelf";
+import { readFound, SHELF, type Surprise } from "@/lib/party/shelf";
 import { useAppStore } from "@/store/appStore";
 
 const REACHED_KEY = "glint_milestone_v1";
 const FOUND_KEY = "glint_found_v1";
+/** What was really found, while the dev tools have unlocked everything. */
+const OWN_KEY = "glint_found_own_v1";
+const CELEBRATED_KEY = "glint_full_shelf_v1";
 
 interface PartyStore {
   /** Who sits on the player bar. */
@@ -103,10 +106,56 @@ export const usePartyStore = create<PartyStore>((set, get) => ({
   found: savedFound(),
   meet: (surprise) => {
     // What the dev tools brought wasn't found
-    if (get().found.includes(surprise) || simulations().length > 0) return;
+    if (simulations().length > 0) return;
+    const own = readOwn();
+    if (own && !own.found.includes(surprise)) saveOwn({ ...own, found: [...own.found, surprise] });
+    if (get().found.includes(surprise)) return;
     // Another window may have met someone in the meantime
     const found = [...new Set([...get().found, ...savedFound(), surprise])];
     set({ found });
     saveFound(found);
   },
 }));
+
+interface Own {
+  found: Surprise[];
+  party: boolean;
+  celebrated: boolean;
+}
+
+function readOwn(): Own | null {
+  try {
+    const saved = localStorage.getItem(OWN_KEY);
+    if (saved === null) return null;
+    const own = JSON.parse(saved) as Partial<Own> | null;
+    return { found: readFound(JSON.stringify(own?.found ?? []), 0), party: own?.party === true, celebrated: own?.celebrated === true };
+  } catch {
+    return null;
+  }
+}
+
+const saveOwn = (own: Own) => localStorage.setItem(OWN_KEY, JSON.stringify(own));
+
+/** For the dev tools. What was really found is kept, so `lockAgain` can bring it back. */
+export function unlockAll() {
+  const { applyPrefs, partyFound } = useAppStore.getState();
+  // Throws when it can't be saved, before anything has changed
+  if (!readOwn()) saveOwn({ found: savedFound(), party: partyFound, celebrated: localStorage.getItem(CELEBRATED_KEY) !== null });
+  // Party mode is written down in the settings
+  const found = [...new Set([...usePartyStore.getState().found, ...SHELF.map((s) => s.id).filter((id) => id !== "party")])];
+  saveFound(found);
+  usePartyStore.setState({ found });
+  applyPrefs({ partyFound: true });
+}
+
+/** Whether there was anything to lock. */
+export function lockAgain(): boolean {
+  const own = readOwn();
+  if (!own) return false;
+  saveFound(own.found);
+  if (!own.celebrated) localStorage.removeItem(CELEBRATED_KEY);
+  localStorage.removeItem(OWN_KEY);
+  usePartyStore.setState({ found: own.found });
+  useAppStore.getState().applyPrefs(own.party ? { partyFound: true } : { partyFound: false, partyMode: false });
+  return true;
+}

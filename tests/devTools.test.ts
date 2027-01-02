@@ -1,15 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { entryText, filterEntries } from "../src/dev/logFilter";
 import { type Entry, Recorder } from "../src/lib/dev/record";
 import { isSecretName, redact, redactAnswer, hideInText } from "../src/lib/dev/redact";
 import { callRule, clearRules, setRule } from "../src/lib/dev/rules";
 import { beginSimulation, endAllSimulations, endSimulation, fakesMusic, mayReach, simulations } from "../src/lib/dev/simulating";
 
-const src = new URL("../src", import.meta.url).pathname;
+const src = fileURLToPath(new URL("../src", import.meta.url));
 const files = (folder: string): string[] => readdirSync(folder).flatMap((name) => (statSync(join(folder, name)).isDirectory() ? files(join(folder, name)) : /\.tsx?$/.test(name) ? [join(folder, name)] : []));
-const code = files(src).map((path) => ({ path: path.slice(src.length + 1), text: readFileSync(path, "utf8") }));
+const code = files(src).map((path) => ({ path: path.slice(src.length + 1).replaceAll("\\", "/"), text: readFileSync(path, "utf8") }));
 
 describe("a release", () => {
   test("only loads the dev tools when they're on", () => {

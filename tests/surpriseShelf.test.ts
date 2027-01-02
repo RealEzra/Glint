@@ -65,3 +65,28 @@ test("every surprise has a picture, and pictures are left out for screen readers
   for (const { id } of SHELF) expect(renderToStaticMarkup(createElement(ShelfPicture, { of: id }))).toStartWith(`<span aria-hidden="true" data-of="${id}"`);
   expect(renderToStaticMarkup(createElement(ShelfPicture, { of: null }))).not.toContain("data-of");
 });
+
+test("the dev tools unlock everything, and give back what was really found", async () => {
+  const { lockAgain, unlockAll } = await import("../src/lib/party/partyStore");
+  const { useAppStore } = await import("../src/store/appStore");
+  const { isShelfFull } = await import("../src/lib/party/shelf");
+  const { meet } = usePartyStore.getState();
+  const before = [...usePartyStore.getState().found];
+  expect(lockAgain()).toBe(false);
+
+  unlockAll();
+  // Twice doesn't take the unlocked ones for real ones
+  unlockAll();
+  expect(useAppStore.getState().partyFound).toBe(true);
+  expect(isShelfFull([...usePartyStore.getState().found, "party"], false)).toBe(true);
+  // The celebration comes, and has to come again once it's earned
+  saved.set("glint_full_shelf_v1", "1");
+  meet("dust");
+
+  expect(lockAgain()).toBe(true);
+  expect(usePartyStore.getState().found).toEqual([...before, "dust"]);
+  expect(JSON.parse(saved.get(KEY)!)).toEqual([...before, "dust"]);
+  expect(useAppStore.getState().partyFound).toBe(false);
+  expect(saved.has("glint_full_shelf_v1")).toBe(false);
+  expect(lockAgain()).toBe(false);
+});
