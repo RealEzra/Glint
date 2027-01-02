@@ -4,7 +4,7 @@ import type { DemoSurface } from "@/components/demo/DemoSwitcher";
 export type Part = "page" | "player" | "everything";
 
 /** What the dev tools do to the screen: another device's layout in front of Glint, or an error in a part of it. */
-export const useDevScreen = create<{ surface: DemoSurface | null; inQuiz: boolean; broken: Part | null }>(() => ({ surface: null, inQuiz: false, broken: null }));
+export const useDevScreen = create<{ surface: DemoSurface | null; tvPage: "quiz" | "karaoke" | null; broken: Part | null }>(() => ({ surface: null, tvPage: null, broken: null }));
 
 /** Draws nothing, and fails when it's asked to. */
 export function Breakable({ part }: { part: Part }) {

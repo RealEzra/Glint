@@ -6,6 +6,10 @@ import type { Sim } from "@/dev/sims/types";
 import { beginSimulation, simulations } from "@/lib/dev/simulating";
 import { everyTrack } from "@/lib/local/hiddenCopies";
 import { everyoneAnswers, friendsPlay, oneMoreJoins } from "@/lib/quiz/madeUpPlayers";
+import { openLibrary } from "@/hooks/useSharedLibrary";
+import { friendsSing } from "@/lib/karaoke/madeUpSingers";
+import { answerKaraoke } from "@/lib/karaoke/nightGame";
+import { loadWords } from "@/lib/lyrics/wordStore";
 import { PARTY_GAMES, type PartyGame } from "@/lib/quiz/party";
 import { answerQuiz } from "@/lib/quiz/partyGame";
 import { fillTape, newTape, SIDE_NAMES } from "@/lib/tape/mixtape";
@@ -25,11 +29,11 @@ async function play(game: PartyGame) {
       over = true;
       window.clearInterval(timer);
       void answerQuiz({ player: null, screen: false, action: { type: "close" } });
-      useDevScreen.setState({ surface: null, inQuiz: false });
+      useDevScreen.setState({ surface: null, tvPage: null });
     },
   });
   // The TV opens a game by itself, and then it can become another one
-  useDevScreen.setState({ surface: "tv", inQuiz: true });
+  useDevScreen.setState({ surface: "tv", tvPage: "quiz" });
   await new Promise((done) => setTimeout(done, 1500));
   // Or the game would go on where nobody sees it
   if (over) throw new Stopped();
@@ -70,6 +74,34 @@ async function inGame(wanted: readonly string[]) {
     return problem || wanted.includes(view.phase);
   }, 20_000);
   if (problem || !ready) throw new Error(problem || "The game didn't get that far.");
+}
+
+/** For real too: it plays songs from the library, and only the two singers are made up. */
+async function karaokeNight() {
+  let timer = 0;
+  const ask = (action: Parameters<typeof answerKaraoke>[0]["action"]) => answerKaraoke({ player: null, screen: true, action }, () => { throw new Error("Nobody chooses a song here."); });
+  beginSimulation({
+    id: "karaoke", name: "Karaoke night", music: true,
+    stop: () => {
+      window.clearInterval(timer);
+      void ask({ type: "close" });
+      useDevScreen.setState({ surface: null, tvPage: null });
+    },
+  });
+  await loadWords();
+  const library = openLibrary();
+  const songs = () => library.playable().tracks.map((track) => ({ track, cover: null }));
+  useDevScreen.setState({ surface: "tv", tvPage: "karaoke" });
+  const openedAt = Date.now();
+  let started = false;
+  timer = window.setInterval(async () => {
+    const view = await ask(null);
+    await friendsSing(view, openedAt, songs);
+    // Long enough to see both of them choose
+    if (started || !view.on || view.phase !== "lobby" || view.list.length < 2 || Date.now() - openedAt < 5500) return;
+    started = true;
+    await ask({ type: "next" });
+  }, PLAY_MS);
 }
 
 const TAPE = "dev-tape";
@@ -122,5 +154,6 @@ export const QUIZ_SIMS: Sim[] = [
     id: "quiz-answer", group, name: "Everyone answers now", choices: [{ id: "right", name: "Right" }, { id: "wrong", name: "Wrong" }],
     run: async (how) => { await inGame(["question"]); if (!(await everyoneAnswers(how === "right"))) throw new Error("No question is being asked right now."); },
   },
+  { id: "karaoke-night", group, name: "Karaoke night with two singers", about: "On the TV layout. Needs songs in the library whose words were shown before.", run: karaokeNight },
   { id: "tape-end", group, name: `Side ${SIDE_NAMES[0]} ends in 5 seconds`, about: "Of the mixtape that plays, or a made-up one.", run: toTheEnd },
 ];

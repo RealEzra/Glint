@@ -678,6 +678,126 @@
   white-space: nowrap;
 }
 
+/* Karaoke night. The same look as the quiz, with the words as large as they get. */
+.tv-karaoke {
+  --foreground: #fff;
+}
+
+.tv-karaoke-name {
+  font-size: calc(var(--tv) * 7);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.tv-karaoke-singer {
+  flex: none;
+  max-width: 50%;
+  font-size: calc(var(--tv) * 2.2);
+}
+
+.tv-karaoke-words {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Hands go up behind what's written */
+.tv-karaoke > .tv-quiz-main,
+.tv-karaoke > [data-tv-row] {
+  position: relative;
+}
+
+.tv-karaoke .tv-lyrics .lyric-line {
+  display: block;
+  padding-inline: 0;
+  border-radius: 0;
+  background: none;
+  font-size: calc(var(--tv) * 5);
+  text-align: center;
+  transform-origin: center;
+}
+
+.tv-karaoke .tv-lines > div {
+  justify-content: center;
+}
+
+.tv-karaoke-count {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.7em;
+  height: 1.7em;
+  margin: -0.85em;
+  border-radius: 99px;
+  background: #fff;
+  color: #17151f;
+  font-size: calc(var(--tv) * 4);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  animation: tv-count 1s ease-out;
+}
+
+/* They would say the same */
+.tv-karaoke-count + .tv-lyrics .interlude-dot {
+  visibility: hidden;
+}
+
+@keyframes tv-count {
+  from { transform: scale(1.35); }
+  25% { transform: none; }
+}
+
+.tv-karaoke-hands {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tv-karaoke-hands span {
+  position: absolute;
+  bottom: calc(var(--tv) * -7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--tv) * 5);
+  height: calc(var(--tv) * 5);
+  border-radius: 99px;
+  box-shadow: 0 0 0 calc(var(--tv) * 0.2) rgb(255 255 255 / 0.7);
+  animation: tv-hand 2.6s cubic-bezier(0.2, 0.7, 0.4, 1) both;
+}
+
+.tv-karaoke-hands svg {
+  width: 58%;
+  height: 58%;
+}
+
+@keyframes tv-hand {
+  from { transform: rotate(var(--tilt)); }
+  60% { opacity: 1; }
+  to { opacity: 0; transform: translateY(-62cqh) rotate(calc(var(--tilt) * -1)); }
+}
+
+.tv-karaoke-clappers {
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--tv) * 1);
+  min-height: calc(var(--tv) * 4);
+  font-size: calc(var(--tv) * 2);
+}
+
+:root:is([data-motion="minimal"], [data-reduce-motion="true"]) .tv-karaoke-count,
+.tv[data-light="true"] .tv-karaoke-count {
+  animation: none;
+}
+
 @container (orientation: portrait) {
   .tv-quiz-main {
     flex-direction: column;

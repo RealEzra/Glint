@@ -15,7 +15,7 @@ export const SCREEN_SIMS: Sim[] = [
     id: "layout", group, name: "Show Glint as", about: "With what plays now.", choices: LAYOUTS,
     run: (surface) => {
       beginSimulation({ id: "layout", name: LAYOUTS.find((l) => l.id === surface)?.name ?? "Layout", stop: () => useDevScreen.setState({ surface: null }) });
-      useDevScreen.setState({ surface: surface as DemoSurface, inQuiz: false });
+      useDevScreen.setState({ surface: surface as DemoSurface, tvPage: null });
     },
   },
   {

@@ -21,7 +21,7 @@ function savedName(): string {
   }
 }
 
-const Dot = ({ color, children }: { color: number; children: string | number }) => (
+export const Dot = ({ color, children }: { color: number; children: string | number }) => (
   <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: playerColor(color) }}>{children}</span>
 );
 
@@ -39,19 +39,19 @@ function Players({ view, places }: { view: QuizView; places: boolean }) {
   );
 }
 
-function Join({ running }: { running: boolean }) {
-  const { act, busy } = useQuizStore();
+/** The name is the same for the quiz and for karaoke, and stays on the phone. */
+export function NameForm({ button, busy, onName }: { button: string; busy: boolean; onName: (name: string) => void }) {
   const [name, setName] = useState(savedName);
   const join = (e: FormEvent) => {
     e.preventDefault();
     keep(NAME_KEY, name.trim() || null);
-    void act({ type: "join", name });
+    onName(name);
   };
   return (
     <form onSubmit={join} className="space-y-3 pt-4">
       <label htmlFor="quiz-name" className="block text-sm font-medium">Your name</label>
       <Input id="quiz-name" value={name} maxLength={NAME_LENGTH} autoComplete="off" enterKeyHint="go" placeholder="Shown on the TV" className="h-12 rounded-xl text-base" onChange={(e) => setName(e.target.value)} />
-      <Button type="submit" size="lg" className="h-12 w-full rounded-full text-base" disabled={busy || !name.trim()}>{running ? "Join the game" : "Join"}</Button>
+      <Button type="submit" size="lg" className="h-12 w-full rounded-full text-base" disabled={busy || !name.trim()}>{button}</Button>
     </form>
   );
 }
@@ -144,7 +144,7 @@ function PhoneQuiz({ onClose }: { onClose: () => void }) {
           {known ? "No game is on right now. On the TV, press OK and choose Guess the song." : "Looking for the game…"}
         </p>
       ) : !joined ? (
-        <Join running={running} />
+        <NameForm button={running ? "Join the game" : "Join"} busy={busy} onName={(name) => void act({ type: "join", name })} />
       ) : view.phase === "loading" ? (
         <p role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Picking songs…</p>
       ) : view.phase === "question" || view.phase === "answer" ? (
@@ -161,14 +161,12 @@ function PhoneQuiz({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Someone scanned the code on the TV. Only the first button that sees it opens the game. */
-let invited: boolean | null = null;
-function takeInvite(): boolean {
-  if (typeof window === "undefined") return false;
-  invited ??= new URLSearchParams(window.location.search).has("quiz");
-  const was = invited;
-  invited = false;
-  return was;
+/** Someone scanned the code on the TV. Only the first button that sees it opens what it's for. */
+const taken = new Set<string>();
+export function takeInvite(to: "quiz" | "karaoke"): boolean {
+  if (typeof window === "undefined" || taken.has(to)) return false;
+  taken.add(to);
+  return new URLSearchParams(window.location.search).has(to);
 }
 
 /** Web player: joins the game on the TV. There's nothing here while no game is on. */
@@ -180,7 +178,7 @@ export function PhoneQuizButton({ className, onOpen }: { className?: string; onO
   useEffect(() => {
     // The TV window and Glint itself aren't phones
     if (isTauriRuntime()) return;
-    if (takeInvite()) setOpen(true);
+    if (takeInvite("quiz")) setOpen(true);
     return followQuiz({});
   }, []);
   useEffect(() => {

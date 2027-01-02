@@ -12,6 +12,9 @@ import { useSongLyricsStore } from "@/store/songLyricsStore";
 
 const timed = (lyrics: LyricsResult | null | undefined) => Boolean(lyrics?.syncedLines.length);
 
+/** The words of the songs that Glint brings along for the demo. */
+export const demoWords = ({ title, artist }: { title: string; artist: string }) => getDemoLyrics(title, artist) ?? getDemoLibraryLyrics(title, artist);
+
 /** Null when LRCLIB couldn't say, or takes longer than `withinMs`. */
 export async function hasTimedWords(track: LocalTrack, withinMs: number): Promise<boolean | null> {
   const chosen = findSong(useSongLyricsStore.getState().songs, track)?.lyrics;
@@ -19,7 +22,7 @@ export async function hasTimedWords(track: LocalTrack, withinMs: number): Promis
   const artistName = track.artist.split(/,\s*|;\s*/)[0].trim();
   const look = async () => {
     if (canReadSongFiles() && timed(readLocalLyrics(await readSongLyrics(track.path)))) return true;
-    if ((isDemoMode() || fakesMusic()) && timed(getDemoLyrics(track.title, artistName) ?? getDemoLibraryLyrics(track.title, artistName))) return true;
+    if ((isDemoMode() || fakesMusic()) && timed(demoWords({ title: track.title, artist: artistName }))) return true;
     return timed(await fetchLyrics({ trackName: track.title, artistName: artistName.toLowerCase() === "unknown artist" ? "" : artistName, albumName: track.album || undefined, durationMs: track.durationMs }));
   };
   return Promise.race([look().catch(() => null), new Promise<null>((resolve) => setTimeout(() => resolve(null), withinMs))]);

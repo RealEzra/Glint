@@ -56,6 +56,7 @@ import { RatingButton, RatingDialog } from "@/components/library/Rating";
 import { usePlayingRating, useRatings } from "@/components/library/useRatings";
 import { CompanionLibraryButton } from "@/components/deskthing/CompanionLibrary";
 import { HostRemoteButton } from "@/components/deskthing/HostRemote";
+import { PhoneKaraokeButton } from "@/components/deskthing/PhoneKaraoke";
 import { PhoneQuizButton } from "@/components/deskthing/PhoneQuiz";
 import { DeskThingPlayer } from "@/components/deskthing/DeskThingPlayer";
 import { EffectsButton, useAnyEffect } from "@/components/effects/EffectsButton";
@@ -656,6 +657,7 @@ function AmbientScreen({ locked, editingLyrics, onEditLyrics }: { locked: boolea
             {locked && <CompanionLibraryButton className="h-7 w-7" />}
             {locked && <HostRemoteButton className="h-7 w-7" />}
             {locked && <PhoneQuizButton className="h-7 w-7" />}
+            {locked && <PhoneKaraokeButton className="h-7 w-7" />}
             {/* The web player's own list only knows Soloist's queue */}
             {canReorder && !(locked && soloistStatus !== "connected") && (
               <Button
