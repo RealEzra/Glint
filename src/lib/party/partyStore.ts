@@ -17,6 +17,8 @@ interface PartyStore {
   callPets: (who: PetChoice | "any") => void;
   /** Without a name, all of them. */
   sendPetsAway: (pet?: Pet) => void;
+  /** The bunnies have earphones in, one each. */
+  sharing: boolean;
   /** Who was petted last since Glint started. They leave prints in the lyrics. */
   petted: Pet | null;
   setPetted: (pet: Pet) => void;
@@ -79,6 +81,7 @@ export const usePartyStore = create<PartyStore>((set, get) => ({
     if (useAppStore.getState().surprises) set({ pets: petsOf(who === "any" ? anyPets(get().pets, Math.random()) : who) });
   },
   sendPetsAway: (pet) => set({ pets: pet ? get().pets.filter((p) => p !== pet) : [] }),
+  sharing: false,
   petted: null,
   setPetted: (pet) => set({ petted: pet }),
   dusty: null,

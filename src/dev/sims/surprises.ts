@@ -163,6 +163,14 @@ const SHOW: Record<Surprise, Show> = {
     back();
     throw new Error("The crate is empty. It needs whole albums that were never played.");
   },
+  earphones: () => {
+    app().setAmbientOpen(false);
+    return thenSummon("earphones", () => {
+      usePartyStore.setState({ sharing: false });
+      // They put them away and go by themselves, but not while they nap
+      window.setTimeout(() => !party().sharing && party().sendPetsAway("bunnies"), 2200);
+    });
+  },
   rainbow: arrives("rainbow"),
   halloween: arrives("halloween"),
   birthday: arrives("birthday"),

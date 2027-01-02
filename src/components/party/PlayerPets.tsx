@@ -115,6 +115,9 @@ const LOOKS = {
   bunnies: { label: "Pet Quinn and Chunky", Awake: BunniesSitting, Asleep: BunniesLying, thanks: "binky!" },
 } as const;
 
+/** They look at each other for a moment before they go. */
+const PUT_AWAY_MS = 1600;
+
 function PetOnBar({ pet, stay }: { pet: Pet; stay: boolean }) {
   const sendAway = usePartyStore((s) => s.sendPetsAway);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
@@ -124,15 +127,26 @@ function PetOnBar({ pet, stay }: { pet: Pet; stay: boolean }) {
   const hats = useShelfFull();
   useMusicPulse(ref, isPlaying && !hush && mood === "sitting");
   useMet(pet);
+  const sharing = usePartyStore((s) => s.sharing) && pet === "bunnies";
+  // Still drawn while they put them away
+  const [buds, setBuds] = useState(sharing);
   const focusing = useExtrasStore((s) => s.pomodoroRunning && s.pomodoroMode === "focus");
 
   useEffect(() => {
     const next = petNext(mood, isPlaying, focusing);
     // Nobody leaves while you choose
     if (!next || (stay && next.mood === "leaving")) return;
-    const timer = window.setTimeout(() => (next.mood === "gone" ? sendAway(pet) : setMood(next.mood)), next.afterMs);
+    // Neither of them would leave with half a pair of earphones
+    const then = sharing && next.mood === "leaving" ? "sitting" : next.mood;
+    const timer = window.setTimeout(() => (then === "gone" ? sendAway(pet) : setMood(then)), next.afterMs);
     return () => window.clearTimeout(timer);
-  }, [mood, isPlaying, focusing, stay, pet, sendAway]);
+  }, [mood, isPlaying, focusing, stay, sharing, pet, sendAway]);
+  useEffect(() => {
+    if (sharing) return setBuds(true);
+    if (!buds) return;
+    const timer = window.setTimeout(() => setMood("leaving"), PUT_AWAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [sharing, buds]);
 
   const pat = () => {
     setMood(afterPetting);
@@ -140,10 +154,10 @@ function PetOnBar({ pet, stay }: { pet: Pet; stay: boolean }) {
   };
   const { label, Awake, Asleep, thanks } = LOOKS[pet];
   return (
-    <button ref={ref} type="button" aria-label={label} data-pet={pet} data-mood={mood} data-still={hush} className="party-pet" onClick={pat}>
-      {mood === "napping" || mood === "dreaming" ? <Asleep /> : <>{hats && <PartyHats pet={pet} />}<Awake /></>}
+    <button ref={ref} type="button" aria-label={label} data-pet={pet} data-mood={mood} data-still={hush} data-sharing={sharing || undefined} className="party-pet" onClick={pat}>
+      {mood === "napping" || mood === "dreaming" ? <Asleep /> : <>{hats && <PartyHats pet={pet} />}{buds ? <BunniesSitting earphones={sharing} /> : <Awake />}</>}
       {mood === "napping" && <span aria-hidden className="party-zzz"><i>z</i><i>z</i><i>z</i></span>}
-      {mood === "purring" && <span role="status" className="party-purr">{thanks}</span>}
+      {mood === "purring" && <span role="status" className="party-purr">{sharing ? "purrr…" : thanks}</span>}
       {/* Bunnies purr too, with their teeth */}
       {mood === "dreaming" && <span role="status" className="party-purr">purrr…</span>}
     </button>

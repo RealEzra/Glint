@@ -490,6 +490,37 @@
 .party-pets .bunny.bunny-second {
   animation-delay: 130ms;
 }
+/* One pair of earphones, so both nod to the same beat and nobody jumps */
+.party-pet[data-sharing] .bunny {
+  transform: none;
+  animation: none !important;
+}
+.party-pet[data-sharing] :is(.bunny-head, .bunny-second .bunny-head), .bunny-buds {
+  transform: translateY(calc(var(--beat, 0) * 2.5px));
+}
+.bunny-buds {
+  opacity: 0;
+  transition: transform 90ms ease-out, opacity 600ms ease-in-out;
+}
+.bunny-buds[data-on="true"] {
+  opacity: 1;
+}
+.bunny-cord, .bunny-cord-edge {
+  fill: none;
+  stroke: #fbfaf7;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+/* Or it gets lost in front of a white bunny */
+.bunny-cord-edge {
+  stroke: #8d867c;
+  stroke-width: 1.7;
+}
+.bunny-bud {
+  fill: #fff;
+  stroke: #8d867c;
+  stroke-width: 0.6;
+}
 .bunny-breath {
   animation: cat-breath 5.2s ease-in-out 36;
 }
@@ -965,10 +996,10 @@
   stroke-width: 1.4;
 }
 /* Pets sit on the edge, and hold still */
-.shelf-picture:is([data-of="luna"], [data-of="bunnies"]) {
+.shelf-picture:is([data-of="luna"], [data-of="bunnies"], [data-of="earphones"]) {
   background: color-mix(in oklab, var(--primary) 14%, var(--muted));
 }
-.shelf-picture:is([data-of="luna"], [data-of="bunnies"]) > svg {
+.shelf-picture:is([data-of="luna"], [data-of="bunnies"], [data-of="earphones"]) > svg {
   top: auto;
   height: 84%;
   transition: transform 260ms ease-out;

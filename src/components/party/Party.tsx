@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { AmbientWeather, ShootingStar } from "@/components/party/AmbientWeather";
 import { SongWatch } from "@/components/party/CoverDust";
 import { DiscoBall } from "@/components/party/DiscoBall";
+import { Earphones } from "@/components/party/Earphones";
 import { FullShelf } from "@/components/party/FullShelf";
 import { Halloween } from "@/components/party/Halloween";
 import { HiddenTrack } from "@/components/party/HiddenTrack";
@@ -47,6 +48,7 @@ export function Party() {
           <Halloween open={ambientOpen} />
           <Sunrise open={ambientOpen} />
           <FullShelf />
+          <Earphones />
           <PlayerPets />
         </>
       )}

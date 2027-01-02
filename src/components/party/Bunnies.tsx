@@ -1,8 +1,12 @@
+/** From one's ear to the other's, and down to the player. */
+const CORD = "M48.5 31C57 35 61.5 47 63.5 63C63.5 50 65.5 39 73 32.5M63.5 66C63.5 73 65.5 75 64.5 83";
+
 /**
  * Quinn and Chunky, two real bunnies who were always together, so nobody gets to see just one of them.
  * Quinn is white with floppy ears, and Chunky is black. Their colors are in party.css, and so is what moves.
+ * With `earphones` they share a pair. False fades it out.
  */
-export function BunniesSitting() {
+export function BunniesSitting({ earphones }: { earphones?: boolean }) {
   return (
     <svg viewBox="0 0 132 82" width="110" height="68" aria-hidden>
       <g className="bunny bunny-second">
@@ -71,6 +75,15 @@ export function BunniesSitting() {
           <path className="chunky-whisk" d="M32 50.5q-8-1.5-15 .5M32 51.8q-7 .5-13 4.2M44 50.5q8-1.5 15 .5M44 51.8q7 .5 13 4.2" />
         </g>
       </g>
+      {earphones !== undefined && (
+        <g className="bunny-buds" data-on={earphones}>
+          <path className="bunny-cord-edge" d={CORD} />
+          <path className="bunny-cord" d={CORD} />
+          <circle className="bunny-bud" cx="47.8" cy="30.5" r="2.3" />
+          <circle className="bunny-bud" cx="73.8" cy="32" r="2.3" />
+          <rect className="bunny-bud" x="62.4" y="62.5" width="2.2" height="4.5" rx="1.1" />
+        </g>
+      )}
     </svg>
   );
 }
