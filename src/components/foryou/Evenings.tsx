@@ -10,7 +10,6 @@ import type { TrackFinder } from "@/lib/local/playlists";
 import type { LocalTrack } from "@/lib/local/types";
 import { canPlayLocal } from "@/lib/runtime";
 import { useExtrasStore } from "@/store/extrasStore";
-import { nameSongs, useMessageStore } from "@/store/messageStore";
 import { useProgramStore } from "@/store/programStore";
 
 /** With fewer of its songs here, it wouldn't be the same evening. */
@@ -29,10 +28,7 @@ export const eveningTracks = (sitting: Sitting, finder: TrackFinder): LocalTrack
 export function replayEvening(sitting: Sitting, finder: TrackFinder) {
   const notes = eveningNotes(sitting);
   const songs = eveningCopies(sitting, finder).flatMap((track, i) => (track ? [{ track, ...notes[i] }] : []));
-  const tracks = songs.map((s) => s.track);
   void useProgramStore.getState().play(new Date(sitting.from).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }), songs);
-  const gone = sitting.plays.length - tracks.length;
-  useMessageStore.getState().show(`Playing ${nameSongs(tracks)} in the same order as then${gone > 0 ? `. ${gone} more ${gone === 1 ? "isn't" : "aren't"} in your library` : ""}`);
 }
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
